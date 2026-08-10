@@ -10,3 +10,11 @@
 - 核心文档（AGENTS.md、PROJECT.md、PROGRESS.md、conventions.md）
 - 基础巡检内容（basic profile）定义
 - 开发顺序约定：单设备公共框架优先
+- **阶段 1 采集框架（dev-02 验证）**
+  - `src/aion/`：inventory、paths、storage、SSH 客户端、basic profile、Huawei 轻量解析、采集编排
+  - `scripts/collect_basic.py`：单设备 CLI（退出码 0 成功 / 1 采集失败 / 2 参数或清单错误）
+  - `config/settings.example.yaml`：SSH 超时、重试、私钥路径配置示例
+  - `requirements.txt`（paramiko、PyYAML）
+  - `.gitignore`：忽略 raw/data/logs/temp/backups 运行时数据与本地 settings
+  - Huawei basic 命令：display version / esn / cpu-usage / memory-usage / interface brief / current-configuration
+  - 华为分页符 `---- More ----` 自动处理；会话级 `screen-length 0 temporary`（失败则回退分页处理）

@@ -1,0 +1,35 @@
+# Runtime data (conventions: do not commit)
+raw/**
+!raw/.gitkeep
+data/**
+!data/.gitkeep
+logs/**
+!logs/.gitkeep
+temp/**
+!temp/.gitkeep
+backups/**
+!backups/.gitkeep
+reports/**
+!reports/.gitkeep
+
+# Local settings (may contain key paths)
+config/settings.yaml
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.env
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
