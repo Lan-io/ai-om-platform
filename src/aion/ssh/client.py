@@ -1,0 +1,352 @@
+"""Reusable SSH client with timeout, retry, and Huawei paging support."""
+
+from __future__ import annotations
+
+import re
+import socket
+import time
+from pathlib import Path
+from typing import Callable
+
+import paramiko
+
+
+class SSHError(Exception):
+    """SSH connection or command execution failure."""
+
+
+# Huawei VRP more prompt (with optional ANSI / trailing spaces)
+_MORE_RE = re.compile(r"-{2,}\s*More\s*-{2,}", re.IGNORECASE)
+# Typical VRP prompts: <hostname>  [hostname]  hostname#  hostname>
+_PROMPT_RE = re.compile(
+    r"(?:^|\n)\s*(?:<[^>\r\n]+>|\[[^\]\r\n]+\])\s*$",
+    re.MULTILINE,
+)
+
+
+class SSHClient:
+    """
+    Paramiko-based interactive SSH session for network devices.
+
+    - Public key authentication
+    - Connect timeout + retries
+    - Auto-handles Huawei '---- More ----' by sending space
+    - Strips More lines from returned output
+    """
+
+    def __init__(
+        self,
+        host: str,
+        username: str,
+        *,
+        port: int = 22,
+        private_key_path: Path | None = None,
+        connect_timeout: float = 20,
+        banner_timeout: float = 20,
+        auth_timeout: float = 20,
+        command_timeout: float = 60,
+        max_retries: int = 3,
+        retry_interval: float = 2,
+        max_more_pages: int = 5000,
+        look_for_keys: bool = False,
+        allow_agent: bool = False,
+        allow_legacy_algorithms: bool = True,
+    ) -> None:
+        self.host = host
+        self.username = username
+        self.port = port
+        self.private_key_path = private_key_path
+        self.connect_timeout = connect_timeout
+        self.banner_timeout = banner_timeout
+        self.auth_timeout = auth_timeout
+        self.command_timeout = command_timeout
+        self.max_retries = max(1, int(max_retries))
+        self.retry_interval = retry_interval
+        self.max_more_pages = max_more_pages
+        self.look_for_keys = look_for_keys
+        self.allow_agent = allow_agent
+        self.allow_legacy_algorithms = allow_legacy_algorithms
+
+        self._client: paramiko.SSHClient | None = None
+        self._channel: paramiko.Channel | None = None
+        self._recv_buffer = ""
+
+    def __enter__(self) -> "SSHClient":
+        self.connect()
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()
+
+    def connect(self) -> None:
+        """Connect with retries. Raises SSHError on final failure."""
+        last_error: Exception | None = None
+        for attempt in range(1, self.max_retries + 1):
+            try:
+                self._connect_once()
+                return
+            except Exception as exc:  # noqa: BLE001 — normalize to SSHError
+                last_error = exc
+                self.close()
+                if attempt < self.max_retries:
+                    time.sleep(self.retry_interval)
+        raise SSHError(
+            f"SSH connect failed after {self.max_retries} attempt(s) "
+            f"to {self.username}@{self.host}:{self.port}: {last_error}"
+        ) from last_error
+
+    def _load_pkey(self) -> paramiko.PKey:
+        if not self.private_key_path:
+            raise SSHError(
+                "No SSH private key configured. Set AION_SSH_KEY or "
+                "ssh.private_key_path in config/settings.yaml "
+                "(see config/settings.example.yaml)."
+            )
+        key_path = Path(self.private_key_path)
+        if not key_path.is_file():
+            raise SSHError(f"SSH private key not found: {key_path}")
+
+        loaders: list[Callable[[str], paramiko.PKey]] = [
+            paramiko.Ed25519Key.from_private_key_file,
+            paramiko.ECDSAKey.from_private_key_file,
+            paramiko.RSAKey.from_private_key_file,
+        ]
+        # Optional legacy key types
+        if hasattr(paramiko, "DSSKey"):
+            loaders.append(paramiko.DSSKey.from_private_key_file)  # type: ignore[attr-defined]
+
+        errors: list[str] = []
+        for loader in loaders:
+            try:
+                return loader(str(key_path))
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"{loader.__qualname__}: {exc}")
+        raise SSHError(
+            f"Unable to load private key {key_path}: {'; '.join(errors)}"
+        )
+
+    def _connect_once(self) -> None:
+        pkey = self._load_pkey()
+        client = paramiko.SSHClient()
+        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+
+        connect_kwargs: dict = {
+            "hostname": self.host,
+            "port": self.port,
+            "username": self.username,
+            "pkey": pkey,
+            "timeout": self.connect_timeout,
+            "banner_timeout": self.banner_timeout,
+            "auth_timeout": self.auth_timeout,
+            "look_for_keys": self.look_for_keys,
+            "allow_agent": self.allow_agent,
+        }
+        # Older network OS often still use ssh-rsa host keys / pubkey auth.
+        # Empty disabled lists clear Paramiko's modern defaults that reject them.
+        if self.allow_legacy_algorithms:
+            connect_kwargs["disabled_algorithms"] = {
+                "pubkeys": [],
+                "keys": [],
+            }
+
+        client.connect(**connect_kwargs)
+        transport = client.get_transport()
+        if transport is None:
+            client.close()
+            raise SSHError("SSH transport is None after connect")
+        transport.set_keepalive(30)
+
+        channel = transport.open_session()
+        channel.get_pty(term="vt100", width=200, height=50)
+        channel.invoke_shell()
+        channel.settimeout(1.0)
+
+        self._client = client
+        self._channel = channel
+        self._recv_buffer = ""
+
+        # Drain banner / initial prompt
+        self._read_until_prompt(timeout=self.command_timeout)
+
+        # Session-local: disable paging if permitted (does not change saved config)
+        try:
+            self.run("screen-length 0 temporary", timeout=15)
+        except SSHError:
+            # Fall back to More handling for subsequent commands
+            pass
+
+    def close(self) -> None:
+        if self._channel is not None:
+            try:
+                self._channel.close()
+            except Exception:  # noqa: BLE001
+                pass
+            self._channel = None
+        if self._client is not None:
+            try:
+                self._client.close()
+            except Exception:  # noqa: BLE001
+                pass
+            self._client = None
+        self._recv_buffer = ""
+
+    def run(self, command: str, *, timeout: float | None = None) -> str:
+        """
+        Execute a command on the interactive shell and return cleaned output.
+
+        Strips the echoed command line, More prompts, and trailing device prompt.
+        """
+        if self._channel is None or self._channel.closed:
+            raise SSHError("SSH session is not connected")
+
+        cmd_timeout = self.command_timeout if timeout is None else timeout
+        channel = self._channel
+
+        # Clear any residual data
+        self._drain_channel(quiet_ms=50)
+
+        payload = command if command.endswith("\n") else command + "\n"
+        channel.send(payload)
+
+        raw = self._read_until_prompt(timeout=cmd_timeout)
+        return self._clean_output(raw, command)
+
+    def _drain_channel(self, quiet_ms: int = 50) -> None:
+        if self._channel is None:
+            return
+        deadline = time.time() + quiet_ms / 1000.0
+        while time.time() < deadline:
+            if self._channel.recv_ready():
+                try:
+                    chunk = self._channel.recv(65535)
+                except socket.timeout:
+                    break
+                if not chunk:
+                    break
+                self._recv_buffer += chunk.decode("utf-8", errors="replace")
+                deadline = time.time() + quiet_ms / 1000.0
+            else:
+                time.sleep(0.01)
+
+    def _read_until_prompt(self, *, timeout: float) -> str:
+        if self._channel is None:
+            raise SSHError("SSH session is not connected")
+
+        channel = self._channel
+        deadline = time.time() + timeout
+        more_count = 0
+        collected = self._recv_buffer
+        self._recv_buffer = ""
+        last_data_at = time.time()
+
+        while True:
+            now = time.time()
+            if now > deadline:
+                raise SSHError(
+                    f"Command timed out after {timeout}s "
+                    f"(host={self.host}, buffered={len(collected)} bytes)"
+                )
+
+            # Handle Huawei paging
+            if _MORE_RE.search(collected):
+                more_count += 1
+                if more_count > self.max_more_pages:
+                    raise SSHError(
+                        f"Exceeded max More pages ({self.max_more_pages}) on {self.host}"
+                    )
+                # Remove the More line and request next page
+                collected = _MORE_RE.sub("", collected)
+                # Also strip common terminal control around More
+                collected = collected.replace("\x1b[42D", "").replace("\x1b[16D", "")
+                try:
+                    channel.send(" ")
+                except Exception as exc:  # noqa: BLE001
+                    raise SSHError(f"Failed to send page-continue space: {exc}") from exc
+                last_data_at = time.time()
+                # continue reading
+
+            # Prompt detection: only when no More is pending and channel quiet
+            if (
+                not _MORE_RE.search(collected)
+                and _looks_like_prompt(collected)
+                and not channel.recv_ready()
+            ):
+                # brief quiet window to avoid cutting multi-line prompts mid-stream
+                if time.time() - last_data_at >= 0.15:
+                    return collected
+
+            if channel.recv_ready():
+                try:
+                    chunk = channel.recv(65535)
+                except socket.timeout:
+                    chunk = b""
+                if not chunk:
+                    if channel.exit_status_ready() and not channel.recv_ready():
+                        raise SSHError(f"SSH channel closed unexpectedly on {self.host}")
+                    time.sleep(0.02)
+                    continue
+                text = chunk.decode("utf-8", errors="replace")
+                # Normalize CR
+                text = text.replace("\r\n", "\n").replace("\r", "\n")
+                collected += text
+                last_data_at = time.time()
+            else:
+                time.sleep(0.02)
+
+    def _clean_output(self, raw: str, command: str) -> str:
+        text = raw.replace("\r\n", "\n").replace("\r", "\n")
+        # Strip any residual More markers
+        text = _MORE_RE.sub("", text)
+        # Strip ANSI escape sequences (basic)
+        text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", text)
+        text = text.replace("\x08", "")  # backspace
+
+        lines = text.split("\n")
+        # Drop first line if it echoes the command
+        if lines:
+            first = lines[0].strip()
+            cmd = command.strip()
+            if first == cmd or first.endswith(cmd) or cmd in first:
+                lines = lines[1:]
+
+        # Drop trailing prompt line(s)
+        while lines and _is_prompt_line(lines[-1]):
+            lines.pop()
+
+        # Trim leading/trailing empty lines
+        while lines and not lines[0].strip():
+            lines.pop(0)
+        while lines and not lines[-1].strip():
+            lines.pop()
+
+        return "\n".join(lines) + ("\n" if lines else "")
+
+
+def _is_prompt_line(line: str) -> bool:
+    s = line.strip()
+    if not s:
+        return False
+    if re.fullmatch(r"<[^>]+>", s):
+        return True
+    if re.fullmatch(r"\[[^\]]+\]", s):
+        return True
+    if re.fullmatch(r"[\w\-./]+[>#]\s*", s):
+        return True
+    return False
+
+
+def _looks_like_prompt(buffer: str) -> bool:
+    if not buffer:
+        return False
+    # Examine the last non-empty line
+    lines = buffer.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    last = ""
+    for line in reversed(lines):
+        if line.strip():
+            last = line
+            break
+    if not last:
+        return False
+    if _MORE_RE.search(last):
+        return False
+    return _is_prompt_line(last) or bool(_PROMPT_RE.search(buffer[-200:]))

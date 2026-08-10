@@ -1,0 +1,36 @@
+# Copy this file to config/settings.yaml and adjust for your environment.
+# config/settings.yaml is gitignored and should not be committed.
+
+ssh:
+  # Private key for nmclaw publickey auth.
+  # Priority: AION_SSH_KEY env var > this path > built-in fallbacks under ~/.ssh.
+  # Match IdentityFile used by OpenSSH (~/.ssh/config) for each device.
+  # Examples (Windows):
+  #   private_key_path: "C:/Users/<you>/.ssh/nmclaw_ecdsa"   # e.g. Huawei S12700E (dev-02)
+  #   private_key_path: "C:/Users/<you>/.ssh/nmclaw_rsa"
+  private_key_path: ""
+
+  # Older network gear may need legacy host-key / pubkey algorithms (ssh-rsa).
+  # When true, paramiko will re-enable common legacy algorithms for the session.
+  allow_legacy_algorithms: true
+
+  # Connection timeouts (seconds)
+  connect_timeout: 20
+  banner_timeout: 20
+  auth_timeout: 20
+
+  # Command / read timeouts (seconds)
+  command_timeout: 60
+  # Longer timeout for large outputs such as display current-configuration
+  config_command_timeout: 300
+
+  # Connection retries
+  max_retries: 3
+  retry_interval: 2
+
+  # Max spaces to send when handling "---- More ----" (safety limit)
+  max_more_pages: 5000
+
+paths:
+  # Project root is inferred from script location; override only if needed.
+  inventory: "docs/device-inventory.json"
