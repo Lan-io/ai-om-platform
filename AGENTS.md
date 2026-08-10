@@ -30,6 +30,7 @@
 - 重要进度与决策变更必须同步更新 PROGRESS.md 和 CHANGELOG.md。
 - 不提交 raw/、data/、logs/、temp/、backups/ 下的运行时数据。
 - 脚本必须模块化，可独立命令行运行，返回明确成功/失败状态。
+- 项目目录中资料库内有部分厂商手册及手册链接，可供随时查阅。
 
 ## Tech Preferences
 - 本机脚本优先 Python 3.11+（paramiko / netmiko）。
