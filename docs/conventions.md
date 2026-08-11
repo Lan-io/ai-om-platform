@@ -115,8 +115,9 @@ transport_cls._preferred_kex = tuple(preferred_kex)  # type: ignore[attr-defined
 ### 4. 编辑器与类型检查（建议，非阻断门禁）
 
 - VSCode 使用工作区解释器（见 `.vscode/settings.json`），确保能解析已安装的 `paramiko`
-- 类型检查模式建议 `basic`；假阳性用局部 `cast` / `type: ignore`，不要全局关闭检查
-- 可选：仓库根 `pyrightconfig.json` 与 Pylance 对齐；CI 接入 pyright 作为后续增强，**当前阶段不强制**
+- 类型分析以仓库根 **`pyrightconfig.json`** 为准（`typeCheckingMode` / `extraPaths` 写在此文件，**不要**再写进 `.vscode/settings.json`，否则 Pylance 会报 settingsNotOverridable）
+- 假阳性用局部 `cast` / `type: ignore`，不要全局关闭检查
+- CI 接入 pyright 作为后续增强，**当前阶段不强制**
 
 ### 5. 与“生成器”的关系
 

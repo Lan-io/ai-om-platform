@@ -4,12 +4,25 @@
     "scripts"
   ],
   "exclude": [
+    "**/node_modules",
+    "**/__pycache__",
+    "**/.git",
+    "**/.venv",
+    "**/venv",
     "raw",
     "data",
     "logs",
     "temp",
     "backups",
-    "**/__pycache__"
+    "reports",
+    "资料库"
+  ],
+  "ignore": [
+    "raw",
+    "data",
+    "logs",
+    "temp",
+    "backups"
   ],
   "pythonVersion": "3.11",
   "pythonPlatform": "Windows",
@@ -17,16 +30,12 @@
   "reportMissingImports": true,
   "reportMissingModuleSource": "none",
   "reportMissingTypeStubs": "none",
+  "extraPaths": [
+    "src"
+  ],
   "executionEnvironments": [
     {
-      "root": "src",
-      "pythonVersion": "3.11",
-      "extraPaths": [
-        "src"
-      ]
-    },
-    {
-      "root": "scripts",
+      "root": ".",
       "pythonVersion": "3.11",
       "extraPaths": [
         "src"
