@@ -1,2 +1,5 @@
-paramiko>=3.0,<6
+# Paramiko 5.0 removed SHA-1 KEX (diffie-hellman-group14-sha1 etc.).
+# Many access switches (e.g. Huawei S5720) only offer those algorithms,
+# so pin to 3.x until device SSH stacks are upgraded.
+paramiko>=3.5,<4
 PyYAML>=6.0

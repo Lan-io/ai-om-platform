@@ -18,3 +18,10 @@
   - `.gitignore`：忽略 raw/data/logs/temp/backups 运行时数据与本地 settings
   - Huawei basic 命令：display version / esn / cpu-usage / memory-usage / interface brief / current-configuration
   - 华为分页符 `---- More ----` 自动处理；会话级 `screen-length 0 temporary`（失败则回退分页处理）
+- **同厂商第二台通用性验证（dev-08 / S5720）**
+  - 现有 CLI 与 basic profile 无需改命令表即可采集成功
+  - 差异记录见 PROGRESS.md（密钥、KEX、ESN 输出、配置规模等）
+
+### Changed
+- SSH 兼容：`allow_legacy_algorithms` 在 Paramiko 3.x 下补全 legacy KEX 偏好，并禁用 `rsa-sha2-*` 公钥签名以适配仅支持 `ssh-rsa` 的旧设备
+- 依赖：`paramiko` 固定为 `>=3.5,<4`（Paramiko 5 移除了 SHA-1 KEX，无法连接 S5720 等设备）

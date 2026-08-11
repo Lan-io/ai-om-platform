@@ -3,7 +3,7 @@
 **Last Updated**: 2026-08-10
 
 ## Current Phase
-阶段 1（统一采集与解析引擎）— 单设备公共框架已打通
+阶段 1（统一采集与解析引擎）— 同厂商第二台（dev-08）通用性已验证
 
 ## Done
 - [x] 项目目录与 Git 初始化
@@ -22,18 +22,38 @@
   - [x] 配置备份副本：`backups/YYYY-MM-DD/dev-02.cfg`
   - [x] CLI：`python scripts/collect_basic.py --device-id dev-02`（退出码 0/1/2）
   - [x] 实机验证通过（2026-08-10，全部 required 命令成功）
+- [x] 同厂商第二台通用性验证：`dev-08`（172.16.102.245 / Huawei S5720）
+  - [x] 现有 CLI 采集 basic profile 成功（退出码 0）
+  - [x] raw / data / backups 按 conventions 落盘
+  - [x] 密钥通过 `AION_SSH_KEY` 指定（`nmclaw_rsa`，未硬编码）
+  - [x] 兼容性最小调整：legacy KEX + 禁用 rsa-sha2 公钥签名；依赖 pin 至 paramiko 3.x
+  - [x] 回归：`dev-02` 在相同代码路径下仍采集成功
 
 ## Next
-1. 用同厂商第二台设备（建议 `dev-08` S5720 或 `dev-21` S5735S）验证框架通用性（密钥/算法/命令差异）
-2. 完善华为解析插件（堆叠、告警摘要、环境状态等）
-3. 再引入 H3C 解析与命令 profile
-4. 批量入口与 Windows 任务计划程序调度（仍保持纯 Python、不调模型）
+1. 完善华为解析插件（堆叠、告警摘要、环境状态；统一 software_version 字段风格）
+2. 引入 H3C 命令 profile + 解析（仍单设备最小验证）
+3. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
+4. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
 
 ## Notes
 - 统一只读账号：nmclaw
-- `dev-02` OpenSSH 配置使用 `~/.ssh/nmclaw_ecdsa`；本机 `config/settings.yaml` 已指向该密钥（该文件 gitignore）
-- 部分老旧网元需要允许 legacy SSH 算法（`ssh.allow_legacy_algorithms`）
-- 172.16.103.0 为 /23 可用主机地址，已在设备 notes 中标注
-- 虚拟机暂未申请，待采集稳定后再评估资源
-- 日常运行不调用模型，模型仅用于开发与复杂分析
 - 运行时数据不入库：`raw/`、`data/`、`logs/`、`temp/`、`backups/`（已写入 `.gitignore`）
+- 日常运行不调用模型；虚拟机待采集稳定后再申请
+
+### dev-02 vs dev-08 差异（阶段 1 通用性验证）
+
+| 项 | dev-02（S12700E 核心堆叠） | dev-08（S5720 接入） |
+|----|---------------------------|----------------------|
+| 管理 IP | 172.16.102.8 | 172.16.102.245 |
+| 密钥（OpenSSH IdentityFile） | `~/.ssh/nmclaw_ecdsa` | `~/.ssh/nmclaw_rsa` |
+| SSH KEX（设备侧） | 现代算法可协商 | **仅** `diffie-hellman-group-exchange-sha1` / `group14-sha1` |
+| 公钥签名 | ECDSA，无 rsa-sha2 问题 | RSA；必须用 **ssh-rsa**（禁用 rsa-sha2-* 后成功） |
+| 基本命令 | 与 basic profile 相同 6 条，均可执行 | 相同，均可执行 |
+| `display version` | 多机框/板卡长输出；型号行含 “Terabit Routing Switch” | 单框短输出；`Software Version` 行单独存在 |
+| `display esn` | `ESN of chassis 1/2: ...`（堆叠双框） | `ESN of slot 0: ...` |
+| CPU / 内存 | 格式同类（Usage % / Memory Using Percentage Is） | 同类，解析成功 |
+| 接口 brief | 规模大（约 230+ 口） | 规模小（约 50+ 口） |
+| 运行配置体积 | 更大（约 30KB 量级） | 较小（约 17KB 量级） |
+| Paramiko | 3.5.x + `allow_legacy_algorithms` | 同左（**Paramiko 5 无法连接本机**，因无 SHA-1 KEX） |
+
+兼容性结论：公共框架（连接 / 分页 / 落盘 / CLI 退出码 / Huawei basic 命令表）可复用；差异主要在 **密钥路径** 与 **SSH 算法栈**，通过配置与 `allow_legacy_algorithms` 吸收，无需分叉采集逻辑。
