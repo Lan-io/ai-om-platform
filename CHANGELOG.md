@@ -27,3 +27,6 @@
 
 - SSH 兼容：`allow_legacy_algorithms` 在 Paramiko 3.x 下补全 legacy KEX 偏好，并禁用 `rsa-sha2-*` 公钥签名以适配仅支持 `ssh-rsa` 的旧设备
 - 依赖：`paramiko` 固定为 `>=3.5,<4`（Paramiko 5 移除了 SHA-1 KEX，无法连接 S5720 等设备）
+- SSH 发送改为显式 bytes；legacy 偏好通过 `cast(Any, Transport)` 赋值，降低 Pylance 噪音
+- 文档：修正 `conventions.md` 错误闭合代码围栏；收敛「生成器/pyright 门禁」为建议项而非强制
+- 编辑器：新增 `.vscode/settings.json`、`pyrightconfig.json`，指向本机 Python 3.11 并关闭 `reportMissingModuleSource` 噪音

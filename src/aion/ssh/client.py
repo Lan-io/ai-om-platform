@@ -6,7 +6,7 @@ import re
 import socket
 import time
 from pathlib import Path
-from typing import Callable, Any, cast
+from typing import Any, Callable, cast
 
 import paramiko
 
@@ -47,14 +47,11 @@ def _ensure_legacy_ssh_preferences() -> None:
     preferred_kex_current = list(getattr(transport_cls, "_preferred_kex", ()))
     # Build final preferred KEX list without mutating a possibly strictly typed list
     prepend_kex: list[str] = []
-    append_kex: list[str] = []
     for algo in _LEGACY_KEX:
         if algo in available_kex and algo not in preferred_kex_current:
             prepend_kex.append(algo)
-        elif algo not in available_kex and algo not in preferred_kex_current:
-            # Still list it if engine missing — connect will fail with a clear error
-            append_kex.append(algo)
-    transport_cls._preferred_kex = tuple(prepend_kex + preferred_kex_current + append_kex)
+        # Do not advertise KEX names that this paramiko build cannot implement.
+    transport_cls._preferred_kex = tuple(prepend_kex + preferred_kex_current)
 
     preferred_keys_current = list(getattr(transport_cls, "_preferred_keys", ()))
     # Add legacy key types if missing

@@ -1,0 +1,36 @@
+{
+  "include": [
+    "src",
+    "scripts"
+  ],
+  "exclude": [
+    "raw",
+    "data",
+    "logs",
+    "temp",
+    "backups",
+    "**/__pycache__"
+  ],
+  "pythonVersion": "3.11",
+  "pythonPlatform": "Windows",
+  "typeCheckingMode": "basic",
+  "reportMissingImports": true,
+  "reportMissingModuleSource": "none",
+  "reportMissingTypeStubs": "none",
+  "executionEnvironments": [
+    {
+      "root": "src",
+      "pythonVersion": "3.11",
+      "extraPaths": [
+        "src"
+      ]
+    },
+    {
+      "root": "scripts",
+      "pythonVersion": "3.11",
+      "extraPaths": [
+        "src"
+      ]
+    }
+  ]
+}

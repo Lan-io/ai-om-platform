@@ -47,7 +47,7 @@
 ### dev-02 vs dev-08 差异（阶段 1 通用性验证）
 
 | 项 | dev-02（S12700E 核心堆叠） | dev-08（S5720 接入） |
-|----|---------------------------|----------------------|
+| --- | --- | --- |
 | 管理 IP | 172.16.102.8 | 172.16.102.245 |
 | 密钥（OpenSSH IdentityFile） | `~/.ssh/nmclaw_ecdsa` | `~/.ssh/nmclaw_rsa` |
 | SSH KEX（设备侧） | 现代算法可协商 | **仅** `diffie-hellman-group-exchange-sha1` / `group14-sha1` |

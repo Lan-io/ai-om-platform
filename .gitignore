@@ -29,7 +29,10 @@ venv/
 
 # IDE / OS
 .idea/
-.vscode/
 *.swp
 .DS_Store
 Thumbs.db
+# Keep shared VS Code workspace settings; ignore personal overrides
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
