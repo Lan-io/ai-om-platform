@@ -44,21 +44,22 @@ def _ensure_legacy_ssh_preferences() -> None:
     transport_cls = cast(Any, paramiko.Transport)
     available_kex = set(getattr(transport_cls, "_kex_info", {}) or {})
 
-    preferred_kex = list(getattr(transport_cls, "_preferred_kex", ()))
-    # Prepend implemented legacy KEX so they win when peer only offers SHA-1.
-    for algo in reversed(_LEGACY_KEX):
-        if algo in available_kex and algo not in preferred_kex:
-            preferred_kex.insert(0, algo)
-        elif algo not in available_kex and algo not in preferred_kex:
+    preferred_kex_current = list(getattr(transport_cls, "_preferred_kex", ()))
+    # Build final preferred KEX list without mutating a possibly strictly typed list
+    prepend_kex: list[str] = []
+    append_kex: list[str] = []
+    for algo in _LEGACY_KEX:
+        if algo in available_kex and algo not in preferred_kex_current:
+            prepend_kex.append(algo)
+        elif algo not in available_kex and algo not in preferred_kex_current:
             # Still list it if engine missing — connect will fail with a clear error
-            preferred_kex.append(algo)
-    transport_cls._preferred_kex = tuple(preferred_kex)
+            append_kex.append(algo)
+    transport_cls._preferred_kex = tuple(prepend_kex + preferred_kex_current + append_kex)
 
-    preferred_keys = list(getattr(transport_cls, "_preferred_keys", ()))
-    for algo in _LEGACY_KEY_TYPES:
-        if algo not in preferred_keys:
-            preferred_keys.append(algo)
-    transport_cls._preferred_keys = tuple(preferred_keys)
+    preferred_keys_current = list(getattr(transport_cls, "_preferred_keys", ()))
+    # Add legacy key types if missing
+    new_keys: list[str] = [k for k in _LEGACY_KEY_TYPES if k not in preferred_keys_current]
+    transport_cls._preferred_keys = tuple(preferred_keys_current + new_keys)
 
 
 class SSHClient:
