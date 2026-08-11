@@ -6,7 +6,7 @@ import re
 import socket
 import time
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Any, cast
 
 import paramiko
 
@@ -22,6 +22,43 @@ _PROMPT_RE = re.compile(
     r"(?:^|\n)\s*(?:<[^>\r\n]+>|\[[^\]\r\n]+\])\s*$",
     re.MULTILINE,
 )
+
+# Older Huawei switches (e.g. S5720) only offer these KEX algorithms.
+# Prefer group14-sha1 first when re-enabling (widely implemented in Paramiko 3.x).
+# Note: Paramiko 5 removed SHA-1 KEX entirely — project pins paramiko>=3.5,<4.
+_LEGACY_KEX = (
+    "diffie-hellman-group14-sha1",
+    "diffie-hellman-group-exchange-sha1",
+    "diffie-hellman-group1-sha1",
+)
+_LEGACY_KEY_TYPES = ("ssh-rsa",)
+
+
+def _ensure_legacy_ssh_preferences() -> None:
+    """
+    Ensure Paramiko will offer legacy KEX / host-key algorithms.
+
+    Clearing disabled_algorithms alone is not enough: algorithms missing from
+    Transport preferred lists are never proposed to the peer.
+    """
+    transport_cls = cast(Any, paramiko.Transport)
+    available_kex = set(getattr(transport_cls, "_kex_info", {}) or {})
+
+    preferred_kex = list(getattr(transport_cls, "_preferred_kex", ()))
+    # Prepend implemented legacy KEX so they win when peer only offers SHA-1.
+    for algo in reversed(_LEGACY_KEX):
+        if algo in available_kex and algo not in preferred_kex:
+            preferred_kex.insert(0, algo)
+        elif algo not in available_kex and algo not in preferred_kex:
+            # Still list it if engine missing — connect will fail with a clear error
+            preferred_kex.append(algo)
+    transport_cls._preferred_kex = tuple(preferred_kex)
+
+    preferred_keys = list(getattr(transport_cls, "_preferred_keys", ()))
+    for algo in _LEGACY_KEY_TYPES:
+        if algo not in preferred_keys:
+            preferred_keys.append(algo)
+    transport_cls._preferred_keys = tuple(preferred_keys)
 
 
 class SSHClient:
@@ -141,12 +178,19 @@ class SSHClient:
             "look_for_keys": self.look_for_keys,
             "allow_agent": self.allow_agent,
         }
-        # Older network OS often still use ssh-rsa host keys / pubkey auth.
-        # Empty disabled lists clear Paramiko's modern defaults that reject them.
+        # Older network OS (e.g. Huawei S5720) often need:
+        #   - KEX: diffie-hellman-group14-sha1 / group-exchange-sha1
+        #   - pubkey auth with classic ssh-rsa (not rsa-sha2-*)
+        # Preferred lists must include legacy KEX (see helper); empty "kex"
+        # disabled list clears Paramiko filters that drop SHA-1 KEX.
+        # Disabling rsa-sha2-* forces ssh-rsa signatures that old VRP accepts.
         if self.allow_legacy_algorithms:
+            _ensure_legacy_ssh_preferences()
             connect_kwargs["disabled_algorithms"] = {
-                "pubkeys": [],
-                "keys": [],
+                "pubkeys": ["rsa-sha2-512", "rsa-sha2-256"],
+                "kex": [],
+                "ciphers": [],
+                "macs": [],
             }
 
         client.connect(**connect_kwargs)
@@ -206,7 +250,7 @@ class SSHClient:
         self._drain_channel(quiet_ms=50)
 
         payload = command if command.endswith("\n") else command + "\n"
-        channel.send(payload)
+        channel.send(payload.encode("utf-8"))
 
         raw = self._read_until_prompt(timeout=cmd_timeout)
         return self._clean_output(raw, command)
@@ -259,7 +303,7 @@ class SSHClient:
                 # Also strip common terminal control around More
                 collected = collected.replace("\x1b[42D", "").replace("\x1b[16D", "")
                 try:
-                    channel.send(" ")
+                    channel.send(b" ")
                 except Exception as exc:  # noqa: BLE001
                     raise SSHError(f"Failed to send page-continue space: {exc}") from exc
                 last_data_at = time.time()
