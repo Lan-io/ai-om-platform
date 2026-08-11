@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+
 - 项目初始化
 - 多厂商可扩展架构（Huawei / H3C / DPtech）
 - 本机采集 + 平台展示分离架构
@@ -23,5 +24,6 @@
   - 差异记录见 PROGRESS.md（密钥、KEX、ESN 输出、配置规模等）
 
 ### Changed
+
 - SSH 兼容：`allow_legacy_algorithms` 在 Paramiko 3.x 下补全 legacy KEX 偏好，并禁用 `rsa-sha2-*` 公钥签名以适配仅支持 `ssh-rsa` 的旧设备
 - 依赖：`paramiko` 固定为 `>=3.5,<4`（Paramiko 5 移除了 SHA-1 KEX，无法连接 S5720 等设备）

@@ -3,9 +3,11 @@
 **Last Updated**: 2026-08-10
 
 ## Current Phase
+
 阶段 1（统一采集与解析引擎）— 同厂商第二台（dev-08）通用性已验证
 
 ## Done
+
 - [x] 项目目录与 Git 初始化
 - [x] 设备清单完善（22 台，Huawei / H3C / DPtech）
 - [x] 架构确认：本机采集 + 后期虚拟机平台（API 交互）
@@ -30,12 +32,14 @@
   - [x] 回归：`dev-02` 在相同代码路径下仍采集成功
 
 ## Next
+
 1. 完善华为解析插件（堆叠、告警摘要、环境状态；统一 software_version 字段风格）
 2. 引入 H3C 命令 profile + 解析（仍单设备最小验证）
 3. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
 4. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
 
 ## Notes
+
 - 统一只读账号：nmclaw
 - 运行时数据不入库：`raw/`、`data/`、`logs/`、`temp/`、`backups/`（已写入 `.gitignore`）
 - 日常运行不调用模型；虚拟机待采集稳定后再申请

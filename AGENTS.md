@@ -1,12 +1,14 @@
 # AGENTS.md — AI-OM-Platform
 
 ## Project
+
 多厂商网络设备 AI 自动化运维平台。  
 只读巡检、配置分析、故障检测与指导、配置备份、拓扑生成、自动报告，后期支持领导驾驶舱。
 
 当前厂商：Huawei、H3C、DPtech（保持可扩展）。
 
 ## Architecture
+
 - **本机（Windows）**：采集执行端。负责 SSH 只读登录、数据采集、本地解析、调用外部 AI、定时任务、文件存储。通过 API 向平台推送结果。
 - **平台（后期虚拟机，Linux/麒麟）**：展示与服务端。负责接收 API 数据、存储、看板展示。
 
@@ -15,6 +17,7 @@
 **重要**：日常定时巡检由纯 Python 脚本执行（不调用模型）。模型仅用于开发、迭代脚本和复杂故障分析。
 
 ## Key Files（每次新会话必须先读）
+
 - AGENTS.md（本文件）
 - PROJECT.md
 - PROGRESS.md
@@ -22,6 +25,7 @@
 - docs/conventions.md
 
 ## Hard Rules
+
 - 只使用只读账号，禁止任何写操作（配置修改、save 等）。
 - 设备列表必须从 docs/device-inventory.json 读取，禁止猜测或硬编码。
 - 厂商差异通过 vendor 字段 + 解析策略处理，禁止写死单一厂商逻辑。
@@ -33,15 +37,18 @@
 - 资料库/ 目录下存放了部分厂商官方手册和文档链接，编写采集与解析逻辑时可随时查阅参考，优先以官方文档为准。
 
 ## Tech Preferences
+
 - 本机脚本优先 Python 3.11+（paramiko / netmiko）。
 - 定时任务使用 Windows 任务计划程序。
 - 配置与规则尽量外置，避免硬编码。
 
 ## Development Approach
+
 - 阶段 1 采用「最小可验证单元」：先选一台设备打通完整公共框架（连接、采集、落盘、基础解析），验证通过后再扩展同厂商，最后引入新厂商。
 - 禁止一上来就写全量多厂商大脚本。
 
 ## Session Start
+
 1. 读取本文件、PROJECT.md、PROGRESS.md、docs/device-inventory.json
 2. 确认当前阶段
 3. 再开始任务
