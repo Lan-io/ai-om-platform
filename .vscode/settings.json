@@ -1,5 +1,4 @@
 {
-  "python.defaultInterpreterPath": "C:\\Users\\11295\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
   "python.analysis.diagnosticMode": "workspace",
   "python.analysis.autoImportCompletions": true,
   "markdown.validate.enabled": true
