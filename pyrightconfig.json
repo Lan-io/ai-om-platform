@@ -6,16 +6,15 @@
   "exclude": [
     "**/node_modules",
     "**/__pycache__",
-    "**/.git",
-    "**/.venv",
-    "**/venv",
+    "**/.*",
     "raw",
     "data",
     "logs",
     "temp",
     "backups",
     "reports",
-    "资料库"
+    "资料库",
+    "**/venv"
   ],
   "ignore": [
     "raw",
