@@ -1,10 +1,10 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-08-10
+**Last Updated**: 2026-08-12
 
 ## Current Phase
 
-阶段 1（统一采集与解析引擎）— 同厂商第二台（dev-08）通用性已验证
+阶段 1（统一采集与解析引擎）— Huawei 已验证；H3C 最小单元（dev-01）已打通
 
 ## Done
 
@@ -30,13 +30,21 @@
   - [x] 密钥通过 `AION_SSH_KEY` 指定（`nmclaw_rsa`，未硬编码）
   - [x] 兼容性最小调整：legacy KEX + 禁用 rsa-sha2 公钥签名；依赖 pin 至 paramiko 3.x
   - [x] 回归：`dev-02` 在相同代码路径下仍采集成功
+- [x] 新厂商最小验证：`dev-01`（172.16.102.254 / H3C S10506）
+  - [x] H3C basic 命令表：version / device manuinfo / cpu-usage / memory / interface brief / current-configuration
+  - [x] H3C 轻量解析：`src/aion/parsers/h3c_basic.py`（identity / resources / interfaces）
+  - [x] SSH 最小兼容：剥离登录横幅 NUL；会话级分页禁用增加 `screen-length disable`
+  - [x] 密钥经 `AION_SSH_KEY` → `nmclaw_rsa`（未硬编码）
+  - [x] 实机验证通过（2026-08-12，全部 required 命令成功，退出码 0）
+  - [x] raw / data / backups 按 conventions 落盘
 
 ## Next
 
-1. 完善华为解析插件（堆叠、告警摘要、环境状态；统一 software_version 字段风格）
-2. 引入 H3C 命令 profile + 解析（仍单设备最小验证）
+1. 同厂商第二台 H3C 通用性验证（如 dev-14 / S5120 或 dev-06 / S9810）
+2. 完善华为解析插件（堆叠、告警摘要、环境状态；统一 software_version 字段风格）
 3. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
 4. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
+5. 引入 DPtech（仍单设备最小验证）
 
 ## Notes
 
@@ -44,7 +52,7 @@
 - 运行时数据不入库：`raw/`、`data/`、`logs/`、`temp/`、`backups/`（已写入 `.gitignore`）
 - 日常运行不调用模型；虚拟机待采集稳定后再申请
 
-### dev-02 vs dev-08 差异（阶段 1 通用性验证）
+### dev-02 vs dev-08 差异（Huawei 通用性验证）
 
 | 项 | dev-02（S12700E 核心堆叠） | dev-08（S5720 接入） |
 | --- | --- | --- |
@@ -61,3 +69,22 @@
 | Paramiko | 3.5.x + `allow_legacy_algorithms` | 同左（**Paramiko 5 无法连接本机**，因无 SHA-1 KEX） |
 
 兼容性结论：公共框架（连接 / 分页 / 落盘 / CLI 退出码 / Huawei basic 命令表）可复用；差异主要在 **密钥路径** 与 **SSH 算法栈**，通过配置与 `allow_legacy_algorithms` 吸收，无需分叉采集逻辑。
+
+### Huawei vs H3C 差异（dev-01 最小验证）
+
+| 项 | Huawei（dev-02 / dev-08） | H3C（dev-01 / S10506） |
+| --- | --- | --- |
+| 管理 IP（示例） | 172.16.102.8 / .245 | 172.16.102.254 |
+| 密钥 | ecdsa 或 rsa（按设备） | `~/.ssh/nmclaw_rsa` |
+| 软件标识 | VRP Version / SoftWare Version | Comware Software, Version 7.1.070, Release 7557P01 |
+| 序列号命令 | `display esn` | `display device manuinfo`（`DEVICE_SERIAL_NUMBER`，机框+多槽位） |
+| 内存命令 | `display memory-usage` | `display memory`（多 Slot 的 `Mem:` + FreeRatio 表，单位 KB） |
+| CPU 输出 | 单框或简化 Usage 行 | 多 Slot：`N% in last 5 seconds`；解析取各槽 max |
+| 接口 brief | `PHY/Protocol` 列；`*down`=管理 down | `Link/Protocol`；`ADM`=管理 down；含 XGE / Vlan / RAGG / MGE |
+| 分页禁用 | `screen-length 0 temporary` | `screen-length disable`（华为命令对本机无效，客户端顺序尝试） |
+| 登录横幅 | 一般无 NUL | 版权横幅含 `\x00`，需剥离否则提示符匹配失败 |
+| 提示符 | `<hostname>` | 同左（`<JYFWZX-9F-BG-Agg-S10506>`） |
+| 配置体积（本次） | 约 17–30KB | 约 41KB |
+| 解析模块 | `parsers/huawei_basic.py` | `parsers/h3c_basic.py` |
+
+兼容性结论：公共采集编排、SSH 会话、落盘与 CLI **保持不变**；厂商差异通过 **basic 命令表 + 解析插件** 扩展。SSH 侧仅做最小兼容（NUL 剥离、双分页禁用命令、既有 More 处理复用）。

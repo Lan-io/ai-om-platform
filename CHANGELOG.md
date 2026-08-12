@@ -22,6 +22,11 @@
 - **同厂商第二台通用性验证（dev-08 / S5720）**
   - 现有 CLI 与 basic profile 无需改命令表即可采集成功
   - 差异记录见 PROGRESS.md（密钥、KEX、ESN 输出、配置规模等）
+- **H3C 单设备最小验证（dev-01 / S10506，2026-08-12）**
+  - `profiles/basic.py`：H3C basic 命令表（version / device manuinfo / cpu-usage / memory / interface brief / current-configuration）
+  - `parsers/h3c_basic.py`：identity / resources / interfaces 轻量解析
+  - `collect.py`：按 vendor 分发 H3C 解析
+  - 实机采集成功：raw + data + backups 落盘；退出码 0
 
 ### Changed
 
@@ -30,3 +35,4 @@
 - SSH 发送改为显式 bytes；legacy 偏好通过 `cast(Any, Transport)` 赋值，降低 Pylance 噪音
 - 文档：修正 `conventions.md` 错误闭合代码围栏；收敛「生成器/pyright 门禁」为建议项而非强制
 - 编辑器：新增 `.vscode/settings.json`、`pyrightconfig.json`，指向本机 Python 3.11 并关闭 `reportMissingModuleSource` 噪音
+- SSH 客户端最小兼容 H3C：接收路径剥离 NUL（登录横幅含 `\x00` 会导致提示符匹配失败）；会话级分页禁用顺序尝试 `screen-length 0 temporary` 与 `screen-length disable`

@@ -1,4 +1,4 @@
-"""Reusable SSH client with timeout, retry, and Huawei paging support."""
+"""Reusable SSH client with timeout, retry, and Huawei/H3C paging support."""
 
 from __future__ import annotations
 
@@ -15,12 +15,21 @@ class SSHError(Exception):
     """SSH connection or command execution failure."""
 
 
-# Huawei VRP more prompt (with optional ANSI / trailing spaces)
+# Huawei VRP / H3C Comware more prompt (with optional ANSI / trailing spaces)
+# Common forms: "---- More ----"  "---- More ----"  "  ---- More ----"
 _MORE_RE = re.compile(r"-{2,}\s*More\s*-{2,}", re.IGNORECASE)
-# Typical VRP prompts: <hostname>  [hostname]  hostname#  hostname>
+# Typical VRP/Comware prompts: <hostname>  [hostname]  hostname#  hostname>
 _PROMPT_RE = re.compile(
     r"(?:^|\n)\s*(?:<[^>\r\n]+>|\[[^\]\r\n]+\])\s*$",
     re.MULTILINE,
+)
+
+# Session-local paging disable (read-only; does not save config).
+# Huawei: screen-length 0 temporary
+# H3C Comware: screen-length disable
+_DISABLE_PAGING_COMMANDS = (
+    "screen-length 0 temporary",
+    "screen-length disable",
 )
 
 # Older Huawei switches (e.g. S5720) only offer these KEX algorithms.
@@ -65,7 +74,8 @@ class SSHClient:
 
     - Public key authentication
     - Connect timeout + retries
-    - Auto-handles Huawei '---- More ----' by sending space
+    - Auto-handles Huawei/H3C '---- More ----' by sending space
+    - Tries session-local paging disable (Huawei + H3C command variants)
     - Strips More lines from returned output
     """
 
@@ -210,12 +220,31 @@ class SSHClient:
         # Drain banner / initial prompt
         self._read_until_prompt(timeout=self.command_timeout)
 
-        # Session-local: disable paging if permitted (does not change saved config)
-        try:
-            self.run("screen-length 0 temporary", timeout=15)
-        except SSHError:
-            # Fall back to More handling for subsequent commands
-            pass
+        # Session-local: disable paging if permitted (does not change saved config).
+        # Try Huawei then H3C variants; unrecognized CLI text still returns without
+        # raising — inspect output and fall through. On total failure rely on More.
+        for paging_cmd in _DISABLE_PAGING_COMMANDS:
+            try:
+                out = self.run(paging_cmd, timeout=15)
+            except SSHError:
+                continue
+            lower = (out or "").lower()
+            if any(
+                token in lower
+                for token in (
+                    "unrecognized",
+                    "incomplete",
+                    "invalid",
+                    "wrong parameter",
+                    "ambiguous",
+                    "% error",
+                    "未知命令",
+                    "不完整",
+                    "错误",
+                )
+            ):
+                continue
+            break
 
     def close(self) -> None:
         if self._channel is not None:
@@ -265,7 +294,12 @@ class SSHClient:
                     break
                 if not chunk:
                     break
-                self._recv_buffer += chunk.decode("utf-8", errors="replace")
+                self._recv_buffer += (
+                    chunk.decode("utf-8", errors="replace")
+                    .replace("\r\n", "\n")
+                    .replace("\r", "\n")
+                    .replace("\x00", "")
+                )
                 deadline = time.time() + quiet_ms / 1000.0
             else:
                 time.sleep(0.01)
@@ -328,15 +362,15 @@ class SSHClient:
                     time.sleep(0.02)
                     continue
                 text = chunk.decode("utf-8", errors="replace")
-                # Normalize CR
-                text = text.replace("\r\n", "\n").replace("\r", "\n")
+                # Normalize CR; strip NULs (seen in H3C login banners)
+                text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")
                 collected += text
                 last_data_at = time.time()
             else:
                 time.sleep(0.02)
 
     def _clean_output(self, raw: str, command: str) -> str:
-        text = raw.replace("\r\n", "\n").replace("\r", "\n")
+        text = raw.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")
         # Strip any residual More markers
         text = _MORE_RE.sub("", text)
         # Strip ANSI escape sequences (basic)
@@ -365,7 +399,8 @@ class SSHClient:
 
 
 def _is_prompt_line(line: str) -> bool:
-    s = line.strip()
+    # Drop NULs / other C0 controls that some vendors inject into banners
+    s = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", line).strip()
     if not s:
         return False
     if re.fullmatch(r"<[^>]+>", s):
@@ -381,7 +416,8 @@ def _looks_like_prompt(buffer: str) -> bool:
     if not buffer:
         return False
     # Examine the last non-empty line
-    lines = buffer.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    cleaned = buffer.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")
+    lines = cleaned.split("\n")
     last = ""
     for line in reversed(lines):
         if line.strip():
@@ -391,4 +427,4 @@ def _looks_like_prompt(buffer: str) -> bool:
         return False
     if _MORE_RE.search(last):
         return False
-    return _is_prompt_line(last) or bool(_PROMPT_RE.search(buffer[-200:]))
+    return _is_prompt_line(last) or bool(_PROMPT_RE.search(cleaned[-200:]))

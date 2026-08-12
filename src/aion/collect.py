@@ -9,6 +9,7 @@ from typing import Any
 
 from aion.config import PROJECT_ROOT, load_settings, resolve_private_key_path
 from aion.inventory import InventoryError, get_device
+from aion.parsers.h3c_basic import parse_h3c_basic
 from aion.parsers.huawei_basic import parse_huawei_basic
 from aion.paths import (
     backups_device_file,
@@ -166,10 +167,14 @@ def collect_basic(
     required_failed = [r for r in cmd_results if r.required and not r.ok]
     success = len(required_failed) == 0
 
-    # Structured parse (Huawei only in stage 1)
+    # Structured parse by vendor (stage 1: Huawei + H3C)
     parsed: dict[str, Any] = {}
     if vendor == "Huawei":
         parsed = parse_huawei_basic(raw_outputs)
+    elif vendor == "H3C":
+        parsed = parse_h3c_basic(raw_outputs)
+
+    if parsed:
         identity = parsed.get("identity", {}) or {}
         # Fill hostname from inventory when CLI output has no sysname
         if not identity.get("hostname"):
