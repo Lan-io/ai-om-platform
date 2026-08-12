@@ -1,0 +1,65 @@
+2026-08-12 22:45:09.050 +08:00
+PHY: Physical
+*down: administratively down
+(l): loopback
+(s): spoofing
+(b): BFD down
+(d): Dampening Suppressed
+InUti/OutUti: input utility/output utility
+Interface PHY   Protocol  InUti OutUti   inErrors  outErrors
+Aux0/0/1 down  down 0%     0% 0 0
+Eth-Trunk0 up    up 0.35%  0.24% 3 0
+  GigabitEthernet4/0/0(10G) up    up 0.74%  0.17% 0 0
+  GigabitEthernet4/0/1(10G) up    up 0.03%  0.15% 3 0
+GigabitEthernet0/0/0 down  down 0%     0% 0 0
+GigabitEthernet4/0/2(10G)   up    up 0%     0% 47 0
+GigabitEthernet4/0/3(10G)   up    up 0%  0.01%  317929995 0
+GigabitEthernet4/0/4(10G)   up    up 0%     0%    4980994 0
+GigabitEthernet4/0/5(10G)   up    up 0%  0.01% 5 0
+GigabitEthernet4/0/6(10G)   up    up 0.01%  0.02% 37 0
+GigabitEthernet4/0/7 up    up 0.02%  0.05%       2865 0
+GigabitEthernet4/0/8(10G)   up    up 0.04%  0.02% 267 0
+GigabitEthernet4/0/9(10G)   up    up 0.01%  0.03% 0 0
+GigabitEthernet4/0/10(10G)  up    up 0%     0% 0 0
+GigabitEthernet4/0/11       up    up 0%     0%      51607 0
+GigabitEthernet4/1/0 up    up 0%     0% 0 0
+GigabitEthernet4/1/1(10G)   up    up 0.20%  0.61% 53 0
+GigabitEthernet4/1/2(10G)   down  down 0%     0% 0 0
+GigabitEthernet4/1/3 down  down 0%     0% 7 0
+GigabitEthernet4/1/4(10G)   *down down 0%     0% 23 0
+GigabitEthernet4/1/5(10G)   down  down 0%     0% 0 0
+GigabitEthernet4/1/6(10G)   down  down 0%     0% 0 0
+GigabitEthernet4/1/7(10G)   down  down 0%     0% 0 0
+GigabitEthernet4/1/8(10G)   down  down 0%     0% 0 0
+GigabitEthernet4/1/9(10G)   down  down 0%     0% 0 0
+GigabitEthernet4/1/10(10G)  down  down 0%     0% 0 0
+GigabitEthernet4/1/11(10G)  up    up 0.01%  0.05% 459 0
+LoopBack0 up    up(s) 0%     0% 0 0
+LoopBack10 up    up(s) 0%     0% 0 0
+NULL0 up    up(s) 0%     0% 0 0
+Virtual-if0 up    up(s) --     -- 0 0
+Vlanif6 up    up --     -- 0 0
+Vlanif7 up    up --     -- 0 0
+Vlanif8 down  down --     -- 0 0
+Vlanif506 up    up --     -- 0 0
+Vlanif507 up    up --     -- 0 0
+Vlanif508 up    up --     -- 0 0
+Vlanif509 up    up --     -- 0 0
+Vlanif510 up    up --     -- 0 0
+Vlanif511 up    up --     -- 0 0
+Vlanif512 up    up --     -- 0 0
+Vlanif513 up    up --     -- 0 0
+Vlanif514 up    up --     -- 0 0
+Vlanif515 up    up --     -- 0 0
+Vlanif516 down  down --     -- 0 0
+Vlanif517 up    up --     -- 0 0
+Vlanif519 up    up --     -- 0 0
+Vlanif520 up    up --     -- 0 0
+Vlanif521 up    up --     -- 0 0
+Vlanif522 up    up --     -- 0 0
+40GE1/0/0(40G) up    up 0%     0% 13 0
+40GE1/0/1(40G) up    up 0%     0% 17 0
+40GE1/0/2(40G) up    up 0%     0% 0 0
+40GE1/1/0(40G) up    up 0%     0% 0 0
+40GE1/1/1(40G) down  down 0%     0% 0 0
+40GE1/1/2(40G) down  down 0%     0% 0 0

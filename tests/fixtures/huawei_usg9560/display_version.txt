@@ -1,0 +1,220 @@
+2026-08-12 22:45:07.850 +08:00
+Huawei Versatile Security Platform Software
+VRP (R) Software, Version 5.160 (USG9560 V500R001C60SPC500)
+
+
+IPS Signature Database Version   : 2017060803
+IPS Engine Version : V200R003C00SPC019
+AV Signature Database Version    : 2018052300
+SA Signature Database Version    : 2017062100
+IP Reputation Database Version   : 
+C&C Domain Name Database Version : 
+FILE Reputation Database Version : 2018052400
+Location Database Version : 2015121515
+Copyright (C) 2007-2018 Huawei Technologies Co., Ltd. All rights reserved.
+Secospace USG9560 uptime is 1533 days, 2 hours, 53 minutes
+Patch version : V500R001SPH016
+USG9560 version information:
+
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+BKP 1 version information:
+  PCB Version : CR56BKP08B REV C
+  MPU      Slot  Quantity : 0
+  SRU      Slot  Quantity : 2
+  SFU      Slot  Quantity : 1
+  LPU/SPU  Slot  Quantity : 8
+
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+MPU version information:
+
+MPU(Slave) 9  : uptime is 1533 days, 2 hours, 49 minutes
+ StartupTime   2022/06/01   19:59:03 
+  SDRAM Memory Size   : 3904M bytes
+  FLASH Memory Size   : 32M  bytes
+  NVRAM Memory Size   : 4096K bytes
+  CFCARD Memory Size : 1920M bytes 
+  CFCARD2 Memory Size : 1920M bytes 
+  E8KE-X8-SRUA-200 version information
+  PCB Version : CR56RPUA REV C
+  EPLD Version : 104
+  FPGA Version : 019
+  BootROM     Version : 80.0
+  BootLoad    Version : 80.0
+  Software    Version : Version 5.160 RELEASE 0089
+  FRA version information
+  PCB Version : CR57FRA200A REV C
+  FPGA Version : 105
+  MonitorBUS version information:
+  Software    Version : 8.56
+MPU(Master) 10 : uptime is 1533 days, 2 hours, 52 minutes
+ StartupTime   2022/06/01   19:55:40 
+  SDRAM Memory Size   : 3904M bytes
+  FLASH Memory Size   : 32M  bytes
+  NVRAM Memory Size   : 4096K bytes
+  CFCARD Memory Size : 1920M bytes 
+  CFCARD2 Memory Size : 1920M bytes 
+  E8KE-X8-SRUA-200 version information
+  PCB Version : CR56RPUA REV C
+  EPLD Version : 104
+  FPGA Version : 019
+  BootROM     Version : 80.0
+  BootLoad    Version : 80.0
+  Software    Version : Version 5.160 RELEASE 0089
+  FRA version information
+  PCB Version : CR57FRA200A REV C
+  FPGA Version : 105
+  MonitorBUS version information:
+  Software    Version : 8.56
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+LPU/SPU version information:
+
+LPU 1  : uptime is 1533 days, 2 hours, 48 minutes
+ StartupTime   2022/06/01   19:59:39 
+  Host    processor :
+  SDRAM Memory Size: 8192M  bytes
+  Flash Memory Size:  128M  bytes
+  FW-LPUF-240 version information
+  PCB Version : CR57LPUF240A REV E
+  EPLD Version : 100
+  FPGA Version : 101
+  BootROM     Version : 25.0
+  BootLoad    Version : 30.0
+  FSURTP      Version : Version 2.1 RELEASE 0372
+  FSUKERNEL   Version : Version 1.0 RELEASE 0372
+  ASE Version : 000
+  PE Version : 000
+  PIC0: StartupTime   2022/06/01    20:00:00
+  FW-3X40G-QSFP+ version information
+  PCB Version : CR57E3MB REV B
+  FPGA Version : 034
+  PIC1: StartupTime   2022/06/01    20:00:11
+  FW-3X40G-QSFP+ version information
+  PCB Version : CR57E3MB REV B
+  FPGA Version : 034
+  MonitorBUS version information:
+  Software    Version : 10.51
+  Configure license items:
+LPU 4  : uptime is 1533 days, 2 hours, 48 minutes
+ StartupTime   2022/06/01   19:59:39 
+  Host    processor :
+  SDRAM Memory Size: 8192M  bytes
+  Flash Memory Size:  128M  bytes
+  FW-LPUF-240 version information
+  PCB Version : CR57LPUF240A REV E
+  EPLD Version : 100
+  FPGA Version : 101
+  BootROM     Version : 25.0
+  BootLoad    Version : 30.0
+  FSURTP      Version : Version 2.1 RELEASE 0372
+  FSUKERNEL   Version : Version 1.0 RELEASE 0372
+  ASE Version : 000
+  PE Version : 000
+  PIC0: StartupTime   2022/06/01    19:59:57
+  FW-12X10G-SFP+ version information
+  PCB Version : CR57LBXFB REV B
+  FPGA Version : 101
+  PIC1: StartupTime   2022/06/01    20:00:04
+  FW-12X10G-SFP+ version information
+  PCB Version : CR57LBXFB REV B
+  FPGA Version : 101
+  MonitorBUS version information:
+  Software    Version : 10.51
+  Configure license items:
+SPU 5  : uptime is 1533 days, 2 hours, 47 minutes
+ StartupTime   2022/06/01   20:00:34 
+PIC 1  : uptime is 1533 days, 2 hours, 43 minutes
+ StartupTime   2022/06/01   20:04:32 
+CPU 3  : uptime is 1533 days, 2 hours, 43 minutes
+ StartupTime   2022/06/01   20:04:32 
+CPU 6  : uptime is 1533 days, 2 hours, 47 minutes
+ StartupTime   2022/06/01   20:00:34 
+
+  SPU device information:
+   1. CPU 6 SDRAM Memory Size  : 2048M bytes
+   2. CPU 6 Flash Memory Size  : 128M
+   3. CPU 3 SDRAM Memory Size  : 16384M bytes
+   4. CPU 3 Flash Memory Size  : 128M
+   5. SPU  NVRAM Size  : 448Kbytes
+   6. PIC1 NVRAM Size  : 448Kbytes
+
+  SPU-X8X16-40-E8KE version information:
+  PCB Version : SU91SPUD REV A
+  BOMID       Version : 1
+  CPLD Version : 606L
+  Software    Version : Version 5.30 RELEASE 0001
+  CPU3's version information:
+  BootROM     Version : 630 Apr 24 2017 13:54:22 
+  BootLoad    Version : 630 Jan 18 2018 09:59:35 
+  CPU6's version information:
+  BootROM     Version : 630 Jun 22 2017 19:30:57 
+  BootLoad    Version : 630 Jun 22 2017 19:32:57 
+  PIC1: StartupTime   2022/06/01    20:04:32
+  version information
+  PCB Version : SU91SPCC REV A
+  CPLD Version : 701
+  SOFTWARE    Version : 001
+  MonitorBUS version information:
+  Software    Version : 10.51
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+SFU version information:
+
+SFU 11 : uptime is 1533 days, 2 hours, 49 minutes
+ StartupTime   2022/06/01   19:58:28 
+  SDRAM Memory Size   : 256M bytes
+  Flash Memory Size   : 64M  bytes
+  E8KE-X8-SFUC-200 version information
+  PCB Version : CR57SFU200C REV B
+  EPLD Version : 101
+  BootROM     Version : 60.0
+  BootLoad    Version : 63.0
+  Software    Version : Version 3.0 RELEASE 0033
+  MonitorBUS version information:
+  Software    Version : 6.43
+SFU 12 : uptime is 1533 days, 2 hours, 49 minutes
+ StartupTime   2022/06/01   19:58:28 
+  SDRAM Memory Size   : 256M bytes
+  Flash Memory Size   : 64M  bytes
+  SFU version information
+  PCB Version : CR57FRA200A REV C
+  EPLD Version : 101
+  BootROM     Version : 60.0
+  BootLoad    Version : 63.0
+  Software    Version : Version 3.0 RELEASE 0033
+  MonitorBUS version information:
+  Software    Version : 8.56
+SFU 13 : uptime is 1533 days, 2 hours, 49 minutes
+ StartupTime   2022/06/01   19:58:28 
+  SDRAM Memory Size   : 256M bytes
+  Flash Memory Size   : 64M  bytes
+  SFU version information
+  PCB Version : CR57FRA200A REV C
+  EPLD Version : 101
+  BootROM     Version : 60.0
+  BootLoad    Version : 63.0
+  Software    Version : Version 3.0 RELEASE 0033
+  MonitorBUS version information:
+  Software    Version : 8.56
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+CLK version information:
+  
+Slot 14 : uptime is 1533 days, 2 hours, 49 minutes
+ StartupTime   2022/06/01   19:58:48 
+  1. FPGA     Version : 015
+  2. DSP      Version : 221
+  
+Slot 15 : uptime is 1533 days, 2 hours, 49 minutes
+ StartupTime   2022/06/01   19:58:29 
+  1. FPGA     Version : 015
+  2. DSP      Version : 221
+
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+FAN version information:
+
+FAN18's MonitorBUS version information:
+  PCB      Version : CR52FCBH REV A
+  Software Version :  1.13
+
+FAN19's MonitorBUS version information:
+  PCB      Version : CR52FCBH REV A
+  Software Version :  1.13

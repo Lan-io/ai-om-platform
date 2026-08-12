@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-阶段 1（统一采集与解析引擎）— Huawei / H3C 已验证；**DPtech 单设备最小验证（dev-03）已通过**；设备级 SSH 密钥映射已落地
+阶段 1（统一采集与解析引擎）— Huawei 交换机 / 防火墙、H3C、DPtech 均已最小验证；设备级 SSH 密钥映射已落地
 
 ## Done
 
@@ -57,14 +57,22 @@
   - [x] SSH 最小兼容：分页符 `--More(CTRL+C break)--`；More 后静默补发空格（迪普翻页）；`unknown command` 识别；发送保证写满
   - [x] 实机验证通过（2026-08-12，全部 required 命令成功，退出码 0）
   - [x] raw / data / backups 按 conventions 落盘（配置约 430KB）
+- [x] 同厂商不同设备类型：`dev-07`（172.16.255.30 / Huawei USG9560 防火墙，2026-08-12）
+  - [x] inventory：`ssh_key=nmclaw_ecdsa`（文件名 only；与本机 OpenSSH Host 配置一致）
+  - [x] **复用现有 Huawei 六条 basic 命令**（version / esn / cpu-usage / memory-usage / interface brief / current-configuration）；防火墙与交换机共用命令表，无需按 hostname/IP 分叉；`get_basic_commands` 接受可选 `device_type` 供后续扩展
+  - [x] 解析仍走 `parsers/huawei_basic.py`：最小增强（跳过 USG 板卡级 SoftWare 行覆盖产品版本；接口名前缀兼容 Aux / Virtual-if 等）
+  - [x] SSH：现有 legacy KEX + 华为分页即可，**无额外 SSH 改动**
+  - [x] 实机两次采集均退出码 0；raw / data / backups 按 conventions 落盘（配置约 98KB）
+  - [x] 单元测试：`tests/test_huawei_basic_firewall.py` + live raw fixtures
 
 ## Next
 
 1. 为其余未验证设备补全 `ssh_key`（随接入时填写）
 2. DPtech 同厂商第二台通用性验证（建议 dev-04 备机，或 dev-05 交换机）
-3. 完善华为解析插件（堆叠、告警摘要、环境状态；统一 software_version 字段风格）
+3. 完善华为解析插件（堆叠、告警摘要、环境状态）
 4. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
 5. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
+6. 第二台华为防火墙或 H3C 防火墙（dev-09）验证（非本任务范围）
 
 ## Notes
 
@@ -149,3 +157,23 @@
 | 解析模块 | huawei_basic / h3c_basic | `parsers/dptech_basic.py` |
 
 兼容性结论：公共采集编排、落盘、CLI 退出码与 ssh_key 机制 **保持不变**；厂商差异通过 **basic 命令表 + 解析插件** 扩展。SSH 侧仅做最小兼容（DPtech More 正则、More 后静默 nudge、unknown command 识别、channel send 写满）。
+
+### Huawei 交换机 vs 防火墙（dev-07 / USG9560 最小验证）
+
+| 项 | Huawei 交换机（dev-02 / dev-08） | Huawei 防火墙（dev-07 / USG9560） |
+| --- | --- | --- |
+| 管理 IP | 172.16.102.8 / .245 | 172.16.255.30（LT 站点） |
+| 设备类型 | switch | firewall |
+| 密钥 | ecdsa 或 rsa（按设备） | `~/.ssh/nmclaw_ecdsa` |
+| 软件标识 | Versatile **Routing** Platform；VRP Version 5.170 (S12xxx/S57xx V200R…) | Versatile **Security** Platform；VRP Version 5.160 (USG9560 V500R001C60SPC500) |
+| 型号行 | `… Routing Switch uptime is …` | `Secospace USG9560 uptime is …` |
+| 序列号 | `ESN of chassis/slot …` | `ESN of master:` / `ESN of slave:`（主备 SRU） |
+| CPU | `CPU Usage : N%`（同类） | 同类 + 长 TaskName 明细表 |
+| 内存 | `Memory Using Percentage Is: N%` | **相同命令与格式**（System Total / Used / Percentage） |
+| 接口 brief | GE/XGE/Eth-Trunk/Vlanif 等 | 同命令；含 Aux / Virtual-if / 40GE；成员口名可带 `(10G)` 速率后缀 |
+| 配置体积（本次） | 约 17–30KB | 约 98KB |
+| basic 命令 | 6 条 display … | **相同 6 条，全部 required 成功** |
+| 解析模块 | `parsers/huawei_basic.py` | 同左（产品 SoftWare 优先，避免板卡 RELEASE 行覆盖） |
+| SSH 分页 / 算法 | More + screen-length 0 temporary；legacy KEX 视设备 | 同左，无额外兼容补丁 |
+
+兼容性结论：**同厂商防火墙可直接复用 Huawei basic 命令表与解析插件**；差异主要在 version 文案（Security Platform / Secospace）、ESN master/slave 表述与接口类型集合。公共框架与 ssh_key 规则不变；未按设备 id/IP 写死逻辑。

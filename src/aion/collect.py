@@ -63,9 +63,12 @@ def collect_basic(
 
     device = get_device(inventory_path, device_id)
     vendor = device["vendor"]
+    device_type = device.get("device_type")
 
     try:
-        commands = get_basic_commands(vendor)
+        # Pass device_type for vendor+type profile selection when needed.
+        # Huawei firewall currently shares the switch basic command table.
+        commands = get_basic_commands(vendor, device_type=device_type)
     except ValueError as exc:
         raise InventoryError(str(exc)) from exc
 

@@ -1,0 +1,207 @@
+Chassis 1 (Master Switch)
+Huawei Versatile Routing Platform Software
+VRP (R) software, Version 5.170 (S12700 V200R022C00SPC500)
+Copyright (C) 2000-2022 HUAWEI TECH Co., Ltd.
+HUAWEI S12700E-8 Terabit Routing Switch uptime is 51 weeks, 4 days, 16 hours, 32 minutes
+BKP 0 version information:
+1. PCB      Version  : VER.B
+2. Support  PoE      : No
+3. Board    Type     : ET1BS12708E0
+4. MPU Slot Quantity : 2
+5. LPU Slot Quantity : 8
+6. SFU Slot Quantity : 4
+
+MPU 9(Master)  : uptime is 51 weeks, 4 days, 16 hours, 26 minutes
+SDRAM Memory Size      : 8192    M bytes
+Flash Memory Size      : 64      M bytes
+NAND Flash Memory Size : 2048    M bytes
+MPU version information : 
+1. PCB      Version  : VER.A
+2. MAB      Version  : 0
+3. Board    Type     : LST7MPUEC000
+4. CPLD     Version  : 2108.2516
+5. BootROM  Version  : 0000.0528
+6. BootLoad Version  : 0216.0003
+
+MPU 10(Slave)  : uptime is 51 weeks, 4 days, 16 hours, 24 minutes
+SDRAM Memory Size      : 8192    M bytes
+Flash Memory Size      : 64      M bytes
+NAND Flash Memory Size : 2048    M bytes
+MPU version information : 
+1. PCB      Version  : VER.A
+2. MAB      Version  : 0
+3. Board    Type     : LST7MPUEC000
+4. CPLD     Version  : 2108.2516
+5. BootROM  Version  : 0000.0528
+6. BootLoad Version  : 0216.0003
+
+LPU 6  : uptime is 51 weeks, 4 days, 16 hours, 25 minutes
+SDRAM Memory Size      : 1024    M bytes
+Flash Memory Size      : 128     M bytes
+LPU version information : 
+1. PCB      Version  : VER.B
+2. MAB      Version  : 14
+3. Board    Type     : LST7L12QX6E0
+4. CPLD     Version  : 2104.2311
+5. BootROM  Version  : 0000.0528
+6. BootLoad Version  : 0215.0129
+
+LPU 7  : uptime is 51 weeks, 4 days, 16 hours, 22 minutes
+SDRAM Memory Size      : 1024    M bytes
+Flash Memory Size      : 128     M bytes
+LPU version information : 
+1. PCB      Version  : VER.B
+2. MAB      Version  : 14
+3. Board    Type     : LST7X48SX6S0
+4. CPLD     Version  : 2006.1016
+5. BootROM  Version  : 0000.0528
+6. BootLoad Version  : 0215.0129
+
+LPU 8  : uptime is 51 weeks, 4 days, 16 hours, 22 minutes
+SDRAM Memory Size      : 1024    M bytes
+Flash Memory Size      : 128     M bytes
+LPU version information : 
+1. PCB      Version  : VER.B
+2. MAB      Version  : 14
+3. Board    Type     : LST7X48SX6S0
+4. CPLD     Version  : 2006.1016
+5. BootROM  Version  : 0000.0528
+6. BootLoad Version  : 0215.0129
+
+SFU 11  : uptime is 51 weeks, 4 days, 16 hours, 25 minutes
+SDRAM Memory Size      : 1024    M bytes
+Flash Memory Size      : 128     M bytes
+SFU version information : 
+1. PCB      Version  : VER.B
+2. MAB      Version  : 10
+3. Board    Type     : LST7SFUEX100
+4. CPLD     Version  : 2006.1016
+5. BootROM  Version  : 0000.0528
+6. BootLoad Version  : 0215.0135
+
+SFU 12  : uptime is 51 weeks, 4 days, 16 hours, 25 minutes
+SDRAM Memory Size      : 1024    M bytes
+Flash Memory Size      : 128     M bytes
+SFU version information : 
+1. PCB      Version  : VER.B
+2. MAB      Version  : 10
+3. Board    Type     : LST7SFUEX100
+4. CPLD     Version  : 2006.1016
+5. BootROM  Version  : 0000.0528
+6. BootLoad Version  : 0215.0135
+
+CMU 15(Slave)  : uptime is 51 weeks, 4 days, 16 hours, 26 minutes
+CMU version information : 
+1. PCB      Version  : VER.F
+2. MAB      Version  : 0
+3. Board    Type     : EH1D200CMU00
+
+CMU 16(Master)  : uptime is 51 weeks, 4 days, 16 hours, 26 minutes
+CMU version information : 
+1. PCB      Version  : VER.F
+2. MAB      Version  : 0
+3. Board    Type     : EH1D200CMU00
+
+Chassis 2 (Standby Switch)
+Huawei Versatile Routing Platform Software
+VRP (R) software, Version 5.170 (S12700 V200R022C00SPC500)
+Copyright (C) 2000-2022 HUAWEI TECH Co., Ltd.
+HUAWEI S12700E-8 Terabit Routing Switch uptime is 51 weeks, 4 days, 16 hours, 26 minutes
+BKP 0 version information:
+1. PCB      Version  : VER.B
+2. Support  PoE      : No
+3. Board    Type     : ET1BS12708E0
+4. MPU Slot Quantity : 2
+5. LPU Slot Quantity : 8
+6. SFU Slot Quantity : 4
+
+MPU 9(Master)  : uptime is 51 weeks, 4 days, 16 hours, 24 minutes
+SDRAM Memory Size      : 8192    M bytes
+Flash Memory Size      : 64      M bytes
+NAND Flash Memory Size : 2048    M bytes
+MPU version information : 
+1. PCB      Version  : VER.A
+2. MAB      Version  : 0
+3. Board    Type     : LST7MPUEC000
+4. CPLD     Version  : 2108.2516
+5. BootROM  Version  : 0000.0528
+6. BootLoad Version  : 0216.0003
+
+MPU 10(Slave)  : uptime is 51 weeks, 4 days, 16 hours, 24 minutes
+SDRAM Memory Size      : 8192    M bytes
+Flash Memory Size      : 64      M bytes
+NAND Flash Memory Size : 2048    M bytes
+MPU version information : 
+1. PCB      Version  : VER.A
+2. MAB      Version  : 0
+3. Board    Type     : LST7MPUEC000
+4. CPLD     Version  : 2108.2516
+5. BootROM  Version  : 0000.0528
+6. BootLoad Version  : 0216.0003
+
+LPU 6  : uptime is 51 weeks, 4 days, 16 hours, 24 minutes
+SDRAM Memory Size      : 1024    M bytes
+Flash Memory Size      : 128     M bytes
+LPU version information : 
+1. PCB      Version  : VER.B
+2. MAB      Version  : 14
+3. Board    Type     : LST7L12QX6E0
+4. CPLD     Version  : 2104.2311
+5. BootROM  Version  : 0000.0528
+6. BootLoad Version  : 0215.0129
+
+LPU 7  : uptime is 51 weeks, 4 days, 16 hours, 22 minutes
+SDRAM Memory Size      : 1024    M bytes
+Flash Memory Size      : 128     M bytes
+LPU version information : 
+1. PCB      Version  : VER.B
+2. MAB      Version  : 14
+3. Board    Type     : LST7X48SX6S0
+4. CPLD     Version  : 2006.1016
+5. BootROM  Version  : 0000.0528
+6. BootLoad Version  : 0215.0129
+
+LPU 8  : uptime is 51 weeks, 4 days, 16 hours, 22 minutes
+SDRAM Memory Size      : 1024    M bytes
+Flash Memory Size      : 128     M bytes
+LPU version information : 
+1. PCB      Version  : VER.B
+2. MAB      Version  : 14
+3. Board    Type     : LST7X48SX6S0
+4. CPLD     Version  : 2006.1016
+5. BootROM  Version  : 0000.0528
+6. BootLoad Version  : 0215.0129
+
+SFU 11  : uptime is 51 weeks, 4 days, 16 hours, 24 minutes
+SDRAM Memory Size      : 1024    M bytes
+Flash Memory Size      : 128     M bytes
+SFU version information : 
+1. PCB      Version  : VER.B
+2. MAB      Version  : 10
+3. Board    Type     : LST7SFUEX100
+4. CPLD     Version  : 2006.1016
+5. BootROM  Version  : 0000.0528
+6. BootLoad Version  : 0215.0135
+
+SFU 12  : uptime is 51 weeks, 4 days, 16 hours, 24 minutes
+SDRAM Memory Size      : 1024    M bytes
+Flash Memory Size      : 128     M bytes
+SFU version information : 
+1. PCB      Version  : VER.B
+2. MAB      Version  : 10
+3. Board    Type     : LST7SFUEX100
+4. CPLD     Version  : 2006.1016
+5. BootROM  Version  : 0000.0528
+6. BootLoad Version  : 0215.0135
+
+CMU 15(Slave)  : uptime is 51 weeks, 4 days, 16 hours, 24 minutes
+CMU version information : 
+1. PCB      Version  : VER.F
+2. MAB      Version  : 0
+3. Board    Type     : EH1D200CMU00
+
+CMU 16(Master)  : uptime is 51 weeks, 4 days, 16 hours, 24 minutes
+CMU version information : 
+1. PCB      Version  : VER.F
+2. MAB      Version  : 0
+3. Board    Type     : EH1D200CMU00

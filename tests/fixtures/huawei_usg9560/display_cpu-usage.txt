@@ -1,0 +1,318 @@
+2026-08-12 22:45:08.500 +08:00
+CPU Usage Stat. Cycle: 60 (Second)
+CPU Usage : 14% Max: 90% 
+CPU Usage Stat. Time : 2026-08-12  22:45:08 
+CPU utilization for five seconds: 13%: one minute: 12%: five minutes: 11%
+Max CPU Usage Stat. Time : 2022-06-01 20:00:37.
+
+TaskName    CPU  Runtime(CPU Tick High/Tick Low)  Task Explanation
+BOX 0% 0/  37c3e1 BOX Output 
+_TIL 0% 0/       0 Infinite loop event task     
+_EXC 0% 0/       0 Exception Agent Task 
+TICK 0% 0/ 171881a 
+FTPS 0% 0/  5d38da FTPS Main task of FTP server 
+RTMR 0% 0/  abe639 RTMR 
+SMQT 0% 0/   19b86 SMQT 
+LDBG 0% 0/       0 LDBG 
+LCM 0% 0/  264292 LCM 
+IPCR 0% 0/  d77b67 IPCR 
+VPR 0% 0/  509103 VPR 
+VPS 0% 0/  11b5ed VPS 
+LCMR 0% 0/       0 LCMR 
+LCMT 0% 0/       0 LCMT 
+VT 0% 0/       0 VT  Virtual shell transfer   
+PATP 0% 0/   2af17 PATPPatch's Task of product  
+IPCQ 0% 0/ 224b1a7 IPCQIPC task for single queue
+IPCK 0% 0/  65d2fe IPCKIPC task for ack message 
+VP 0% 0/    67a8 VP  Virtual path task 
+RPCQ 0% 0/   f620c RPCQRemote procedure call    
+VFSD 0% 0/       0 VFSDVFS flash task for delete
+ file block 
+VFS 0% 0/       0 VFS Virtual file system      
+PAT 0% 0/       0 PAT 
+HACK 0% 0/       0 HACKtask for HA ACK 
+IPCB 0% 0/ 25bf4ea IPCBIPC task for broadcast
+ queue 
+VMON 0% 0/   35c59 VMONSystem monitor 
+TCBM 0% 0/   109c3 TCBM Task callback block
+ monitor 
+VMSH 0% 0/       0 VMSH 
+PATN 0% 0/    4a5c PATN 
+tRootTask    0% 0/       0 tS00 
+tExcTask     0% 0/       0 tS01 
+tJobTask     0% 0/       0 tS02 
+tLogTask     0% 0/       0 tS03 
+tNbioLog     0% 0/       0 tS04 
+tErfTask     0% 0/       0 tS05 
+tNetTask     0% 0/  1347fc tS06 
+tTelnetd     0% 0/       0 tS07 
+tShell0      0% 0/       0 tS08 
+tSFP 0% 0/  18ed0c tS09 
+tItfTimerMgr 0% 0/       0       tS0a 
+tItfScheduler 0% 0/       0       tS0b 
+tItfDispatch 0% 0/       0       tS0c 
+WUM 0% 0/  1b80c9 WUM 
+ISO 0% 0/   62224 ISO 
+SOL 0% 0/   2616e SOL 
+EARQ 0% 0/  7f9a98 EARQ 
+RSMR 0% 0/  118f06 RSMR 
+LOAD 0% 0/   1d26b LOAD 
+LDSC 0% 0/       0 LDSC 
+LDMF 0% 0/       0 LDMF 
+LCLN 0% 0/       0 LCLN 
+LAEN 0% 0/       0 LAEN 
+HISC 0% 0/       0 HISC 
+IMDT 0% 0/    15e7 IMDT 
+qyse 0% 0/     5eb qyse 
+IICM 0% 0/    1062 IICM 
+CLKI 0% 0/       0 CLKI 
+MTP 0% 0/       0 MTP 
+STND 0% 0/       0 STNDStandby task 
+CFA 0% 0/   70a19 CFA Configuration agent      
+INFO 0% 0/  3fc877 INFOInformation center       
+LCS 0% 0/       0 LCS license Task 
+SAPP 0% 0/   17ddd SAPP 
+VOAM 0% 0/       0 VOAM 
+APS 0% 0/   e1341 APS Automatic Protection
+ Switch 
+FIB6 0% 0/       0 FIB6IPv6 FIB 
+ACLA 0% 0/   19d23 ACLA 
+BFD 0% 0/  245a8a BFD Bidirection Forwarding
+ Detect 
+TNLM 0% 0/   4342f TNLMTunnel management task   
+OAM 0% 0/  382ad9 OAM OAM 
+LSPA 0% 0/       0 LSPA 
+L2V 0% 0/     e4b L2V 
+SNPG 0% 0/   f981a SNPG 
+RBSR 0% 0/  84470d RBSR 
+RBP 0% 0/     cf8 RBP 
+PPPT 0% 0/    1245 PPPT 
+SRM 1% 0/ 47ecb89 SRM 
+ADPT 0% 0/    26fe ADPT 
+APAT 0% 0/       0 APAT 
+MQE 0% 0/       0 MQE 
+RISI 0% 0/       0 RISI 
+MDIP 0% 0/   13352 MDIP 
+ECMP 0% 0/       0 ECMP 
+PATR 0% 0/       0 PATR 
+MONT 0% 0/       0 MONT 
+LDFS 0% 0/    7b7e LDFS 
+FW 0% 0/  1e5965 FW 
+HWEB 0% 0/   11157 HWEB 
+HTPR 0% 0/       0 HTPR 
+HTPN 0% 0/       0 HTPN 
+UPLD 0% 0/       0 UPLD 
+HTSR 0% 0/       0 HTSR 
+PLCY 0% 0/       0 PLCY 
+HRP 0% 0/       0 HRP 
+HRPS 0% 0/       0 HRPS 
+HRPT 0% 0/       0 HRPT 
+NAT 0% 0/   2271e NAT 
+LDRP 0% 0/   318fc LDRP 
+DDOS 0% 0/    8250 DDOS 
+VMTS 0% 0/       0 VMTS 
+MANG 0% 0/       0 MANG 
+CCHK 0% 0/       0 CCHK 
+FWDM 0% 0/   2bff4 FWDMIB 
+SVNM 0% 0/       0 SVNM 
+RTMD 0% 0/  8f0a5a RTMD 
+NLOG 0% 0/       0 NLOG 
+NLID 0% 0/       0 NLID 
+TICM 0% 0/     80c TICM 
+VT0 0% 0/  9b7ed7 VT0 Line user's task 
+AGIL 0% 0/       0 AGILE 
+API 0% 0/       0 API 
+NMC 0% 0/   ba73a NMC 
+NCRT 0% 0/       0 NCRT 
+NGCC 0% 0/    8401 NGCC 
+NGPB 0% 0/   1d593 NGPB 
+FEED 0% 0/       0 FEED_SCP 
+ELUM 0% 0/   2a953 ELUM 
+ELUD 0% 0/       0 ELUD 
+TSM 0% 0/       0 TSM 
+UMIC 0% 0/       0 UMIC 
+UMRE 0% 0/       0 UMRE 
+SSO 0% 0/       0 SSO 
+SSOS 0% 0/   174c4 SSOS 
+UMEX 0% 0/       0 UMEX 
+PORT 0% 0/       0 PORTAL 
+UMSL 0% 0/   51bde UMSL 
+XMPP 0% 0/       0 XMPP 
+SERV 0% 0/       0 SERV 
+EXML 0% 0/       0 EXML 
+ACM 0% 0/       0 ACM 
+PPPA 0% 0/       0 PPPA 
+LAM 0% 0/       0 LAM 
+L2TP 0% 0/       0 L2TP 
+REST 0% 0/       0 RESTFUL 
+HBM 0% 0/   14739 HBM 
+LCNS 0% 0/       0 LCNS 
+RES 0% 0/       0 RES 
+SMGT 0% 0/       0 SMGT 
+SOAP 0% 0/       0 SOAP 
+Mpxy 0% 0/  67dbdb Mpxy 
+MAgt 0% 0/   b7141 MAgt 
+CHM 0% 0/   24c64 CHM 
+MCIA 0% 0/       0 MCIA 
+MIDU 0% 0/   4b53a MIDU 
+BK1 0% 0/       0 BK1 
+JTAG 0% 0/       0 JTAG 
+DIAG 0% 0/  5ec1f0 DIAG 
+VOSA 0% 0/       0 VOSAVirtual OS adaption      
+L2CP 0% 0/       0 L2CP 
+IMS 0% 0/   1bdf0 IMS 
+RNDG 0% 0/       0 RNDG 
+ISOL 0% 0/       0 ISOLATE 
+NSA 0% 0/       0 NSA 
+LLDP 0% 0/       0 LLDP 
+TSQT 0% 0/       0 TSQT 
+MP2M 0% 0/       0 MP2MP PBB VPLS 
+ARPA 0% 0/   b2933 ARPAT 
+FLD 0% 0/       0 FLD 
+SRVC 0% 0/   27490 SRVCFG 
+BTRC 0% 0/       0 BTRC 
+PTPO 0% 0/  3acb91 PTPO 
+CESR 0% 0/       0 CESR 
+NWEB 0% 0/     bec NWEB 
+VSM 0% 0/  36f9f7 VSM 
+HASM 0% 0/   1ad09 HASM 
+RUI 0% 0/   80f78 RUI 
+VSPH 0% 0/       0 VSPHA 
+ULOG 0% 0/    1255 ULOG 
+SoC 0% 0/       0 SoC 
+CCTL 0% 0/       0 CCTLBulk stat connect control
+TCTL 0% 0/       0 TCTLBulk stat transmit
+ control 
+PM 0% 0/   20254 PM  Performance Management   
+PMS 0% 0/   d066e PMS PM Server 
+TRAF 0% 0/       0 TRAFTraffic Statistics       
+TPOA 0% 0/   db4dd TPOAM 
+SLAG 0% 0/       0 SLAG 
+ITSK 0% 0/   3c62f ITSKIPOS common task 
+CDM 0% 0/   173e1 CDM 
+CSBR 0% 0/       0 CSBRCompare slave
+ buildrun-info 
+NFPT 0% 0/  2cfb03 NFPTNFP timer task 
+SOCK 0% 0/  11dc3c SOCKPacket schedule and
+ process 
+SDHA 0% 0/   3e28d SDHAPS Automatic Protection
+ Switch 
+FIB 0% 0/   11013 FIB Forward Information Base 
+MFIB 0% 0/    1ced MFIBMulticast forward info   
+IFNT 0% 0/       0 IFNTIfnet task 
+MGMG 0% 0/       0 MGMG task 
+PDTT 0% 0/       0 PDTTPDT timer task 
+SGM 0% 0/       0 SGM Soft Gre Management      
+VTYD 0% 0/  d11cbd VTYDVirtual terminal 
+GRSA 1% 0/ 2c18dc7 GRSA 
+AGNT 1% 0/ 4dd6664 AGNTSNMP agent task 
+TRAP 0% 0/     be9 TRAPSNMP trap task 
+AGT6 0% 0/       0 AGT6SNMP AGT6 task 
+FMAT 0% 0/  132669 FMATFault Manage task 
+MDMT 0% 0/       0 MDMTModem task 
+CFM 0% 0/   17ed4 CFM Configuration file
+ management 
+HS2M 0% 0/  1b28a8 HS2MHigh available task      
+COPS 0% 0/   3459c COPSCommon open policy
+ service 
+CMDA 0% 0/       0 CMDA 
+A_A 0% 0/       0 A_A A_A 
+MQET 0% 0/       0 MQET 
+VETH 0% 0/       0 VETH 
+ARPQ 0% 0/    ef41 ARPQ 
+ARPT 0% 0/  106a21 ARPT 
+dpdg 0% 0/       0 dpdg 
+S-IF 0% 0/  501269 S-IF 
+HC 0% 0/    6215 HC 
+ACLT 0% 0/   55b42 ACLT 
+DNSQ 0% 0/       0 DNSQ 
+SPRC 0% 0/       0 SPRC 
+HTSC 0% 0/       0 HTSC 
+DHCP 0% 0/   1bf4f DHCP Dynamic Host Config
+ Protocol 
+AAA 0% 0/    1e93 AAA  Authen Account Authorize
+RDS 0% 0/    9189 RDS  Radius 
+TAC 0% 0/  1863b4 TAC  HWTACACS 
+LDAP 0% 0/       0 LDAP  Lightweight Directory
+ Access 
+AD 0% 0/       0 AD  Active Directory 
+UCM 0% 0/    717a UCM  User Control Management 
+TM 0% 0/       0 TM   Transmission Management 
+AM 0% 0/    200f AM   Address Management      
+DNS 0% 0/    12ed DNS 
+NHRP 0% 0/    ceb8 NHRP 
+LDPC 0% 0/       0 LDPC 
+HTPC 0% 0/       0 HTPC 
+SCEP 0% 0/       0 SCEP 
+PRSA 0% 0/       0 PRSA 
+CMP 0% 0/       0 CMP 
+PKIM 0% 0/       0 PKIM 
+IPSV 0% 0/  17e2ed IPSV 
+SAPT 0% 0/       0 SAPT 
+PHCK 0% 0/       0 PHCK 
+TEST 0% 0/   2cfce TESTTest communication       
+TSTA 0% 0/       0 TSTATest task agent 
+Ne50 0% 0/       0 Ne5000Stat 
+MACF 0% 0/  487a08 MACF 
+DTFC 0% 0/     71f DTFC 
+FWNH 0% 0/       0 FWNH 
+CPPS 0% 0/       0 CPPS 
+ROUT 0% 0/ 149a76c ROUTRoute task 
+LSPM 0% 0/  283240 LSPMLsp management 
+RSVP 0% 0/       0 RSVP task 
+LDP 0% 0/   20e02 LDP task 
+CSPF 0% 0/   2d81c CSPF task 
+GRES 0% 0/       0 GRESM task 
+GEM 0% 0/       0 GEM task 
+GEMR 0% 0/       0 GEMRun task 
+UTSK 0% 0/       0 UTSK 
+APP 0% 0/  ae705b APP 
+IP 0% 0/  463e19 IP 
+TUNL 0% 0/  b2d7c6 TUNL 
+EOAM 0% 0/   98dee EOAM1AG 
+LINK 0% 0/       0 LINK 
+IPFP 0% 0/       0 IPFPM 
+MRP 0% 0/    19f9 MRP 
+STP 0% 0/       0 STP 
+L2_R 0% 0/  198a9f L2_RING 
+VRPT 0% 0/    7974 VRPT 
+HOTT 0% 0/       0 HOTT 
+TNQA 0% 0/  14f2aa TNQAC 
+TTNQ 0% 0/    1ce3 TTNQAS 
+TARP 0% 0/       0 TARPING 
+TTVP 0% 0/       0 TTVPLS 
+L2 0% 0/   1f7ce L2 
+L2IF 0% 0/  160ff2 L2IF 
+L2_T 0% 0/  1491ac L2_TRUNK 
+VRRP 0% 0/  38cd75 VRRP 
+L2_P 0% 0/   2117b L2_PR 
+L2_E 0% 0/   22c27 L2_EOAM_Y1731 
+ARP 0% 0/   47319 ARP 
+PBBL 0% 0/       0 PBBL 
+NTPT 0% 0/   7f2cf NTPT task 
+NQAF 0% 0/       0 NQAFTPR 
+RBSQ 0% 0/       0 RBSQ 
+SCHK 0% 0/ 12828d2 SCHK 
+GFT 0% 0/       0 GFT 
+CLKM 0% 0/  377db9 CLKM 
+QOS 0% 0/   906ce QOS NE5000QOS 
+MIRR 0% 0/       0 MIRRMirror_Job 
+Capp 0% 0/       0 Cappkt_Task 
+DEFD 0% 0/    ab04 DEFD 
+FWND 0% 0/       0 FWND 
+FWPM 0% 0/       0 FWPM 
+IF5M 0% 0/  1a48e9 IF5M 
+BK2 0% 0/   2b958 BK2 
+MON 0% 0/   4dd4b MON 
+SPUL 0% 0/       0 SPUL 
+tItf 0% 0/       0 tItfRuRun 
+TKOT 0% 0/       0 TKOTakeover task 
+RUIT 0% 0/    6374 RUITRUI Tunnel Job 
+RMON 0% 0/   283bc RMONRemote monitoring 
+TAD 0% 0/  49345a TAD Transmission Alarm
+ Damping 
+IFLP 0% 0/    bd9f IFLP 
+PPPS 0% 0/       0 PPPSPPP SOCKET TASK 
+CHBT 0% 0/   1d7e7 CHBT 
+VIDL 87% 0/ea106108 System idle 
+OS 10% 0/1ad27480 Operation System 

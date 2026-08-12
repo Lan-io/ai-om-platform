@@ -1,0 +1,2 @@
+ESN of chassis 1: N023C1009567
+ESN of chassis 2: N023C1009564

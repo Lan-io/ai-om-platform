@@ -1,0 +1,13 @@
+Huawei Versatile Routing Platform Software
+VRP (R) software, Version 5.170 (S5720 V200R010C00SPC600)
+Copyright (C) 2000-2016 HUAWEI TECH CO., LTD
+HUAWEI S5720-52X-LI-AC Routing Switch uptime is 51 weeks, 3 days, 1 hour, 2 minutes
+
+ES5D2T52S007 0(Master)  : uptime is 51 weeks, 3 days, 1 hour, 1 minute
+DDR    Memory Size      : 512        M bytes
+FLASH  Memory Size      : 238        M bytes
+Pcb           Version   : VER.B
+BootROM       Version   : 020a.0001
+BootLoad      Version   : 020a.0001
+CPLD          Version   : 0106 
+Software      Version   : VRP (R) Software, Version 5.170 (V200R010C00SPC600)

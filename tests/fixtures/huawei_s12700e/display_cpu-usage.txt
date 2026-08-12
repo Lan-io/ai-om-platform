@@ -1,0 +1,383 @@
+CPU Usage Stat. Cycle: 60 (Second)
+CPU Usage            : 5% Max: 78%
+CPU Usage Stat. Time : 2026-08-12  15:06:28 
+CPU utilization for five seconds: 5%: one minute: 5%: five minutes: 5%
+Max CPU Usage Stat. Time : 2025-08-15 22:40:55.
+
+TaskName             CPU  Runtime(CPU Tick High/Tick Low)  Task Explanation
+VIDL                 95%         0/a9df8c80       DOPRA IDLE                    
+OS                    5%         0/ 8f0d180       Operation System              
+AAA                   0%         0/       0       AAA  Authen Account Authorize 
+ADPT                  0%         0/       0       ADPT                          
+AGNT                  0%         0/ 1d905c0       AGNT SNMP agent task          
+AGT6                  0%         0/       0       AGT6 SNMP AGT6 task           
+ALM                   0%         0/       0       ALM  Alarm Management         
+AM                    0%         0/  16e360       AM   Address Management       
+APP                   0%         0/       0       APP                           
+APS                   0%         0/   f4240       APS Automatic Protection
+                                                  Switch                       
+ARP                   0%         0/  3567e0       ARP                           
+ARPA                  0%         0/   7a120       ARPA ARP Adapter              
+ASMN                  0%         0/   7a120       ASMNG Access Switch
+                                                  Management                   
+BEAT                  0%         0/  3d0900       BEAT Beat Management          
+BES                   0%         0/   7a120       BES                           
+BFD                   0%         0/  2625a0       BFD Bidirection Forwarding
+                                                  Detect                       
+BFDA                  0%         0/       0       BFDA BFD Adapter              
+BOX_Out               0%         0/       0                                     
+BPCK                  0%         0/       0       BPCK                          
+BPDU                  0%         0/       0       BPDU Adapter                  
+BTRC                  0%         0/       0       BTRC                          
+Boot                  0%         0/  2dc6c0       Bootload Log                  
+CAPM                  0%         0/       0       CAPM Capture Packet           
+CCTL                  0%         0/       0       CCTLBulk stat connect control 
+CFGM                  0%         0/       0       CFGMGR  Configuration
+                                                  Management                   
+CFM                   0%         0/       0       CFM  Configuration file
+                                                  management                   
+CHAL                  0%         0/       0       CHAL Core Hardware Layer      
+CHAR                  0%         0/       0       CHAR                          
+CKDV                  0%         0/       0       CKDV                          
+CLKI                  0%         0/       0       CLKI                          
+CMAI                  0%         0/   7a120       CMAINT                        
+CMDA                  0%         0/       0       CMDA                          
+CMNG                  0%         0/       0       CMNG ha process               
+CMP                   0%         0/       0       CMP                           
+CMPM                  0%         0/   7a120       CMPM Collect Performance Data 
+CMRE                  0%         0/       0       CMREG Cloud Management
+                                                  Register                     
+COMT                  0%         0/  16e360       COMT                          
+CPMN                  0%         0/       0       CPMN                          
+CSBR                  0%         0/       0       CSBR Compare slave
+                                                  buildrun-info                
+CSPF                  0%         0/       0       CSPF task                     
+CSS                   0%         0/       0       CSS Cluster Switch System     
+CSSD                  0%         0/       0       CSSD                          
+CSSF                  0%         0/       0       CSSF Fast Upgrade             
+CSSI                  0%         0/   7a120       CSSISSU                       
+CSSP                  0%         0/  af79e0       CSSP CSS Protocol Process     
+CSST                  0%         0/   f4240       CSST Maintenance              
+CSTP                  0%         0/       0       CSTP                          
+CWPA                  0%         0/       0       CWPADP                        
+DCPA                  0%         0/       0       DCPA                          
+DEFD                  0%         0/   7a120       DEFD CPU Defend               
+DEV                   0%         0/  c65d40       DEV  Device Management        
+DEVA                  0%         0/       0       DEVA Device Assistant         
+DHCP                  0%         0/       0       DHCP Dynamic Host Config
+                                                  Protocol                     
+DIAG                  0%         0/       0       DIAG                          
+DLDP                  0%         0/       0       DLDP Protocol                 
+DNSS                  0%         0/       0       DNSSNP                        
+DRIV                  0%         0/       0       DRIVERCMD                     
+DRVD                  0%         0/       0       DRVD                          
+DSMR                  0%         0/       0       DSMR                          
+DSMS                  0%         0/  3d0900       DSMS Device adapt to SMS      
+DVFE                  0%         0/       0       DVFE                          
+EAGE                  0%         0/       0       EAGENT                        
+EAP                   0%         0/  6acfc0       EAP  Extensible Authen
+                                                  Protocol                     
+EAPS                  0%         0/       0       EAPSUPP                       
+ECM                   0%         0/  dd40a0       ECM Ethernet Communicate
+                                                  Manage                       
+EFMT                  0%         0/   7a120       EFMTEST 802.3AH Test          
+ELAB                  0%         0/       0       ELAB e-label Management       
+EMDM                  0%         0/       0       EMDM EMDI Main Task           
+EOAM                  0%         0/       0       EOAM1AG                       
+ESAP                  0%         0/  2625a0       ESAP eSap Adapter             
+EVC                   0%         0/       0       EVC                           
+EVPN                  0%         0/       0       EVPN Ethernet VPN             
+EZDT                  0%         0/   7a120       EZDT                          
+EZOP                  0%         0/       0       EZOP EasyOperation
+                                                  application                  
+EZPP                  0%         0/       0       EZPP EasyOperation packet     
+Eout                  0%         0/       0       Eout ECM Out                  
+Even                  0%         0/       0       Event of OIDS                 
+FCAT                  0%         0/       0       FCAT Catch Packets for
+                                                  debugging                    
+FECD                  0%         0/       0       FECD Mod Manage Task          
+FIB                   0%         0/       0       FIB Forward Information Base  
+FIB6                  0%         0/       0       FIB6IPv6 FIB                  
+FINT                  0%         0/       0       FINT                          
+FMAT                  0%         0/       0       FMAT Fault Manage task        
+FMCK                  0%         0/  bebc20       FMCK Detect device faults     
+FMEB                  0%         0/   f4240       FMEB                          
+FMES                  0%         0/       0       FMES Output fault information 
+FNTL                  0%         0/       0       FNTL                          
+FTS_                  0%         0/  1e8480       FTS_NPU                       
+FWRT                  0%         0/       0       FWRT                          
+GLRM                  0%         0/       0       GLRM License Resource Manage  
+GREM                  0%         0/       0       GREM MPU Process GRE packets  
+GRES                  0%         0/       0       GRESM task                    
+GRSA                  0%         0/       0       GRSA                          
+GTL                   0%         0/       0       GTL                           
+GVRP                  0%         0/       0       GVRP Protocol                 
+H2CM                  0%         0/       0       H2CM                          
+H2CT                  0%         0/       0       H2CT                          
+HAAG                  0%         0/       0       HAAGT                         
+HACA                  0%         0/       0       HACA                          
+HACK                  0%         0/       0       HACKtask for HA ACK           
+HERB                  0%         0/   7a120       HERB                          
+HGMP                  0%         0/       0       HGMPADP HGMP Adapter          
+HOTT                  0%         0/       0       HOTT                          
+HOUP                  0%         0/       0       HOUP                          
+HP2C                  0%         0/       0       HP2C                          
+HS2M                  0%         0/  53ec60       HS2M High available task      
+HSB                   0%         0/       0       HSB                           
+HTPC                  0%         0/       0       HTPC                          
+HTPS                  0%         0/       0       HTPS                          
+HTPSRD                0%         0/       0                                     
+HTTP                  0%         0/  1e8480       HTTP                          
+ICAG                  0%         0/       0       ICAGT                         
+IFAD                  0%         0/       0       IFAD Ifnet Adpter             
+IFLP                  0%         0/   f4240       IFLP                          
+IFNT                  0%         0/       0       IFNTIfnet task                
+IFOA                  0%         0/       0       IFOA Interface OAM            
+IFPD                  0%         0/   7a120       IFPD Ifnet Product Adapter    
+IFWL                  0%         0/       0       IFWL Ifwlan                   
+IKPI                  0%         0/       0       IKPI task                     
+INFO                  0%         0/  3d0900       INFOInformation center        
+INPT                  0%         0/       0       INPT                          
+IP                    0%         0/  2625a0       IP                            
+IPCC                  0%         0/       0       IPCC IPC based domain socket  
+IPCK                  0%         0/  44aa20       IPCKIPC task for ack message  
+IPCQ                  0%         0/ 2dc6c00       IPCQIPC task for single queue 
+IPCR                  0%         0/  a7d8c0       IPCR IPC Receive              
+IPFP                  0%         0/  989680       IPFPM                         
+IS2U                  0%         0/       0       IS2U ISSU function Adapter    
+ISC6                  0%         0/       0       ISC6                          
+ISSU                  0%         0/       0       ISSU                          
+ITSK                  0%         0/       0       ITSKIPOS common task          
+JOB                   0%         0/       0       JOB Schedule                  
+KRB                   0%         0/       0       KRB  Kerberos Task Proc       
+L2                    0%         0/  16e360       L2                            
+L2IF                  0%         0/   f4240       L2IF                          
+L2LA                  0%         0/   7a120       L2LACP                        
+L2PQ                  0%         0/       0       L2PQ                          
+L2V                   0%         0/       0       L2V                           
+L2_E                  0%         0/  16e360       L2_EOAM_Y1731                 
+L2_P                  0%         0/   7a120       L2_PR                         
+L2_R                  0%         0/  16e360       L2_RING                       
+L2_T                  0%         0/       0       L2_TRUNK                      
+L3M4                  0%         0/   7a120       L3M4 MPU Manage IPv4 unicast
+                                                  FDB                          
+L3MB                  0%         0/   7a120       L3MB MPU Process urpf, vrrp
+                                                  etc.                         
+LBDT                  0%         0/  3d0900       LBDT Loopback Detect Mpu      
+LCSP                  0%         0/       0       LCSP License Adapter          
+LDCM                  0%         0/       0       LDCM                          
+LDP                   0%         0/       0       LDP task                      
+LDPK                  0%         0/   7a120       LDPK                          
+LDT                   0%         0/       0       LDT Loop Detection            
+LDTP                  0%         0/       0       LDTP LDT-Packet Process       
+LINK                  0%         0/       0       LINK                          
+LLDP                  0%         0/  44aa20       LLDP Protocol                 
+LLVL                  0%         0/       0       LLVL ApAddVlan                
+LNP                   0%         0/       0       LNP task                      
+LOAD                  0%         0/       0       LOAD Load Server              
+LRCV                  0%         0/       0       LRCV                          
+LSPA                  0%         0/       0       LSPA                          
+LSPM                  0%         0/  1e8480       LSPMLsp management            
+LYNC                  0%         0/       0       LYNC                          
+Log                   0%         0/       0       Log restrain task.            
+MAC                   0%         0/       0       MAC Media Access Control      
+MACL                  0%         0/   7a120       MACL Access Control List      
+MAD                   0%         0/       0       MAD Task                      
+MADP                  0%         0/       0       MADP MAD proxy Task           
+MBDS                  0%         0/  895440       MBDS                          
+MCM                   0%         0/       0       MCM Diag task.                
+MCME                  0%         0/       0       MCME                          
+MCSW                  0%         0/       0       MCSW Mulitcast Switch Adapter 
+MDGW                  0%         0/   7a120       MDGW                          
+MDRY                  0%         0/       0       MDRY                          
+MDSP                  0%         0/   f4240       MDSP                          
+MERX                  0%         0/  af79e0       MERX Meth Receive             
+METH                  0%         0/  2625a0       METH Metropolitan Ethernet    
+MFF                   0%         0/       0       MFF MAC Forced Forwarding     
+MFIB                  0%         0/       0       MFIBMulticast forward info    
+MIBP                  0%         0/  af79e0       MIBP MIB performance task     
+MOD                   0%         0/       0       MOD  Module Management        
+MPAT                  0%         0/       0       MPAT                          
+MPSF                  0%         0/       0       MPSF Mpls SFU Adapter         
+MPSM                  0%         0/       0       MPSM Mpls Main Adapter        
+MTP                   0%         0/       0       MTP                           
+MTR                   0%         0/  3567e0       MTR Scheduled Memory Usage    
+Mirr                  0%         0/       0       Mirror                        
+NDMB                  0%         0/       0       NDMB MPU Manage IPv6 unicast
+                                                  FDB                          
+NFPT                  0%         0/  2dc6c0       NFPT NFP timer task           
+NQAF                  0%         0/       0       NQAFTPR                       
+NSA                   0%         0/   f4240       NSA Netstream Adapter         
+NTLK                  0%         0/ 1efe920       NTLK                          
+NTPT                  0%         0/   f4240       NTPT task                     
+NVO3                  0%         0/  2dc6c0       NVO3                          
+OAM                   0%         0/  2625a0       OAM OAM                       
+OAM1                  0%         0/       0       OAM1 EOAM Adapter             
+OAMT                  0%         0/       0       OAMT Mpls Oam Adapter         
+OCSP                  0%         0/       0       OCSP                          
+OIDS                  0%         0/       0       OIDS Object Management        
+OMIN                  0%         0/       0       OMIN                          
+OMLG                  0%         0/       0       OMLG                          
+OMMS                  0%         0/       0       OMMS                          
+OMNG                  0%         0/       0       OMNG                          
+OMSB                  0%         0/       0       OMSB                          
+OOM1                  0%         0/       0       OOM1                          
+OPS                   0%         0/   7a120       OPS                           
+OPSA                  0%         0/   f4240       OPSA OPS externd agent        
+OPSC                  0%         0/       0       OPSC OPS execute command      
+OPSE                  0%         0/       0       OPSE action execute module    
+PAT                   0%         0/       0       PAT                           
+PATB                  0%         0/       0       PATB                          
+PATC                  0%         0/       0       PATCH Maintenance             
+PCAM                  0%         0/   f4240       PCAM MPU Manage iPCA          
+PFMH                  0%         0/       0       PFMH                          
+PGMC                  0%         0/       0       PGMC                          
+PGMP                  0%         0/       0       PGMP                          
+PGMX                  0%         0/       0       PGMX                          
+PKIM                  0%         0/       0       PKIM                          
+PM                    0%         0/       0       PM  Performance Management    
+PMC                   0%         0/       0       PMC Configuration Management  
+PMS                   0%         0/   f4240       PMS PM Server                 
+PNGM                  0%         0/  81b320       PNGM MPU Process icmp reply
+                                                  fast                         
+PNP                   0%         0/       0       PNP Plug And Play             
+POE+                  0%         0/       0       POE+ PPP Over Ethernet Plus   
+PPI                   0%         0/  3567e0       PPI Product Process Interface 
+PPP                   0%         0/       0       PPP                           
+PTAL                  0%         0/       0       PTAL Portal                   
+Pers                  0%         0/  3d0900       Persist of OIDS               
+QDIA                  0%         0/       0       QDIA AUTODIAG Application     
+QOSA                  0%         0/       0       QOSA Quality of Service       
+RACL                  0%         0/       0       RACL Reversed Access Control
+                                                  List                         
+RDS                   0%         0/       0       RDS  Radius                   
+RMON                  0%         0/       0       RMONRemote monitoring         
+ROUT                  0%         0/ 10b0760       ROUTRoute task                
+RPCQ                  0%         0/  16e360       RPCQRemote procedure call     
+RSVP                  0%         0/       0       RSVP task                     
+RTMR                  0%         0/  895440       RTMR                          
+RUM                   0%         0/       0       RUM                           
+RuAu                  0%         0/   7a120       RuAu                          
+RuCo                  0%         0/       0       RuCommit                      
+RuRp                  0%         0/       0       RuRp                          
+RuUp                  0%         0/  1e8480       RuUp                          
+SAC                   0%         0/       0       SAC task                      
+SAID                  0%         0/ 1efe920       SAID task                     
+SAPP                  0%         0/   7a120       SAPP                          
+SCEP                  0%         0/       0       SCEP                          
+SCKA                  0%         0/       0       SCKA                          
+SCTB                  0%         0/       0       SCTB                          
+SDKE                  0%         0/       0       SDKE                          
+SEA                   0%         0/       0       SEA                           
+SECE                  0%         0/   7a120       SECE Security                 
+SFPM                  0%         0/   7a120       SFPM                          
+SIMC                  0%         0/       0       SIMC Simulate CPU Usage       
+SIMU                  0%         0/       0       SIMU Simulate Function Task   
+SLAG                  0%         0/       0       SLAG                          
+SMDG                  0%         0/       0       SMDG                          
+SMLK                  0%         0/   7a120       SMLK Smart Link Protocol      
+SNPG                  0%         0/   f4240       SNPG Multicast Snooping       
+SOCK                  0%         0/ 17d7840       SOCKPacket schedule and
+                                                  process                      
+SOTM                  0%         0/   f4240       SOTM                          
+SPM                   0%         0/       0       SPM  Smart Power Management   
+SPTM                  0%         0/  3d0900       SPTM                          
+SRVC                  0%         0/       0       SRVC                          
+STA_TRACE_TASK        0%         0/       0       STA_TRACE_TASK                
+STFW                  0%         0/       0       STFW Super task forward       
+STND                  0%         0/       0       STND Standby task             
+STP                   0%         0/  e4e1c0       STP                           
+STRA                  0%         0/  1e8480       STRA Source Trail             
+SUPP                  0%         0/   f4240       SUPP Support the device
+                                                  management                   
+SVXL                  0%         0/       0       SVXLAN                        
+TAC                   0%         0/  1e8480       TAC  HWTACACS                 
+TARP                  0%         0/       0       TARPING                       
+TCBM                  0%         0/       0       TCBM Task callback block
+                                                  monitor                      
+TCTL                  0%         0/       0       TCTLBulk stat transmit
+                                                  control                      
+TICK                  0%         0/ 243d580                                     
+TM                    0%         0/       0       TM   Transmission Management  
+TNLM                  0%         0/       0       TNLMTunnel management task    
+TNQA                  0%         0/  1e8480       TNQAC                         
+TOPO                  0%         0/       0       TOPOMNG Task                  
+TPLC                  0%         0/       0       TPLC Template for controller  
+TPLS                  0%         0/       0       TPLS                          
+TRAF                  0%         0/   7a120       TRAFTraffic Statistics        
+TRAP                  0%         0/       0       TRAP SNMP trap task           
+TRUN                  0%         0/   7a120       TRUNK Product Adapter         
+TTNQ                  0%         0/       0       TTNQAS                        
+TTVP                  0%         0/       0       TTVPLS                        
+TUNL                  0%         0/       0       TUNL                          
+UCM                   0%         0/  2dc6c0       UCM  User Control Management  
+UDPM                  0%         0/       0       UDPM MPU Convert UDP packets  
+UDST                  0%         0/       0       UDST                          
+UMBR                  0%         0/       0       UMBR Member Discover Manage   
+USA                   0%         0/   7a120       USA User Service Agent        
+USBL                  0%         0/  2625a0       USBLOAD application           
+UTSK                  0%         0/       0       UTSK                          
+UVMC                  0%         0/   7a120       UVMC Unified version
+                                                  management                   
+VCLK                  0%         0/  af79e0                                     
+VCMP                  0%         0/       0       VCMP task                     
+VCON                  0%         0/       0       VCON Virtual Console to LPU   
+VFS                   0%         0/       0       VFS Virtual file system       
+VFSD                  0%         0/       0       VFSDVFS flash task for delete
+                                                  file block                   
+VMON                  0%         0/   7a120       VMONSystem monitor            
+VMSH                  0%         0/       0       VMSH                          
+VOAM                  0%         0/       0       VOAM                          
+VP                    0%         0/       0       VP  Virtual path task         
+VPR                   0%         0/  f42400       VPR VP Receive                
+VPS                   0%         0/   f4240       VPS VP Send                   
+VRPT                  0%         0/   7a120       VRPT                          
+VRRP                  0%         0/  1e8480       VRRP                          
+VT0                   0%         0/       0       VT0 Line user's task          
+VTYD                  0%         0/  16e360       VTYD Virtual terminal         
+VXLM                  0%         0/       0       VXLM VXLAN Main Adapter       
+VXLS                  0%         0/       0       VXLS Vxlan SFU Adapter        
+VXMM                  0%         0/       0       VXMM VXLAN MAC Main Adapter   
+WADP                  0%         0/  2625a0       WADP                          
+WATD                  0%         0/       0       WATD                          
+WCLOUD_PUSHDB         0%         0/       0       WCLOUD_PUSHDB                 
+WCWP_ADAPT            0%         0/       0       WCWP_ADAPT                    
+WCWP_TASK_MAP         0%         0/       0       WCWP_TASK_MAP                 
+WEB                   0%         0/       0       WEB  Web                      
+WEBM                  0%         0/       0       WEBMNG  Webmng                
+WEB_                  0%         0/       0       WEB_WRITE_FILE                
+WLKM_LINK_ADAPT       0%         0/       0       WLKM_LINK_ADAPT               
+WMP_CFGM              0%         0/       0       WMP_CFGM                      
+WMP_CLOUD_PM          0%         0/       0       WMP_CLOUD_PM                  
+WMP_HA                0%         0/  16e360       WMP_HA                        
+WMP_POS_AGT           0%         0/       0       WMP_POS_AGT                   
+WMP_SH_WLP            0%         0/       0       WMP_SH_WLP                    
+WMP_SYS               0%         0/   7a120       WMP_SYS                       
+WMP_VAP               0%         0/   7a120       WMP_VAP                       
+WMP_WAD               0%         0/       0       WMP_WAD                       
+WMP_WASE              0%         0/       0       WMP_WASE                      
+WMP_WCOM              0%         0/       0       WMP_WCOM                      
+WMP_WCOM_AGT          0%         0/   7a120       WMP_WCOM_AGT                  
+WMP_WFM               0%         0/       0       WMP_WFM                       
+WMP_WIDS              0%         0/       0       WMP_WIDS                      
+WMP_WRFM              0%         0/       0       WMP_WRFM                      
+WMP_WRFM_DBG          0%         0/       0       WMP_WRFM_DBG                  
+WMP_WSTA              0%         0/   f4240       WMP_WSTA                      
+WMP_WSTA_BG           0%         0/       0       WMP_WSTA_BG                   
+WMT_PM                0%         0/       0       WMT_PM                        
+WSLF                  0%         0/       0       WSLF                          
+WT0                   0%         0/  81b320       WT0                           
+WT1                   0%         0/  81b320       WT1                           
+WT2                   0%         0/  81b320       WT2                           
+WTDG                  0%         0/   7a120       WTDG                          
+XLDP                  0%         0/       0       XLDP Protocol                 
+XSTP                  0%         0/       0       XSTP AGENT                    
+_IPC                  0%         0/   f4240       _IPC                          
+_VP                   0%         0/       0       _VP                           
+smsCbDeal             0%         0/       0       smsCbDeal                     
+smsLoad               0%         0/       0       smsLoad                       
+smsRqDeal             0%         0/   f4240       smsRqDeal                     
+smsRsDeal             0%         0/  3567e0       smsRsDeal                     
+smsRx                 0%         0/   f4240       smsRx                         
+smsTimer              0%         0/ 2349340       smsTimer                      
+smsTx                 0%         0/  16e360       smsTx                         

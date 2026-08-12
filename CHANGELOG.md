@@ -4,6 +4,12 @@
 
 ### Added
 
+- **Huawei 防火墙最小验证（dev-07 / USG9560，2026-08-12）**
+  - inventory：`dev-07` 补全 `ssh_key=nmclaw_ecdsa`
+  - 复用现有 Huawei basic 六命令；防火墙与交换机共用命令表（`get_basic_commands` 支持可选 `device_type`，当前无分叉）
+  - `parsers/huawei_basic.py`：产品级 SoftWare 优先（跳过 USG 板卡 RELEASE 行）；接口名前缀兼容 Aux / Virtual-if 等
+  - 实机两次采集退出码 0；raw / data / backups 按 conventions 落盘
+  - 回归测试：`tests/test_huawei_basic_firewall.py` + `tests/fixtures/huawei_{usg9560,s12700e,s5720}/`
 - 项目初始化
 - 多厂商可扩展架构（Huawei / H3C / DPtech）
 - 本机采集 + 平台展示分离架构

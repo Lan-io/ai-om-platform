@@ -117,6 +117,7 @@
     "enabled": true,
     "username": "nmclaw",
     "auth_method": "publickey",
+    "ssh_key": "nmclaw_ecdsa",
     "ssh_port": 22,
     "tags": ["aggregation","critical"],
     "last_verified": "2026-08-06",

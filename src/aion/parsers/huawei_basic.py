@@ -72,14 +72,22 @@ def _parse_identity(version_text: str, esn_text: str) -> dict[str, Any]:
         if m:
             identity["uptime"] = m.group(1).strip()
 
-    # SoftWare Version / product version lines
+    # SoftWare Version / product version lines.
+    # Switches (e.g. S5720) often have a useful product SoftWare line with VRP/VxxxR.
+    # USG firewall MPUs may emit board-level "Software Version : Version 5.160 RELEASE ..."
+    # which is less informative than the VRP product line already captured above — skip those.
     m = re.search(
         r"(?:SoftWare|Software)\s+Version\s*[:：]\s*(.+)$",
         version_text,
         re.IGNORECASE | re.MULTILINE,
     )
     if m:
-        identity["software_version"] = m.group(1).strip()
+        sw = m.group(1).strip()
+        if (
+            re.search(r"VRP|V\d{3}R", sw, re.IGNORECASE)
+            or not identity["software_version"]
+        ):
+            identity["software_version"] = sw
 
     # display esn examples:
     #   ESN of chassis 1: N023C1009567
@@ -214,9 +222,11 @@ def _parse_interface_brief(text: str) -> dict[str, Any]:
             continue
         if re.match(r"^(InUti|OutUti|Legend|Note|\*)", stripped, re.IGNORECASE):
             continue
+        # Include common switch + firewall interface names (USG: Aux, Virtual-if, 40GE, …)
         if started or re.match(
             r"^(GE|GigabitEthernet|XGE|10GE|25GE|40GE|100GE|Eth-Trunk|"
-            r"MEth|Vlanif|LoopBack|NULL|Stack-Port|Ethernet)",
+            r"MEth|Vlanif|LoopBack|NULL|Stack-Port|Ethernet|Aux|"
+            r"Virtual-if|Virtual-Template|Tunnel|Cellular)",
             stripped,
             re.IGNORECASE,
         ):
