@@ -4,6 +4,11 @@
 
 ### Added
 
+- **全量补全 inventory `ssh_key`（2026-08-12）**
+  - 15 台未填设备按本机 `~/.ssh/config` IdentityFile 补全为 `nmclaw_rsa`：dev-05/06/09/10/11/12/13/15/16/17/18/19/20/21/22
+  - 既有密钥保持不变（dev-02/07=`nmclaw_ecdsa`；dev-01/03/04/08/14=`nmclaw_rsa`）
+  - 全部 22 台 enabled 设备均有非空 `ssh_key`（文件名 only）
+  - 冒烟：dev-10（Huawei 交换机）、dev-15（H3C 交换机）、dev-04（DPtech LB）采集退出码 0
 - **Huawei 防火墙最小验证（dev-07 / USG9560，2026-08-12）**
   - inventory：`dev-07` 补全 `ssh_key=nmclaw_ecdsa`
   - 复用现有 Huawei basic 六命令；防火墙与交换机共用命令表（`get_basic_commands` 支持可选 `device_type`，当前无分叉）

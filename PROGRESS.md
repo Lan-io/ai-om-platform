@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-阶段 1（统一采集与解析引擎）— Huawei 交换机 / 防火墙、H3C、DPtech 均已最小验证；设备级 SSH 密钥映射已落地
+阶段 1（统一采集与解析引擎）— Huawei 交换机 / 防火墙、H3C、DPtech 均已最小验证；全量设备 `ssh_key` 已补全
 
 ## Done
 
@@ -65,14 +65,21 @@
   - [x] 实机两次采集均退出码 0；raw / data / backups 按 conventions 落盘（配置约 98KB）
   - [x] 单元测试：`tests/test_huawei_basic_firewall.py` + live raw fixtures
 
+- [x] 全量补全 inventory `ssh_key`（2026-08-12）
+  - 对照本机 `~/.ssh/config` IdentityFile 基名填写；仅写文件名
+  - 既有不变：dev-02/07=`nmclaw_ecdsa`；dev-01/03/04/08/14=`nmclaw_rsa`
+  - 新补 15 台均为 `nmclaw_rsa`：dev-05/06/09/10/11/12/13/15/16/17/18/19/20/21/22
+  - 全部 22 台 `enabled: true` 设备均具备非空 `ssh_key`
+  - 冒烟（已支持类型）：dev-10（Huawei 交换机）、dev-15（H3C 交换机）、dev-04（DPtech LB 备机）均退出码 0，raw/data 落盘
+
 ## Next
 
-1. 为其余未验证设备补全 `ssh_key`（随接入时填写）
-2. DPtech 同厂商第二台通用性验证（建议 dev-04 备机，或 dev-05 交换机）
-3. 完善华为解析插件（堆叠、告警摘要、环境状态）
-4. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
-5. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
-6. 第二台华为防火墙或 H3C 防火墙（dev-09）验证（非本任务范围）
+1. DPtech 同厂商第二台通用性验证（dev-04 冒烟已过；或 dev-05 交换机需新 profile）
+2. 完善华为解析插件（堆叠、告警摘要、环境状态）
+3. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
+4. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
+5. 第二台华为防火墙或 H3C 防火墙（dev-09）验证（非本任务范围）
+6. 未支持类型 profile（H3C 防火墙 / Huawei WLC / DPtech 交换机）随接入时再做
 
 ## Notes
 
