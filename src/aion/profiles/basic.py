@@ -36,8 +36,12 @@ _HUAWEI_BASIC: list[CollectCommand] = [
 ]
 
 
-# Stage-1 H3C Comware basic profile (e.g. S10506). Commands are read-only display.
+# Stage-1 H3C Comware basic profile. Commands are read-only display.
 # Differences vs Huawei: serial via device manuinfo; memory command is "display memory".
+# Interface brief syntax differs by Comware generation:
+#   - Comware 7 (e.g. S10506): display interface brief
+#   - Comware 5 (e.g. S5120):  display brief interface
+# Both are collected (not required individually); parser uses whichever returns a table.
 _H3C_BASIC: list[CollectCommand] = [
     CollectCommand(name="version", command="display version", required=True),
     CollectCommand(
@@ -50,7 +54,12 @@ _H3C_BASIC: list[CollectCommand] = [
     CollectCommand(
         name="interface_brief",
         command="display interface brief",
-        required=True,
+        required=False,
+    ),
+    CollectCommand(
+        name="brief_interface",
+        command="display brief interface",
+        required=False,
     ),
     CollectCommand(
         name="current_configuration",

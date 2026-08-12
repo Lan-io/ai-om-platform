@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-阶段 1（统一采集与解析引擎）— Huawei 已验证；H3C 最小单元（dev-01）已打通
+阶段 1（统一采集与解析引擎）— Huawei 已验证；H3C 同厂商第二台（dev-14）通用性已验证
 
 ## Done
 
@@ -37,14 +37,19 @@
   - [x] 密钥经 `AION_SSH_KEY` → `nmclaw_rsa`（未硬编码）
   - [x] 实机验证通过（2026-08-12，全部 required 命令成功，退出码 0）
   - [x] raw / data / backups 按 conventions 落盘
+- [x] H3C 同厂商第二台通用性验证：`dev-14`（172.16.102.249 / S5120-28C-EI，Comware 5.20）
+  - [x] 现有 CLI + H3C basic profile 采集成功（退出码 0）
+  - [x] raw / data / backups 按 conventions 落盘
+  - [x] 密钥经 `AION_SSH_KEY` → `nmclaw_rsa`（未硬编码）
+  - [x] 兼容性最小调整：CMW5 接口命令 `display brief interface`；解析兼容 CMW5 内存/CPU/接口表格式
+  - [x] 回归：H3C 解析对 dev-01（CMW7）raw 仍可用（identity/cpu/mem/interfaces）
 
 ## Next
 
-1. 同厂商第二台 H3C 通用性验证（如 dev-14 / S5120 或 dev-06 / S9810）
-2. 完善华为解析插件（堆叠、告警摘要、环境状态；统一 software_version 字段风格）
-3. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
-4. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
-5. 引入 DPtech（仍单设备最小验证）
+1. 完善华为解析插件（堆叠、告警摘要、环境状态；统一 software_version 字段风格）
+2. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
+3. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
+4. 引入 DPtech（仍单设备最小验证）
 
 ## Notes
 
@@ -88,3 +93,23 @@
 | 解析模块 | `parsers/huawei_basic.py` | `parsers/h3c_basic.py` |
 
 兼容性结论：公共采集编排、SSH 会话、落盘与 CLI **保持不变**；厂商差异通过 **basic 命令表 + 解析插件** 扩展。SSH 侧仅做最小兼容（NUL 剥离、双分页禁用命令、既有 More 处理复用）。
+
+### dev-01 vs dev-14 差异（H3C 通用性验证）
+
+| 项 | dev-01（S10506 汇聚） | dev-14（S5120-28C-EI 接入） |
+| --- | --- | --- |
+| 管理 IP | 172.16.102.254 | 172.16.102.249 |
+| 密钥 | `~/.ssh/nmclaw_rsa` | 同左 |
+| OpenSSH 侧算法提示 | 默认 + ssh-rsa | 配置中有 legacy KEX / `aes128-cbc` / hmac-sha1（本次 Paramiko 既有 legacy 设置可连） |
+| 软件 | Comware **7.1.070** Release 7557P01 | Comware **5.20** Release 2202P06 |
+| 机框形态 | 多槽位机框（多 LPU/MPU） | 单框固定端口接入 |
+| 序列号 | `display device manuinfo`：Chassis + 多 Slot | 同命令：单 `slot 1` 一条 SN |
+| CPU | 多 Slot `Slot N CPU M CPU usage` + 5s% | 单 Slot：`Slot 1 CPU usage` + 5s%（无 CPU 编号） |
+| 内存 | 多 Slot `Mem:` + FreeRatio 表（KB） | 单框：`System Total Memory(bytes)` / `Used Rate: N%` |
+| 接口 brief 命令 | `display interface brief`（CMW7） | **`display brief interface`**（CMW5；CMW7 语法报 Wrong parameter） |
+| 接口 brief 格式 | 单表 Link/Protocol；`ADM` | route + bridge 两段表；bridge 为 Link/Speed/Duplex；`ADM DOWN` |
+| 接口规模（本次） | total 92 | total 30（含 NULL0/Vlan/GE） |
+| 配置体积（本次） | ~41KB | ~6KB |
+| 解析 | 同一 `parsers/h3c_basic.py` | 同左（双接口命令 + CMW5 格式分支） |
+
+兼容性结论：H3C **命令表与解析插件可跨 CMW5/CMW7 复用**；主要差异在 **接口 brief 命令词序** 与 **资源输出版式**。公共框架无需分叉；profile 同时采集两种 brief 语法（均为 optional），解析择优使用有效表。

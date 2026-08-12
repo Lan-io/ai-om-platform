@@ -16,7 +16,11 @@ def parse_h3c_basic(raw_outputs: dict[str, str]) -> dict[str, Any]:
     manuinfo_text = raw_outputs.get("device_manuinfo", "") or ""
     cpu_text = raw_outputs.get("cpu", "") or ""
     mem_text = raw_outputs.get("memory", "") or ""
-    if_text = raw_outputs.get("interface_brief", "") or ""
+    # Prefer whichever interface table actually returned data (CMW7 vs CMW5 syntax).
+    if_text = _pick_interface_text(
+        raw_outputs.get("interface_brief", "") or "",
+        raw_outputs.get("brief_interface", "") or "",
+    )
 
     identity = _parse_identity(version_text, manuinfo_text)
     resources = {
@@ -30,6 +34,44 @@ def parse_h3c_basic(raw_outputs: dict[str, str]) -> dict[str, Any]:
         "resources": resources,
         "interfaces": interfaces,
     }
+
+
+def _looks_like_cli_error(text: str) -> bool:
+    lower = text.lower()
+    return any(
+        token in lower
+        for token in (
+            "wrong parameter",
+            "unrecognized",
+            "incomplete command",
+            "ambiguous command",
+            "% error",
+            "未知命令",
+            "不完整",
+        )
+    )
+
+
+def _pick_interface_text(*candidates: str) -> str:
+    """Return the first candidate that looks like an interface table."""
+    usable: list[str] = []
+    for text in candidates:
+        if not text or not text.strip():
+            continue
+        if _looks_like_cli_error(text):
+            continue
+        usable.append(text)
+    if not usable:
+        return candidates[0] if candidates else ""
+    # Prefer text that actually contains interface-like rows
+    for text in usable:
+        if re.search(
+            r"^(?:GE|GigabitEthernet|XGE|Vlan|NULL|InLoop|Bridge-Aggregation|RAGG)\S*",
+            text,
+            re.IGNORECASE | re.MULTILINE,
+        ):
+            return text
+    return usable[0]
 
 
 def _parse_identity(version_text: str, manuinfo_text: str) -> dict[str, Any]:
@@ -171,9 +213,11 @@ def _parse_cpu(text: str) -> dict[str, Any]:
                 result["raw_summary"] = line.strip()
                 break
 
-    # Per-slot summaries: "Slot N CPU M CPU usage:" then next "x% in last 5 seconds"
+    # Per-slot summaries:
+    #   CMW7: "Slot 0 CPU 0 CPU usage:" + "x% in last 5 seconds"
+    #   CMW5: "Slot 1 CPU usage:" + "x% in last 5 seconds"
     for m in re.finditer(
-        r"Slot\s+(\d+)\s+CPU\s+(\d+)\s+CPU\s+usage\s*:",
+        r"Slot\s+(\d+)\s+CPU(?:\s+(\d+))?\s+usage\s*:",
         text,
         re.IGNORECASE,
     ):
@@ -183,9 +227,10 @@ def _parse_cpu(text: str) -> dict[str, Any]:
             nearby,
             re.IGNORECASE,
         )
+        cpu_idx = m.group(2) or "0"
         if m5:
             result["details"].append(
-                f"Slot {m.group(1)} CPU {m.group(2)}: {m5.group(1)}% (5s)"
+                f"Slot {m.group(1)} CPU {cpu_idx}: {m5.group(1)}% (5s)"
             )
         else:
             result["details"].append(m.group(0).strip())
@@ -284,16 +329,30 @@ def _parse_memory(text: str) -> dict[str, Any]:
                 result["raw_summary"] = line.strip()
                 break
 
+    # CMW5 single-box style (horizontal whitespace only — never cross lines):
+    #   System Total Memory(bytes): 79813760
+    #   Total Used Memory(bytes): 51191700
+    #   Used Rate: 64%
     for key, pat in (
-        ("total", r"(?:System\s+)?Total\s+Memory(?:\s*\(bytes\))?\s*[:：]\s*(\d+\s*\w*)"),
-        ("used", r"(?:Total\s+)?Used\s+Memory(?:\s*\(bytes\))?\s*[:：]\s*(\d+\s*\w*)"),
-        ("free", r"Free\s+Memory(?:\s*\(bytes\))?\s*[:：]\s*(\d+\s*\w*)"),
+        (
+            "total",
+            r"(?:System[ \t]+)?Total[ \t]+Memory(?:[ \t]*\([ \t]*bytes[ \t]*\))?[ \t]*[:：][ \t]*(\d+)(?:[ \t]+([A-Za-z]+))?",
+        ),
+        (
+            "used",
+            r"(?:Total[ \t]+)?Used[ \t]+Memory(?:[ \t]*\([ \t]*bytes[ \t]*\))?[ \t]*[:：][ \t]*(\d+)(?:[ \t]+([A-Za-z]+))?",
+        ),
+        (
+            "free",
+            r"Free[ \t]+Memory(?:[ \t]*\([ \t]*bytes[ \t]*\))?[ \t]*[:：][ \t]*(\d+)(?:[ \t]+([A-Za-z]+))?",
+        ),
     ):
         if result[key] is not None:
             continue
         m = re.search(pat, text, re.IGNORECASE)
         if m:
-            result[key] = m.group(1).strip()
+            unit = (m.group(2) or "bytes").strip()
+            result[key] = f"{m.group(1)} {unit}"
 
     if (
         result["memory_using_percent"] is None
@@ -322,7 +381,7 @@ def _parse_interface_brief(text: str) -> dict[str, Any]:
         "error_out_sum": None,
         "interfaces_sample": [],
     }
-    if not text.strip():
+    if not text.strip() or _looks_like_cli_error(text):
         return result
 
     lines = text.splitlines()
@@ -332,17 +391,26 @@ def _parse_interface_brief(text: str) -> dict[str, Any]:
         stripped = line.strip()
         if not stripped:
             continue
-        # H3C / Huawei-like headers
-        if re.search(r"^Interface\b|Link/Protocol|PHY\s+Protocol", stripped, re.IGNORECASE):
+        # Headers (CMW7 brief / CMW5 "The brief information..." / column titles)
+        if re.search(
+            r"^Interface\b|Link/Protocol|PHY\s+Protocol|Protocol-link|Link-type|"
+            r"The brief information",
+            stripped,
+            re.IGNORECASE,
+        ):
             started = True
             continue
-        if re.match(r"^(InUti|OutUti|Legend|Note|\*|The\s+brief)", stripped, re.IGNORECASE):
+        if re.match(
+            r"^(InUti|OutUti|Legend|Note|\*|Speed\s+Duplex)",
+            stripped,
+            re.IGNORECASE,
+        ):
             continue
         if started or re.match(
             r"^(GE|GigabitEthernet|XGE|Ten-GigabitEthernet|TenGigE|"
             r"40GE|100GE|25GE|M-GigabitEthernet|MGE|"
-            r"Bridge-Aggregation|Route-Aggregation|Aggregation|"
-            r"Vlan-interface|Vlanif|LoopBack|NULL|InLoopBack|"
+            r"Bridge-Aggregation|Route-Aggregation|Aggregation|BAGG|RAGG|"
+            r"Vlan-interface|Vlanif|Vlan\d*|LoopBack|NULL|InLoopBack|InLoop|"
             r"Register-Tunnel|Tunnel|Ethernet|FGE)",
             stripped,
             re.IGNORECASE,
@@ -358,9 +426,9 @@ def _parse_interface_brief(text: str) -> dict[str, Any]:
         if not parts:
             continue
         name = parts[0]
-        # H3C brief often: Interface  Link  Protocol  ...
-        # e.g. "GE1/0/1  UP  UP  ..." or "GE1/0/1  DOWN  DOWN"
-        # or "GE1/0/1  ADM  DOWN" / "A-DOWN"
+        # CMW7: Interface Link Protocol ...
+        # CMW5 bridge: GE1/0/1 UP 100M(a) full(a) access 10  (Link is col 2)
+        # CMW5 route:  Vlan10 UP UP(spoofing) ETHERNET 1.2.3.4
         link = parts[1].lower() if len(parts) > 1 else ""
         protocol = parts[2].lower() if len(parts) > 2 else ""
 
@@ -370,6 +438,13 @@ def _parse_interface_brief(text: str) -> dict[str, Any]:
         if any(t in ("adm", "a-down", "administratively") for t in tokens) or "adm" in joined:
             admin_down += 1
             state = "admin_down"
+        elif link in ("up",) or (link.startswith("up") and "down" not in link):
+            # Bridge-mode rows only expose Link; treat UP as up even if next col is speed
+            up += 1
+            state = "up"
+        elif link in ("down",) or link.startswith("down"):
+            down += 1
+            state = "down"
         elif "up" in tokens and "down" not in tokens:
             up += 1
             state = "up"

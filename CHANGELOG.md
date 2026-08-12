@@ -27,6 +27,9 @@
   - `parsers/h3c_basic.py`：identity / resources / interfaces 轻量解析
   - `collect.py`：按 vendor 分发 H3C 解析
   - 实机采集成功：raw + data + backups 落盘；退出码 0
+- **H3C 同厂商第二台通用性验证（dev-14 / S5120-28C-EI，Comware 5.20，2026-08-12）**
+  - 现有 CLI 采集 basic profile 成功（退出码 0）；raw / data / backups 落盘
+  - 差异记录见 PROGRESS.md（CMW5 vs CMW7 命令/输出）
 
 ### Changed
 
@@ -36,3 +39,5 @@
 - 文档：修正 `conventions.md` 错误闭合代码围栏；收敛「生成器/pyright 门禁」为建议项而非强制
 - 编辑器：新增 `.vscode/settings.json`、`pyrightconfig.json`，指向本机 Python 3.11 并关闭 `reportMissingModuleSource` 噪音
 - SSH 客户端最小兼容 H3C：接收路径剥离 NUL（登录横幅含 `\x00` 会导致提示符匹配失败）；会话级分页禁用顺序尝试 `screen-length 0 temporary` 与 `screen-length disable`
+- H3C profile：同时采集 `display interface brief`（CMW7）与 `display brief interface`（CMW5），二者 optional；解析择优有效接口表
+- H3C 解析：兼容 CMW5 单框内存（`System Total Memory(bytes)` / `Used Rate`）、`Slot N CPU usage` 详情、CMW5 route/bridge brief 与 `ADM DOWN`
