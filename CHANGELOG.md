@@ -4,6 +4,10 @@
 
 ### Added
 
+- **H3C 防火墙最小验证（dev-09 / SecPath M9006，2026-08-12）**
+  - 复用现有 H3C basic 命令表与 `parsers/h3c_basic.py`；防火墙与交换机共用，无需 `device_type` 分叉或代码改动
+  - 实机采集退出码 0；raw / data / backups 按 conventions 落盘（配置约 250KB）
+  - 差异记录见 PROGRESS.md（Feature 版本文案、MPU 主备、接口规模、配置体积等）
 - **全量补全 inventory `ssh_key`（2026-08-12）**
   - 15 台未填设备按本机 `~/.ssh/config` IdentityFile 补全为 `nmclaw_rsa`：dev-05/06/09/10/11/12/13/15/16/17/18/19/20/21/22
   - 既有密钥保持不变（dev-02/07=`nmclaw_ecdsa`；dev-01/03/04/08/14=`nmclaw_rsa`）

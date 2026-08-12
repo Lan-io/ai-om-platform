@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-阶段 1（统一采集与解析引擎）— Huawei 交换机 / 防火墙、H3C、DPtech 均已最小验证；全量设备 `ssh_key` 已补全
+阶段 1（统一采集与解析引擎）— Huawei 交换机 / 防火墙、H3C 交换机 / 防火墙、DPtech 均已最小验证；全量设备 `ssh_key` 已补全
 
 ## Done
 
@@ -72,14 +72,22 @@
   - 全部 22 台 `enabled: true` 设备均具备非空 `ssh_key`
   - 冒烟（已支持类型）：dev-10（Huawei 交换机）、dev-15（H3C 交换机）、dev-04（DPtech LB 备机）均退出码 0，raw/data 落盘
 
+- [x] 同厂商不同设备类型：`dev-09`（172.16.255.26 / H3C SecPath M9006 防火墙，2026-08-12）
+  - [x] inventory：`ssh_key=nmclaw_rsa`（文件名 only，此前已补全）
+  - [x] **复用现有 H3C basic 命令表**（version / device manuinfo / cpu-usage / memory / interface brief / brief interface / current-configuration）；防火墙与交换机共用命令表，**无需**按 vendor+device_type 分叉，也未按 hostname/IP 写死
+  - [x] 解析仍走 `parsers/h3c_basic.py`：**无需代码改动**；identity / resources / interfaces 主字段均可解析（失败字段允许 null）
+  - [x] SSH：现有 NUL 剥离 + `screen-length disable` + More 处理即可，**无额外 SSH 改动**
+  - [x] 实机采集退出码 0；raw / data / backups 按 conventions 落盘（配置约 250KB）
+  - [x] 接口 brief：CMW7 语法 `display interface brief` 成功；CMW5 `display brief interface` 报 Unrecognized（optional，与 CMW7 交换机行为一致）
+
 ## Next
 
 1. DPtech 同厂商第二台通用性验证（dev-04 冒烟已过；或 dev-05 交换机需新 profile）
 2. 完善华为解析插件（堆叠、告警摘要、环境状态）
 3. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
 4. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
-5. 第二台华为防火墙或 H3C 防火墙（dev-09）验证（非本任务范围）
-6. 未支持类型 profile（H3C 防火墙 / Huawei WLC / DPtech 交换机）随接入时再做
+5. 第二台华为防火墙回归或 H3C 解析增强（如 CPU details 对 `Slot N CPU M CPU usage` 行）
+6. 未支持类型 profile（Huawei WLC / DPtech 交换机）随接入时再做
 
 ## Notes
 
@@ -184,3 +192,26 @@
 | SSH 分页 / 算法 | More + screen-length 0 temporary；legacy KEX 视设备 | 同左，无额外兼容补丁 |
 
 兼容性结论：**同厂商防火墙可直接复用 Huawei basic 命令表与解析插件**；差异主要在 version 文案（Security Platform / Secospace）、ESN master/slave 表述与接口类型集合。公共框架与 ssh_key 规则不变；未按设备 id/IP 写死逻辑。
+
+### H3C 交换机 vs 防火墙（dev-09 / SecPath M9006 最小验证）
+
+| 项 | H3C 交换机（dev-01 S10506 / dev-14 S5120） | H3C 防火墙（dev-09 / SecPath M9006） |
+| --- | --- | --- |
+| 管理 IP | 172.16.102.254 / .249 | 172.16.255.26 |
+| 设备类型 | switch | firewall |
+| 密钥 | `~/.ssh/nmclaw_rsa` | 同左 |
+| 软件标识 | Comware Version 7.1.070, **Release** 7557P01 / CMW5 5.20 Release 2202P06 | Comware Version 7.1.064, **Feature** 9171P1351 |
+| 型号行 | `H3C S10506 uptime is …` / `H3C S5120…` | `H3C SecPath M9006 uptime is …` |
+| 板卡形态 | LPU/MPU 或单框接入 | **MPU(M)/MPU(S)** 主备 + 业务槽（FW 等） |
+| 序列号 | `display device manuinfo`：Chassis + Slot | 同命令；Chassis `NS-SecPath M9006` + 多 Slot 板卡 SN |
+| CPU | 多/单 Slot：`N% in last 5 seconds` | 同格式；多 Slot 多 CPU（含 `Slot N CPU M CPU usage`） |
+| 内存 | CMW7 `Mem:` + FreeRatio；CMW5 单框 bytes | **同 CMW7 Mem 表**；槽位更多（含 Slot N CPU M 内存域） |
+| 接口 brief 命令 | CMW7：`display interface brief`；CMW5：`display brief interface` | **CMW7 语法成功**；CMW5 语法 Unrecognized（optional 已覆盖） |
+| 接口类型 | GE/XGE/Vlan/RAGG/BAGG/MGE 等 | 同类 + **RAGG 子接口**（如 RAGG4.10）、REG0、Loop；以 route mode 表为主 |
+| 接口规模（本次） | ~30–92 | **total 120**（up 69 / down 42 / admin_down 5 / other 4） |
+| 配置体积（本次） | 约 6–41KB | **约 250KB**（安全策略等配置更长；basic 仅备份 running-config，不解析策略/会话） |
+| basic 命令 | H3C 七条（含双 brief） | **相同命令表，全部 required 成功** |
+| 解析模块 | `parsers/h3c_basic.py` | 同左（**无改动**） |
+| SSH 分页 / 算法 | NUL 剥离 + screen-length disable + More | 同左，无额外兼容补丁 |
+
+兼容性结论：**同厂商 H3C 防火墙可直接复用交换机 basic 命令表与解析插件**；差异主要在 version 的 Feature 文案、SecPath 型号/主备 MPU、接口规模与配置体积。公共框架与 ssh_key 规则不变；未按设备 id/IP 写死逻辑；未将安全策略/会话表纳入 basic。
