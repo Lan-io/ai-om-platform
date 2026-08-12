@@ -9,6 +9,7 @@ from typing import Any
 
 from aion.config import PROJECT_ROOT, load_settings
 from aion.inventory import InventoryError, get_device, resolve_device_ssh_key
+from aion.parsers.dptech_basic import parse_dptech_basic
 from aion.parsers.h3c_basic import parse_h3c_basic
 from aion.parsers.huawei_basic import parse_huawei_basic
 from aion.paths import (
@@ -145,12 +146,14 @@ def collect_basic(
     required_failed = [r for r in cmd_results if r.required and not r.ok]
     success = len(required_failed) == 0
 
-    # Structured parse by vendor (stage 1: Huawei + H3C)
+    # Structured parse by vendor (stage 1: Huawei + H3C + DPtech)
     parsed: dict[str, Any] = {}
     if vendor == "Huawei":
         parsed = parse_huawei_basic(raw_outputs)
     elif vendor == "H3C":
         parsed = parse_h3c_basic(raw_outputs)
+    elif vendor == "DPtech":
+        parsed = parse_dptech_basic(raw_outputs)
 
     if parsed:
         identity = parsed.get("identity", {}) or {}

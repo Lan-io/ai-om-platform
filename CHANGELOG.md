@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## Unreleased
 
 ### Added
 
@@ -30,6 +30,12 @@
 - **H3C 同厂商第二台通用性验证（dev-14 / S5120-28C-EI，Comware 5.20，2026-08-12）**
   - 现有 CLI 采集 basic profile 成功（退出码 0）；raw / data / backups 落盘
   - 差异记录见 PROGRESS.md（CMW5 vs CMW7 命令/输出）
+- **DPtech 单设备最小验证（dev-03 / ADX3000-TS-XI 负载均衡，2026-08-12）**
+  - `profiles/basic.py`：DPtech basic 命令表（show version / device manuinfo / cpu-usage / memory / ip interface brief / running-config）
+  - `parsers/dptech_basic.py`：identity / resources / interfaces 轻量解析
+  - `collect.py`：按 vendor 分发 DPtech 解析
+  - inventory：dev-03、dev-04 补全 `ssh_key=nmclaw_rsa`
+  - 实机采集成功：raw + data + backups 落盘；退出码 0
 
 ### Changed
 
@@ -41,4 +47,5 @@
 - SSH 客户端最小兼容 H3C：接收路径剥离 NUL（登录横幅含 `\x00` 会导致提示符匹配失败）；会话级分页禁用顺序尝试 `screen-length 0 temporary` 与 `screen-length disable`
 - H3C profile：同时采集 `display interface brief`（CMW7）与 `display brief interface`（CMW5），二者 optional；解析择优有效接口表
 - H3C 解析：兼容 CMW5 单框内存（`System Total Memory(bytes)` / `Used Rate`）、`Slot N CPU usage` 详情、CMW5 route/bridge brief 与 `ADM DOWN`
-- **设备级 SSH 密钥映射**：私钥改为 inventory 字段 `ssh_key`（文件名）→ `~/.ssh/<ssh_key>`；弃用全局 `private_key_path` / `AION_SSH_KEY` / 多密钥回退；已验证设备 dev-02/08/01/14 已补全；缺字段 CLI 退出码 2
+- **设备级 SSH 密钥映射**：私钥改为 inventory 字段 `ssh_key`（文件名）→ `~/.ssh/<ssh_key>`；弃用全局 `private_key_path` / `AION_SSH_KEY` / 多密钥回退；已验证设备 dev-02/08/01/14/03 已补全；缺字段 CLI 退出码 2
+- SSH 客户端最小兼容 DPtech：分页符 `--More(CTRL+C break)--`；More 后静默补空格防翻页卡住；分页禁用失败识别 `unknown command`；channel send 保证写满

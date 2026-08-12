@@ -1,4 +1,4 @@
-"""Reusable SSH client with timeout, retry, and Huawei/H3C paging support."""
+"""Reusable SSH client with timeout, retry, and Huawei/H3C/DPtech paging support."""
 
 from __future__ import annotations
 
@@ -15,9 +15,13 @@ class SSHError(Exception):
     """SSH connection or command execution failure."""
 
 
-# Huawei VRP / H3C Comware more prompt (with optional ANSI / trailing spaces)
-# Common forms: "---- More ----"  "---- More ----"  "  ---- More ----"
-_MORE_RE = re.compile(r"-{2,}\s*More\s*-{2,}", re.IGNORECASE)
+# Paging prompts across vendors (optional ANSI / trailing spaces / NUL already stripped):
+#   Huawei/H3C: "---- More ----"
+#   DPtech Conplat: "--More(CTRL+C break)--"
+_MORE_RE = re.compile(
+    r"-{2,}\s*More(?:\s*-{2,}|\s*\([^)]*\)\s*-{0,2})",
+    re.IGNORECASE,
+)
 # Typical VRP/Comware prompts: <hostname>  [hostname]  hostname#  hostname>
 _PROMPT_RE = re.compile(
     r"(?:^|\n)\s*(?:<[^>\r\n]+>|\[[^\]\r\n]+\])\s*$",
@@ -74,8 +78,9 @@ class SSHClient:
 
     - Public key authentication
     - Connect timeout + retries
-    - Auto-handles Huawei/H3C '---- More ----' by sending space
-    - Tries session-local paging disable (Huawei + H3C command variants)
+    - Auto-handles Huawei/H3C '---- More ----' and DPtech '--More(...)--' by sending space
+    - Tries session-local paging disable (Huawei + H3C command variants; DPtech has none)
+    - After a More page, may nudge with an extra space if the peer stalls (DPtech)
     - Strips More lines from returned output
     """
 
@@ -232,6 +237,7 @@ class SSHClient:
                 token in lower
                 for token in (
                     "unrecognized",
+                    "unknown command",
                     "incomplete",
                     "invalid",
                     "wrong parameter",
@@ -270,16 +276,38 @@ class SSHClient:
             raise SSHError("SSH session is not connected")
 
         cmd_timeout = self.command_timeout if timeout is None else timeout
-        channel = self._channel
 
         # Clear any residual data
         self._drain_channel(quiet_ms=50)
 
         payload = command if command.endswith("\n") else command + "\n"
-        channel.send(payload.encode("utf-8"))
+        self._send_bytes(payload.encode("utf-8"))
 
         raw = self._read_until_prompt(timeout=cmd_timeout)
         return self._clean_output(raw, command)
+
+    def _send_bytes(self, data: bytes) -> None:
+        """Send all bytes on the interactive channel (paramiko send may be partial)."""
+        if self._channel is None or self._channel.closed:
+            raise SSHError("SSH session is not connected")
+        channel = self._channel
+        offset = 0
+        # Bound wait so a stuck channel cannot hang forever
+        deadline = time.time() + 10.0
+        while offset < len(data):
+            if time.time() > deadline:
+                raise SSHError(
+                    f"Timed out sending {len(data)} bytes to {self.host} "
+                    f"(sent {offset})"
+                )
+            try:
+                sent = channel.send(data[offset:])
+            except Exception as exc:  # noqa: BLE001
+                raise SSHError(f"Channel send failed on {self.host}: {exc}") from exc
+            if sent == 0:
+                time.sleep(0.01)
+                continue
+            offset += sent
 
     def _drain_channel(self, quiet_ms: int = 50) -> None:
         if self._channel is None:
@@ -313,6 +341,8 @@ class SSHClient:
         collected = self._recv_buffer
         self._recv_buffer = ""
         last_data_at = time.time()
+        last_more_at = 0.0
+        last_page_nudge_at = 0.0
 
         while True:
             now = time.time()
@@ -322,22 +352,28 @@ class SSHClient:
                     f"(host={self.host}, buffered={len(collected)} bytes)"
                 )
 
-            # Handle Huawei paging
+            # Handle paging (Huawei/H3C "---- More ----", DPtech "--More(...)--")
             if _MORE_RE.search(collected):
                 more_count += 1
                 if more_count > self.max_more_pages:
                     raise SSHError(
                         f"Exceeded max More pages ({self.max_more_pages}) on {self.host}"
                     )
-                # Remove the More line and request next page
+                # Remove the More marker and request next page
                 collected = _MORE_RE.sub("", collected)
                 # Also strip common terminal control around More
                 collected = collected.replace("\x1b[42D", "").replace("\x1b[16D", "")
+                # Drop trailing pure-whitespace left after More removal
+                collected = re.sub(r"[ \t]+\Z", "", collected)
                 try:
-                    channel.send(b" ")
+                    self._send_bytes(b" ")
+                except SSHError:
+                    raise
                 except Exception as exc:  # noqa: BLE001
                     raise SSHError(f"Failed to send page-continue space: {exc}") from exc
                 last_data_at = time.time()
+                last_more_at = last_data_at
+                last_page_nudge_at = last_data_at
                 # continue reading
 
             # Prompt detection: only when no More is pending and channel quiet
@@ -361,11 +397,34 @@ class SSHClient:
                     time.sleep(0.02)
                     continue
                 text = chunk.decode("utf-8", errors="replace")
-                # Normalize CR; strip NULs (seen in H3C login banners)
+                # Normalize CR; strip NULs (seen in H3C login banners / DPtech More)
                 text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")
                 collected += text
                 last_data_at = time.time()
             else:
+                # DPtech: after a More page-continue, the device may clear the
+                # prompt with backspaces and then stall until another space.
+                # If we recently handled More and stay quiet without a prompt,
+                # nudge with an extra space (bounded).
+                idle = time.time() - last_data_at
+                if (
+                    more_count > 0
+                    and last_more_at > 0
+                    and idle >= 0.6
+                    and (time.time() - last_page_nudge_at) >= 0.6
+                    and not _looks_like_prompt(collected)
+                    and more_count < self.max_more_pages
+                ):
+                    try:
+                        self._send_bytes(b" ")
+                    except SSHError:
+                        raise
+                    except Exception as exc:  # noqa: BLE001
+                        raise SSHError(
+                            f"Failed to send page-nudge space: {exc}"
+                        ) from exc
+                    more_count += 1
+                    last_page_nudge_at = time.time()
                 time.sleep(0.02)
 
     def _clean_output(self, raw: str, command: str) -> str:
@@ -375,6 +434,8 @@ class SSHClient:
         # Strip ANSI escape sequences (basic)
         text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", text)
         text = text.replace("\x08", "")  # backspace
+        # Collapse runs of spaces left by terminal clear-of-More sequences
+        text = re.sub(r"[ \t]{8,}", " ", text)
 
         lines = text.split("\n")
         # Drop first line if it echoes the command
@@ -395,7 +456,6 @@ class SSHClient:
             lines.pop()
 
         return "\n".join(lines) + ("\n" if lines else "")
-
 
 def _is_prompt_line(line: str) -> bool:
     # Drop NULs / other C0 controls that some vendors inject into banners

@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-阶段 1（统一采集与解析引擎）— Huawei 已验证；H3C 同厂商第二台（dev-14）通用性已验证；设备级 SSH 密钥映射已落地
+阶段 1（统一采集与解析引擎）— Huawei / H3C 已验证；**DPtech 单设备最小验证（dev-03）已通过**；设备级 SSH 密钥映射已落地
 
 ## Done
 
@@ -50,14 +50,21 @@
   - [x] 已验证设备补全：dev-02=`nmclaw_ecdsa`；dev-01/08/14=`nmclaw_rsa`
   - [x] 文档：`conventions.md`、`settings.example.yaml`
   - [x] 实机回归（不设 AION_SSH_KEY）：dev-02 与 dev-01 均退出码 0
+- [x] 新厂商最小验证：`dev-03`（172.16.102.1 / DPtech ADX3000-TS-XI 负载均衡）
+  - [x] inventory：dev-03 / dev-04 补全 `ssh_key=nmclaw_rsa`
+  - [x] DPtech basic 命令表：`show version` / `show device manuinfo` / `show cpu-usage` / `show memory` / `show ip interface brief` / `show running-config`
+  - [x] 轻量解析：`src/aion/parsers/dptech_basic.py`（identity / resources / interfaces）
+  - [x] SSH 最小兼容：分页符 `--More(CTRL+C break)--`；More 后静默补发空格（迪普翻页）；`unknown command` 识别；发送保证写满
+  - [x] 实机验证通过（2026-08-12，全部 required 命令成功，退出码 0）
+  - [x] raw / data / backups 按 conventions 落盘（配置约 430KB）
 
 ## Next
 
 1. 为其余未验证设备补全 `ssh_key`（随接入时填写）
-2. 完善华为解析插件（堆叠、告警摘要、环境状态；统一 software_version 字段风格）
-3. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
-4. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
-5. 引入 DPtech（仍单设备最小验证）
+2. DPtech 同厂商第二台通用性验证（建议 dev-04 备机，或 dev-05 交换机）
+3. 完善华为解析插件（堆叠、告警摘要、环境状态；统一 software_version 字段风格）
+4. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
+5. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
 
 ## Notes
 
@@ -121,3 +128,24 @@
 | 解析 | 同一 `parsers/h3c_basic.py` | 同左（双接口命令 + CMW5 格式分支） |
 
 兼容性结论：H3C **命令表与解析插件可跨 CMW5/CMW7 复用**；主要差异在 **接口 brief 命令词序** 与 **资源输出版式**。公共框架无需分叉；profile 同时采集两种 brief 语法（均为 optional），解析择优使用有效表。
+
+### Huawei / H3C vs DPtech 差异（dev-03 最小验证）
+
+| 项 | Huawei / H3C | DPtech（dev-03 / ADX3000-TS-XI） |
+| --- | --- | --- |
+| 管理 IP（示例） | 交换机 | 172.16.102.1 |
+| 设备类型 | switch | loadbalancer |
+| 密钥 | ecdsa 或 rsa | `~/.ssh/nmclaw_rsa` |
+| CLI 风格 | `display ...` | **`show ...`**（Conplat） |
+| 软件标识 | VRP / Comware Version | Software Release + Conplat Version |
+| 序列号命令 | display esn / display device manuinfo | `show device manuinfo`（device_serial_number）+ version 内 Serial Number |
+| CPU | display cpu-usage（5s 等） | `show cpu-usage`：`N% in last 30 seconds`（可多 Slot） |
+| 内存 | display memory-usage / display memory | `show memory`：Total/Used/Available KB + `Usage : N%` |
+| 接口概况 | display interface brief | **`show ip interface brief`**（Physical/Protocol；bond/vlan-if/tengige/gige） |
+| 配置备份 | display current-configuration | **`show running-config`**（体积大，约 430KB） |
+| 分页禁用 | screen-length 0 temporary / disable | **无等效命令**（`% Unknown command.`） |
+| 分页符 | `---- More ----` | **`--More(CTRL+C break)--`**（含 NUL；翻页后偶发需再发空格） |
+| 提示符 | `<hostname>` | 同左（`<JYFWZX-9F-Access-ADX3000-1-M>`） |
+| 解析模块 | huawei_basic / h3c_basic | `parsers/dptech_basic.py` |
+
+兼容性结论：公共采集编排、落盘、CLI 退出码与 ssh_key 机制 **保持不变**；厂商差异通过 **basic 命令表 + 解析插件** 扩展。SSH 侧仅做最小兼容（DPtech More 正则、More 后静默 nudge、unknown command 识别、channel send 写满）。
