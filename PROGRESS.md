@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-阶段 1（统一采集与解析引擎）— Huawei 已验证；H3C 同厂商第二台（dev-14）通用性已验证
+阶段 1（统一采集与解析引擎）— Huawei 已验证；H3C 同厂商第二台（dev-14）通用性已验证；设备级 SSH 密钥映射已落地
 
 ## Done
 
@@ -17,7 +17,7 @@
 - [x] 目录结构约定确认（日期优先 + 设备 id）
 - [x] 阶段 1 最小可验证单元：`dev-02`（172.16.102.8 / Huawei S12700E）完整链路
   - [x] 可复用 SSH 封装（paramiko：超时、重试、华为 `---- More ----` 自动处理、可选 `screen-length 0 temporary`）
-  - [x] 私钥路径可配置（`AION_SSH_KEY` / `config/settings.yaml` / 回退候选）
+  - [x] 私钥按设备 inventory 字段 `ssh_key` 解析（`~/.ssh/<ssh_key>`）
   - [x] basic profile 采集：version / esn / cpu / memory / interface brief / current-configuration
   - [x] raw 落盘：`raw/YYYY-MM-DD/dev-02/*.txt`
   - [x] 结构化 JSON：`data/YYYY-MM-DD/dev-02/{meta,identity,resources,interfaces,config_backup}.json`
@@ -27,29 +27,37 @@
 - [x] 同厂商第二台通用性验证：`dev-08`（172.16.102.245 / Huawei S5720）
   - [x] 现有 CLI 采集 basic profile 成功（退出码 0）
   - [x] raw / data / backups 按 conventions 落盘
-  - [x] 密钥通过 `AION_SSH_KEY` 指定（`nmclaw_rsa`，未硬编码）
+  - [x] 密钥：inventory `ssh_key=nmclaw_rsa`（未硬编码路径）
   - [x] 兼容性最小调整：legacy KEX + 禁用 rsa-sha2 公钥签名；依赖 pin 至 paramiko 3.x
   - [x] 回归：`dev-02` 在相同代码路径下仍采集成功
 - [x] 新厂商最小验证：`dev-01`（172.16.102.254 / H3C S10506）
   - [x] H3C basic 命令表：version / device manuinfo / cpu-usage / memory / interface brief / current-configuration
   - [x] H3C 轻量解析：`src/aion/parsers/h3c_basic.py`（identity / resources / interfaces）
   - [x] SSH 最小兼容：剥离登录横幅 NUL；会话级分页禁用增加 `screen-length disable`
-  - [x] 密钥经 `AION_SSH_KEY` → `nmclaw_rsa`（未硬编码）
+  - [x] 密钥：inventory `ssh_key=nmclaw_rsa`（未硬编码路径）
   - [x] 实机验证通过（2026-08-12，全部 required 命令成功，退出码 0）
   - [x] raw / data / backups 按 conventions 落盘
 - [x] H3C 同厂商第二台通用性验证：`dev-14`（172.16.102.249 / S5120-28C-EI，Comware 5.20）
   - [x] 现有 CLI + H3C basic profile 采集成功（退出码 0）
   - [x] raw / data / backups 按 conventions 落盘
-  - [x] 密钥经 `AION_SSH_KEY` → `nmclaw_rsa`（未硬编码）
+  - [x] 密钥：inventory `ssh_key=nmclaw_rsa`（未硬编码路径）
   - [x] 兼容性最小调整：CMW5 接口命令 `display brief interface`；解析兼容 CMW5 内存/CPU/接口表格式
   - [x] 回归：H3C 解析对 dev-01（CMW7）raw 仍可用（identity/cpu/mem/interfaces）
+- [x] 设备级 SSH 密钥映射（inventory 为唯一来源，2026-08-12）
+  - [x] inventory 字段 `ssh_key`（文件名 only）→ 固定解析 `~/.ssh/<ssh_key>`
+  - [x] 缺少 `ssh_key` → 明确失败，CLI 退出码 2
+  - [x] 取消全局私钥主机制：不再用 `settings.private_key_path` / `AION_SSH_KEY` / 多密钥轮询
+  - [x] 已验证设备补全：dev-02=`nmclaw_ecdsa`；dev-01/08/14=`nmclaw_rsa`
+  - [x] 文档：`conventions.md`、`settings.example.yaml`
+  - [x] 实机回归（不设 AION_SSH_KEY）：dev-02 与 dev-01 均退出码 0
 
 ## Next
 
-1. 完善华为解析插件（堆叠、告警摘要、环境状态；统一 software_version 字段风格）
-2. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
-3. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
-4. 引入 DPtech（仍单设备最小验证）
+1. 为其余未验证设备补全 `ssh_key`（随接入时填写）
+2. 完善华为解析插件（堆叠、告警摘要、环境状态；统一 software_version 字段风格）
+3. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
+4. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
+5. 引入 DPtech（仍单设备最小验证）
 
 ## Notes
 

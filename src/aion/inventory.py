@@ -29,10 +29,42 @@ def get_device(path: Path, device_id: str) -> dict[str, Any]:
         raise InventoryError(f"Device id not found in inventory: {device_id}")
     if not match.get("enabled", True):
         raise InventoryError(f"Device is disabled in inventory: {device_id}")
-    required = ("management_ip", "username", "vendor", "ssh_port")
-    missing = [k for k in required if k not in match]
+    required = ("management_ip", "username", "vendor", "ssh_port", "ssh_key")
+    missing = [k for k in required if not match.get(k)]
     if missing:
         raise InventoryError(
             f"Device {device_id} missing required fields: {', '.join(missing)}"
         )
     return match
+
+
+def resolve_device_ssh_key(device: dict[str, Any]) -> Path:
+    """
+    Resolve private key path from inventory field ``ssh_key`` only.
+
+    Convention:
+      - ``ssh_key`` is a filename only (e.g. ``nmclaw_rsa``), not an absolute path
+      - Full path is always ``~/.ssh/<ssh_key>``
+      - Missing / empty / path-like values raise InventoryError (CLI exit 2)
+      - Missing file raises InventoryError (CLI exit 2)
+    """
+    device_id = device.get("id", "<unknown>")
+    name = device.get("ssh_key")
+    if name is None or not str(name).strip():
+        raise InventoryError(
+            f"Device {device_id} missing required field: ssh_key "
+            f"(filename only under ~/.ssh, e.g. nmclaw_rsa or nmclaw_ecdsa)"
+        )
+    name = str(name).strip()
+    # Filename only — reject path separators and parent refs
+    if any(sep in name for sep in ("/", "\\")) or name in (".", ".."):
+        raise InventoryError(
+            f"Device {device_id} ssh_key must be a filename only, not a path: {name!r}"
+        )
+    key_path = Path.home() / ".ssh" / name
+    if not key_path.is_file():
+        raise InventoryError(
+            f"Device {device_id} SSH private key not found: {key_path} "
+            f"(inventory ssh_key={name!r})"
+        )
+    return key_path

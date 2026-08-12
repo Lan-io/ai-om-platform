@@ -143,9 +143,8 @@ class SSHClient:
     def _load_pkey(self) -> paramiko.PKey:
         if not self.private_key_path:
             raise SSHError(
-                "No SSH private key configured. Set AION_SSH_KEY or "
-                "ssh.private_key_path in config/settings.yaml "
-                "(see config/settings.example.yaml)."
+                "No SSH private key configured. Each device must set "
+                "ssh_key (filename under ~/.ssh/) in docs/device-inventory.json."
             )
         key_path = Path(self.private_key_path)
         if not key_path.is_file():

@@ -9,6 +9,7 @@
 - role：全小写 → core / aggregation / border / access
 - site：JYFWZX / LT
 - tags：小写英文数组
+- ssh_key：SSH 私钥**文件名**（非路径），如 `nmclaw_rsa`、`nmclaw_ecdsa`；文件位于 `~/.ssh/`；**新增设备必填**
 
 ## 目录结构（强制）
 
@@ -40,7 +41,10 @@ temp/
 ## 采集
 
 - 只使用只读账号（nmclaw）
-- SSH 私钥统一放在用户 `~/.ssh/` 目录；不同设备可能使用不同密钥，通过配置文件或环境变量指定，禁止把私钥路径硬编码进代码
+- SSH 私钥统一放在用户 `~/.ssh/` 目录
+- **每台设备必须在 inventory 中填写 `ssh_key`（仅文件名，如 `nmclaw_rsa` / `nmclaw_ecdsa`）**；解析为 `~/.ssh/<ssh_key>`
+- 缺少 `ssh_key` 时采集直接失败（CLI 退出码 2）；禁止用全局配置或环境变量轮询多把密钥
+- 禁止把私钥路径硬编码进代码；`config/settings.yaml` 的 `private_key_path` 已弃用，仅保留超时/重试/算法等会话参数
 - 同时保存原始文本 + 结构化 JSON
 - 必须处理分页、超时、重试
 - 厂商差异通过 vendor 字段分发到对应解析逻辑

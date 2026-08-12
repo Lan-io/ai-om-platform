@@ -41,3 +41,4 @@
 - SSH 客户端最小兼容 H3C：接收路径剥离 NUL（登录横幅含 `\x00` 会导致提示符匹配失败）；会话级分页禁用顺序尝试 `screen-length 0 temporary` 与 `screen-length disable`
 - H3C profile：同时采集 `display interface brief`（CMW7）与 `display brief interface`（CMW5），二者 optional；解析择优有效接口表
 - H3C 解析：兼容 CMW5 单框内存（`System Total Memory(bytes)` / `Used Rate`）、`Slot N CPU usage` 详情、CMW5 route/bridge brief 与 `ADM DOWN`
+- **设备级 SSH 密钥映射**：私钥改为 inventory 字段 `ssh_key`（文件名）→ `~/.ssh/<ssh_key>`；弃用全局 `private_key_path` / `AION_SSH_KEY` / 多密钥回退；已验证设备 dev-02/08/01/14 已补全；缺字段 CLI 退出码 2

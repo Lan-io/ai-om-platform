@@ -2,14 +2,10 @@
 # config/settings.yaml is gitignored and should not be committed.
 
 ssh:
-  # Private key for nmclaw publickey auth.
-  # Priority: AION_SSH_KEY env var > this path > built-in fallbacks under ~/.ssh.
-  # Match IdentityFile used by OpenSSH (~/.ssh/config) for each device.
-  # Different devices may use different keys — override per run via AION_SSH_KEY:
-  #   PowerShell:  $env:AION_SSH_KEY = "$env:USERPROFILE\.ssh\nmclaw_rsa"
-  # Examples (Windows):
-  #   private_key_path: "C:/Users/<you>/.ssh/nmclaw_ecdsa"   # e.g. Huawei S12700E (dev-02)
-  #   private_key_path: "C:/Users/<you>/.ssh/nmclaw_rsa"     # e.g. Huawei S5720 (dev-08)
+  # DEPRECATED: private keys are no longer configured here.
+  # Each device must declare ssh_key (filename only under ~/.ssh/) in
+  # docs/device-inventory.json, e.g. "ssh_key": "nmclaw_rsa".
+  # This field is ignored by collectors; kept only for YAML compatibility.
   private_key_path: ""
 
   # Older network gear may need legacy SSH algorithms, for example:

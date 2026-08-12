@@ -1,8 +1,7 @@
-"""Load collector settings from YAML and environment variables."""
+"""Load collector settings from YAML (timeouts, retries, paths — not SSH keys)."""
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any
 
@@ -12,51 +11,16 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
-def _default_key_candidates() -> list[Path]:
-    home = Path.home()
-    ssh_dir = home / ".ssh"
-    # Prefer device ops keys first (see ~/.ssh/config IdentityFile for nmclaw).
-    return [
-        ssh_dir / "nmclaw_ecdsa",
-        ssh_dir / "nmclaw_rsa",
-        ssh_dir / "id_ed25519_ai_om_platform",
-        ssh_dir / "id_ed25519",
-        ssh_dir / "id_rsa",
-    ]
-
-
-def resolve_private_key_path(configured: str | None = None) -> Path | None:
-    """
-    Resolve SSH private key path.
-
-    Priority:
-      1. AION_SSH_KEY environment variable
-      2. configured path from settings.yaml
-      3. well-known fallback candidates under ~/.ssh
-    """
-    env_key = os.environ.get("AION_SSH_KEY", "").strip()
-    if env_key:
-        path = Path(env_key).expanduser()
-        if path.is_file():
-            return path
-        raise FileNotFoundError(f"AION_SSH_KEY points to missing file: {path}")
-
-    if configured and str(configured).strip():
-        path = Path(str(configured).strip()).expanduser()
-        if path.is_file():
-            return path
-        raise FileNotFoundError(f"ssh.private_key_path points to missing file: {path}")
-
-    for candidate in _default_key_candidates():
-        if candidate.is_file():
-            return candidate
-    return None
-
-
 def load_settings(config_path: Path | None = None) -> dict[str, Any]:
-    """Load settings from YAML file; missing file yields defaults."""
+    """Load settings from YAML file; missing file yields defaults.
+
+    SSH private keys are NOT configured here. Each device must declare
+    ``ssh_key`` (filename under ``~/.ssh/``) in ``docs/device-inventory.json``.
+    """
     defaults: dict[str, Any] = {
         "ssh": {
+            # Deprecated: private keys come from inventory.ssh_key only.
+            # Kept for backward-compatible YAML merge; ignored by collectors.
             "private_key_path": "",
             "connect_timeout": 20,
             "banner_timeout": 20,

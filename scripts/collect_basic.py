@@ -7,9 +7,10 @@ Exit codes:
   1 — connection or collection failure
   2 — argument / inventory / unsupported-vendor error
 
+SSH key: each device must declare ``ssh_key`` (filename under ``~/.ssh/``)
+in ``docs/device-inventory.json``. No global private-key path is used.
+
 Example:
-  python scripts/collect_basic.py --device-id dev-02
-  set AION_SSH_KEY=%USERPROFILE%\\.ssh\\id_ed25519_ai_om_platform
   python scripts/collect_basic.py --device-id dev-02
 """
 

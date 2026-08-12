@@ -7,8 +7,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from aion.config import PROJECT_ROOT, load_settings, resolve_private_key_path
-from aion.inventory import InventoryError, get_device
+from aion.config import PROJECT_ROOT, load_settings
+from aion.inventory import InventoryError, get_device, resolve_device_ssh_key
 from aion.parsers.h3c_basic import parse_h3c_basic
 from aion.parsers.huawei_basic import parse_huawei_basic
 from aion.paths import (
@@ -68,30 +68,8 @@ def collect_basic(
     except ValueError as exc:
         raise InventoryError(str(exc)) from exc
 
-    try:
-        key_path = resolve_private_key_path(ssh_cfg.get("private_key_path") or "")
-    except FileNotFoundError as exc:
-        return CollectResult(
-            success=False,
-            device_id=device_id,
-            exit_hint=1,
-            message=str(exc),
-            meta={"error": str(exc)},
-        )
-
-    if key_path is None:
-        msg = (
-            "No SSH private key found. Set environment variable AION_SSH_KEY "
-            "or ssh.private_key_path in config/settings.yaml "
-            "(see config/settings.example.yaml)."
-        )
-        return CollectResult(
-            success=False,
-            device_id=device_id,
-            exit_hint=1,
-            message=msg,
-            meta={"error": msg},
-        )
+    # SSH key: inventory.ssh_key only → ~/.ssh/<ssh_key> (no global fallback)
+    key_path = resolve_device_ssh_key(device)
 
     collect_day = day or date.today()
     raw_dir = raw_device_dir(device_id, collect_day, root)
