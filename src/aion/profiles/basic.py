@@ -73,9 +73,11 @@ _H3C_BASIC: list[CollectCommand] = [
 ]
 
 
-# Stage-1 DPtech Conplat basic profile (e.g. ADX3000 load balancer).
+# Stage-1 DPtech Conplat basic profile (ADX3000 LB + LSW6600 switch).
 # CLI uses "show" (not "display"); config is "show running-config".
-# Interface summary: "show ip interface brief" (Physical/Protocol table).
+# Interface summary:
+#   - all types: "show ip interface brief" (L3 Physical/Protocol table)
+#   - switch: also "show interface status" (L2/physical ports; optional)
 # Serial: "show device manuinfo" (device_serial_number) and/or version Serial Number.
 _DPTECH_BASIC: list[CollectCommand] = [
     CollectCommand(name="version", command="show version", required=True),
@@ -99,6 +101,14 @@ _DPTECH_BASIC: list[CollectCommand] = [
     ),
 ]
 
+# LSW switch L2 ports do not appear in "show ip interface brief".
+# Optional — LB (ADX) does not need this; unknown command must not fail collect.
+_DPTECH_SWITCH_INTERFACE_STATUS = CollectCommand(
+    name="interface_status",
+    command="show interface status",
+    required=False,
+)
+
 
 def get_basic_commands(
     vendor: str,
@@ -109,18 +119,21 @@ def get_basic_commands(
 
     Stage 1: Huawei, H3C, DPtech. Other vendors raise ValueError.
 
-    ``device_type`` is accepted for forward compatibility (e.g. future
-    vendor+type command variants). Huawei switch, firewall, and WLC
-    currently share the same command table; selection must not use
-    hostname/IP.
+    ``device_type`` selects vendor+type variants when needed. Huawei
+    switch / firewall / WLC share one table. DPtech switch adds optional
+    ``show interface status``. Selection must not use hostname/IP.
     """
-    _ = device_type  # reserved; Huawei firewall/WLC reuse switch command set
+    dtype = (device_type or "").strip().lower()
     if vendor == "Huawei":
         return list(_HUAWEI_BASIC)
     if vendor == "H3C":
         return list(_H3C_BASIC)
     if vendor == "DPtech":
-        return list(_DPTECH_BASIC)
+        cmds = list(_DPTECH_BASIC)
+        if dtype == "switch":
+            # Insert before running-config so config stays last.
+            cmds.insert(-1, _DPTECH_SWITCH_INTERFACE_STATUS)
+        return cmds
     raise ValueError(
         f"Basic profile not implemented for vendor={vendor!r} in stage 1 "
         f"(supported: Huawei, H3C, DPtech)."

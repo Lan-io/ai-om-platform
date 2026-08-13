@@ -16,14 +16,18 @@ def parse_dptech_basic(raw_outputs: dict[str, str]) -> dict[str, Any]:
     manuinfo_text = raw_outputs.get("device_manuinfo", "") or ""
     cpu_text = raw_outputs.get("cpu", "") or ""
     mem_text = raw_outputs.get("memory", "") or ""
-    if_text = raw_outputs.get("interface_brief", "") or ""
+    # Prefer L2/physical status table on switches; fall back to IP brief (LB).
+    if_text = _pick_interface_text(
+        raw_outputs.get("interface_status", "") or "",
+        raw_outputs.get("interface_brief", "") or "",
+    )
 
     identity = _parse_identity(version_text, manuinfo_text)
     resources = {
         "cpu": _parse_cpu(cpu_text),
         "memory": _parse_memory(mem_text),
     }
-    interfaces = _parse_interface_brief(if_text)
+    interfaces = _parse_interfaces(if_text)
 
     return {
         "identity": identity,
@@ -46,6 +50,38 @@ def _looks_like_cli_error(text: str) -> bool:
             "不完整",
         )
     )
+
+
+def _is_interface_status_table(text: str) -> bool:
+    if not text or not text.strip():
+        return False
+    return bool(
+        re.search(r"^The number of ports\s*:", text, re.IGNORECASE | re.MULTILINE)
+        or re.search(r"^port-name\b.*\bstate\b", text, re.IGNORECASE | re.MULTILINE)
+    )
+
+
+def _pick_interface_text(*candidates: str) -> str:
+    """Prefer ``show interface status`` when it returned a port table."""
+    usable: list[str] = []
+    for text in candidates:
+        if not text or not text.strip():
+            continue
+        if _looks_like_cli_error(text):
+            continue
+        usable.append(text)
+    if not usable:
+        return candidates[0] if candidates else ""
+    for text in usable:
+        if _is_interface_status_table(text):
+            return text
+    return usable[0]
+
+
+def _parse_interfaces(text: str) -> dict[str, Any]:
+    if _is_interface_status_table(text):
+        return _parse_interface_status(text)
+    return _parse_interface_brief(text)
 
 
 def _parse_identity(version_text: str, manuinfo_text: str) -> dict[str, Any]:
@@ -179,6 +215,8 @@ def _parse_cpu(text: str) -> dict[str, Any]:
 
     if result["system_cpu_usage_percent"] is None:
         for pat in (
+            # LSW6600: "The CPU usage is 1(%)."
+            r"(?:The\s+)?CPU\s+usage\s+is\s+(\d+(?:\.\d+)?)\s*(?:\(%\)|%)",
             r"CPU\s+usage\s*[:：]\s*(\d+(?:\.\d+)?)\s*%",
             r"CpuUtil\s*[:：]\s*(\d+(?:\.\d+)?)\s*%",
         ):
@@ -212,6 +250,8 @@ def _parse_cpu(text: str) -> dict[str, Any]:
     # Single-box: no Slot headers — record first 30s line if no details yet
     if not result["details"] and thirty_sec:
         result["details"].append(f"30s: {thirty_sec[0]}%")
+    elif not result["details"] and result["raw_summary"]:
+        result["details"].append(result["raw_summary"])
 
     return result
 
@@ -273,15 +313,8 @@ def _parse_memory(text: str) -> dict[str, Any]:
     return result
 
 
-def _parse_interface_brief(text: str) -> dict[str, Any]:
-    """
-    Parse ``show ip interface brief`` table:
-
-      Interface     Physical   Protocol     IP Address           Description
-      bond0         up         up           1.1.1.1/30           心跳接口
-      vlan-if1      down       down         --                   vlan-if1
-    """
-    result: dict[str, Any] = {
+def _empty_interface_result() -> dict[str, Any]:
+    return {
         "total": 0,
         "up": 0,
         "down": 0,
@@ -291,6 +324,108 @@ def _parse_interface_brief(text: str) -> dict[str, Any]:
         "error_out_sum": None,
         "interfaces_sample": [],
     }
+
+
+def _classify_if_state(physical: str, protocol: str = "") -> str:
+    tokens = {
+        physical.replace("*", ""),
+        protocol.replace("*", ""),
+    }
+    joined = f"{physical} {protocol}"
+    if any(
+        t in ("adm", "a-down", "administratively", "admin") for t in tokens
+    ) or "adm" in joined:
+        return "admin_down"
+    if physical in ("up",) or (
+        physical.startswith("up") and "down" not in physical
+    ):
+        return "up"
+    if physical in ("down",) or physical.startswith("down"):
+        return "down"
+    if "up" in tokens and "down" not in tokens:
+        return "up"
+    if "down" in tokens:
+        return "down"
+    return "other"
+
+
+def _parse_interface_status(text: str) -> dict[str, Any]:
+    """
+    Parse ``show interface status`` (LSW switch L2/physical table)::
+
+      The number of ports: 54
+      port-name speed inuti oututi duplex auto state VLAN description
+      tengige0_0_0 1000M 4.74% 3.45% full disable up 10 CMCC1
+      hundredgige0_0_24 100000M 0% 0% unknown unknown down 1 ...
+    """
+    result = _empty_interface_result()
+    if not text.strip() or _looks_like_cli_error(text):
+        return result
+
+    up = down = admin_down = other = 0
+    sample: list[dict[str, Any]] = []
+    started = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if re.search(r"^port-name\b", stripped, re.IGNORECASE):
+            started = True
+            continue
+        if re.match(
+            r"^(The number of ports|port information|auto\b|Note|Legend|\*)",
+            stripped,
+            re.IGNORECASE,
+        ):
+            continue
+        if not started:
+            continue
+        if "\x08" in line or re.fullmatch(r"[\s\x08.]+", line):
+            continue
+        parts = stripped.split()
+        if not parts:
+            continue
+        name = parts[0]
+        state_token = ""
+        for tok in parts[1:]:
+            low = tok.lower().replace("*", "")
+            if low in ("up", "down", "adm", "a-down"):
+                state_token = low
+                break
+        state = _classify_if_state(state_token)
+        if state == "up":
+            up += 1
+        elif state == "down":
+            down += 1
+        elif state == "admin_down":
+            admin_down += 1
+        else:
+            other += 1
+        if len(sample) < 50:
+            sample.append({"name": name, "state": state, "line": stripped})
+
+    result.update(
+        {
+            "total": up + down + admin_down + other,
+            "up": up,
+            "down": down,
+            "admin_down": admin_down,
+            "other": other,
+            "interfaces_sample": sample,
+        }
+    )
+    return result
+
+
+def _parse_interface_brief(text: str) -> dict[str, Any]:
+    """
+    Parse ``show ip interface brief`` table:
+
+      Interface     Physical   Protocol     IP Address           Description
+      bond0         up         up           1.1.1.1/30           心跳接口
+      vlan-if1      down       down         --                   vlan-if1
+    """
+    result = _empty_interface_result()
     if not text.strip() or _looks_like_cli_error(text):
         return result
 
@@ -313,8 +448,8 @@ def _parse_interface_brief(text: str) -> dict[str, Any]:
             continue
         # Interface names: bondN, vlan-ifN, tengigeN_M, gigeN_M, methN_M, pppN, ...
         if started or re.match(
-            r"^(bond|vlan-if|tengige|gige|meth|ppp|xge|ge|eth|"
-            r"loopback|null|tunnel|veth)\S*",
+            r"^(bond|vlan-if|tengige|hundredgige|fortygige|gige|meth|ppp|"
+            r"xge|ge|eth|loopback|null|tunnel|veth)\S*",
             stripped,
             re.IGNORECASE,
         ):
@@ -335,35 +470,15 @@ def _parse_interface_brief(text: str) -> dict[str, Any]:
         # Physical / Protocol are typically columns 1 and 2
         physical = parts[1].lower() if len(parts) > 1 else ""
         protocol = parts[2].lower() if len(parts) > 2 else ""
-
-        tokens = {
-            physical.replace("*", ""),
-            protocol.replace("*", ""),
-        }
-        joined = f"{physical} {protocol}"
-
-        if any(
-            t in ("adm", "a-down", "administratively", "admin") for t in tokens
-        ) or "adm" in joined:
+        state = _classify_if_state(physical, protocol)
+        if state == "up":
+            up += 1
+        elif state == "down":
+            down += 1
+        elif state == "admin_down":
             admin_down += 1
-            state = "admin_down"
-        elif physical in ("up",) or (
-            physical.startswith("up") and "down" not in physical
-        ):
-            up += 1
-            state = "up"
-        elif physical in ("down",) or physical.startswith("down"):
-            down += 1
-            state = "down"
-        elif "up" in tokens and "down" not in tokens:
-            up += 1
-            state = "up"
-        elif "down" in tokens:
-            down += 1
-            state = "down"
         else:
             other += 1
-            state = "other"
 
         if len(sample) < 50:
             sample.append({"name": name, "state": state, "line": line})

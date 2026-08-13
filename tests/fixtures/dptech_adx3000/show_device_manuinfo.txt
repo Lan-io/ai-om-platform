@@ -1,0 +1,17 @@
+device_name:ADX3000-TS-XI
+device_serial_number:02051520D234000001
+mac_address:0024AC75EAC3
+manufacturing_date:2023-10
+vendor_name:
+manu_serial_number:
+product_oid:2106108
+drv_info:N0
+mac_address_count:22
+device_bom:02051520
+vsm_mac_address:0024AC75EAC3
+kernel_info:
+test_tracking_number:
+e_label_ver:
+age_flag:0
+in:0
+out:0

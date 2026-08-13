@@ -1,0 +1,22 @@
+ Software Release B311CM006D010P25PATCH34
+ Conplat Version is V100R007B00D010P25PATCH34
+ Compiled Fri, 26 Jul 2024 03:21:01 +0800
+ Signature base, Version  
+ Copyright (c) 2008-2024 Hangzhou DPtech Technologies Co., Ltd.  All rights reserved.
+ Without the owner's prior written consent, neither decompiling nor reverse-engineering shall be allowed.
+
+ ADX3000-TS-XI Uptime is 51 week(s), 4 day(s), 17 hour(s), 46 minute(s)
+
+ CPU type:       Intel(R) Atom(TM) CPU C3958 @ 
+ SDRAM: 32768M bytes
+ Flash Memory:   16M 
+ EMMC card Memory: 4G 
+ Harddisk: 512G 
+
+ PCB Version: D 
+ CPLD Version: 7.00      
+ BASIC CONBOOT Version:  17.07.09  
+ EXTEND CONBOOT Version: 17.07.09  
+ Serial Number: 02051520D234000001
+ [SLOT   0]  DP1GEXM (PCB)D,   (CPLD)7.00,   (FPGA)NONE,   (CONBOOT),   (SERIAL)02051520D234000001
+ [SLOT   1]  SEC-SSD (PCB)A,   (CPLD)NONE,   (FPGA)NONE,   (CONBOOT),   (SERIAL)02011018P23B000004

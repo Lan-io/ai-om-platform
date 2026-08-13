@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-阶段 1（统一采集与解析引擎）— Huawei 交换机 / 防火墙 / WLC、H3C 交换机 / 防火墙、DPtech 均已最小验证；全量设备 `ssh_key` 已补全
+阶段 1（统一采集与解析引擎）— Huawei 交换机 / 防火墙 / WLC、H3C 交换机 / 防火墙、DPtech 负载均衡 / 交换机均已最小验证；全量设备 `ssh_key` 已补全
 
 ## Done
 
@@ -72,6 +72,16 @@
   - 全部 22 台 `enabled: true` 设备均具备非空 `ssh_key`
   - 冒烟（已支持类型）：dev-10（Huawei 交换机）、dev-15（H3C 交换机）、dev-04（DPtech LB 备机）均退出码 0，raw/data 落盘
 
+- [x] 同厂商不同设备类型：`dev-05`（172.16.102.3 / DPtech LSW6600-24XGS2CQ 交换机，2026-08-13）
+  - [x] inventory：`ssh_key=nmclaw_rsa`（文件名 only，此前已补全）
+  - [x] 复用 DPtech basic 命令表（show version / device manuinfo / cpu-usage / memory / ip interface brief / running-config）；交换机按 **vendor + device_type** 增加可选 `show interface status`（L2/物理口）；未按 hostname/IP 写死
+  - [x] 解析最小兼容：`parsers/dptech_basic.py` 识别 `The CPU usage is N(%).`；接口择优使用 status 表（失败字段允许 null）
+  - [x] SSH：现有 DPtech More / 分页禁用回退即可，**无额外 SSH 改动**（偶发 ed25519 host-key 校验失败由既有重试吸收）
+  - [x] 实机采集退出码 0；全部 required 成功；optional status 成功；raw / data / backups 按 conventions 落盘（配置约 10KB）
+  - [x] 资料库：ADX 运维手册不适配交换机；已保存官网 LSW6600 彩页与文档入口（`资料库/迪普LSW6600交换机/`）
+  - [x] 单元测试：`tests/test_dptech_basic_switch.py` + `tests/fixtures/dptech_{lsw6600,adx3000}/`（ADX 回归仍通过）
+  - [x] 差异记录见下方（ConPlat 版本、CPU 文案、VSM 双框 SN、接口命令、配置体积）
+
 - [x] 同厂商不同设备类型：`dev-16`（172.16.106.125 / Huawei AC6005-8-PWR 无线控制器，2026-08-13）
   - [x] inventory：`ssh_key=nmclaw_rsa`（文件名 only，此前已补全）
   - [x] **复用现有 Huawei basic 六命令**与 `parsers/huawei_basic.py`；WLC 与交换机/防火墙共用命令表，**无需**按 hostname/IP 写死，也未按 device_type 分叉命令
@@ -91,12 +101,11 @@
 
 ## Next
 
-1. DPtech 同厂商第二台通用性验证（dev-04 冒烟已过；或 dev-05 交换机需新 profile）
-2. 完善华为解析插件（堆叠、告警摘要、环境状态）
-3. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
-4. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
-5. 第二台华为防火墙回归或 H3C 解析增强（如 CPU details 对 `Slot N CPU M CPU usage` 行）
-6. 未支持类型 profile（DPtech 交换机）随接入时再做
+1. 完善华为解析插件（堆叠、告警摘要、环境状态）
+2. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
+3. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
+4. 第二台华为防火墙回归或 H3C 解析增强（如 CPU details 对 `Slot N CPU M CPU usage` 行）
+5. 从迪普下载中心补全 LSW6600 命令手册（需官网账号）
 
 ## Notes
 
@@ -247,3 +256,26 @@
 | 分页禁用 | `screen-length 0 temporary` | 同命令有效 |
 
 兼容性结论：**同厂商 WLC 可直接复用 Huawei basic 命令表与解析插件**；差异主要在旧 SSH 栈（HUAWEI-1.5 需两步公钥）、version 文案（AC6005 Router / V200R008）、ESN `of device` 表述与接口规模。公共框架与 ssh_key 规则不变；未按设备 id/IP 写死；未将 AP 列表、射频明细纳入 basic。
+
+### DPtech 负载均衡 vs 交换机（dev-03 / ADX3000 vs dev-05 / LSW6600）
+
+| 项 | DPtech 负载均衡（dev-03 / ADX3000-TS-XI） | DPtech 交换机（dev-05 / LSW6600-24XGS2CQ） |
+| --- | --- | --- |
+| 管理 IP | 172.16.102.1 | 172.16.102.3 |
+| 设备类型 | loadbalancer | switch |
+| 密钥 | `~/.ssh/nmclaw_rsa` | 同左 |
+| 软件标识 | Software Release **B311CM006D010P25PATCH34**；Conplat **V100R007B00D010P25PATCH34** | Software Release **S511C013D062**；Conplat **V100R006B01D062** |
+| 型号行 | `ADX3000-TS-XI Uptime is …` | `LSW6600-24XGS2CQ Uptime is …` |
+| 形态 | 单机（SLOT 0/1 板卡） | **VSM 堆叠双框**（`[CHASSIS 0/1 SLOT 0]`） |
+| 序列号 | version `Serial Number` + manuinfo 单段 | 同命令；manuinfo **两段 chassis_id**（两框各一 SN） |
+| CPU | `N% in last 30 seconds` | **`The CPU usage is N(%).`**（无 30s 行） |
+| 内存 | `Total Memory` / `Usage : N%`（约 32GB） | **相同格式**（约 2GB；本次 Usage 27%） |
+| 接口概况 | `show ip interface brief`：bond / vlan-if / tengige / gige / meth（本次 37） | 同命令仅 **L3**（vlan-if / meth，本次 2）；物理口用可选 **`show interface status`**（tengige / hundredgige / bond，本次 **54**：up 24 / down 30） |
+| 接口命名 | `tengige0_2`、`gige0_12` | 堆叠：`tengige{框}_0_{口}`、`hundredgige{框}_0_{口}` |
+| 配置体积（本次） | 约 430KB | 约 **10KB** |
+| basic 命令 | 6 条 show … | **相同 6 条 required 全部成功** + 交换机可选 `show interface status` |
+| 解析模块 | `parsers/dptech_basic.py` | 同左（CPU 文案 + status 表） |
+| SSH 分页 / 算法 | `--More(CTRL+C break)--`；无 screen-length | 同左；无额外兼容补丁 |
+| 资料 | ADX3000 运维手册 v5.0（C012） | **不适配**；已存官网 LSW6600 彩页（含 24XGS2CQ） |
+
+兼容性结论：**同厂商交换机可复用 DPtech `show` 命令表与解析插件**；差异主要在 ConPlat 版本前缀（S511 vs B311）、CPU 单行文案、VSM 双框 SN、以及 L2 口不出现在 `show ip interface brief`。公共框架与 ssh_key 规则不变；按 vendor + device_type 增加可选 status 命令；未按设备 id/IP 写死；未将 VSM 明细 / VLAN / ACL 纳入 basic。

@@ -1,0 +1,22 @@
+ Software Release S511C013D062
+ Conplat Version is V100R006B01D062
+ Compiled Sat, 28 Oct 2023 01:21:36 +0800
+ Signature base, Version  
+ Copyright (c) 2008-2023 Hangzhou DPtech Technologies Co., Ltd.  All rights reserved.
+ Without the owner's prior written consent, neither decompiling nor reverse-engineering shall be allowed.
+
+ LSW6600-24XGS2CQ Uptime is 51 week(s), 5 day(s), 16 hour(s), 50 minute(s)
+
+ CPU type:       Centec CTC5236
+
+ SDRAM: 2048M bytes
+ Flash Memory:   16M 
+ EMMC card Memory: 4G 
+
+ PCB Version: A 
+ CPLD Version: 1.00      
+ BASIC CONBOOT Version:  22.08.01  
+ EXTEND CONBOOT Version: 22.08.01  
+ Serial Number: 02051849P239000006
+ [CHASSIS 0 SLOT  0]  LSW6600-24XGS2CQ(PCB)A,   (CPLD)1.00,   (FPGA)NONE,   (CONBOOT)22.08.01
+ [CHASSIS 1 SLOT  0]  LSW6600-24XGS2CQ(PCB)A,   (CPLD)1.00,   (FPGA)NONE,   (CONBOOT)22.08.01

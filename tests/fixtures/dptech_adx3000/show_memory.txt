@@ -1,0 +1,5 @@
+Total Memory : 33498112 KB
+Reserved     Memory : 4746266 KB
+Available    Memory : 28751846 KB
+Total  Used  Memory : 3555830 KB
+Usage : 12%

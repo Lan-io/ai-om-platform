@@ -1,0 +1,3 @@
+Interface     Physical   Protocol     IP Address Description
+vlan-if1      down       down -- vlan-if1 
+meth0_0       up up 172.16.102.3/23      meth0_0 

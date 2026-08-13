@@ -4,6 +4,13 @@
 
 ### Added
 
+- **DPtech 交换机最小验证（dev-05 / LSW6600-24XGS2CQ，2026-08-13）**
+  - 复用现有 DPtech basic 命令表；交换机按 vendor + `device_type=switch` 增加可选 `show interface status`（L2/物理口）；未按 hostname/IP 写死
+  - `parsers/dptech_basic.py`：兼容 `The CPU usage is N(%).`；接口择优 status 表，否则回退 `show ip interface brief`
+  - 实机采集退出码 0；全部 required 成功；raw / data / backups 按 conventions 落盘（配置约 10KB）
+  - 资料库：ADX 手册不适配；已保存官网 LSW6600 彩页与文档入口（`资料库/迪普LSW6600交换机/`）
+  - 测试：`tests/test_dptech_basic_switch.py` + `tests/fixtures/dptech_{lsw6600,adx3000}/`（ADX 回归仍通过）
+  - 差异记录见 PROGRESS.md（ConPlat S511 vs B311、CPU 文案、VSM 双框 SN、接口命令、配置体积）
 - **Huawei WLC 最小验证（dev-16 / AC6005-8-PWR，2026-08-13）**
   - 复用现有 Huawei basic 命令表与 `parsers/huawei_basic.py`；WLC 与交换机/防火墙共用，无需按 hostname/IP 或 device_type 分叉
   - SSH：`HUAWEI-1.5` 使用 RFC 4252 两步公钥（探测 PK_OK 后再签名）；其它设备仍走 signed-only

@@ -1,0 +1,3 @@
+       2% in last 30 seconds
+       2% in last 1  minute
+       2% in last 5  minute

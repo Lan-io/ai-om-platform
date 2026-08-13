@@ -1,0 +1,59 @@
+The number of ports: 54
+port information:
+port-name speed     inuti    oututi   duplex   auto     state  VLAN     description
+bond1 20000M     1.19%    2.25%   full     disable  up     10,20,30,40,50,60,70,80,90,95,100-102,110下联负载
+bond2 20000M 0%    0.01%   full     disable  up     10,20,30,40,50,60,70,80,90,95,100-102,110下联负载
+tengige0_0_0 1000M      5.75%    1.44%   full     disable  up     10       CMCC1
+tengige0_0_1 auto 0%       0%   unknown  unknown  down   20       CMCC2
+tengige0_0_2 auto 0%       0%   unknown  unknown  down   30       CMCC3
+tengige0_0_3 1000M      0.33%    0.82%   full     unknown  up     40       CMCC4
+tengige0_0_4 1000M      0.37%    0.81%   full     unknown  up     50       CMCC5
+tengige0_0_5 1000M      0.99%    2.29%   full     unknown  up     60       CMCC6
+tengige0_0_6 1000M      5.17%    1.63%   full     unknown  up     70       CMCC7
+tengige0_0_7 auto 0%       0%   unknown  unknown  down   80       Telecom
+tengige0_0_8 1000M 0%       0%   unknown  unknown  down   100      Unicom1
+tengige0_0_9 1000M      0.11%    5.07%   full     unknown  up     101      Unicom2
+tengige0_0_10 1000M      2.69%    0.86%   full     unknown  up     90       Telecom2
+tengige0_0_11 auto 0%       0%   unknown  unknown  down   102      Unicom3
+tengige0_0_12 auto 0%       0%   unknown  unknown  down   95       Telecom3
+tengige0_0_13 auto 0%       0%   unknown  unknown  down   1 tengige0_0_13
+tengige0_0_14 auto 0%       0%   unknown  unknown  down   1 tengige0_0_14
+tengige0_0_15 auto 0%       0%   unknown  unknown  down   1 tengige0_0_15
+tengige0_0_16 10000M     1.05%    2.07%   full     disable  up     10,20,30,40,50,60,70,80,90,95,100-102,110ADX1
+ tengige0_0_17 10000M 0%    0.01%   full     disable  up     10,20,30,40,50,60,70,80,90,95,100-102,110ADX2
+tengige0_0_18 10000M 0%       0%   unknown  unknown  down   1 tengige0_0_18
+tengige0_0_19 10000M 0%       0%   unknown  unknown  down   1 tengige0_0_19
+tengige0_0_20 10000M 0%       0%   unknown  unknown  down   1 tengige0_0_20
+tengige0_0_21 10000M     0.10%    0.03%   full     disable  up     110      CERNET-500M
+tengige0_0_22 10000M     1.12%    0.54%   full     disable  up tengige0_0_22
+tengige0_0_23 10000M     0.76%    0.63%   full     disable  up tengige0_0_23
+hundredgige0_0_24 100000M       0%       0%   unknown  unknown  down   1 hundredgige0_0_24
+hundredgige0_0_25 100000M       0%       0%   unknown  unknown  down   1 hundredgige0_0_25
+tengige1_0_0 1000M 0%       0%   unknown  unknown  down   10       CMCC1
+tengige1_0_1 1000M      3.78%    1.23%   full     disable  up     20       CMCC2
+tengige1_0_2 1000M      8.59%    1.53%   full     disable  up     30       CMCC3
+tengige1_0_3 auto 0%       0%   unknown  unknown  down   40       CMCC4
+tengige1_0_4 auto 0%       0%   unknown  unknown  down   50       CMCC5
+tengige1_0_5 auto 0%       0%   unknown  unknown  down   60       CMCC6
+tengige1_0_6 auto 0%       0%   unknown  unknown  down   70       CMCC7
+tengige1_0_7 1000M      3.33%    1.41%   full     unknown  up     80       Telecom
+tengige1_0_8 1000M      2.38%    3.05%   full     disable  up     100      Unicom1
+tengige1_0_9 1000M 0%       0%   unknown  unknown  down   101      Unicom2
+tengige1_0_10 auto 0%       0%   unknown  unknown  down   90       Telecom2
+tengige1_0_11 1000M      4.74%    1.96%   full     unknown  up     102      Unicom3
+tengige1_0_12 1000M      3.83%    0.66%   full     unknown  up     95       Telecom3
+tengige1_0_13 auto 0%       0%   unknown  unknown  down   1 tengige1_0_13
+tengige1_0_14 auto 0%       0%   unknown  unknown  down   1 tengige1_0_14
+ tengige1_0_15 10000M 0%       0%   unknown  unknown  down   1 tengige1_0_15
+tengige1_0_16 10000M     1.32%    2.42%   full     disable  up     10,20,30,40,50,60,70,80,90,95,100-102,110ADX1
+tengige1_0_17 10000M 0%       0%   full     disable  up     10,20,30,40,50,60,70,80,90,95,100-102,110ADX2
+tengige1_0_18 10000M 0%       0%   unknown  unknown  down   1 tengige1_0_18
+tengige1_0_19 10000M 0%       0%   unknown  unknown  down   1 tengige1_0_19
+tengige1_0_20 10000M 0%       0%   unknown  unknown  down   1 tengige1_0_20
+tengige1_0_21 10000M 0%       0%   unknown  unknown  down   110      CERNET
+tengige1_0_22 10000M     0.71%    1.16%   full     disable  up tengige1_0_22
+tengige1_0_23 10000M     0.73%    0.86%   full     disable  up tengige1_0_23
+hundredgige1_0_24 100000M       0%       0%   unknown  unknown  down   1 hundredgige1_0_24
+hundredgige1_0_25 100000M       0%       0%   unknown  unknown  down   1 hundredgige1_0_25
+
+auto			- auto negotiation
