@@ -211,9 +211,9 @@ def collect_batch(
         if on_start is not None:
             on_start(attempted_index, eligible_total, device)
 
-        result: CollectResult | None = None
+        device_result: CollectResult | None = None
         try:
-            result = collect_one(
+            device_result = collect_one(
                 str(device.get("id") or ""),
                 profile=profile,
                 inventory_path=inventory_path,
@@ -221,15 +221,15 @@ def collect_batch(
                 day=collect_day,
                 project_root=root,
             )
-            if result.success:
+            if device_result.success:
                 outcome = _outcome_from_device(
-                    device, status="ok", message=result.message or "OK"
+                    device, status="ok", message=device_result.message or "OK"
                 )
             else:
                 outcome = _outcome_from_device(
                     device,
                     status="fail",
-                    message=result.message or "collection failed",
+                    message=device_result.message or "collection failed",
                 )
                 if fail_fast:
                     stop_remaining = True
@@ -246,12 +246,12 @@ def collect_batch(
 
         outcomes.append(outcome)
         if on_done is not None:
-            on_done(outcome, result)
+            on_done(outcome, device_result)
 
     finished = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     failed = [o for o in outcomes if o.status == "fail"]
     success = len(failed) == 0
-    result = BatchResult(
+    batch = BatchResult(
         profile=profile,
         success=success,
         exit_hint=0 if success else 1,
@@ -261,8 +261,8 @@ def collect_batch(
         fail_fast=fail_fast,
         outcomes=outcomes,
     )
-    result.summary_path = str(_write_batch_summary(result, collect_day, root))
-    return result
+    batch.summary_path = str(_write_batch_summary(batch, collect_day, root))
+    return batch
 
 
 def _outcome_from_device(

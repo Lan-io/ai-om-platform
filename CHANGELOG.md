@@ -79,6 +79,7 @@
 
 ### Changed
 
+- `collect_batch`：单台结果与批量结果不再复用同一变量名 `result`（Pylance `reportAssignmentType` / `reportAttributeAccessIssue` / `reportReturnType`）；运行时逻辑不变
 - 文档硬规则：访问 paramiko 等第三方内部属性/方法时必须 `cast(Any, ...)` 或 `# type: ignore[attr-defined]`，禁止留下 Pylance `reportAttributeAccessIssue`；见 `AGENTS.md`、`docs/conventions.md`、`PROJECT.md`
 - SSH 兼容：`allow_legacy_algorithms` 在 Paramiko 3.x 下补全 legacy KEX 偏好，并禁用 `rsa-sha2-*` 公钥签名以适配仅支持 `ssh-rsa` 的旧设备
 - 依赖：`paramiko` 固定为 `>=3.5,<4`（Paramiko 5 移除了 SHA-1 KEX，无法连接 S5720 等设备）

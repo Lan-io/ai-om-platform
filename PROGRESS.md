@@ -112,6 +112,7 @@
   - [x] 实机：`--device-id dev-02` 退出码 0；`--all` 22/22 成功（20:45–20:49），退出码 0
   - [x] 错误参数：`--profile standard` / 缺目标 / 同时传 `--all` 与 `--device-id` 均为退出码 2
   - [x] 单元测试：`tests/test_collect_cli.py`
+  - [x] Pylance：`collect_batch` 循环内 `result: CollectResult | None` 与返回的 `BatchResult` 变量分离（`device_result` / `batch`）
 
 ## Next
 
