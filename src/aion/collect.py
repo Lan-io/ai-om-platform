@@ -1,4 +1,4 @@
-"""Single-device basic collection orchestration."""
+"""Single-device and sequential-batch collection orchestration."""
 
 from __future__ import annotations
 
@@ -6,22 +6,25 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from aion.config import PROJECT_ROOT, load_settings
-from aion.inventory import InventoryError, get_device, resolve_device_ssh_key
+from aion.inventory import InventoryError, get_device, load_inventory, resolve_device_ssh_key
 from aion.parsers.dptech_basic import parse_dptech_basic
 from aion.parsers.h3c_basic import parse_h3c_basic
 from aion.parsers.huawei_basic import parse_huawei_basic
 from aion.paths import (
     backups_device_file,
     command_to_filename,
+    data_day_dir,
     data_device_dir,
     raw_device_dir,
 )
-from aion.profiles.basic import CollectCommand, get_basic_commands
+from aion.profiles.basic import CollectCommand, get_basic_commands, supports_basic_profile
 from aion.ssh.client import SSHClient, SSHError
 from aion.storage import write_json, write_raw
+
+SUPPORTED_PROFILES = ("basic",)
 
 
 @dataclass
@@ -42,6 +45,272 @@ class CollectResult:
     exit_hint: int  # 0 success, 1 collect fail (caller maps inventory to 2)
     meta: dict[str, Any] = field(default_factory=dict)
     message: str = ""
+
+
+@dataclass
+class DeviceOutcome:
+    """One inventory row after batch selection / collection."""
+
+    device_id: str
+    hostname: str = ""
+    vendor: str = ""
+    management_ip: str = ""
+    # ok | fail | skipped | not_attempted
+    status: str = "fail"
+    message: str = ""
+
+
+@dataclass
+class BatchResult:
+    profile: str
+    success: bool
+    exit_hint: int
+    collection_date: str
+    started_at: str
+    finished_at: str
+    fail_fast: bool
+    outcomes: list[DeviceOutcome] = field(default_factory=list)
+    summary_path: str | None = None
+
+    @property
+    def eligible_count(self) -> int:
+        return sum(1 for o in self.outcomes if o.status != "skipped")
+
+    @property
+    def attempted_count(self) -> int:
+        return sum(1 for o in self.outcomes if o.status in ("ok", "fail"))
+
+    @property
+    def succeeded_count(self) -> int:
+        return sum(1 for o in self.outcomes if o.status == "ok")
+
+    @property
+    def failed_count(self) -> int:
+        return sum(1 for o in self.outcomes if o.status == "fail")
+
+    @property
+    def skipped_count(self) -> int:
+        return sum(1 for o in self.outcomes if o.status == "skipped")
+
+
+def require_profile(profile: str) -> str:
+    """Return profile if supported; otherwise raise InventoryError (CLI exit 2)."""
+    name = (profile or "").strip()
+    if name not in SUPPORTED_PROFILES:
+        supported = ", ".join(SUPPORTED_PROFILES)
+        raise InventoryError(
+            f"Unsupported profile {profile!r} (supported: {supported})"
+        )
+    return name
+
+
+def basic_skip_reason(device: dict[str, Any]) -> str | None:
+    """
+    Why a device is not a basic-batch target, or None if it should be collected.
+
+    Eligible: enabled, non-empty filename-only ssh_key, vendor has basic profile.
+    Order is the caller's responsibility (inventory array order).
+    """
+    if not device.get("enabled", True):
+        return "disabled"
+    name = device.get("ssh_key")
+    if name is None or not str(name).strip():
+        return "missing ssh_key"
+    name = str(name).strip()
+    if any(sep in name for sep in ("/", "\\")) or name in (".", ".."):
+        return "ssh_key must be a filename only"
+    vendor = str(device.get("vendor") or "")
+    if not supports_basic_profile(vendor):
+        return f"basic profile not implemented for vendor={vendor!r}"
+    return None
+
+
+def select_basic_devices(
+    devices: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[DeviceOutcome]]:
+    """Split inventory rows into eligible targets and skipped outcomes (array order)."""
+    eligible: list[dict[str, Any]] = []
+    skipped: list[DeviceOutcome] = []
+    for device in devices:
+        reason = basic_skip_reason(device)
+        if reason is None:
+            eligible.append(device)
+            continue
+        skipped.append(
+            _outcome_from_device(device, status="skipped", message=reason)
+        )
+    return eligible, skipped
+
+
+def collect_one(
+    device_id: str,
+    *,
+    profile: str,
+    inventory_path: Path,
+    settings: dict[str, Any] | None = None,
+    day: date | None = None,
+    project_root: Path | None = None,
+) -> CollectResult:
+    """Dispatch one device to the requested profile (currently only basic)."""
+    require_profile(profile)
+    return collect_basic(
+        device_id,
+        inventory_path=inventory_path,
+        settings=settings,
+        day=day,
+        project_root=project_root,
+    )
+
+
+def collect_batch(
+    *,
+    profile: str,
+    inventory_path: Path,
+    settings: dict[str, Any] | None = None,
+    day: date | None = None,
+    project_root: Path | None = None,
+    fail_fast: bool = False,
+    on_start: Callable[[int, int, dict[str, Any]], None] | None = None,
+    on_done: Callable[[DeviceOutcome, CollectResult | None], None] | None = None,
+) -> BatchResult:
+    """
+    Sequential basic collection in inventory array order.
+
+    Single-process, no threads. Per-device failures are recorded and the
+    loop continues unless ``fail_fast`` is set. Inventory-file errors raise
+    InventoryError (CLI exit 2); per-device errors become fail outcomes.
+    """
+    require_profile(profile)
+    root = project_root or PROJECT_ROOT
+    settings = settings if settings is not None else load_settings()
+    collect_day = day or date.today()
+    devices = load_inventory(inventory_path)
+
+    started = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    outcomes: list[DeviceOutcome] = []
+    stop_remaining = False
+    eligible_total = sum(1 for d in devices if basic_skip_reason(d) is None)
+    attempted_index = 0
+
+    for device in devices:
+        reason = basic_skip_reason(device)
+        if reason is not None:
+            outcome = _outcome_from_device(device, status="skipped", message=reason)
+            outcomes.append(outcome)
+            continue
+        if stop_remaining:
+            outcome = _outcome_from_device(
+                device,
+                status="not_attempted",
+                message="not attempted (--fail-fast)",
+            )
+            outcomes.append(outcome)
+            continue
+
+        attempted_index += 1
+        if on_start is not None:
+            on_start(attempted_index, eligible_total, device)
+
+        result: CollectResult | None = None
+        try:
+            result = collect_one(
+                str(device.get("id") or ""),
+                profile=profile,
+                inventory_path=inventory_path,
+                settings=settings,
+                day=collect_day,
+                project_root=root,
+            )
+            if result.success:
+                outcome = _outcome_from_device(
+                    device, status="ok", message=result.message or "OK"
+                )
+            else:
+                outcome = _outcome_from_device(
+                    device,
+                    status="fail",
+                    message=result.message or "collection failed",
+                )
+                if fail_fast:
+                    stop_remaining = True
+        except InventoryError as exc:
+            outcome = _outcome_from_device(device, status="fail", message=str(exc))
+            if fail_fast:
+                stop_remaining = True
+        except Exception as exc:  # noqa: BLE001 — one device must not abort the batch
+            outcome = _outcome_from_device(
+                device, status="fail", message=f"unexpected: {exc}"
+            )
+            if fail_fast:
+                stop_remaining = True
+
+        outcomes.append(outcome)
+        if on_done is not None:
+            on_done(outcome, result)
+
+    finished = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    failed = [o for o in outcomes if o.status == "fail"]
+    success = len(failed) == 0
+    result = BatchResult(
+        profile=profile,
+        success=success,
+        exit_hint=0 if success else 1,
+        collection_date=collect_day.isoformat(),
+        started_at=started,
+        finished_at=finished,
+        fail_fast=fail_fast,
+        outcomes=outcomes,
+    )
+    result.summary_path = str(_write_batch_summary(result, collect_day, root))
+    return result
+
+
+def _outcome_from_device(
+    device: dict[str, Any], *, status: str, message: str
+) -> DeviceOutcome:
+    return DeviceOutcome(
+        device_id=str(device.get("id") or ""),
+        hostname=str(device.get("hostname") or ""),
+        vendor=str(device.get("vendor") or ""),
+        management_ip=str(device.get("management_ip") or ""),
+        status=status,
+        message=message,
+    )
+
+
+def _write_batch_summary(result: BatchResult, day: date, root: Path) -> Path:
+    payload = {
+        "profile": result.profile,
+        "mode": "all",
+        "order": "inventory-array",
+        "collection_date": result.collection_date,
+        "started_at": result.started_at,
+        "finished_at": result.finished_at,
+        "fail_fast": result.fail_fast,
+        "eligible_count": result.eligible_count,
+        "attempted_count": result.attempted_count,
+        "succeeded_count": result.succeeded_count,
+        "failed_count": result.failed_count,
+        "skipped_count": result.skipped_count,
+        "not_attempted_count": sum(
+            1 for o in result.outcomes if o.status == "not_attempted"
+        ),
+        "success": result.success,
+        "devices": [
+            {
+                "device_id": o.device_id,
+                "hostname": o.hostname,
+                "vendor": o.vendor,
+                "management_ip": o.management_ip,
+                "status": o.status,
+                "message": o.message,
+            }
+            for o in result.outcomes
+        ],
+    }
+    path = data_day_dir(day, root) / "summary.json"
+    write_json(path, payload)
+    return path
 
 
 def collect_basic(

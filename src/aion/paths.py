@@ -20,10 +20,15 @@ def raw_device_dir(device_id: str, day: date | None = None, root: Path | None = 
     return base / "raw" / collection_date(day) / device_id
 
 
+def data_day_dir(day: date | None = None, root: Path | None = None) -> Path:
+    """data/YYYY-MM-DD/ (holds optional summary.json)."""
+    base = root or PROJECT_ROOT
+    return base / "data" / collection_date(day)
+
+
 def data_device_dir(device_id: str, day: date | None = None, root: Path | None = None) -> Path:
     """data/YYYY-MM-DD/<device-id>/"""
-    base = root or PROJECT_ROOT
-    return base / "data" / collection_date(day) / device_id
+    return data_day_dir(day, root) / device_id
 
 
 def backups_device_file(

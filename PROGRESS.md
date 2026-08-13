@@ -99,10 +99,24 @@
   - [x] 实机采集退出码 0；raw / data / backups 按 conventions 落盘（配置约 250KB）
   - [x] 接口 brief：CMW7 语法 `display interface brief` 成功；CMW5 `display brief interface` 报 Unrecognized（optional，与 CMW7 交换机行为一致）
 
+- [x] 统一采集入口 + basic 顺序批量（2026-08-13）
+  - [x] 主入口：`python scripts/collect.py --profile basic --device-id <id>` / `--all`
+  - [x] 批量与单设备共用 `collect_one` → 现有 `collect_basic`（SSH / 解析 / 落盘不另写一套）
+  - [x] 顺序：`docs/device-inventory.json` **数组顺序**（不做稳定重排）
+  - [x] 应采：`enabled: true` + 非空文件名 `ssh_key` + vendor ∈ {Huawei, H3C, DPtech}
+  - [x] 单台失败记录后继续；可选 `--fail-fast`
+  - [x] 退出码：0 / 1 / 2；`--profile` 非 basic 或缺少 `--device-id`/`--all` 为 2
+  - [x] 批量汇总：`data/YYYY-MM-DD/summary.json` + 终端成功/失败/原因
+  - [x] `scripts/collect_basic.py` 薄封装转调统一入口
+  - [x] 未实现 standard/deep；未配置 Windows 任务计划程序
+  - [x] 实机：`--device-id dev-02` 退出码 0；`--all` 22/22 成功（20:45–20:49），退出码 0
+  - [x] 错误参数：`--profile standard` / 缺目标 / 同时传 `--all` 与 `--device-id` 均为退出码 2
+  - [x] 单元测试：`tests/test_collect_cli.py`
+
 ## Next
 
 1. 完善华为解析插件（堆叠、告警摘要、环境状态）
-2. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
+2. 用统一入口配置 Windows 任务计划程序（例如 `--profile basic --all`）
 3. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
 4. 第二台华为防火墙回归或 H3C 解析增强（如 CPU details 对 `Slot N CPU M CPU usage` 行）
 5. 从迪普下载中心补全 LSW6600 命令手册（需官网账号）

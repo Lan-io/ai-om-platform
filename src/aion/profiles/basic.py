@@ -140,4 +140,10 @@ def get_basic_commands(
     )
 
 
+SUPPORTED_BASIC_VENDORS = ("Huawei", "H3C", "DPtech")
 ProfileName = Literal["basic"]
+
+
+def supports_basic_profile(vendor: str) -> bool:
+    """True when stage-1 basic commands exist for this vendor."""
+    return vendor in SUPPORTED_BASIC_VENDORS

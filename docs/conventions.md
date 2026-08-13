@@ -50,6 +50,24 @@ temp/
 - 厂商差异通过 vendor 字段分发到对应解析逻辑
 - 脚本必须可独立命令行运行，并返回明确成功/失败状态
 
+### CLI
+
+主入口（当前仅 `basic` profile）：
+
+```text
+python scripts/collect.py --profile basic --device-id <id>
+python scripts/collect.py --profile basic --all
+```
+
+- `--profile`：当前仅允许 `basic`；其它值退出码 2
+- `--device-id` 与 `--all` 互斥，必须具备其中之一
+- 批量按 `docs/device-inventory.json` **数组顺序**、单进程顺序执行；单台失败默认继续
+- 批量只采集：`enabled: true` + 非空文件名 `ssh_key` + 已实现 basic 的 vendor（Huawei / H3C / DPtech）
+- 可选 `--fail-fast`：遇首台失败即停
+- 退出码：`0` 全部应采成功 / `1` 至少一台采集失败 / `2` 参数或清单错误
+- 批量结束写入 `data/YYYY-MM-DD/summary.json`（当天汇总）
+- 兼容入口：`scripts/collect_basic.py` 转调统一入口（自动补 `--profile basic`）
+
 ## 基础巡检内容（basic profile）
 
 - 设备身份：主机名、型号、软件版本、序列号、uptime

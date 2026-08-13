@@ -4,6 +4,16 @@
 
 ### Added
 
+- **统一采集入口 + basic 顺序批量（2026-08-13）**
+  - 主入口：`python scripts/collect.py --profile basic --device-id <id>` / `--all`
+  - 批量按 inventory 数组顺序、单进程；单台失败默认继续；可选 `--fail-fast`
+  - 应采条件：`enabled` + 非空文件名 `ssh_key` + vendor 已实现 basic（Huawei / H3C / DPtech）
+  - 退出码：0 全部成功 / 1 至少一台采集失败 / 2 参数或清单 / 不支持的 profile
+  - 批量汇总写入 `data/YYYY-MM-DD/summary.json`；结束打印成功/失败设备与原因
+  - `scripts/collect_basic.py` 改为转调统一入口的兼容封装
+  - 未实现 standard/deep，未配置 Windows 任务计划程序
+  - 测试：`tests/test_collect_cli.py`
+  - 实机：`--device-id dev-02` 退出码 0；`--all` 22/22 成功（约 4 分钟），退出码 0
 - **DPtech 交换机最小验证（dev-05 / LSW6600-24XGS2CQ，2026-08-13）**
   - 复用现有 DPtech basic 命令表；交换机按 vendor + `device_type=switch` 增加可选 `show interface status`（L2/物理口）；未按 hostname/IP 写死
   - `parsers/dptech_basic.py`：兼容 `The CPU usage is N(%).`；接口择优 status 表，否则回退 `show ip interface brief`
