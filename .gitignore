@@ -32,7 +32,9 @@ venv/
 *.swp
 .DS_Store
 Thumbs.db
-# Keep shared VS Code workspace settings; ignore personal overrides
+# Shared VS Code: only commit project-wide editor/analysis + recommended extensions.
+# Do NOT put machine-specific keys (terminal fonts, local paths) in .vscode/settings.json
+# or office/home will keep conflicting. Personal terminal font lives in User settings.
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
