@@ -52,7 +52,8 @@
 ## 编码与类型约定
 
 - 采集相关代码须遵守 `docs/conventions.md` 中「类型、编码与第三方库」一节
-- 网络 I/O 使用 bytes；访问第三方内部属性时用 `cast` / `# type: ignore` 并注释原因
+- 网络 I/O 使用 bytes
+- **硬规则**：访问第三方内部属性/方法（Pylance `reportAttributeAccessIssue`）必须用 `cast(Any, ...)` / `# type: ignore[attr-defined]` 并注释原因；禁止留红线，禁止全局关检查
 - 依赖版本以 `requirements.txt` 为准（当前 paramiko 3.x）
 - VSCode / Pylance 使用工作区 Python 解释器（见 `.vscode/settings.json`）
-- 类型检查与 CI 门禁为建议增强项，不阻塞阶段 1 采集功能落地
+- pyright **CI 门禁**仍为建议增强项，不阻塞阶段 1 采集功能落地；与上条不冲突：写代码时仍须消掉已知内部属性告警

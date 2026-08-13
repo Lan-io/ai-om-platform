@@ -35,6 +35,7 @@
 - 不提交 raw/、data/、logs/、temp/、backups/ 下的运行时数据。
 - 脚本必须模块化，可独立命令行运行，返回明确成功/失败状态。
 - 资料库/ 目录下存放了部分厂商官方手册和文档链接，编写采集与解析逻辑时可随时查阅参考，优先以官方文档为准。
+- 访问 paramiko 等第三方库内部属性/方法（存根未导出、Pylance 报 `reportAttributeAccessIssue`）时，必须用 `cast(Any, ...)` 或 `# type: ignore[attr-defined]` 并注释原因；禁止留红线，禁止全局关类型检查。细则见 `docs/conventions.md`「访问第三方库内部属性」。
 
 ## Tech Preferences
 

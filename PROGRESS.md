@@ -100,6 +100,7 @@
 
 ## Notes
 
+- 访问 paramiko 内部属性属硬规则：必须 `cast` / `type: ignore`，禁止留 Pylance `reportAttributeAccessIssue`（见 conventions.md）
 - 统一只读账号：nmclaw
 - 运行时数据不入库：`raw/`、`data/`、`logs/`、`temp/`、`backups/`（已写入 `.gitignore`）
 - 日常运行不调用模型；虚拟机待采集稳定后再申请

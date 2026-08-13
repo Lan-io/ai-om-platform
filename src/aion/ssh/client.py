@@ -110,7 +110,8 @@ class _TwoStepPublicKeyAuth(AuthHandler):
 
     @property
     def _client_handler_table(self) -> dict[int, Callable[..., Any]]:
-        table = super()._client_handler_table.copy()
+        # AuthHandler stubs omit this property; super() is inferred as object.
+        table = cast(Any, super())._client_handler_table.copy()
         table[MSG_USERAUTH_PK_OK] = self._parse_userauth_pk_ok
         table[MSG_USERAUTH_INFO_REQUEST] = self._parse_userauth_pk_ok
         return table
@@ -121,42 +122,49 @@ class _TwoStepPublicKeyAuth(AuthHandler):
             return
         if self.private_key is None:
             return
-        key_type, bits = self._get_key_type_and_bits(self.private_key)
-        algorithm = self._finalize_pubkey_algorithm(key_type)
+        username = self.username or ""
+        # AuthHandler / Transport internals are untyped in paramiko stubs.
+        parent = cast(Any, self)
+        transport = cast(Any, self.transport)
+        key_type, bits = parent._get_key_type_and_bits(self.private_key)
+        algorithm = parent._finalize_pubkey_algorithm(key_type)
         self._probe_algorithm = algorithm
         self._probe_bits = bits
         msg = Message()
         msg.add_byte(cMSG_USERAUTH_REQUEST)
-        msg.add_string(self.username)
+        msg.add_string(username)
         msg.add_string("ssh-connection")
         msg.add_string("publickey")
         msg.add_boolean(False)
         msg.add_string(algorithm)
         msg.add_string(bits)
-        self.transport._send_message(msg)
+        transport._send_message(msg)
 
     def _parse_userauth_pk_ok(self, m: Message) -> None:
         if self.private_key is None or not self._probe_algorithm:
             return
+        username = self.username or ""
         algorithm = self._probe_algorithm
         bits = self._probe_bits
-        blob = self._get_session_blob(
+        parent = cast(Any, self)
+        transport = cast(Any, self.transport)
+        blob = parent._get_session_blob(
             self.private_key,
             "ssh-connection",
-            self.username,
+            username,
             algorithm,
         )
         sig = self.private_key.sign_ssh_data(blob, algorithm)
         msg = Message()
         msg.add_byte(cMSG_USERAUTH_REQUEST)
-        msg.add_string(self.username)
+        msg.add_string(username)
         msg.add_string("ssh-connection")
         msg.add_string("publickey")
         msg.add_boolean(True)
         msg.add_string(algorithm)
         msg.add_string(bits)
         msg.add_string(sig)
-        self.transport._send_message(msg)
+        transport._send_message(msg)
 
 
 class SSHClient:

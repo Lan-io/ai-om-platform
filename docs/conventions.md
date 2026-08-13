@@ -95,11 +95,22 @@ channel.send(to_send)
 channel.send(b" ")
 ```
 
-### 2. 访问第三方库内部属性
+### 2. 访问第三方库内部属性（硬规则）
 
-- 仅在有充分理由时修改库内部属性（例如 `paramiko.Transport._preferred_kex` 以兼容旧设备）
-- 使用 `cast(Any, ...)` 或 `# type: ignore[...]`，并在注释中写明原因与影响范围
-- 修改原因写入代码注释；重要决策同步 CHANGELOG
+Paramiko 等库的内部接口（以下划线开头）在源码中存在，但类型存根通常不导出。Pylance 会报 `reportAttributeAccessIssue`（「属性未知」）。这是类型噪音，**不是**运行时错误。
+
+**硬规则**（新增或改动相关代码时必须遵守）：
+
+- 仅在有充分理由时访问或修改库内部属性
+- **必须**用 `cast(Any, ...)` 或 `# type: ignore[attr-defined]` 包住该访问，并在旁注释原因与影响范围
+- **禁止**留下 Pylance `reportAttributeAccessIssue` 红线后提交/结束任务
+- **禁止**为消告警而全局关闭类型检查或改 `pyrightconfig.json` 的 `typeCheckingMode`
+- 重写父类 `@property` 时，`super()` 常被推断为 `object`，必须 `cast(Any, super())`
+
+已出现、必须按上面处理的 Paramiko 内部名（不完整，同类一律照此）：
+
+- `Transport._preferred_kex` / `_preferred_keys` / `_send_message`
+- `AuthHandler._client_handler_table` / `_get_key_type_and_bits` / `_finalize_pubkey_algorithm` / `_get_session_blob`
 
 示例：
 
@@ -109,6 +120,11 @@ from typing import Any, cast
 transport_cls = cast(Any, paramiko.Transport)
 # 兼容仅支持 SHA-1 KEX 的旧交换机（如 S5720）
 transport_cls._preferred_kex = tuple(preferred_kex)  # type: ignore[attr-defined]
+
+# AuthHandler 存根未声明内部方法；super() 在同名 property 上会被推断为 object
+parent = cast(Any, self)
+table = cast(Any, super())._client_handler_table.copy()
+cast(Any, self.transport)._send_message(msg)
 ```
 
 ### 3. 依赖与兼容范围

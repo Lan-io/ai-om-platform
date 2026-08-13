@@ -62,6 +62,7 @@
 
 ### Changed
 
+- 文档硬规则：访问 paramiko 等第三方内部属性/方法时必须 `cast(Any, ...)` 或 `# type: ignore[attr-defined]`，禁止留下 Pylance `reportAttributeAccessIssue`；见 `AGENTS.md`、`docs/conventions.md`、`PROJECT.md`
 - SSH 兼容：`allow_legacy_algorithms` 在 Paramiko 3.x 下补全 legacy KEX 偏好，并禁用 `rsa-sha2-*` 公钥签名以适配仅支持 `ssh-rsa` 的旧设备
 - 依赖：`paramiko` 固定为 `>=3.5,<4`（Paramiko 5 移除了 SHA-1 KEX，无法连接 S5720 等设备）
 - SSH 发送改为显式 bytes；legacy 偏好通过 `cast(Any, Transport)` 赋值，降低 Pylance 噪音
