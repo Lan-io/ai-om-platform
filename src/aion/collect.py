@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
@@ -206,6 +207,32 @@ def collect_basic(
     )
 
 
+# Device CLI rejected the command (SSH still returned text). Conservative
+# phrases only — do not use generic tokens like "error" that appear in configs.
+_CLI_REJECTED_RE = re.compile(
+    r"(unrecognized command|unknown command|wrong parameter|"
+    r"incomplete command found|ambiguous command)",
+    re.IGNORECASE,
+)
+
+
+def _cli_rejected_message(output: str) -> str | None:
+    """Return a short error if output is a CLI reject, else None."""
+    if not output:
+        return None
+    # Only treat as reject when the body is short (real show/display output is longer).
+    sample = output.strip()
+    if len(sample) > 800:
+        return None
+    if _CLI_REJECTED_RE.search(sample):
+        for ln in sample.splitlines():
+            text = ln.strip()
+            if _CLI_REJECTED_RE.search(text):
+                return text[:200]
+        return "CLI rejected command"
+    return None
+
+
 def _run_one_command(
     client: SSHClient,
     item: CollectCommand,
@@ -222,6 +249,17 @@ def _run_one_command(
     try:
         output = client.run(item.command, timeout=timeout)
         write_raw(raw_path, output)
+        rejected = _cli_rejected_message(output)
+        if rejected:
+            return CommandResult(
+                name=item.name,
+                command=item.command,
+                ok=False,
+                required=item.required,
+                raw_path=str(raw_path),
+                error=rejected,
+                bytes=len(output.encode("utf-8")),
+            )
         if item.is_config and output.strip():
             backup = backups_device_file(device_id, collect_day, root)
             write_raw(backup, output)

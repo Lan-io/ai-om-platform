@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Huawei WLC 最小验证（dev-16 / AC6005-8-PWR，2026-08-13）**
+  - 复用现有 Huawei basic 命令表与 `parsers/huawei_basic.py`；WLC 与交换机/防火墙共用，无需按 hostname/IP 或 device_type 分叉
+  - SSH：`HUAWEI-1.5` 使用 RFC 4252 两步公钥（探测 PK_OK 后再签名）；其它设备仍走 signed-only
+  - 采集：短输出中的 Unrecognized/unknown command 视为命令失败，避免把报错写成 backups/
+  - 实机采集退出码 0；raw / data / backups 按 conventions 落盘（配置约 14KB）
+  - 回归：dev-10（Huawei 交换机）、dev-15（H3C 交换机）SSH + `display version` 仍成功
+  - 测试：`tests/test_huawei_wlc.py` + `tests/fixtures/huawei_ac6005/`
+  - 差异记录见 PROGRESS.md（HUAWEI-1.5 两步公钥、AC6005 Router 文案、ESN of device、接口规模等）
 - **H3C 防火墙最小验证（dev-09 / SecPath M9006，2026-08-12）**
   - 复用现有 H3C basic 命令表与 `parsers/h3c_basic.py`；防火墙与交换机共用，无需 `device_type` 分叉或代码改动
   - 实机采集退出码 0；raw / data / backups 按 conventions 落盘（配置约 250KB）

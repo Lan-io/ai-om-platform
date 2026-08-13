@@ -4,11 +4,19 @@ from __future__ import annotations
 
 import re
 import socket
+import threading
 import time
 from pathlib import Path
 from typing import Any, Callable, cast
 
 import paramiko
+from paramiko.auth_handler import AuthHandler
+from paramiko.common import (
+    MSG_USERAUTH_INFO_REQUEST,
+    MSG_USERAUTH_PK_OK,
+    cMSG_USERAUTH_REQUEST,
+)
+from paramiko.message import Message
 
 
 class SSHError(Exception):
@@ -72,11 +80,90 @@ def _ensure_legacy_ssh_preferences() -> None:
     transport_cls._preferred_keys = tuple(preferred_keys_current + new_keys)
 
 
+def _legacy_disabled_algorithms() -> dict[str, list[str]]:
+    return {
+        "pubkeys": ["rsa-sha2-512", "rsa-sha2-256"],
+        "kex": [],
+        "ciphers": [],
+        "macs": [],
+    }
+
+
+def _remote_needs_twostep_pubkey(remote_version: str) -> bool:
+    """Old Huawei SSH (AC6005 / HUAWEI-1.5) ignores signed-only publickey."""
+    return "HUAWEI-1.5" in (remote_version or "").upper()
+
+
+class _TwoStepPublicKeyAuth(AuthHandler):
+    """RFC 4252 publickey: unsigned probe, then signed request.
+
+    Paramiko's default handler sends the signed request immediately after
+    SERVICE_ACCEPT. Huawei HUAWEI-1.5 accepts that packet but never replies;
+    OpenSSH's probe-then-sign sequence works. Packet type 60 is PK_OK here
+    (same number as keyboard-interactive INFO_REQUEST).
+    """
+
+    def __init__(self, transport: paramiko.Transport) -> None:
+        super().__init__(transport)
+        self._probe_algorithm: str | None = None
+        self._probe_bits: Any = None
+
+    @property
+    def _client_handler_table(self) -> dict[int, Callable[..., Any]]:
+        table = super()._client_handler_table.copy()
+        table[MSG_USERAUTH_PK_OK] = self._parse_userauth_pk_ok
+        table[MSG_USERAUTH_INFO_REQUEST] = self._parse_userauth_pk_ok
+        return table
+
+    def _parse_service_accept(self, m: Message) -> None:
+        service = m.get_text()
+        if service != "ssh-userauth" or self.auth_method != "publickey":
+            return
+        if self.private_key is None:
+            return
+        key_type, bits = self._get_key_type_and_bits(self.private_key)
+        algorithm = self._finalize_pubkey_algorithm(key_type)
+        self._probe_algorithm = algorithm
+        self._probe_bits = bits
+        msg = Message()
+        msg.add_byte(cMSG_USERAUTH_REQUEST)
+        msg.add_string(self.username)
+        msg.add_string("ssh-connection")
+        msg.add_string("publickey")
+        msg.add_boolean(False)
+        msg.add_string(algorithm)
+        msg.add_string(bits)
+        self.transport._send_message(msg)
+
+    def _parse_userauth_pk_ok(self, m: Message) -> None:
+        if self.private_key is None or not self._probe_algorithm:
+            return
+        algorithm = self._probe_algorithm
+        bits = self._probe_bits
+        blob = self._get_session_blob(
+            self.private_key,
+            "ssh-connection",
+            self.username,
+            algorithm,
+        )
+        sig = self.private_key.sign_ssh_data(blob, algorithm)
+        msg = Message()
+        msg.add_byte(cMSG_USERAUTH_REQUEST)
+        msg.add_string(self.username)
+        msg.add_string("ssh-connection")
+        msg.add_string("publickey")
+        msg.add_boolean(True)
+        msg.add_string(algorithm)
+        msg.add_string(bits)
+        msg.add_string(sig)
+        self.transport._send_message(msg)
+
+
 class SSHClient:
     """
     Paramiko-based interactive SSH session for network devices.
 
-    - Public key authentication
+    - Public key authentication (RFC 4252 two-step for HUAWEI-1.5)
     - Connect timeout + retries
     - Auto-handles Huawei/H3C '---- More ----' and DPtech '--More(...)--' by sending space
     - Tries session-local paging disable (Huawei + H3C command variants; DPtech has none)
@@ -174,48 +261,80 @@ class SSHClient:
             f"Unable to load private key {key_path}: {'; '.join(errors)}"
         )
 
-    def _connect_once(self) -> None:
-        pkey = self._load_pkey()
-        client = paramiko.SSHClient()
-        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-
-        connect_kwargs: dict = {
-            "hostname": self.host,
-            "port": self.port,
-            "username": self.username,
-            "pkey": pkey,
-            "timeout": self.connect_timeout,
-            "banner_timeout": self.banner_timeout,
-            "auth_timeout": self.auth_timeout,
-            "look_for_keys": self.look_for_keys,
-            "allow_agent": self.allow_agent,
-        }
-        # Older network OS (e.g. Huawei S5720) often need:
-        #   - KEX: diffie-hellman-group14-sha1 / group-exchange-sha1
-        #   - pubkey auth with classic ssh-rsa (not rsa-sha2-*)
-        # Preferred lists must include legacy KEX (see helper); empty "kex"
-        # disabled list clears Paramiko filters that drop SHA-1 KEX.
-        # Disabling rsa-sha2-* forces ssh-rsa signatures that old VRP accepts.
+    def _open_transport(self) -> paramiko.Transport:
+        """TCP + SSH handshake only (no userauth)."""
         if self.allow_legacy_algorithms:
             _ensure_legacy_ssh_preferences()
-            connect_kwargs["disabled_algorithms"] = {
-                "pubkeys": ["rsa-sha2-512", "rsa-sha2-256"],
-                "kex": [],
-                "ciphers": [],
-                "macs": [],
-            }
+        try:
+            sock = socket.create_connection(
+                (self.host, self.port),
+                timeout=self.connect_timeout,
+            )
+        except OSError as exc:
+            raise SSHError(
+                f"TCP connect failed to {self.host}:{self.port}: {exc}"
+            ) from exc
+        transport = paramiko.Transport(sock)
+        transport.banner_timeout = self.banner_timeout
+        transport.auth_timeout = self.auth_timeout
+        if self.allow_legacy_algorithms:
+            transport.disabled_algorithms = _legacy_disabled_algorithms()
+        try:
+            transport.start_client(timeout=self.connect_timeout)
+        except Exception:
+            transport.close()
+            raise
+        return transport
 
-        client.connect(**connect_kwargs)
-        transport = client.get_transport()
-        if transport is None:
-            client.close()
-            raise SSHError("SSH transport is None after connect")
-        transport.set_keepalive(30)
+    def _auth_publickey_twostep(
+        self,
+        transport: paramiko.Transport,
+        pkey: paramiko.PKey,
+    ) -> None:
+        handler = _TwoStepPublicKeyAuth(transport)
+        transport.auth_handler = handler
+        event = threading.Event()
+        handler.auth_publickey(self.username, pkey, event)
+        handler.wait_for_response(event)
+        if not transport.is_authenticated():
+            raise paramiko.AuthenticationException(
+                "Two-step publickey authentication failed"
+            )
 
-        channel = transport.open_session()
-        channel.get_pty(term="vt100", width=200, height=50)
-        channel.invoke_shell()
-        channel.settimeout(1.0)
+    def _connect_once(self) -> None:
+        pkey = self._load_pkey()
+        transport = self._open_transport()
+        try:
+            remote = transport.remote_version or ""
+            if _remote_needs_twostep_pubkey(remote):
+                self._auth_publickey_twostep(transport, pkey)
+            else:
+                try:
+                    transport.auth_publickey(self.username, pkey)
+                except paramiko.AuthenticationException:
+                    # Signed-only publickey timed out or was rejected.
+                    # Retry RFC 4252 probe-then-sign on a fresh connection.
+                    transport.close()
+                    transport = self._open_transport()
+                    self._auth_publickey_twostep(transport, pkey)
+            if not transport.is_authenticated():
+                raise SSHError(
+                    f"SSH publickey authentication failed for "
+                    f"{self.username}@{self.host}:{self.port}"
+                )
+            transport.set_keepalive(30)
+            channel = transport.open_session()
+            channel.get_pty(term="vt100", width=200, height=50)
+            channel.invoke_shell()
+            channel.settimeout(1.0)
+        except Exception:
+            transport.close()
+            raise
+
+        client = paramiko.SSHClient()
+        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        # Attach already-authenticated transport so close() still works.
+        cast(Any, client)._transport = transport
 
         self._client = client
         self._channel = channel

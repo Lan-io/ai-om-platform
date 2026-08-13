@@ -1,10 +1,10 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-08-12
+**Last Updated**: 2026-08-13
 
 ## Current Phase
 
-阶段 1（统一采集与解析引擎）— Huawei 交换机 / 防火墙、H3C 交换机 / 防火墙、DPtech 均已最小验证；全量设备 `ssh_key` 已补全
+阶段 1（统一采集与解析引擎）— Huawei 交换机 / 防火墙 / WLC、H3C 交换机 / 防火墙、DPtech 均已最小验证；全量设备 `ssh_key` 已补全
 
 ## Done
 
@@ -72,6 +72,15 @@
   - 全部 22 台 `enabled: true` 设备均具备非空 `ssh_key`
   - 冒烟（已支持类型）：dev-10（Huawei 交换机）、dev-15（H3C 交换机）、dev-04（DPtech LB 备机）均退出码 0，raw/data 落盘
 
+- [x] 同厂商不同设备类型：`dev-16`（172.16.106.125 / Huawei AC6005-8-PWR 无线控制器，2026-08-13）
+  - [x] inventory：`ssh_key=nmclaw_rsa`（文件名 only，此前已补全）
+  - [x] **复用现有 Huawei basic 六命令**与 `parsers/huawei_basic.py`；WLC 与交换机/防火墙共用命令表，**无需**按 hostname/IP 写死，也未按 device_type 分叉命令
+  - [x] SSH 最小兼容：旧栈 `SSH-2.0-HUAWEI-1.5` 对 Paramiko 默认「一次签发公钥」无响应；改为 RFC 4252 两步公钥（先无签名探测 PK_OK，再签名）。仅当 remote version 含 `HUAWEI-1.5` 时走此路径，其它设备仍走 signed-only
+  - [x] 采集编排最小增强：短输出中识别 `Unrecognized command` / `unknown command` 等为命令失败，**不把报错文本写入 backups/**
+  - [x] 实机采集退出码 0；全部 required 命令成功；raw / data / backups 按 conventions 落盘（配置约 14KB）
+  - [x] 回归：dev-10（Huawei S5720）与 dev-15（H3C S5120）在新 SSH 路径下仍可登录并执行 `display version`
+  - [x] 单元测试：`tests/test_huawei_wlc.py` + `tests/fixtures/huawei_ac6005/`
+
 - [x] 同厂商不同设备类型：`dev-09`（172.16.255.26 / H3C SecPath M9006 防火墙，2026-08-12）
   - [x] inventory：`ssh_key=nmclaw_rsa`（文件名 only，此前已补全）
   - [x] **复用现有 H3C basic 命令表**（version / device manuinfo / cpu-usage / memory / interface brief / brief interface / current-configuration）；防火墙与交换机共用命令表，**无需**按 vendor+device_type 分叉，也未按 hostname/IP 写死
@@ -87,7 +96,7 @@
 3. 批量入口（按 inventory 循环，仍单进程顺序）与 Windows 任务计划程序
 4. 评估设备侧升级 SSH 算法后，是否可将 paramiko 升回 5.x
 5. 第二台华为防火墙回归或 H3C 解析增强（如 CPU details 对 `Slot N CPU M CPU usage` 行）
-6. 未支持类型 profile（Huawei WLC / DPtech 交换机）随接入时再做
+6. 未支持类型 profile（DPtech 交换机）随接入时再做
 
 ## Notes
 
@@ -215,3 +224,25 @@
 | SSH 分页 / 算法 | NUL 剥离 + screen-length disable + More | 同左，无额外兼容补丁 |
 
 兼容性结论：**同厂商 H3C 防火墙可直接复用交换机 basic 命令表与解析插件**；差异主要在 version 的 Feature 文案、SecPath 型号/主备 MPU、接口规模与配置体积。公共框架与 ssh_key 规则不变；未按设备 id/IP 写死逻辑；未将安全策略/会话表纳入 basic。
+
+### Huawei 交换机 / 防火墙 vs WLC（dev-16 / AC6005 最小验证）
+
+| 项 | Huawei 交换机 / 防火墙 | Huawei WLC（dev-16 / AC6005-8-PWR） |
+| --- | --- | --- |
+| 管理 IP | 见上 | 172.16.106.125 |
+| 设备类型 | switch / firewall | wlc |
+| 密钥 | ecdsa 或 rsa（按设备） | `~/.ssh/nmclaw_rsa` |
+| 软件标识 | Versatile **Routing** / **Security** Platform；S12xxx / S57xx / USG9560 VRP 5.16x–5.170 | Versatile Routing Platform；VRP Version 5.170（**AC6005 V200R008C10SPC300**） |
+| 型号行 | `… Routing Switch uptime` / `Secospace USG9560 uptime` | `Huawei AC6005-8-PWR **Router** uptime` |
+| SSH 软件标识 | 现代 VRP SSH（signed-only 公钥即可） | **`SSH-2.0-HUAWEI-1.5`**；需 RFC 4252 两步公钥（探测 PK_OK 后再签名） |
+| KEX / 密码 / MAC | 视设备 | 仅 `diffie-hellman-group14-sha1`；`aes128/256-ctr`；`hmac-sha2-256` |
+| 序列号 | `ESN of chassis/slot` 或 `ESN of master/slave` | **`ESN of device:`** 单条 |
+| CPU | `CPU Usage : N%`（同类） | 同类；统计周期 **30s**；`CPU Usage: 2.7%` |
+| 内存 | `Memory Using Percentage Is: N%` | **相同命令与格式**（System Total / Used / Percentage；单位 kbytes） |
+| 接口 brief | GE/XGE/Eth-Trunk/Vlanif 等，规模大 | 同命令；**全称 GigabitEthernet0/0/1–8** + NULL0 + Vlanif；本次 total **12**（up 3 / down 9） |
+| 配置体积（本次） | 约 17–98KB | 约 **14KB** |
+| basic 命令 | 6 条 display … | **相同 6 条，全部 required 成功** |
+| 解析模块 | `parsers/huawei_basic.py` | 同左 |
+| 分页禁用 | `screen-length 0 temporary` | 同命令有效 |
+
+兼容性结论：**同厂商 WLC 可直接复用 Huawei basic 命令表与解析插件**；差异主要在旧 SSH 栈（HUAWEI-1.5 需两步公钥）、version 文案（AC6005 Router / V200R008）、ESN `of device` 表述与接口规模。公共框架与 ssh_key 规则不变；未按设备 id/IP 写死；未将 AP 列表、射频明细纳入 basic。

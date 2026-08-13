@@ -1,0 +1,4 @@
+CPU   Usage Stat. Cycle: 30 (Second)
+CPU   Usage:  2.7%   Max: 69.6% 
+CPU   Usage Stat. Time : 2026-08-13  13:57:40 
+CPU   Usage Max.  Time : 2025-09-26  06:00:33 

@@ -1,0 +1,15 @@
+Huawei Versatile Routing Platform Software
+VRP (R) software, Version 5.170 (AC6005 V200R008C10SPC300)
+Copyright (C) 2011-2018 HUAWEI TECH CO., LTD
+Huawei AC6005-8-PWR Router uptime is 51 weeks, 5 days, 15 hours, 13 minutes
+
+MPU 0(Master) : uptime is 51 weeks, 5 days, 15 hours, 13 minutes
+SDRAM Memory Size    : 2048    M bytes
+Flash Memory Size    : 16      M bytes
+SD Card  Memory Size : 1923    M bytes
+MPU version information : 
+1. PCB      Version  : H85D2H08M100 VER.H
+2. MAB      Version  : 0
+3. Board    Type     : AC6005-8-PWR
+4. CPLD0    Version  : 0
+5. BootROM  Version  : 552

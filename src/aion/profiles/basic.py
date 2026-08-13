@@ -17,9 +17,9 @@ class CollectCommand:
 
 
 # Stage-1 Huawei VRP basic profile.
-# Same six-command set covers switches (S12700E / S5720) and firewalls (USG9560).
-# Verified on live USG9560: all commands accepted; no device_type command fork needed.
-# Selection remains by vendor only — never hostname/IP.
+# Same six-command set covers switches (S12700E / S5720), firewalls (USG9560),
+# and WLC (AC6005). No device_type command fork; selection is by vendor only
+# — never hostname/IP.
 _HUAWEI_BASIC: list[CollectCommand] = [
     CollectCommand(name="version", command="display version", required=True),
     CollectCommand(name="esn", command="display esn", required=False),
@@ -110,10 +110,11 @@ def get_basic_commands(
     Stage 1: Huawei, H3C, DPtech. Other vendors raise ValueError.
 
     ``device_type`` is accepted for forward compatibility (e.g. future
-    vendor+type command variants). Huawei switch and firewall currently
-    share the same command table; selection must not use hostname/IP.
+    vendor+type command variants). Huawei switch, firewall, and WLC
+    currently share the same command table; selection must not use
+    hostname/IP.
     """
-    _ = device_type  # reserved; Huawei firewall reuses switch command set
+    _ = device_type  # reserved; Huawei firewall/WLC reuse switch command set
     if vendor == "Huawei":
         return list(_HUAWEI_BASIC)
     if vendor == "H3C":
