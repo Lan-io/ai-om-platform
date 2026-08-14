@@ -49,34 +49,40 @@ temp/
 - 必须处理分页、超时、重试
 - 厂商差异通过 vendor 字段分发到对应解析逻辑
 - 脚本必须可独立命令行运行，并返回明确成功/失败状态
+- **会话层**：自研 Paramiko 客户端（`src/aion/ssh/`）。**不引入 Netmiko。**
 
 ### CLI
 
-主入口（当前仅 `basic` profile）：
+主入口（当前仅 `basic` profile 已实现）：
 
 ```text
 python scripts/collect.py --profile basic --device-id <id>
 python scripts/collect.py --profile basic --all
 ```
 
-- `--profile`：当前仅允许 `basic`；其它值退出码 2
+- `--profile`：当前仅允许 `basic`；其它值退出码 2（standard 实现后放开）
 - `--device-id` 与 `--all` 互斥，必须具备其中之一
 - 批量按 `docs/device-inventory.json` **数组顺序**、单进程顺序执行；单台失败默认继续
-- 批量只采集：`enabled: true` + 非空文件名 `ssh_key` + 已实现 basic 的 vendor（Huawei / H3C / DPtech）
+- 批量只采集：`enabled: true` + 非空文件名 `ssh_key` + 已实现该 profile 的 vendor
 - 可选 `--fail-fast`：遇首台失败即停
 - 退出码：`0` 全部应采成功 / `1` 至少一台采集失败 / `2` 参数或清单错误
 - 批量结束写入 `data/YYYY-MM-DD/summary.json`（当天汇总）
 - 兼容入口：`scripts/collect_basic.py` 转调统一入口（自动补 `--profile basic`）
 
-## 基础巡检内容（basic profile）
+### 采集 Profile
 
-- 设备身份：主机名、型号、软件版本、序列号、uptime
-- 资源状态：CPU、内存使用率
-- 接口概况：接口总数、up/down 数量、错误计数摘要
-- 配置备份：当前运行配置
-- 告警/日志摘要（设备支持时）
-- 堆叠状态（如适用）
-- 环境状态：电源、风扇、温度（如支持）
+**完整定义、命令表、成功标准、ntc-templates 分流见 `docs/profiles.md`（单一事实源）。**
+
+摘要：
+
+| Profile | 状态 | 内容边界 |
+| --- | --- | --- |
+| basic | **已实现并冻结** | 身份、CPU/内存、接口概况、配置备份 |
+| standard | 命令表 draft，代码未实现 | 堆叠/主备、环境（电源/风扇/温度）、告警摘要 |
+| deep | 占位 | 邻居、路由、会话、光模块等专项 |
+
+- basic **不再增加命令**；旧文档中的告警/堆叠/环境已移出 basic，归属 standard。
+- Profile 成功 = 该 profile 下全部 `required=True` 命令成功；optional 失败不拖垮整机。
 
 ## 输出
 
@@ -89,6 +95,7 @@ python scripts/collect.py --profile basic --all
 2. 用同厂商第二台设备验证框架通用性
 3. 完善该厂商解析插件
 4. 再引入下一个厂商
+5. basic 冻结后：按 `docs/profiles.md` 推进 standard（先点名验证命令，再写 profile/parser）
 
 ## Git
 
@@ -149,6 +156,8 @@ cast(Any, self.transport)._send_message(msg)
 
 - `requirements.txt` 中明确版本范围（当前：`paramiko>=3.5,<4`）
 - 锁定原因：Paramiko 5 移除了 SHA-1 KEX，部分接入交换机（如 S5720）无法连接
+- **不引入 netmiko**
+- ntc-templates：仅允许在 standard/deep 解析中试点，且须遵守 `docs/profiles.md` 分流规则；basic 禁止依赖
 
 ### 4. 编辑器与类型检查（建议，非阻断门禁）
 
