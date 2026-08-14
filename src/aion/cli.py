@@ -1,4 +1,4 @@
-"""Unified collection CLI (basic profile; sequential batch)."""
+"""Unified collection CLI (basic / standard; sequential batch)."""
 
 from __future__ import annotations
 
@@ -32,14 +32,14 @@ def _parse_date(value: str) -> date:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "AI-OM-Platform collector. Current profile: basic. "
+            "AI-OM-Platform collector. Profiles: basic, standard (Huawei). "
             "Single device or sequential --all (inventory array order)."
         ),
     )
     parser.add_argument(
         "--profile",
         required=True,
-        help="Collection profile (currently only: basic)",
+        help="Collection profile (basic, standard)",
     )
     parser.add_argument(
         "--device-id",

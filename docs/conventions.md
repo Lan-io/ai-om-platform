@@ -53,14 +53,16 @@ temp/
 
 ### CLI
 
-主入口（当前仅 `basic` profile 已实现）：
+主入口：
 
 ```text
 python scripts/collect.py --profile basic --device-id <id>
+python scripts/collect.py --profile standard --device-id <id>
 python scripts/collect.py --profile basic --all
 ```
 
-- `--profile`：当前仅允许 `basic`；其它值退出码 2（standard 实现后放开）
+- `--profile`：`basic` 或 `standard`；其它值退出码 2
+- `standard` 目前仅 Huawei；其它厂商单台 exit 2，批量 skip
 - `--device-id` 与 `--all` 互斥，必须具备其中之一
 - 批量按 `docs/device-inventory.json` **数组顺序**、单进程顺序执行；单台失败默认继续
 - 批量只采集：`enabled: true` + 非空文件名 `ssh_key` + 已实现该 profile 的 vendor
@@ -78,7 +80,7 @@ python scripts/collect.py --profile basic --all
 | Profile | 状态 | 内容边界 |
 | --- | --- | --- |
 | basic | **已实现并冻结** | 身份、CPU/内存、接口概况、配置备份 |
-| standard | Huawei S12700E 已点名；代码未实现 | 堆叠/主备、环境（电源/风扇/温度）、告警摘要、日志采样、时钟 |
+| standard | Huawei 已实现（dev-02）；H3C/DPtech 未实现 | 堆叠/主备、环境（电源/风扇/温度）、告警摘要、日志采样、时钟 |
 | deep | 占位 | 邻居、路由、会话、光模块等专项 |
 
 - basic **不再增加命令**；旧文档中的告警/堆叠/环境已移出 basic，归属 standard。

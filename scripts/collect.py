@@ -4,6 +4,7 @@ Unified collector entry.
 
 Examples:
   python scripts/collect.py --profile basic --device-id dev-02
+  python scripts/collect.py --profile standard --device-id dev-02
   python scripts/collect.py --profile basic --all
 
 Exit codes:

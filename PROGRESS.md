@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-阶段 1 — **basic 已冻结**；**Huawei standard 命令已在 dev-02 点名完成**（T1）；`profiles/standard.py` 尚未实现（T2）。见 `docs/profiles.md` 与 `tests/fixtures/huawei_s12700e_standard/`。
+阶段 1 — **basic 已冻结**；**Huawei standard 最小闭环已通**（T1 点名 + T2 实现，dev-02）。H3C/DPtech standard 未实现。见 `docs/profiles.md`。
 
 ## Decisions（2026-08-14）
 
@@ -25,14 +25,20 @@
   - 对照表：`tests/fixtures/huawei_s12700e_standard/PROBE_RESULTS.md`
   - 要点：CSS 用 `display css status`；温度用 `display temperature all`；`display alarm active` 空输出=无告警；logbuffer **无 starttime**；trap/log size 50 约 0.3s / 8–10KB
   - basic 冒烟：`collect.py --profile basic --device-id dev-02` exit 0
+- [x] **P2 T2** Huawei standard 最小实现（2026-08-14）
+  - `profiles/standard.py` + `parsers/huawei_standard.py`；CLI `--profile standard`
+  - 全部 optional；空 `display alarm active` → active_count=0
+  - 实机：`collect.py --profile standard --device-id dev-02` exit 0；产物 stack/environment/alarms/clock/meta
+  - basic 回归：`collect.py --profile basic --device-id dev-02` exit 0
+  - 非 Huawei：`--profile standard --device-id dev-01` exit 2
 
 ## Next（执行顺序）
 
 | # | Task | 说明 |
 | --- | --- | --- |
-| 1 | ~~dev-02 点名验证 Huawei standard~~ | **点名完成，待 T2** |
-| 2 | 实现 `profiles/standard.py` + `parsers/huawei_standard.py` | 最小 schema：stack / environment / alarms / clock；多数 optional；按 T1 实机命令分流 |
-| 3 | CLI `--profile standard`；basic 回归 | `collect.py` 放开 standard；dev-02 basic 仍 exit 0 |
+| 1 | ~~dev-02 点名验证 Huawei standard~~ | 完成 |
+| 2 | ~~实现 Huawei standard + CLI~~ | **T2 完成** |
+| 3 | ~~CLI `--profile standard`；basic 回归~~ | 已与 T2 一并完成 |
 | 4 | 同厂商第二台 → H3C → DPtech | DPtech 对照 LSW 手册点名 |
 | 5 | （可选）ntc 试点 | 仅表格式、schema 映射 |
 | 6 | Windows 任务计划 | `--profile basic --all` 每日 |
@@ -43,3 +49,4 @@
 - paramiko 内部属性：`cast` / `type: ignore`（conventions）
 - 只读账号 nmclaw；运行时数据不入库
 - 命令表与日志策略以 `docs/profiles.md` 为准，勿多处复制
+- 同一天 basic + standard 产物共存于 `data/YYYY-MM-DD/<id>/`；`meta.json` 为最后一次采集的 profile

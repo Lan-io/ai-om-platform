@@ -13,6 +13,7 @@ from aion.inventory import InventoryError, get_device, load_inventory, resolve_d
 from aion.parsers.dptech_basic import parse_dptech_basic
 from aion.parsers.h3c_basic import parse_h3c_basic
 from aion.parsers.huawei_basic import parse_huawei_basic
+from aion.parsers.huawei_standard import parse_huawei_standard
 from aion.paths import (
     backups_device_file,
     command_to_filename,
@@ -21,10 +22,15 @@ from aion.paths import (
     raw_device_dir,
 )
 from aion.profiles.basic import CollectCommand, get_basic_commands, supports_basic_profile
+from aion.profiles.standard import (
+    STANDARD_LONG_TIMEOUT_NAMES,
+    get_standard_commands,
+    supports_standard_profile,
+)
 from aion.ssh.client import SSHClient, SSHError
 from aion.storage import write_json, write_raw
 
-SUPPORTED_PROFILES = ("basic",)
+SUPPORTED_PROFILES = ("basic", "standard")
 
 
 @dataclass
@@ -104,12 +110,11 @@ def require_profile(profile: str) -> str:
     return name
 
 
-def basic_skip_reason(device: dict[str, Any]) -> str | None:
+def profile_skip_reason(device: dict[str, Any], profile: str) -> str | None:
     """
-    Why a device is not a basic-batch target, or None if it should be collected.
+    Why a device is not a batch target for ``profile``, or None if eligible.
 
-    Eligible: enabled, non-empty filename-only ssh_key, vendor has basic profile.
-    Order is the caller's responsibility (inventory array order).
+    Eligible: enabled, non-empty filename-only ssh_key, vendor implements profile.
     """
     if not device.get("enabled", True):
         return "disabled"
@@ -120,9 +125,20 @@ def basic_skip_reason(device: dict[str, Any]) -> str | None:
     if any(sep in name for sep in ("/", "\\")) or name in (".", ".."):
         return "ssh_key must be a filename only"
     vendor = str(device.get("vendor") or "")
-    if not supports_basic_profile(vendor):
-        return f"basic profile not implemented for vendor={vendor!r}"
-    return None
+    if profile == "basic":
+        if not supports_basic_profile(vendor):
+            return f"basic profile not implemented for vendor={vendor!r}"
+        return None
+    if profile == "standard":
+        if not supports_standard_profile(vendor):
+            return f"standard profile not implemented for vendor={vendor!r}"
+        return None
+    return f"unsupported profile {profile!r}"
+
+
+def basic_skip_reason(device: dict[str, Any]) -> str | None:
+    """Why a device is not a basic-batch target, or None if it should be collected."""
+    return profile_skip_reason(device, "basic")
 
 
 def select_basic_devices(
@@ -151,8 +167,16 @@ def collect_one(
     day: date | None = None,
     project_root: Path | None = None,
 ) -> CollectResult:
-    """Dispatch one device to the requested profile (currently only basic)."""
-    require_profile(profile)
+    """Dispatch one device to the requested profile (basic or standard)."""
+    name = require_profile(profile)
+    if name == "standard":
+        return collect_standard(
+            device_id,
+            inventory_path=inventory_path,
+            settings=settings,
+            day=day,
+            project_root=project_root,
+        )
     return collect_basic(
         device_id,
         inventory_path=inventory_path,
@@ -174,11 +198,12 @@ def collect_batch(
     on_done: Callable[[DeviceOutcome, CollectResult | None], None] | None = None,
 ) -> BatchResult:
     """
-    Sequential basic collection in inventory array order.
+    Sequential collection in inventory array order.
 
     Single-process, no threads. Per-device failures are recorded and the
     loop continues unless ``fail_fast`` is set. Inventory-file errors raise
     InventoryError (CLI exit 2); per-device errors become fail outcomes.
+    Standard batch skips vendors that do not implement the profile.
     """
     require_profile(profile)
     root = project_root or PROJECT_ROOT
@@ -189,11 +214,13 @@ def collect_batch(
     started = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     outcomes: list[DeviceOutcome] = []
     stop_remaining = False
-    eligible_total = sum(1 for d in devices if basic_skip_reason(d) is None)
+    eligible_total = sum(
+        1 for d in devices if profile_skip_reason(d, profile) is None
+    )
     attempted_index = 0
 
     for device in devices:
-        reason = basic_skip_reason(device)
+        reason = profile_skip_reason(device, profile)
         if reason is not None:
             outcome = _outcome_from_device(device, status="skipped", message=reason)
             outcomes.append(outcome)
@@ -406,6 +433,7 @@ def collect_basic(
             error=str(exc),
             raw_dir=raw_dir,
             data_dir=data_dir,
+            profile="basic",
         )
         write_json(data_dir / "meta.json", meta)
         return CollectResult(
@@ -463,6 +491,152 @@ def collect_basic(
         error=None if success else "One or more required commands failed",
         raw_dir=raw_dir,
         data_dir=data_dir,
+        profile="basic",
+    )
+    write_json(data_dir / "meta.json", meta)
+
+    msg = "OK" if success else meta["error"]
+    return CollectResult(
+        success=success,
+        device_id=device_id,
+        exit_hint=0 if success else 1,
+        meta=meta,
+        message=msg or "",
+    )
+
+
+def collect_standard(
+    device_id: str,
+    *,
+    inventory_path: Path,
+    settings: dict[str, Any] | None = None,
+    day: date | None = None,
+    project_root: Path | None = None,
+) -> CollectResult:
+    """
+    Run standard profile against one device (T2: Huawei only).
+
+    Raises InventoryError for inventory/unsupported-vendor issues (CLI -> 2).
+    All standard commands are optional: SSH success + loop finished => success.
+    Empty ``display alarm active`` is a successful command (active_count=0).
+    Does not write config_backup.
+    """
+    root = project_root or PROJECT_ROOT
+    settings = settings if settings is not None else load_settings()
+    ssh_cfg = settings.get("ssh", {})
+
+    device = get_device(inventory_path, device_id)
+    vendor = device["vendor"]
+    device_type = device.get("device_type")
+
+    try:
+        commands = get_standard_commands(vendor, device_type=device_type)
+    except ValueError as exc:
+        raise InventoryError(str(exc)) from exc
+
+    key_path = resolve_device_ssh_key(device)
+
+    collect_day = day or date.today()
+    raw_dir = raw_device_dir(device_id, collect_day, root)
+    data_dir = data_device_dir(device_id, collect_day, root)
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    data_dir.mkdir(parents=True, exist_ok=True)
+
+    started = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    cmd_results: list[CommandResult] = []
+    raw_outputs: dict[str, str] = {}
+
+    host = device["management_ip"]
+    username = device["username"]
+    port = int(device.get("ssh_port") or 22)
+
+    client_kwargs = {
+        "host": host,
+        "username": username,
+        "port": port,
+        "private_key_path": key_path,
+        "connect_timeout": float(ssh_cfg.get("connect_timeout", 20)),
+        "banner_timeout": float(ssh_cfg.get("banner_timeout", 20)),
+        "auth_timeout": float(ssh_cfg.get("auth_timeout", 20)),
+        "command_timeout": float(ssh_cfg.get("command_timeout", 60)),
+        "max_retries": int(ssh_cfg.get("max_retries", 3)),
+        "retry_interval": float(ssh_cfg.get("retry_interval", 2)),
+        "max_more_pages": int(ssh_cfg.get("max_more_pages", 5000)),
+        "allow_legacy_algorithms": bool(ssh_cfg.get("allow_legacy_algorithms", True)),
+    }
+    config_timeout = float(ssh_cfg.get("config_command_timeout", 300))
+
+    try:
+        with SSHClient(**client_kwargs) as client:
+            for item in commands:
+                long_to = (
+                    config_timeout if item.name in STANDARD_LONG_TIMEOUT_NAMES else None
+                )
+                result = _run_one_command(
+                    client,
+                    item,
+                    raw_dir=raw_dir,
+                    config_timeout=config_timeout,
+                    collect_day=collect_day,
+                    device_id=device_id,
+                    root=root,
+                    timeout_override=long_to,
+                )
+                cmd_results.append(result)
+                if result.ok and result.name:
+                    raw_file = raw_dir / command_to_filename(item.command)
+                    if raw_file.is_file():
+                        raw_outputs[item.name] = raw_file.read_text(encoding="utf-8")
+    except SSHError as exc:
+        finished = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        meta = _build_meta(
+            device=device,
+            started=started,
+            finished=finished,
+            collect_day=collect_day,
+            key_path=key_path,
+            cmd_results=cmd_results,
+            success=False,
+            error=str(exc),
+            raw_dir=raw_dir,
+            data_dir=data_dir,
+            profile="standard",
+        )
+        write_json(data_dir / "meta.json", meta)
+        return CollectResult(
+            success=False,
+            device_id=device_id,
+            exit_hint=1,
+            meta=meta,
+            message=str(exc),
+        )
+
+    required_failed = [r for r in cmd_results if r.required and not r.ok]
+    success = len(required_failed) == 0
+
+    parsed: dict[str, Any] = {}
+    if vendor == "Huawei":
+        parsed = parse_huawei_standard(raw_outputs)
+
+    if parsed:
+        write_json(data_dir / "stack.json", parsed.get("stack", {}))
+        write_json(data_dir / "environment.json", parsed.get("environment", {}))
+        write_json(data_dir / "alarms.json", parsed.get("alarms", {}))
+        write_json(data_dir / "clock.json", parsed.get("clock", {}))
+
+    finished = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    meta = _build_meta(
+        device=device,
+        started=started,
+        finished=finished,
+        collect_day=collect_day,
+        key_path=key_path,
+        cmd_results=cmd_results,
+        success=success,
+        error=None if success else "One or more required commands failed",
+        raw_dir=raw_dir,
+        data_dir=data_dir,
+        profile="standard",
     )
     write_json(data_dir / "meta.json", meta)
 
@@ -511,10 +685,14 @@ def _run_one_command(
     collect_day: date,
     device_id: str,
     root: Path,
+    timeout_override: float | None = None,
 ) -> CommandResult:
     filename = command_to_filename(item.command)
     raw_path = raw_dir / filename
-    timeout = config_timeout if item.is_config else None
+    if timeout_override is not None:
+        timeout = timeout_override
+    else:
+        timeout = config_timeout if item.is_config else None
     try:
         output = client.run(item.command, timeout=timeout)
         write_raw(raw_path, output)
@@ -566,6 +744,7 @@ def _build_meta(
     error: str | None,
     raw_dir: Path,
     data_dir: Path,
+    profile: str = "basic",
 ) -> dict[str, Any]:
     return {
         "device_id": device.get("id"),
@@ -573,7 +752,7 @@ def _build_meta(
         "management_ip": device.get("management_ip"),
         "vendor": device.get("vendor"),
         "model": device.get("model"),
-        "profile": "basic",
+        "profile": profile,
         "collection_date": collect_day.isoformat(),
         "started_at": started,
         "finished_at": finished,

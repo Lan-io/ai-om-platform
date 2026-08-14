@@ -21,6 +21,7 @@ from aion.collect import (  # noqa: E402
     CollectResult,
     basic_skip_reason,
     collect_batch,
+    profile_skip_reason,
     require_profile,
     select_basic_devices,
 )
@@ -55,15 +56,15 @@ class TestProfileGuard(unittest.TestCase):
     def test_basic_ok(self) -> None:
         self.assertEqual(require_profile("basic"), "basic")
 
-    def test_standard_rejected(self) -> None:
-        with self.assertRaises(InventoryError) as ctx:
-            require_profile("standard")
-        self.assertIn("Unsupported profile", str(ctx.exception))
-        self.assertIn("basic", str(ctx.exception))
+    def test_standard_ok(self) -> None:
+        self.assertEqual(require_profile("standard"), "standard")
 
     def test_deep_rejected(self) -> None:
-        with self.assertRaises(InventoryError):
+        with self.assertRaises(InventoryError) as ctx:
             require_profile("deep")
+        self.assertIn("Unsupported profile", str(ctx.exception))
+        self.assertIn("basic", str(ctx.exception))
+        self.assertIn("standard", str(ctx.exception))
 
 
 class TestBasicSelection(unittest.TestCase):
@@ -91,6 +92,13 @@ class TestBasicSelection(unittest.TestCase):
         self.assertIn(
             "vendor='Cisco'",
             basic_skip_reason(_device("d5", vendor="Cisco")) or "",
+        )
+
+    def test_standard_skip_non_huawei(self) -> None:
+        self.assertIsNone(profile_skip_reason(_device("dev-02", vendor="Huawei"), "standard"))
+        self.assertIn(
+            "vendor='H3C'",
+            profile_skip_reason(_device("dev-01", vendor="H3C"), "standard") or "",
         )
 
     def test_select_preserves_inventory_array_order(self) -> None:
@@ -231,15 +239,62 @@ class TestCollectBatch(unittest.TestCase):
         inv = self._inventory([_device("dev-01")])
         with self.assertRaises(InventoryError):
             collect_batch(
-                profile="standard",
+                profile="deep",
                 inventory_path=inv,
                 settings={"ssh": {}},
             )
 
+    def test_standard_batch_skips_non_huawei(self) -> None:
+        devices = [
+            _device("dev-01", vendor="H3C"),
+            _device("dev-02", vendor="Huawei"),
+            _device("dev-03", vendor="DPtech"),
+        ]
+        inv = self._inventory(devices)
+        work = Path(tempfile.mkdtemp())
+        seen: list[str] = []
+
+        def fake_one(device_id: str, **_kwargs: object) -> CollectResult:
+            seen.append(device_id)
+            return CollectResult(
+                success=True, device_id=device_id, exit_hint=0, message="OK"
+            )
+
+        with patch("aion.collect.collect_one", side_effect=fake_one):
+            batch = collect_batch(
+                profile="standard",
+                inventory_path=inv,
+                settings={"ssh": {}},
+                day=date(2026, 8, 14),
+                project_root=work,
+            )
+
+        self.assertEqual(seen, ["dev-02"])
+        self.assertTrue(batch.success)
+        self.assertEqual(batch.outcomes[0].status, "skipped")
+        self.assertIn("H3C", batch.outcomes[0].message)
+        self.assertEqual(batch.outcomes[1].status, "ok")
+        self.assertEqual(batch.outcomes[2].status, "skipped")
+        self.assertIn("DPtech", batch.outcomes[2].message)
+
 
 class TestCliArgs(unittest.TestCase):
     def test_unsupported_profile_exit_2(self) -> None:
-        self.assertEqual(cli_main(["--profile", "standard", "--all"]), 2)
+        self.assertEqual(cli_main(["--profile", "deep", "--all"]), 2)
+
+    def test_standard_single_uses_collect_one(self) -> None:
+        fake = CollectResult(
+            success=True,
+            device_id="dev-02",
+            exit_hint=0,
+            message="OK",
+            meta={"commands": [], "raw_dir": "raw/x", "data_dir": "data/x"},
+        )
+        with patch("aion.cli.collect_one", return_value=fake) as mocked:
+            code = cli_main(["--profile", "standard", "--device-id", "dev-02"])
+        self.assertEqual(code, 0)
+        mocked.assert_called_once()
+        self.assertEqual(mocked.call_args.kwargs["profile"], "standard")
 
     def test_neither_target_exit_2(self) -> None:
         self.assertEqual(cli_main(["--profile", "basic"]), 2)

@@ -4,6 +4,12 @@
 
 ### Added
 
+- **P2 T2：Huawei standard 最小实现（2026-08-14）**
+  - `src/aion/profiles/standard.py` + `src/aion/parsers/huawei_standard.py`（纯自研，无 ntc）
+  - CLI：`python scripts/collect.py --profile standard --device-id <id>`（仅 Huawei；其它厂商 exit 2 / 批量 skip）
+  - 产物：`stack.json` / `environment.json` / `alarms.json` / `clock.json` / `meta.json`（`profile: standard`）
+  - 命令全部 optional；空告警 = 0；近 24h 日志解析侧过滤
+  - 单测：`tests/test_huawei_standard.py`（含空 alarm fixture）
 - **P2 T1：dev-02 Huawei standard 命令点名（2026-08-14）**
   - 实机探测 S12700E-8 CSS；fixtures：`tests/fixtures/huawei_s12700e_standard/`
   - 对照表：同目录 `PROBE_RESULTS.md`；探测脚本 `scripts/probe_huawei_standard.py`（不改 basic / 不实现 standard profile）

@@ -8,7 +8,7 @@
 | 项 | 结论 |
 | --- | --- |
 | basic | **冻结**当前实现，不再扩命令 |
-| standard | Huawei 已在 dev-02 **点名锁定**；代码未实现（T2） |
+| standard | Huawei 已实现（dev-02 点名锁定 + T2 最小闭环）；H3C/DPtech 未实现 |
 | deep | 占位，不实现 |
 | Netmiko | **不引入**；会话层自研 Paramiko |
 | ntc-templates | 仅 standard/deep 表格式可试点；basic 禁止；**T2 首版不引入** |
@@ -27,7 +27,7 @@
 | 调度 | 每日默认 | 每日或工作日 | 按需 |
 | required | 高 | **首版全部 optional**（避免机型差异拖垮） | 低 |
 | 解析产物 | identity / resources / interfaces / config_backup | stack / environment / alarms / clock | 按场景 |
-| 状态 | **已实现并冻结** | **Huawei 命令已点名；实现待 T2** | 未实现 |
+| 状态 | **已实现并冻结** | **Huawei 已实现（dev-02）** | 未实现 |
 
 ### 成功标准（共用）
 
@@ -89,7 +89,7 @@
 | logbuffer | `display logbuffer size 50` | no | **无 starttime**；近 24h 解析侧过滤 |
 | clock | `display clock` | no | |
 | ntp | `display ntp status` | no | |
-| ntp_service | `display ntp-service status` | no | 回退；本机未需要 |
+| ntp_service | `display ntp-service status` | no | 回退；S12700E 亦可用（T2 实机确认） |
 
 **禁止采集**
 
@@ -108,7 +108,7 @@
 ### 实现顺序
 
 1. ~~dev-02 点名~~（完成）
-2. **T2**：`profiles/standard.py` + `parsers/huawei_standard.py` + CLI + fixtures 单测 + dev-02 实机
+2. ~~**T2**：`profiles/standard.py` + `parsers/huawei_standard.py` + CLI + fixtures 单测 + dev-02 实机~~（2026-08-14 完成）
 3. 同厂商第二台 → H3C → DPtech
 
 ---
@@ -133,6 +133,7 @@ T2 首版：**纯自研**解析，不引入 ntc。后续仅表格式稳定命令
 
 ## 相关路径
 
-- `src/aion/profiles/basic.py`（standard 待建）
+- `src/aion/profiles/basic.py` / `src/aion/profiles/standard.py`
+- `src/aion/parsers/huawei_standard.py`
 - `tests/fixtures/huawei_s12700e_standard/`
 - `docs/conventions.md` / `PROGRESS.md`
