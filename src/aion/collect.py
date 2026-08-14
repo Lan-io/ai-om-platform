@@ -13,6 +13,7 @@ from aion.inventory import InventoryError, get_device, load_inventory, resolve_d
 from aion.parsers.dptech_basic import parse_dptech_basic
 from aion.parsers.h3c_basic import parse_h3c_basic
 from aion.parsers.huawei_basic import parse_huawei_basic
+from aion.parsers.h3c_standard import parse_h3c_standard
 from aion.parsers.huawei_standard import parse_huawei_standard
 from aion.paths import (
     backups_device_file,
@@ -517,11 +518,11 @@ def collect_standard(
     project_root: Path | None = None,
 ) -> CollectResult:
     """
-    Run standard profile against one device (T2: Huawei only).
+    Run standard profile against one device (Huawei + H3C).
 
     Raises InventoryError for inventory/unsupported-vendor issues (CLI -> 2).
     All standard commands are optional: SSH success + loop finished => success.
-    Empty ``display alarm active`` is a successful command (active_count=0).
+    Empty alarm output is a successful command (active_count=0).
     Does not write config_backup.
     """
     root = project_root or PROJECT_ROOT
@@ -620,6 +621,8 @@ def collect_standard(
     parsed: dict[str, Any] = {}
     if vendor == "Huawei":
         parsed = parse_huawei_standard(raw_outputs)
+    elif vendor == "H3C":
+        parsed = parse_h3c_standard(raw_outputs)
 
     if parsed:
         write_json(data_dir / "stack.json", parsed.get("stack", {}))

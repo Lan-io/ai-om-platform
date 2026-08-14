@@ -4,7 +4,8 @@
 - 探测时间：2026-08-14 16:38
 - 会话层：现有 `src/aion/ssh/`（Paramiko），只读账号 nmclaw，私钥 `nmclaw_rsa`
 - 探测：`python scripts/probe_h3c_standard.py --device-id dev-01`
-- **本轮不实现** H3C standard 采集/解析；`collect.py --profile standard --device-id dev-01` 仍为未实现（exit 2）
+- T4 仅点名；**T5 已实现**采集/解析（`collect.py --profile standard --device-id dev-01` exit 0）
+- T5 再点 `display trapbuffer` / `size 50`：unrecognized，未纳入命令表
 
 ## 对照表
 

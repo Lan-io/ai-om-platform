@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-阶段 1 — **basic 已冻结**；Huawei standard 已通（dev-02 / dev-08）。**H3C standard 已在 dev-01 点名，采集未实现**。DPtech standard 未做。
+阶段 1 — **basic 已冻结**；**Huawei + H3C standard 已通**（dev-02 / dev-08 / dev-01）。DPtech standard 未做。
 
 ## Decisions（2026-08-14）
 
@@ -39,7 +39,12 @@
 - [x] **P2 T4** H3C standard 命令点名（2026-08-14，仅探测）
   - 对照：`tests/fixtures/h3c_s10506_standard/PROBE_RESULTS.md`
   - 要点：`display irf configuration`；`display environment` 直接有温度；`display alarm` 短表；`display logbuffer size 50` 无 starttime
-  - **未实现** H3C collect/parser；`--profile standard --device-id dev-01` 仍 exit 2
+  - **未实现** H3C collect/parser；`--profile standard --device-id dev-01` 仍 exit 2（T4 当时状态；T5 已实现）
+- [x] **P2 T5** H3C standard 最小实现（2026-08-14）
+  - `profiles/standard.py` 支持 H3C；`parsers/h3c_standard.py`（IRF→stack、H3C 时钟/日志时间戳、24h 过滤）
+  - 全部 optional；`display trapbuffer` unrecognized，**未纳入**命令表
+  - 实机：`--profile standard --device-id dev-01` exit 0；basic dev-01 exit 0
+  - Huawei 回归：`--profile standard --device-id dev-02` exit 0
 
 ## Next（执行顺序）
 
@@ -49,11 +54,12 @@
 | 2 | ~~实现 Huawei standard + CLI~~ | T2 完成 |
 | 3 | ~~CLI `--profile standard`；basic 回归~~ | 完成 |
 | 4 | ~~同厂商第二台 + meta 分文件~~ | T3 完成 |
-| 5 | ~~H3C standard 点名（dev-01）~~ | **T4 完成（未实现采集）** |
-| 6 | H3C standard 实现 → DPtech 点名 | 按 `docs/profiles.md` H3C 锁定表 |
-| 7 | （可选）ntc 试点 | 仅表格式、schema 映射 |
-| 8 | Windows 任务计划 | `--profile basic --all` 每日 |
-| 9 | paramiko 5.x | 仅当设备侧 SSH 算法升级后评估 |
+| 5 | ~~H3C standard 点名（dev-01）~~ | T4 完成 |
+| 6 | ~~H3C standard 实现（dev-01）~~ | **T5 完成** |
+| 7 | DPtech standard 点名 | 对照 LSW 手册 |
+| 8 | （可选）ntc 试点 | 仅表格式、schema 映射 |
+| 9 | Windows 任务计划 | `--profile basic --all` 每日 |
+| 10 | paramiko 5.x | 仅当设备侧 SSH 算法升级后评估 |
 
 ## Notes
 

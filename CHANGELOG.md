@@ -4,6 +4,12 @@
 
 ### Added
 
+- **P2 T5：H3C standard 最小实现（dev-01，2026-08-14）**
+  - `src/aion/profiles/standard.py` 支持 H3C；`src/aion/parsers/h3c_standard.py`
+  - schema 与 Huawei 对齐：`stack`（`stack_type=irf`）/ `environment` / `alarms` / `clock`
+  - H3C 时钟（`HH:MM:SS bj … MM/DD/YYYY`）与日志（`%Mon DD HH:MM:SS:mmm YYYY`）可解析，近 24h 过滤可用
+  - `display trapbuffer` 本机 unrecognized，未加入命令表；全部 required=False
+  - 实机 dev-01 standard+basic exit 0；dev-02 Huawei standard 回归 exit 0
 - **P2 T4：H3C standard 命令点名（dev-01 S10506，2026-08-14）**
   - 仅探测 + fixtures：`tests/fixtures/h3c_s10506_standard/`；脚本 `scripts/probe_h3c_standard.py`
   - `docs/profiles.md` H3C 段改为已点名 draft；**未**实现 H3C collect/parser，standard 对 H3C 仍 exit 2

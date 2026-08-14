@@ -8,7 +8,7 @@
 | 项 | 结论 |
 | --- | --- |
 | basic | **冻结**当前实现，不再扩命令 |
-| standard | Huawei 已实现；H3C 已在 dev-01 点名（未实现采集）；DPtech 未实现 |
+| standard | Huawei + H3C 已实现；DPtech 未实现 |
 | deep | 占位，不实现 |
 | Netmiko | **不引入**；会话层自研 Paramiko |
 | ntc-templates | 仅 standard/deep 表格式可试点；basic 禁止；**T2 首版不引入** |
@@ -27,7 +27,7 @@
 | 调度 | 每日默认 | 每日或工作日 | 按需 |
 | required | 高 | **首版全部 optional**（避免机型差异拖垮） | 低 |
 | 解析产物 | identity / resources / interfaces / config_backup | stack / environment / alarms / clock | 按场景 |
-| 状态 | **已实现并冻结** | **Huawei 已实现；H3C 已点名未实现采集** | 未实现 |
+| 状态 | **已实现并冻结** | **Huawei + H3C 已实现；DPtech 未实现** | 未实现 |
 
 ### 成功标准（共用）
 
@@ -104,25 +104,26 @@
 - 首版 **全部 optional**：跨 switch/FW/WLC、有无 CSS/iStack、有无温度命令时不得拖垮整机成功标志。
 - 后续若对「仅堆叠核心」单独收紧 required，须另开决策，不得在 T2 擅自把上述改为 required=yes。
 
-### H3C（dev-01 S10506 已点名 draft，2026-08-14）
+### H3C（dev-01 S10506 已实现，2026-08-14）
 
 对照表与 raw：`tests/fixtures/h3c_s10506_standard/PROBE_RESULTS.md`。  
-**未实现采集/解析**；`supports_standard_profile` 不含 H3C；CLI `--profile standard` 对 H3C 仍 exit 2。  
-首版实现时 **全部 optional**。禁止按 hostname/IP 写死。
+代码：`src/aion/profiles/standard.py` + `src/aion/parsers/h3c_standard.py`。  
+**全部 optional**。禁止按 hostname/IP 写死。IRF 映射到 `stack.json`（`stack_type=irf`）。
 
 | name | command（点名锁定） | required | 说明 |
 | --- | --- | --- | --- |
 | device | `display device` | no | 槽位/MPU 主备 |
 | irf | `display irf configuration` | no | `display irf` 本机 incomplete，仅补全 `configuration`；topology/link/member unrecognized |
-| power | `display power` | no | 本机可用；回退候选 `display power-supply`（未需要） |
+| power | `display power` | no | 本机可用；回退 `display power-supply`（T5 实机亦可用） |
 | fan | `display fan` | no | 本机一行 `Fan Frame 0 State: Normal` |
 | environment | `display environment` | no | **温度表直接可用**（与 Huawei 两台均不可用不同） |
 | alarm | `display alarm` | no | 短表/INFO；空或仅 INFO = 成功。**禁止** `display alarm information` |
 | logbuffer | `display logbuffer size 50` | no | size 可用；**无 starttime**；近 24h 解析侧过滤 |
 | clock | `display clock` | no | `HH:MM:SS bj Fri MM/DD/YYYY` |
-| ntp | `display ntp status` | no | 本机可用；回退 `display ntp-service status` |
+| ntp | `display ntp status` | no | 本机可用；回退 `display ntp-service status`（T5 实机亦可用） |
 
-**禁止采集**：全量 logfile、告警字典。本轮未点 trapbuffer（实现时可再点名，勿默认全量）。
+**禁止采集**：全量 logfile、告警字典。  
+**trapbuffer**：P2T5 再点 `display trapbuffer` / `size 50` → unrecognized，**不纳入**命令表。
 
 ### DPtech draft
 
@@ -133,8 +134,9 @@
 1. ~~dev-02 点名~~（完成）
 2. ~~**T2**：Huawei standard 最小闭环~~（完成）
 3. ~~同厂商第二台（dev-08 S5720）~~（完成）
-4. ~~H3C standard 点名（dev-01）~~（2026-08-14 完成；采集未实现）
-5. H3C standard 实现 → DPtech 点名
+4. ~~H3C standard 点名（dev-01）~~（完成）
+5. ~~H3C standard 实现（dev-01）~~（P2T5 完成）
+6. DPtech standard 点名
 
 ---
 
@@ -159,6 +161,6 @@ T2 首版：**纯自研**解析，不引入 ntc。后续仅表格式稳定命令
 ## 相关路径
 
 - `src/aion/profiles/basic.py` / `src/aion/profiles/standard.py`
-- `src/aion/parsers/huawei_standard.py`
+- `src/aion/parsers/huawei_standard.py` / `src/aion/parsers/h3c_standard.py`
 - `tests/fixtures/huawei_s12700e_standard/` / `tests/fixtures/huawei_s5720_standard/` / `tests/fixtures/h3c_s10506_standard/`
 - `docs/conventions.md` / `PROGRESS.md`

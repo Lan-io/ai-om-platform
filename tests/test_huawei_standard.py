@@ -95,13 +95,14 @@ class TestStandardCommandTable(unittest.TestCase):
         )
 
     def test_other_vendor_raises(self) -> None:
-        for vendor in ("H3C", "DPtech", "Cisco"):
+        self.assertTrue(supports_standard_profile("Huawei"))
+        self.assertTrue(supports_standard_profile("H3C"))
+        for vendor in ("DPtech", "Cisco"):
             with self.assertRaises(ValueError) as ctx:
                 get_standard_commands(vendor)
             self.assertIn("not implemented", str(ctx.exception))
             self.assertIn(vendor, str(ctx.exception))
             self.assertFalse(supports_standard_profile(vendor))
-        self.assertTrue(supports_standard_profile("Huawei"))
 
 
 class TestHuaweiStandardParser(unittest.TestCase):
@@ -292,14 +293,14 @@ class TestCollectStandardWiring(unittest.TestCase):
         self.addCleanup(lambda: Path(tmp.name).unlink(missing_ok=True))
         return Path(tmp.name)
 
-    def test_h3c_single_device_raises_inventory_error(self) -> None:
+    def test_dptech_single_device_raises_inventory_error(self) -> None:
         inv = self._inventory(
             [
                 {
-                    "id": "dev-01",
-                    "hostname": "h3c",
+                    "id": "dev-03",
+                    "hostname": "dptech",
                     "management_ip": "10.0.0.1",
-                    "vendor": "H3C",
+                    "vendor": "DPtech",
                     "device_type": "switch",
                     "enabled": True,
                     "username": "nmclaw",
@@ -310,12 +311,12 @@ class TestCollectStandardWiring(unittest.TestCase):
         )
         with self.assertRaises(InventoryError) as ctx:
             collect_one(
-                "dev-01",
+                "dev-03",
                 profile="standard",
                 inventory_path=inv,
                 settings={"ssh": {}},
             )
-        self.assertIn("H3C", str(ctx.exception))
+        self.assertIn("DPtech", str(ctx.exception))
         self.assertIn("not implemented", str(ctx.exception))
 
     def test_writes_standard_json_not_config_backup(self) -> None:

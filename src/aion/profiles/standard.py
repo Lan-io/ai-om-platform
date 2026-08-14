@@ -1,4 +1,4 @@
-"""Standard inspection profile — Huawei first (dev-02 locked table)."""
+"""Standard inspection profile — Huawei + H3C (DPtech not implemented)."""
 
 from __future__ import annotations
 
@@ -46,10 +46,49 @@ _HUAWEI_STANDARD: list[CollectCommand] = [
     ),
 ]
 
+# H3C Comware — docs/profiles.md (dev-01 S10506 点名锁定).
+# All required=False. Dual commands (irf / irf_configuration, ntp / ntp-service,
+# power / power-supply) are both collected; parser keeps useful output.
+# Never select by hostname/IP.
+_H3C_STANDARD: list[CollectCommand] = [
+    CollectCommand(name="device", command="display device", required=False),
+    CollectCommand(name="irf", command="display irf", required=False),
+    CollectCommand(
+        name="irf_configuration",
+        command="display irf configuration",
+        required=False,
+    ),
+    CollectCommand(name="power", command="display power", required=False),
+    CollectCommand(
+        name="power_supply",
+        command="display power-supply",
+        required=False,
+    ),
+    CollectCommand(name="fan", command="display fan", required=False),
+    CollectCommand(
+        name="environment",
+        command="display environment",
+        required=False,
+    ),
+    CollectCommand(name="alarm", command="display alarm", required=False),
+    CollectCommand(
+        name="logbuffer",
+        command="display logbuffer size 50",
+        required=False,
+    ),
+    CollectCommand(name="clock", command="display clock", required=False),
+    CollectCommand(name="ntp", command="display ntp status", required=False),
+    CollectCommand(
+        name="ntp_service",
+        command="display ntp-service status",
+        required=False,
+    ),
+]
+
 # Log/trap buffers can be slow; collect uses config-length timeout.
 STANDARD_LONG_TIMEOUT_NAMES = frozenset({"trapbuffer", "logbuffer"})
 
-SUPPORTED_STANDARD_VENDORS = ("Huawei",)
+SUPPORTED_STANDARD_VENDORS = ("Huawei", "H3C")
 
 
 def get_standard_commands(
@@ -59,19 +98,22 @@ def get_standard_commands(
     """
     Return standard profile commands for the given vendor.
 
-    T2: Huawei only. Other vendors raise ValueError (CLI → exit 2).
-    ``device_type`` is accepted for the same signature as basic; Huawei
-    switch / firewall / WLC share one table. Never select by hostname/IP.
+    Huawei and H3C implemented. Other vendors raise ValueError (CLI → exit 2).
+    ``device_type`` is accepted for the same signature as basic; neither
+    vendor forks the table by type. Never select by hostname/IP.
     """
-    _ = device_type  # reserved; Huawei has no type fork in T2
+    _ = device_type
     if vendor == "Huawei":
         return list(_HUAWEI_STANDARD)
+    if vendor == "H3C":
+        return list(_H3C_STANDARD)
+    supported = ", ".join(SUPPORTED_STANDARD_VENDORS)
     raise ValueError(
         f"Standard profile not implemented for vendor={vendor!r} "
-        f"(supported: Huawei)."
+        f"(supported: {supported})."
     )
 
 
 def supports_standard_profile(vendor: str) -> bool:
-    """True when standard commands exist for this vendor (T2: Huawei only)."""
+    """True when standard commands exist for this vendor."""
     return vendor in SUPPORTED_STANDARD_VENDORS

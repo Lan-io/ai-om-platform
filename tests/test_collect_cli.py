@@ -94,11 +94,12 @@ class TestBasicSelection(unittest.TestCase):
             basic_skip_reason(_device("d5", vendor="Cisco")) or "",
         )
 
-    def test_standard_skip_non_huawei(self) -> None:
+    def test_standard_skip_unsupported_vendor(self) -> None:
         self.assertIsNone(profile_skip_reason(_device("dev-02", vendor="Huawei"), "standard"))
+        self.assertIsNone(profile_skip_reason(_device("dev-01", vendor="H3C"), "standard"))
         self.assertIn(
-            "vendor='H3C'",
-            profile_skip_reason(_device("dev-01", vendor="H3C"), "standard") or "",
+            "vendor='DPtech'",
+            profile_skip_reason(_device("dev-03", vendor="DPtech"), "standard") or "",
         )
 
     def test_select_preserves_inventory_array_order(self) -> None:
@@ -249,7 +250,7 @@ class TestCollectBatch(unittest.TestCase):
                 settings={"ssh": {}},
             )
 
-    def test_standard_batch_skips_non_huawei(self) -> None:
+    def test_standard_batch_skips_dptech_includes_h3c(self) -> None:
         devices = [
             _device("dev-01", vendor="H3C"),
             _device("dev-02", vendor="Huawei"),
@@ -274,10 +275,9 @@ class TestCollectBatch(unittest.TestCase):
                 project_root=work,
             )
 
-        self.assertEqual(seen, ["dev-02"])
+        self.assertEqual(seen, ["dev-01", "dev-02"])
         self.assertTrue(batch.success)
-        self.assertEqual(batch.outcomes[0].status, "skipped")
-        self.assertIn("H3C", batch.outcomes[0].message)
+        self.assertEqual(batch.outcomes[0].status, "ok")
         self.assertEqual(batch.outcomes[1].status, "ok")
         self.assertEqual(batch.outcomes[2].status, "skipped")
         self.assertIn("DPtech", batch.outcomes[2].message)
