@@ -23,6 +23,7 @@
 - PROGRESS.md
 - docs/device-inventory.json
 - docs/conventions.md
+- docs/profiles.md（profile 命令边界与成功标准，单一事实源）
 
 ## Hard Rules
 
@@ -36,10 +37,13 @@
 - 脚本必须模块化，可独立命令行运行，返回明确成功/失败状态。
 - 资料库/ 目录下存放了部分厂商官方手册和文档链接，编写采集与解析逻辑时可随时查阅参考，优先以官方文档为准。
 - 访问 paramiko 等第三方库内部属性/方法（存根未导出、Pylance 报 `reportAttributeAccessIssue`）时，必须用 `cast(Any, ...)` 或 `# type: ignore[attr-defined]` 并注释原因；禁止留红线，禁止全局关类型检查。细则见 `docs/conventions.md`「访问第三方库内部属性」。
+- **basic profile 已冻结**（见 `docs/profiles.md`），禁止再向 basic 命令表增加告警/堆叠/环境等项。
+- **不引入 Netmiko**；会话层保持自研 Paramiko 客户端。
+- ntc-templates 仅可在 standard/deep 解析中按 `docs/profiles.md` 分流规则试点；basic 路径禁止依赖。
 
 ## Tech Preferences
 
-- 本机脚本优先 Python 3.11+（paramiko / netmiko）。
+- 本机脚本优先 Python 3.11+；SSH 使用 **paramiko**（当前 pin `>=3.5,<4`）。
 - 定时任务使用 Windows 任务计划程序。
 - 配置与规则尽量外置，避免硬编码。
 
@@ -47,9 +51,10 @@
 
 - 阶段 1 采用「最小可验证单元」：先选一台设备打通完整公共框架（连接、采集、落盘、基础解析），验证通过后再扩展同厂商，最后引入新厂商。
 - 禁止一上来就写全量多厂商大脚本。
+- basic 冻结后：standard 先实机点名验证命令，再写 `profiles/standard.py` 与对应 parser。
 
 ## Session Start
 
-1. 读取本文件、PROJECT.md、PROGRESS.md、docs/device-inventory.json
+1. 读取本文件、PROJECT.md、PROGRESS.md、docs/device-inventory.json、docs/profiles.md
 2. 确认当前阶段
 3. 再开始任务
