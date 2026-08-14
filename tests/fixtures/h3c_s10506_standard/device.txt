@@ -1,0 +1,21 @@
+Slot No. Brd Type Brd Status  Subslot  Sft Ver Patch Ver
+
+ 0       LSUM2GP24TSSE0       Normal      0 S10500-7557P01     None      
+
+ 1       LSUM1TGS24FD0 Normal      0 S10500-7557P01     None      
+
+ 2       NONE Absent      0 NONE None      
+
+ 3       NONE Absent      0 NONE None      
+
+ 4       NONE Absent      0 NONE None      
+
+ 5       NONE Absent      0 NONE None      
+
+ 6       LSUM1MPU06B0 Master      0 S10500-7557P01     None      
+
+ 7       LSUM1MPU06B0 Standby     0 S10500-7557P01     None      
+
+ 8       LSUM1FAB06C0 Normal      0 S10500-7557P01     None      
+
+ 9       LSUM1FAB06C0 Normal      0 S10500-7557P01     None      

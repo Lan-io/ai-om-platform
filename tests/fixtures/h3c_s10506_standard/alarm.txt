@@ -1,0 +1,5 @@
+Slot   CPU   Level   Info 
+
+-      -     INFO    Power 2 is absent.
+
+-      -     INFO    Power 3 is absent.

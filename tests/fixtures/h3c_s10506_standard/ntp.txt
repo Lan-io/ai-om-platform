@@ -1,0 +1,25 @@
+ Clock status: synchronized
+
+ Clock stratum: 4 
+
+ System peer: 172.16.2.246 
+
+ Local mode: client
+
+ Reference clock ID: 172.16.2.246
+
+ Leap indicator: 00
+
+ Clock jitter: 0.003128 s
+
+ Stability: 0.000 pps 
+
+ Clock precision: 2^-18
+
+ Root delay: 18.61572 ms 
+
+ Root dispersion: 18.28003 ms 
+
+ Reference time: ee295272.e7920e69  Fri, Aug 14 2026 16:38:10.904
+
+ System poll interval: 64 s

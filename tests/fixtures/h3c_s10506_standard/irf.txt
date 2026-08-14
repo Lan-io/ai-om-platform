@@ -1,0 +1,3 @@
+ MemberID Priority IRF-Port1 IRF-Port2
+
+ 1 1 disable disable 

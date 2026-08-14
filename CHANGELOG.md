@@ -4,6 +4,9 @@
 
 ### Added
 
+- **P2 T4：H3C standard 命令点名（dev-01 S10506，2026-08-14）**
+  - 仅探测 + fixtures：`tests/fixtures/h3c_s10506_standard/`；脚本 `scripts/probe_h3c_standard.py`
+  - `docs/profiles.md` H3C 段改为已点名 draft；**未**实现 H3C collect/parser，standard 对 H3C 仍 exit 2
 - **P2 T3：Huawei standard 第二台（dev-08 S5720）+ meta 分 profile（2026-08-14）**
   - 设备 meta 真源：`meta_basic.json` / `meta_standard.json`；日级 `summary_<profile>.json`；`meta.json` / `summary.json` 仅本次兼容
   - 点名 fixtures：`tests/fixtures/huawei_s5720_standard/`（iStack、无电源表、Slot/FanID、sensor=NA、1 条活跃告警）

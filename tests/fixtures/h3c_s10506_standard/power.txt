@@ -1,0 +1,7 @@
+ Power 0 State: Normal
+
+ Power 1 State: Normal
+
+ Power 2 State: Absent
+
+ Power 3 State: Absent
