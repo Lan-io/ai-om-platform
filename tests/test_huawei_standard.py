@@ -205,6 +205,80 @@ class TestHuaweiStandardParser(unittest.TestCase):
         self.assertIn("environment", parsed)
 
 
+class TestHuaweiS5720StandardParser(unittest.TestCase):
+    """Non-CSS access switch fixtures (dev-08)."""
+
+    def setUp(self) -> None:
+        d = Path(__file__).resolve().parent / "fixtures" / "huawei_s5720_standard"
+
+        def read(name: str) -> str:
+            path = d / name
+            return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+        self.raw = {
+            "device": read("device.txt"),
+            "stack": read("stack.txt"),
+            "power": read("power.txt"),
+            "fan": read("fan.txt"),
+            "temperature": read("environment.txt"),
+            "alarm_active": read("alarm_active.txt"),
+            "trapbuffer": read("trapbuffer.txt"),
+            "logbuffer": read("logbuffer.txt"),
+            "clock": read("clock.txt"),
+            "ntp": read("ntp.txt"),
+        }
+        self.now = datetime(2026, 8, 14, 16, 20, 0, tzinfo=_TZ8)
+        self.parsed = parse_huawei_standard(self.raw, now=self.now)
+
+    def test_istack_single_member_not_css(self) -> None:
+        stack = self.parsed["stack"]
+        self.assertEqual(stack["stack_type"], "stack")
+        self.assertEqual(stack["raw_source"], "stack")
+        self.assertEqual(len(stack["members"]), 1)
+        self.assertEqual(stack["members"][0]["chassis_id"], 0)
+        self.assertEqual(stack["members"][0]["role"], "Master")
+        self.assertEqual(stack["members"][0]["priority"], 100)
+
+    def test_power_no_table(self) -> None:
+        power = self.parsed["environment"]["power"]
+        self.assertEqual(power["count"], 0)
+        self.assertEqual(power["present"], 0)
+        self.assertEqual(power["items"], [])
+
+    def test_fan_slot_format(self) -> None:
+        fans = self.parsed["environment"]["fans"]
+        self.assertEqual(fans["present"], 1)
+        self.assertEqual(fans["items"][0]["id"], "FAN1")
+        self.assertEqual(fans["items"][0]["speed"], "30%")
+        self.assertEqual(fans["items"][0]["mode"], "AUTO")
+
+    def test_temperature_na_sensor(self) -> None:
+        temp = self.parsed["environment"]["temperature"]
+        self.assertEqual(temp["source"], "temperature")
+        self.assertEqual(temp["count"], 1)
+        self.assertEqual(temp["abnormal"], 0)
+        self.assertEqual(temp["max_c"], 46)
+        self.assertEqual(temp["items"][0]["slot"], 0)
+
+    def test_one_active_alarm(self) -> None:
+        alarms = self.parsed["alarms"]
+        self.assertEqual(alarms["active_count"], 1)
+        self.assertEqual(len(alarms["active_sample"]), 1)
+        self.assertIn("hwPortPhysicalEthHalfDuplexAlarm", alarms["active_sample"][0])
+
+    def test_logs_today_are_in_24h(self) -> None:
+        alarms = self.parsed["alarms"]
+        self.assertGreater(alarms["trap_count"], 5)
+        self.assertGreater(alarms["log_count"], 5)
+        self.assertEqual(alarms["time_filter"], "parsed")
+        self.assertGreater(alarms["recent_log_last_24h_count"], 0)
+
+    def test_clock_ntp(self) -> None:
+        clock = self.parsed["clock"]
+        self.assertTrue(clock["device_time"].startswith("2026-08-14"))
+        self.assertTrue(clock["ntp_synchronized"])
+
+
 class TestCollectStandardWiring(unittest.TestCase):
     def _inventory(self, devices: list[dict]) -> Path:
         tmp = tempfile.NamedTemporaryFile(
@@ -312,7 +386,14 @@ class TestCollectStandardWiring(unittest.TestCase):
         self.assertEqual(result.exit_hint, 0)
         self.assertEqual(result.meta.get("profile"), "standard")
         data = work / "data" / "2026-08-14" / "dev-02"
-        for name in ("stack.json", "environment.json", "alarms.json", "clock.json", "meta.json"):
+        for name in (
+            "stack.json",
+            "environment.json",
+            "alarms.json",
+            "clock.json",
+            "meta.json",
+            "meta_standard.json",
+        ):
             self.assertTrue((data / name).is_file(), name)
         self.assertFalse((data / "config_backup.json").exists())
         self.assertFalse((data / "identity.json").exists())
@@ -320,14 +401,92 @@ class TestCollectStandardWiring(unittest.TestCase):
         self.assertEqual(stack["stack_type"], "css")
         alarms = json.loads((data / "alarms.json").read_text(encoding="utf-8"))
         self.assertEqual(alarms["active_count"], 0)
-        meta = json.loads((data / "meta.json").read_text(encoding="utf-8"))
+        meta = json.loads((data / "meta_standard.json").read_text(encoding="utf-8"))
         self.assertEqual(meta["profile"], "standard")
+        self.assertEqual(
+            json.loads((data / "meta.json").read_text(encoding="utf-8"))["profile"],
+            "standard",
+        )
         by_name = {c["name"]: c for c in meta["commands"]}
         self.assertFalse(by_name["stack"]["ok"])
         self.assertTrue(by_name["css_status"]["ok"])
         self.assertTrue(by_name["alarm_active"]["ok"])
         self.assertFalse(by_name["environment"]["ok"])
         self.assertTrue(by_name["temperature"]["ok"])
+
+
+class TestMetaProfileCoexistence(unittest.TestCase):
+    """Same workdir: basic then standard must keep both meta_<profile>.json."""
+
+    def test_basic_then_standard_keeps_both_metas(self) -> None:
+        inv_file = tempfile.NamedTemporaryFile(
+            mode="w", suffix=".json", delete=False, encoding="utf-8"
+        )
+        json.dump(
+            [
+                {
+                    "id": "dev-08",
+                    "hostname": "box",
+                    "management_ip": "10.0.0.8",
+                    "vendor": "Huawei",
+                    "model": "S5720",
+                    "device_type": "switch",
+                    "enabled": True,
+                    "username": "nmclaw",
+                    "ssh_port": 22,
+                    "ssh_key": "nmclaw_rsa",
+                }
+            ],
+            inv_file,
+            ensure_ascii=False,
+        )
+        inv_file.close()
+        self.addCleanup(lambda: Path(inv_file.name).unlink(missing_ok=True))
+        work = Path(tempfile.mkdtemp())
+        key = work / "dummy_key"
+        key.write_text("x", encoding="utf-8")
+
+        class _FakeClient:
+            def __init__(self, **_kwargs: object) -> None:
+                pass
+
+            def __enter__(self) -> "_FakeClient":
+                return self
+
+            def __exit__(self, *_exc: object) -> None:
+                return None
+
+            def run(self, command: str, timeout: float | None = None) -> str:
+                if "alarm active" in command:
+                    return ""
+                return f"# fixture for {command}\nOK\n"
+
+        day = datetime(2026, 8, 14).date()
+        kwargs = {
+            "inventory_path": Path(inv_file.name),
+            "settings": {"ssh": {}},
+            "day": day,
+            "project_root": work,
+        }
+        with (
+            patch("aion.collect.SSHClient", _FakeClient),
+            patch("aion.collect.resolve_device_ssh_key", return_value=key),
+        ):
+            basic = collect_one("dev-08", profile="basic", **kwargs)
+            standard = collect_one("dev-08", profile="standard", **kwargs)
+
+        self.assertTrue(basic.success)
+        self.assertTrue(standard.success)
+        data = work / "data" / "2026-08-14" / "dev-08"
+        basic_meta = json.loads((data / "meta_basic.json").read_text(encoding="utf-8"))
+        std_meta = json.loads((data / "meta_standard.json").read_text(encoding="utf-8"))
+        last_meta = json.loads((data / "meta.json").read_text(encoding="utf-8"))
+        self.assertEqual(basic_meta["profile"], "basic")
+        self.assertEqual(std_meta["profile"], "standard")
+        self.assertEqual(last_meta["profile"], "standard")
+        self.assertTrue(any(c["name"] == "version" for c in basic_meta["commands"]))
+        self.assertTrue(any(c["name"] == "css_status" for c in std_meta["commands"]))
+        self.assertFalse(any(c["name"] == "css_status" for c in basic_meta["commands"]))
 
 
 if __name__ == "__main__":

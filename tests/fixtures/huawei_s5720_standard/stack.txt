@@ -1,0 +1,9 @@
+Stack mode: Service-port
+Stack topology type: Link
+Stack system MAC: 8c6d-77ee-0750
+MAC switch delay time: 10 min
+Stack reserved VLAN: 4093
+Slot of the active management port: --
+Slot      Role MAC Address      Priority   Device Type
+-------------------------------------------------------------
+0 Master      8c6d-77ee-0750   100 S5720-52X-LI-AC

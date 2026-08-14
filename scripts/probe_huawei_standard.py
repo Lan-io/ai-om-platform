@@ -37,7 +37,7 @@ _CLI_REJECTED_RE = re.compile(
     re.IGNORECASE,
 )
 
-FIXTURE_DIR = PROJECT_ROOT / "tests" / "fixtures" / "huawei_s12700e_standard"
+DEFAULT_FIXTURE_DIR = PROJECT_ROOT / "tests" / "fixtures" / "huawei_s12700e_standard"
 
 # name → logical fixture stem; candidates tried in order until one succeeds.
 # Extra candidates after the first are T1-specified (or profiles.md-noted) fallbacks.
@@ -184,7 +184,6 @@ def probe_device(device_id: str) -> list[ProbeRow]:
     print(f"[info] hostname={device.get('hostname')} vendor={vendor} model={device.get('model')}")
     print(f"[info] inventory={inv_path}")
     print(f"[info] ssh={username}@{host}:{port} key={key_path.name}")
-    print(f"[info] fixture_dir={FIXTURE_DIR}")
 
     client_kwargs = {
         "host": host,
@@ -252,7 +251,7 @@ def _suggest(row: ProbeRow) -> tuple[str, str, str]:
             return (
                 "discard",
                 "—",
-                f"点名 {kind}，S12700E 无此命令，不纳入首版",
+                f"点名 {kind}，本机无此命令，保持 optional / 可不采",
             )
         return (
             "keep-optional-later",
@@ -324,17 +323,21 @@ def _suggest(row: ProbeRow) -> tuple[str, str, str]:
     return ("include", "optional", "点名成功，按 draft 保持 optional")
 
 
-def write_fixtures_and_report(device_id: str, rows: list[ProbeRow]) -> None:
-    FIXTURE_DIR.mkdir(parents=True, exist_ok=True)
+def write_fixtures_and_report(
+    device_id: str,
+    rows: list[ProbeRow],
+    fixture_dir: Path,
+) -> None:
+    fixture_dir.mkdir(parents=True, exist_ok=True)
     for row in rows:
         if row.winner is None:
             continue
-        dest = FIXTURE_DIR / f"{row.name}.txt"
+        dest = fixture_dir / f"{row.name}.txt"
         write_raw(dest, row.winner.output)
         print(f"[write] {dest.relative_to(PROJECT_ROOT)}  ({row.winner.bytes} bytes)")
         for extra in row.extra:
             if extra.result == "success" and extra.output:
-                extra_dest = FIXTURE_DIR / f"{row.name}_starttime.txt"
+                extra_dest = fixture_dir / f"{row.name}_starttime.txt"
                 write_raw(extra_dest, extra.output)
                 print(
                     f"[write] {extra_dest.relative_to(PROJECT_ROOT)}  "
@@ -343,7 +346,7 @@ def write_fixtures_and_report(device_id: str, rows: list[ProbeRow]) -> None:
 
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     lines: list[str] = [
-        "# Huawei S12700E standard 命令点名结果（dev-02）",
+        f"# Huawei standard 命令点名结果（{device_id}）",
         "",
         f"- 设备：`{device_id}`（从 `docs/device-inventory.json` 读取，禁止写死 IP）",
         f"- 探测时间：{now}",
@@ -426,7 +429,7 @@ def write_fixtures_and_report(device_id: str, rows: list[ProbeRow]) -> None:
     lines.append("")
     lines.append("## fixtures")
     lines.append("")
-    written = sorted(p.name for p in FIXTURE_DIR.glob("*.txt"))
+    written = sorted(p.name for p in fixture_dir.glob("*.txt"))
     if written:
         for name in written:
             lines.append(f"- `{name}`")
@@ -434,7 +437,7 @@ def write_fixtures_and_report(device_id: str, rows: list[ProbeRow]) -> None:
         lines.append("- （无成功命令，未写 txt）")
     lines.append("")
 
-    report = FIXTURE_DIR / "PROBE_RESULTS.md"
+    report = fixture_dir / "PROBE_RESULTS.md"
     report.write_text("\n".join(lines), encoding="utf-8", newline="\n")
     print(f"[write] {report.relative_to(PROJECT_ROOT)}")
 
@@ -446,11 +449,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--device-id",
         default="dev-02",
-        help="Inventory device id (default: dev-02, the T1 target)",
+        help="Inventory device id (default: dev-02)",
+    )
+    parser.add_argument(
+        "--fixture-dir",
+        type=Path,
+        default=None,
+        help="Directory for fixtures + PROBE_RESULTS.md (default: s12700e_standard)",
     )
     args = parser.parse_args(argv)
+    fixture_dir = args.fixture_dir
+    if fixture_dir is None:
+        fixture_dir = DEFAULT_FIXTURE_DIR
+    elif not fixture_dir.is_absolute():
+        fixture_dir = PROJECT_ROOT / fixture_dir
+    print(f"[info] fixture_dir={fixture_dir}")
     rows = probe_device(args.device_id)
-    write_fixtures_and_report(args.device_id, rows)
+    write_fixtures_and_report(args.device_id, rows, fixture_dir)
     ok = sum(1 for r in rows if r.winner is not None)
     print(f"\n[done] success={ok}/{len(rows)}")
     return 0 if ok > 0 else 1

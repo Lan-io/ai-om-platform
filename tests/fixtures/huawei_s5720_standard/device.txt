@@ -1,0 +1,4 @@
+S5720-52X-LI-AC's Device status:
+Slot Sub  Type Online    Power    Register     Status   Role  
+-------------------------------------------------------------------------------
+0    -    S5720-52X-LI Present   PowerOn  Registered   Normal   Master

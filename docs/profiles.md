@@ -8,7 +8,7 @@
 | 项 | 结论 |
 | --- | --- |
 | basic | **冻结**当前实现，不再扩命令 |
-| standard | Huawei 已实现（dev-02 点名锁定 + T2 最小闭环）；H3C/DPtech 未实现 |
+| standard | Huawei 已实现（dev-02 CSS + dev-08 S5720）；H3C/DPtech 未实现 |
 | deep | 占位，不实现 |
 | Netmiko | **不引入**；会话层自研 Paramiko |
 | ntc-templates | 仅 standard/deep 表格式可试点；basic 禁止；**T2 首版不引入** |
@@ -27,7 +27,7 @@
 | 调度 | 每日默认 | 每日或工作日 | 按需 |
 | required | 高 | **首版全部 optional**（避免机型差异拖垮） | 低 |
 | 解析产物 | identity / resources / interfaces / config_backup | stack / environment / alarms / clock | 按场景 |
-| 状态 | **已实现并冻结** | **Huawei 已实现（dev-02）** | 未实现 |
+| 状态 | **已实现并冻结** | **Huawei 已实现（dev-02 CSS + dev-08 S5720）** | 未实现 |
 
 ### 成功标准（共用）
 
@@ -35,7 +35,7 @@
 2. optional 失败只记 `meta.commands[].error`，不拉低成功标志。
 3. **空输出但 CLI 接受**（如 `display alarm active` 无告警）= **成功**，解析为 count=0，禁止当失败。
 4. basic 禁止再扩命令；能力差异用 optional 放在 standard。
-5. 同一天可跑多 profile；目录 `data/YYYY-MM-DD/<device-id>/`，文件名区分 profile 产物。
+5. 同一天可跑多 profile；目录 `data/YYYY-MM-DD/<device-id>/`，文件名区分 profile 产物。meta 真源为 `meta_<profile>.json`，batch 为 `summary_<profile>.json`。
 
 ---
 
@@ -66,50 +66,54 @@
 
 ### 输出文件（实现时）
 
-`stack.json` / `environment.json` / `alarms.json` / `clock.json` / `meta.json`（`profile: standard`）
+`stack.json` / `environment.json` / `alarms.json` / `clock.json` / `meta_standard.json`（真源）+ `meta.json`（本次兼容）
 
-### Huawei（dev-02 S12700E 点名锁定，2026-08-14）
+### Huawei（dev-02 S12700E + dev-08 S5720 点名锁定）
 
-对照表与 raw：`tests/fixtures/huawei_s12700e_standard/PROBE_RESULTS.md`。
+对照表与 raw：
 
-**首版全部 `required=no`。** 禁止按 hostname/IP 写死；用「主命令 + 回退命令」两条 optional（与 H3C dual brief 同一策略），解析择优。
+- CSS：`tests/fixtures/huawei_s12700e_standard/PROBE_RESULTS.md`
+- 接入 iStack：`tests/fixtures/huawei_s5720_standard/PROBE_RESULTS.md`
+
+**全部 `required=no`。** 禁止按 hostname/IP 写死；主命令 + 回退命令均为 optional，解析择优。
 
 | name | command（首版应采集） | required | 说明 |
 | --- | --- | --- | --- |
 | device | `display device` | no | 板卡/槽位 |
-| stack | `display stack` | no | 非堆叠/非 iStack 会 reject |
-| css_status | `display css status` | no | **S12700E CSS 有效**；与 stack 二选一有输出即可 |
-| power | `display power` | no | |
-| fan | `display fan` | no | |
-| environment | `display environment` | no | 本机 incomplete；保留给其他机型 |
-| temperature | `display temperature all` | no | **S12700E 温度正式命令** |
-| health | `display health` | no | **次优先**；约 20KB，与 power/fan/temp 重叠，解析可兜底 |
-| alarm_active | `display alarm active` | no | **空输出 = 0 条告警 = 成功** |
+| stack | `display stack` | no | **S5720 iStack 可用**；S12700E unrecognized |
+| css_status | `display css status` | no | **S12700E CSS 有效**；S5720 unrecognized |
+| power | `display power` | no | S5720 LI 可能仅回 `no power information` |
+| fan | `display fan` | no | S12700E：`FAN1`；S5720：Slot/FanID |
+| environment | `display environment` | no | 两台均不可用（incomplete / unrecognized） |
+| temperature | `display temperature all` | no | 两台均可用；S5720 sensor 列为 NA |
+| health | `display health` | no | S12700E 可用；S5720 unrecognized |
+| alarm_active | `display alarm active` | no | **空输出 = 0 条 = 成功**；S5720 可有结构化告警行 |
 | trapbuffer | `display trapbuffer size 50` | no | size 可用；勿无全量 |
 | logbuffer | `display logbuffer size 50` | no | **无 starttime**；近 24h 解析侧过滤 |
 | clock | `display clock` | no | |
 | ntp | `display ntp status` | no | |
-| ntp_service | `display ntp-service status` | no | 回退；S12700E 亦可用（T2 实机确认） |
+| ntp_service | `display ntp-service status` | no | 回退；两台均可用 |
 
-**禁止采集**
+### 禁止采集
 
 - `display environment version`（CAN 版本，非环境）
 - `display alarm information`（告警字典，体量过大）
 
-**required/optional 同步结论**
+### required/optional 同步结论
 
 - 首版 **全部 optional**：跨 switch/FW/WLC、有无 CSS/iStack、有无温度命令时不得拖垮整机成功标志。
 - 后续若对「仅堆叠核心」单独收紧 required，须另开决策，不得在 T2 擅自把上述改为 required=yes。
 
 ### H3C / DPtech draft
 
-仍为 draft，**T2 不实现**。点名后再收紧。命令候选见历史；DPtech 对照 `资料库/迪普LSW6600交换机/`。
+仍为 draft，**本轮不实现**。点名后再收紧。命令候选见历史；DPtech 对照 `资料库/迪普LSW6600交换机/`。
 
 ### 实现顺序
 
 1. ~~dev-02 点名~~（完成）
 2. ~~**T2**：`profiles/standard.py` + `parsers/huawei_standard.py` + CLI + fixtures 单测 + dev-02 实机~~（2026-08-14 完成）
-3. 同厂商第二台 → H3C → DPtech
+3. ~~同厂商第二台（dev-08 S5720）~~（2026-08-14 完成，见 `tests/fixtures/huawei_s5720_standard/`）
+4. H3C → DPtech standard 点名
 
 ---
 
@@ -135,5 +139,5 @@ T2 首版：**纯自研**解析，不引入 ntc。后续仅表格式稳定命令
 
 - `src/aion/profiles/basic.py` / `src/aion/profiles/standard.py`
 - `src/aion/parsers/huawei_standard.py`
-- `tests/fixtures/huawei_s12700e_standard/`
+- `tests/fixtures/huawei_s12700e_standard/` / `tests/fixtures/huawei_s5720_standard/`
 - `docs/conventions.md` / `PROGRESS.md`

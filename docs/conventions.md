@@ -24,7 +24,12 @@ data/
   YYYY-MM-DD/
     <device-id>/
       <item>.json
-    summary.json          # 可选，当天汇总
+      meta_basic.json       # basic 真源
+      meta_standard.json    # standard 真源
+      meta.json             # 仅本次采集（兼容，会被后一次覆盖）
+    summary_basic.json      # 当天 basic --all 真源
+    summary_standard.json   # 当天 standard --all 真源
+    summary.json            # 仅本次 batch（兼容）
 reports/
   YYYY-MM-DD/
     daily_inspection.md
@@ -68,7 +73,8 @@ python scripts/collect.py --profile basic --all
 - 批量只采集：`enabled: true` + 非空文件名 `ssh_key` + 已实现该 profile 的 vendor
 - 可选 `--fail-fast`：遇首台失败即停
 - 退出码：`0` 全部应采成功 / `1` 至少一台采集失败 / `2` 参数或清单错误
-- 批量结束写入 `data/YYYY-MM-DD/summary.json`（当天汇总）
+- 批量结束写入 `data/YYYY-MM-DD/summary_<profile>.json`（真源），并同步一份 `summary.json`（最后一次 batch）
+- 单设备 meta 写入 `data/YYYY-MM-DD/<id>/meta_<profile>.json`（真源），并同步一份 `meta.json`（最后一次采集）
 - 兼容入口：`scripts/collect_basic.py` 转调统一入口（自动补 `--profile basic`）
 
 ### 采集 Profile
@@ -80,7 +86,7 @@ python scripts/collect.py --profile basic --all
 | Profile | 状态 | 内容边界 |
 | --- | --- | --- |
 | basic | **已实现并冻结** | 身份、CPU/内存、接口概况、配置备份 |
-| standard | Huawei 已实现（dev-02）；H3C/DPtech 未实现 | 堆叠/主备、环境（电源/风扇/温度）、告警摘要、日志采样、时钟 |
+| standard | Huawei 已实现（dev-02 CSS + dev-08 S5720）；H3C/DPtech 未实现 | 堆叠/主备、环境（电源/风扇/温度）、告警摘要、日志采样、时钟 |
 | deep | 占位 | 邻居、路由、会话、光模块等专项 |
 
 - basic **不再增加命令**；旧文档中的告警/堆叠/环境已移出 basic，归属 standard。

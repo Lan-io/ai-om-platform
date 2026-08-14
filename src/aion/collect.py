@@ -20,6 +20,7 @@ from aion.paths import (
     data_day_dir,
     data_device_dir,
     raw_device_dir,
+    summary_profile_file,
 )
 from aion.profiles.basic import CollectCommand, get_basic_commands, supports_basic_profile
 from aion.profiles.standard import (
@@ -335,8 +336,10 @@ def _write_batch_summary(result: BatchResult, day: date, root: Path) -> Path:
             for o in result.outcomes
         ],
     }
-    path = data_day_dir(day, root) / "summary.json"
+    # Profile-specific file is the source of truth; summary.json is last-run only.
+    path = summary_profile_file(result.profile, day, root)
     write_json(path, payload)
+    write_json(data_day_dir(day, root) / "summary.json", payload)
     return path
 
 
@@ -435,7 +438,7 @@ def collect_basic(
             data_dir=data_dir,
             profile="basic",
         )
-        write_json(data_dir / "meta.json", meta)
+        _write_device_meta(data_dir, meta, "basic")
         return CollectResult(
             success=False,
             device_id=device_id,
@@ -493,7 +496,7 @@ def collect_basic(
         data_dir=data_dir,
         profile="basic",
     )
-    write_json(data_dir / "meta.json", meta)
+    _write_device_meta(data_dir, meta, "basic")
 
     msg = "OK" if success else meta["error"]
     return CollectResult(
@@ -602,7 +605,7 @@ def collect_standard(
             data_dir=data_dir,
             profile="standard",
         )
-        write_json(data_dir / "meta.json", meta)
+        _write_device_meta(data_dir, meta, "standard")
         return CollectResult(
             success=False,
             device_id=device_id,
@@ -638,7 +641,7 @@ def collect_standard(
         data_dir=data_dir,
         profile="standard",
     )
-    write_json(data_dir / "meta.json", meta)
+    _write_device_meta(data_dir, meta, "standard")
 
     msg = "OK" if success else meta["error"]
     return CollectResult(
@@ -648,6 +651,12 @@ def collect_standard(
         meta=meta,
         message=msg or "",
     )
+
+
+def _write_device_meta(data_dir: Path, meta: dict[str, Any], profile: str) -> None:
+    """Write meta_<profile>.json (source of truth) and last-run meta.json."""
+    write_json(data_dir / f"meta_{profile}.json", meta)
+    write_json(data_dir / "meta.json", meta)
 
 
 # Device CLI rejected the command (SSH still returned text). Conservative

@@ -65,11 +65,24 @@ _FAN_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Status is a word, then integer °C — avoids health voltage rows (V09_A 0.9016).
+# S5720 box: "0     1       Present   Normal    30%       Auto"
+_FAN_SLOT_RE = re.compile(
+    r"^(?P<slot>\d+)\s+(?P<fanid>\d+)\s+(?P<online>Present|Absent)\s+"
+    r"(?P<status>\S+)\s+(?P<speed>\d+%)",
+    re.IGNORECASE,
+)
+
+# Sensor may be a number (S12700E) or NA (S5720). Status must be a health word
+# so health voltage rows (V09_A 0.9016) are not treated as °C.
 _TEMP_RE = re.compile(
-    r"^(?P<slot>\d+)\s+(?P<card>\S+)\s+(?P<sensor>\d+)\s+"
+    r"^(?P<slot>\d+)\s+(?P<card>\S+)\s+(?P<sensor>\S+)\s+"
     r"(?P<status>Normal|Abnormal|Minor|Major|Fatal)\s+"
     r"(?P<current>-?\d+)(?:\s|$)",
+    re.IGNORECASE,
+)
+
+_ALARM_ROW_RE = re.compile(
+    r"^\d+/(Independent|RootCause|nonRootCause)/",
     re.IGNORECASE,
 )
 
@@ -169,11 +182,19 @@ def _parse_istack_members(text: str) -> list[dict[str, Any]]:
         m = _STACK_MEMBER_RE.match(line)
         if not m:
             continue
+        priority = None
+        pri_m = re.search(
+            r"\b(?:[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4})\s+(\d+)\b",
+            line,
+            re.I,
+        )
+        if pri_m:
+            priority = int(pri_m.group(1))
         members.append(
             {
                 "chassis_id": int(m.group("id")),
                 "role": m.group("role").capitalize(),
-                "priority": None,
+                "priority": priority,
             }
         )
     return members
@@ -241,18 +262,30 @@ def _parse_fans(text: str) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
     for chassis, line in _iter_chassis_lines(text):
         m = _FAN_RE.match(line)
-        if not m:
+        slot_m = None if m else _FAN_SLOT_RE.match(line)
+        if not m and not slot_m:
             continue
         mode = None
         mode_m = re.search(r"\b(AUTO|MANUAL)\b", line, re.I)
         if mode_m:
             mode = mode_m.group(1).upper()
+        if m:
+            fan_id = m.group("id").upper()
+            online = m.group("online").capitalize()
+            speed = m.group("speed")
+            fan_chassis = chassis
+        else:
+            assert slot_m is not None
+            fan_id = f"FAN{slot_m.group('fanid')}"
+            online = slot_m.group("online").capitalize()
+            speed = slot_m.group("speed")
+            fan_chassis = int(slot_m.group("slot"))
         items.append(
             {
-                "chassis": chassis,
-                "id": m.group("id").upper(),
-                "online": m.group("online").capitalize(),
-                "speed": m.group("speed"),
+                "chassis": fan_chassis,
+                "id": fan_id,
+                "online": online,
+                "speed": speed,
                 "mode": mode,
             }
         )
@@ -347,7 +380,8 @@ def _active_alarm_lines(text: str) -> list[str]:
         return []
     if re.search(r"\bNO\s+alarm\b", text, re.I):
         return []
-    lines: list[str] = []
+    structured: list[str] = []
+    generic: list[str] = []
     for raw in text.splitlines():
         line = raw.strip()
         if not line or set(line) <= set("-*="):
@@ -358,8 +392,13 @@ def _active_alarm_lines(text: str) -> list[str]:
             re.I,
         ):
             continue
-        lines.append(line)
-    return lines
+        if _ALARM_ROW_RE.match(line):
+            structured.append(line)
+            continue
+        if re.match(r"^[A-J](=/|[A-J/=])", line):
+            continue
+        generic.append(line)
+    return structured if structured else generic
 
 
 def _buffer_event_lines(text: str) -> list[str]:

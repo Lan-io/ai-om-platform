@@ -171,13 +171,18 @@ class TestCollectBatch(unittest.TestCase):
         self.assertEqual(batch.outcomes[1].status, "skipped")
         self.assertEqual(batch.outcomes[2].status, "ok")
         self.assertIsNotNone(batch.summary_path)
-        summary = json.loads(Path(batch.summary_path or "").read_text(encoding="utf-8"))
+        summary_path = Path(batch.summary_path or "")
+        self.assertEqual(summary_path.name, "summary_basic.json")
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
         self.assertEqual(summary["order"], "inventory-array")
         self.assertEqual(summary["profile"], "basic")
         self.assertEqual(summary["attempted_count"], 2)
         self.assertEqual(summary["succeeded_count"], 1)
         self.assertEqual(summary["failed_count"], 1)
         self.assertEqual(summary["skipped_count"], 1)
+        last = work / "data" / "2026-08-13" / "summary.json"
+        self.assertTrue(last.is_file())
+        self.assertEqual(json.loads(last.read_text(encoding="utf-8"))["profile"], "basic")
 
     def test_fail_fast_stops_remaining_eligible(self) -> None:
         devices = [
@@ -276,6 +281,41 @@ class TestCollectBatch(unittest.TestCase):
         self.assertEqual(batch.outcomes[1].status, "ok")
         self.assertEqual(batch.outcomes[2].status, "skipped")
         self.assertIn("DPtech", batch.outcomes[2].message)
+        self.assertTrue((work / "data" / "2026-08-14" / "summary_standard.json").is_file())
+
+    def test_basic_then_standard_summaries_coexist(self) -> None:
+        devices = [_device("dev-02", vendor="Huawei")]
+        inv = self._inventory(devices)
+        work = Path(tempfile.mkdtemp())
+
+        with patch(
+            "aion.collect.collect_one",
+            side_effect=lambda device_id, **_k: CollectResult(
+                success=True, device_id=device_id, exit_hint=0, message="OK"
+            ),
+        ):
+            collect_batch(
+                profile="basic",
+                inventory_path=inv,
+                settings={"ssh": {}},
+                day=date(2026, 8, 14),
+                project_root=work,
+            )
+            collect_batch(
+                profile="standard",
+                inventory_path=inv,
+                settings={"ssh": {}},
+                day=date(2026, 8, 14),
+                project_root=work,
+            )
+
+        day_dir = work / "data" / "2026-08-14"
+        basic_s = json.loads((day_dir / "summary_basic.json").read_text(encoding="utf-8"))
+        std_s = json.loads((day_dir / "summary_standard.json").read_text(encoding="utf-8"))
+        last_s = json.loads((day_dir / "summary.json").read_text(encoding="utf-8"))
+        self.assertEqual(basic_s["profile"], "basic")
+        self.assertEqual(std_s["profile"], "standard")
+        self.assertEqual(last_s["profile"], "standard")
 
 
 class TestCliArgs(unittest.TestCase):

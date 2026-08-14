@@ -31,6 +31,25 @@ def data_device_dir(device_id: str, day: date | None = None, root: Path | None =
     return data_day_dir(day, root) / device_id
 
 
+def meta_profile_file(
+    device_id: str,
+    profile: str,
+    day: date | None = None,
+    root: Path | None = None,
+) -> Path:
+    """data/YYYY-MM-DD/<device-id>/meta_<profile>.json (source of truth)."""
+    return data_device_dir(device_id, day, root) / f"meta_{profile}.json"
+
+
+def summary_profile_file(
+    profile: str,
+    day: date | None = None,
+    root: Path | None = None,
+) -> Path:
+    """data/YYYY-MM-DD/summary_<profile>.json (source of truth)."""
+    return data_day_dir(day, root) / f"summary_{profile}.json"
+
+
 def backups_device_file(
     device_id: str, day: date | None = None, root: Path | None = None
 ) -> Path:

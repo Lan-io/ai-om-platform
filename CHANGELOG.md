@@ -4,6 +4,10 @@
 
 ### Added
 
+- **P2 T3：Huawei standard 第二台（dev-08 S5720）+ meta 分 profile（2026-08-14）**
+  - 设备 meta 真源：`meta_basic.json` / `meta_standard.json`；日级 `summary_<profile>.json`；`meta.json` / `summary.json` 仅本次兼容
+  - 点名 fixtures：`tests/fixtures/huawei_s5720_standard/`（iStack、无电源表、Slot/FanID、sensor=NA、1 条活跃告警）
+  - parser 最小兼容上述格式；命令表仍全部 optional；未实现 H3C/DPtech standard
 - **P2 T2：Huawei standard 最小实现（2026-08-14）**
   - `src/aion/profiles/standard.py` + `src/aion/parsers/huawei_standard.py`（纯自研，无 ntc）
   - CLI：`python scripts/collect.py --profile standard --device-id <id>`（仅 Huawei；其它厂商 exit 2 / 批量 skip）

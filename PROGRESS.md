@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-阶段 1 — **basic 已冻结**；**Huawei standard 最小闭环已通**（T1 点名 + T2 实现，dev-02）。H3C/DPtech standard 未实现。见 `docs/profiles.md`。
+阶段 1 — **basic 已冻结**；**Huawei standard 已在 dev-02（CSS）与 dev-08（S5720）跑通**。meta/summary 已分 profile。H3C/DPtech standard 未实现。
 
 ## Decisions（2026-08-14）
 
@@ -31,22 +31,28 @@
   - 实机：`collect.py --profile standard --device-id dev-02` exit 0；产物 stack/environment/alarms/clock/meta
   - basic 回归：`collect.py --profile basic --device-id dev-02` exit 0
   - 非 Huawei：`--profile standard --device-id dev-01` exit 2
+- [x] **P2 T3** Huawei standard 第二台 + meta 分 profile（2026-08-14）
+  - 真源：`meta_basic.json` / `meta_standard.json`；`summary_<profile>.json`；`meta.json` / `summary.json` 仅本次兼容
+  - fixtures：`tests/fixtures/huawei_s5720_standard/`
+  - 实机 exit 0：dev-08 standard+basic；dev-02 standard+basic 回归；两份 meta 共存
+  - parser 最小适配：iStack / Slot-FanID / sensor=NA / 结构化告警行
 
 ## Next（执行顺序）
 
 | # | Task | 说明 |
 | --- | --- | --- |
 | 1 | ~~dev-02 点名验证 Huawei standard~~ | 完成 |
-| 2 | ~~实现 Huawei standard + CLI~~ | **T2 完成** |
-| 3 | ~~CLI `--profile standard`；basic 回归~~ | 已与 T2 一并完成 |
-| 4 | 同厂商第二台 → H3C → DPtech | DPtech 对照 LSW 手册点名 |
-| 5 | （可选）ntc 试点 | 仅表格式、schema 映射 |
-| 6 | Windows 任务计划 | `--profile basic --all` 每日 |
-| 7 | paramiko 5.x | 仅当设备侧 SSH 算法升级后评估 |
+| 2 | ~~实现 Huawei standard + CLI~~ | T2 完成 |
+| 3 | ~~CLI `--profile standard`；basic 回归~~ | 完成 |
+| 4 | ~~同厂商第二台 + meta 分文件~~ | **T3 完成** |
+| 5 | H3C → DPtech standard 点名 | DPtech 对照 LSW 手册 |
+| 6 | （可选）ntc 试点 | 仅表格式、schema 映射 |
+| 7 | Windows 任务计划 | `--profile basic --all` 每日 |
+| 8 | paramiko 5.x | 仅当设备侧 SSH 算法升级后评估 |
 
 ## Notes
 
 - paramiko 内部属性：`cast` / `type: ignore`（conventions）
 - 只读账号 nmclaw；运行时数据不入库
 - 命令表与日志策略以 `docs/profiles.md` 为准，勿多处复制
-- 同一天 basic + standard 产物共存于 `data/YYYY-MM-DD/<id>/`；`meta.json` 为最后一次采集的 profile
+- 同一天 basic + standard 产物共存；**真源**为 `meta_<profile>.json` / `summary_<profile>.json`；`meta.json` / `summary.json` 仅为最后一次

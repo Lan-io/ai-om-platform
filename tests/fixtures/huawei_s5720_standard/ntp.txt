@@ -1,0 +1,12 @@
+ clock status: synchronized 
+ clock stratum: 4 
+ reference clock ID: 172.16.2.246
+ nominal frequency: 100.0000 Hz 
+ actual frequency: 100.0000 Hz 
+ clock precision: 2^18
+ clock offset: 17.3871 ms 
+ root delay: 19.27 ms 
+ root dispersion: 28.88 ms 
+ peer dispersion: 12.94 ms 
+ reference time: 08:17:15.544 UTC Aug 14 2026(EE294D8B.8B6C9C0A)
+ synchronization state: clock synchronized 
