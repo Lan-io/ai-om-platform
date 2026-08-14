@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-阶段 1 — **basic 已冻结**；**standard 命令表已修订**（堆叠/环境/活跃告警/近期日志采样/时钟）；代码未实现。见 `docs/profiles.md`。
+阶段 1 — **basic 已冻结**；**Huawei standard 命令已在 dev-02 点名完成**（T1）；`profiles/standard.py` 尚未实现（T2）。见 `docs/profiles.md` 与 `tests/fixtures/huawei_s12700e_standard/`。
 
 ## Decisions（2026-08-14）
 
@@ -21,13 +21,17 @@
 - [x] basic 冻结；`docs/profiles.md`；文档对齐（PROJECT / conventions / AGENTS）
 - [x] standard 命令表修订（日志策略 + clock/ntp + 明确不做项）
 - [x] 迪普 LSW 官方手册入库
+- [x] **P2 T1** dev-02 Huawei standard 命令点名（2026-08-14）
+  - 对照表：`tests/fixtures/huawei_s12700e_standard/PROBE_RESULTS.md`
+  - 要点：CSS 用 `display css status`；温度用 `display temperature all`；`display alarm active` 空输出=无告警；logbuffer **无 starttime**；trap/log size 50 约 0.3s / 8–10KB
+  - basic 冒烟：`collect.py --profile basic --device-id dev-02` exit 0
 
 ## Next（执行顺序）
 
 | # | Task | 说明 |
 | --- | --- | --- |
-| 1 | **dev-02 点名验证** Huawei standard 候选命令 | 记录可用/Reject；raw → fixtures；含 logbuffer/trapbuffer/clock/ntp |
-| 2 | 实现 `profiles/standard.py` + `parsers/huawei_standard.py` | 最小 schema：stack / environment / alarms / clock；多数 optional |
+| 1 | ~~dev-02 点名验证 Huawei standard~~ | **点名完成，待 T2** |
+| 2 | 实现 `profiles/standard.py` + `parsers/huawei_standard.py` | 最小 schema：stack / environment / alarms / clock；多数 optional；按 T1 实机命令分流 |
 | 3 | CLI `--profile standard`；basic 回归 | `collect.py` 放开 standard；dev-02 basic 仍 exit 0 |
 | 4 | 同厂商第二台 → H3C → DPtech | DPtech 对照 LSW 手册点名 |
 | 5 | （可选）ntc 试点 | 仅表格式、schema 映射 |

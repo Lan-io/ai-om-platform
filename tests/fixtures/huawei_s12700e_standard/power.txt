@@ -1,0 +1,22 @@
+M - Master supply  S - Standby supply  A - Always in used
+
+ Chassis 1 (Master Switch)
+------------------------------------------------------------------------------------
+ PowerID  Online  Mode   State      Current(A)   Voltage(V)   RealPwr(W)   RealRole 
+------------------------------------------------------------------------------------
+ PWR1     Present AC     Supply 6.51 53.59       348.87   M   
+ PWR2     Present AC     Supply 5.66 53.58       303.26   S   
+ PWR3     Present AC     NotSupply - - -   -   
+ PWR4     Present AC     NotSupply - - -   -   
+ PWR5     Absent  -      - - - -   -   
+ PWR6     Absent  -      - - - -   -   
+ Chassis 2 (Standby Switch)
+------------------------------------------------------------------------------------
+ PowerID  Online  Mode   State      Current(A)   Voltage(V)   RealPwr(W)   RealRole 
+------------------------------------------------------------------------------------
+ PWR1     Present AC     Supply 5.69 53.66       305.33   M   
+ PWR2     Present AC     Supply 6.56 53.64       351.88   S   
+ PWR3     Present AC     NotSupply - - -   -   
+ PWR4     Present AC     NotSupply - - -   -   
+ PWR5     Absent  -      - - - -   -   
+ PWR6     Absent  -      - - - -   -   

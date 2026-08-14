@@ -4,6 +4,10 @@
 
 ### Added
 
+- **P2 T1：dev-02 Huawei standard 命令点名（2026-08-14）**
+  - 实机探测 S12700E-8 CSS；fixtures：`tests/fixtures/huawei_s12700e_standard/`
+  - 对照表：同目录 `PROBE_RESULTS.md`；探测脚本 `scripts/probe_huawei_standard.py`（不改 basic / 不实现 standard profile）
+  - 实机要点：`display css status`、`display temperature all`、空的 `display alarm active`、`display trapbuffer/logbuffer size 50`、`display ntp status`；logbuffer 无 starttime
 - **standard 命令表修订（2026-08-14）**
   - `docs/profiles.md`：纳入活跃告警 + **限量 log/trap 采样**（近 24h 解析侧过滤）+ **display clock / ntp status**
   - 明确不做：全量日志导出、邻居/路由/光模块（归 deep）

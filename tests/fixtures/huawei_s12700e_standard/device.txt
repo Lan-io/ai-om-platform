@@ -1,0 +1,42 @@
+Chassis 1 (Master Switch)
+S12700E-8's Device status:
+Slot  Sub Type Online    Power      Register       Status     Role  
+--------------------------------------------------------------------------------------
+6     -   LST7L12QX6E0  Present   PowerOn    Registered     Normal     NA    
+7     -   LST7X48SX6S0  Present   PowerOn    Registered     Normal     NA    
+8     -   LST7X48SX6S0  Present   PowerOn    Registered     Normal     NA    
+9     -   LST7MPUEC000  Present   PowerOn    Registered     Normal     Master
+10    -   LST7MPUEC000  Present   PowerOn    Registered     Normal     Slave 
+11    -   LST7SFUEX100  Present   PowerOn    Registered     Normal     NA    
+12    -   LST7SFUEX100  Present   PowerOn    Registered     Normal     NA    
+PWR1  -   - Present   PowerOn    Registered     Normal     NA    
+PWR2  -   - Present   PowerOn    Registered     Normal     NA    
+PWR3  -   - Present   - Unregistered   - NA    
+PWR4  -   - Present   - Unregistered   - NA    
+CMU1  -   EH1D200CMU00  Present   PowerOn    Registered     Normal     Slave 
+CMU2  -   EH1D200CMU00  Present   PowerOn    Registered     Normal     Master
+FAN1  -   - Present   PowerOn    Registered     Normal     NA    
+FAN2  -   - Present   PowerOn    Registered     Normal     NA    
+FAN3  -   - Present   PowerOn    Registered     Normal     NA    
+FAN4  -   - Present   PowerOn    Registered     Normal     NA    
+Chassis 2 (Standby Switch)
+S12700E-8's Device status:
+Slot  Sub Type Online    Power      Register       Status     Role  
+--------------------------------------------------------------------------------------
+6     -   LST7L12QX6E0  Present   PowerOn    Registered     Normal     NA    
+7     -   LST7X48SX6S0  Present   PowerOn    Registered     Normal     NA    
+8     -   LST7X48SX6S0  Present   PowerOn    Registered     Normal     NA    
+9     -   LST7MPUEC000  Present   PowerOn    Registered     Normal     Master
+10    -   LST7MPUEC000  Present   PowerOn    Registered     Normal     Slave 
+11    -   LST7SFUEX100  Present   PowerOn    Registered     Normal     NA    
+12    -   LST7SFUEX100  Present   PowerOn    Registered     Normal     NA    
+PWR1  -   - Present   PowerOn    Registered     Normal     NA    
+PWR2  -   - Present   PowerOn    Registered     Normal     NA    
+PWR3  -   - Present   - Unregistered   - NA    
+PWR4  -   - Present   - Unregistered   - NA    
+CMU1  -   EH1D200CMU00  Present   PowerOn    Registered     Normal     Slave 
+CMU2  -   EH1D200CMU00  Present   PowerOn    Registered     Normal     Master
+FAN1  -   - Present   PowerOn    Registered     Normal     NA    
+FAN2  -   - Present   PowerOn    Registered     Normal     NA    
+FAN3  -   - Present   PowerOn    Registered     Normal     NA    
+FAN4  -   - Present   PowerOn    Registered     Normal     NA    

@@ -1,0 +1,24 @@
+ Chassis 1 (Master Switch)
+-------------------------------------------------------------------------------
+ Slot  Card  Sensor  Status   Current(C)  Lower(C) Lower     Upper(C) Upper
+ Resume(C) Resume(C)
+-------------------------------------------------------------------------------
+ 6     -     1 Normal 36 0 3       68 66
+ 7     -     1 Normal 32 0 3       62 60
+ 8     -     1 Normal 31 0 3       62 60
+ 9     -     1 Normal 26 0 3       72 70
+ 10    -     1 Normal 26 0 3       72 70
+ 11    -     1 Normal 38 0 3       64 62
+ 12    -     1 Normal 40 0 3       64 62
+ Chassis 2 (Standby Switch)
+-------------------------------------------------------------------------------
+ Slot  Card  Sensor  Status   Current(C)  Lower(C) Lower     Upper(C) Upper
+ Resume(C) Resume(C)
+-------------------------------------------------------------------------------
+ 6     -     1 Normal 37 0 3       68 66
+ 7     -     1 Normal 32 0 3       62 60
+ 8     -     1 Normal 31 0 3       62 60
+ 9     -     1 Normal 26 0 3       72 70
+ 10    -     1 Normal 25 0 3       72 70
+ 11    -     1 Normal 38 0 3       64 62
+ 12    -     1 Normal 41 0 3       64 62

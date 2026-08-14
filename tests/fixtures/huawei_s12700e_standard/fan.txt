@@ -1,0 +1,32 @@
+ Chassis 1 (Master Switch)
+--------------------------------------------------------------------------------------------
+ FanID   FanNum   Online   Register      Speed       Mode      Airflow       Auto Min-Speed 
+--------------------------------------------------------------------------------------------
+ FAN1    [1-2]    Present  Registered    30% (3000)  AUTO      Side-to-Back  0%
+ 1 3000
+ 2 3000
+ FAN2    [1-2]    Present  Registered    30% (2900)  AUTO      Side-to-Back  0%
+ 1 2900
+ 2 2900
+ FAN3    [1-2]    Present  Registered    30% (3000)  AUTO      Side-to-Back  0%
+ 1 3000
+ 2 3000
+ FAN4    [1-2]    Present  Registered    30% (3000)  AUTO      Side-to-Back  0%
+ 1 3000
+ 2 3000
+ Chassis 2 (Standby Switch)
+--------------------------------------------------------------------------------------------
+ FanID   FanNum   Online   Register      Speed       Mode      Airflow       Auto Min-Speed 
+--------------------------------------------------------------------------------------------
+ FAN1    [1-2]    Present  Registered    30% (2950)  AUTO      Side-to-Back  0%
+ 1 2900
+ 2 3000
+ FAN2    [1-2]    Present  Registered    30% (3000)  AUTO      Side-to-Back  0%
+ 1 3000
+ 2 3000
+ FAN3    [1-2]    Present  Registered    30% (3000)  AUTO      Side-to-Back  0%
+ 1 3000
+ 2 3000
+ FAN4    [1-2]    Present  Registered    30% (3000)  AUTO      Side-to-Back  0%
+ 1 3000
+ 2 3000

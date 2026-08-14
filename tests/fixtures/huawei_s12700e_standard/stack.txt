@@ -1,0 +1,7 @@
+CSS Enable switch On
+CSS Merging-suppress status: Disable
+
+Chassis Id   CSS Enable   CSS Status      CSS Mode    Priority    Master Force
+------------------------------------------------------------------------------
+1 On Master LPU 100 Off 
+2 On Standby LPU 10 Off 

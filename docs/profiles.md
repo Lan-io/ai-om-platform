@@ -28,7 +28,7 @@
 | 命令规模 | 已冻结 6～8 条 | 约 8～14 条（vendor + 可选 device_type） | 不设上限 |
 | required | 高 | 低～中（多数 optional，避免拖垮） | 低 |
 | 解析产物 | identity / resources / interfaces / config_backup | stack / environment / alarms（含 log 采样）/ clock | 按场景 |
-| 状态 | **已实现并冻结** | **命令表 draft，代码未实现** | 未实现 |
+| 状态 | **已实现并冻结** | **Huawei S12700E 已点名；代码未实现** | 未实现 |
 
 ### 成功标准（共用）
 
@@ -49,7 +49,7 @@
 
 ### 命令（已锁定）
 
-**Huawei**（switch / firewall / wlc 共用）
+#### Huawei（switch / firewall / wlc 共用）
 
 | name | command | required |
 | --- | --- | --- |
@@ -60,7 +60,7 @@
 | interface_brief | display interface brief | yes |
 | current_configuration | display current-configuration | yes（is_config） |
 
-**H3C**
+#### H3C
 
 | name | command | required |
 | --- | --- | --- |
@@ -72,7 +72,7 @@
 | brief_interface | display brief interface | no（CMW5；解析择优） |
 | current_configuration | display current-configuration | yes（is_config） |
 
-**DPtech**
+#### DPtech
 
 | name | command | required |
 | --- | --- | --- |
@@ -129,16 +129,20 @@
 | name | command | required | 说明 |
 | --- | --- | --- | --- |
 | device | display device | no | 板卡/槽位 |
-| stack | display stack | no | 无堆叠则 reject，保持 optional |
-| power | display power | no | 部分机型 `display device power` |
-| fan | display fan | no | |
-| environment | display environment | no | 温度；无则试 health |
-| health | display health | no | 部分机型综合健康 |
-| alarm_active | display alarm active | no | **活跃告警，优先** |
-| trapbuffer | display trapbuffer size 50 | no | 条数可调；无 size 语法则 `display trapbuffer` |
-| logbuffer | display logbuffer size 50 | no | 部分版本支持 starttime；无则 size/默认 |
-| clock | display clock | no | 设备当前时间 |
-| ntp | display ntp status | no | 或 `display ntp-service status`；无则 optional 失败 |
+| stack | display stack | no | 无堆叠则 reject，保持 optional。**S12700E CSS**：`display stack` unrecognized，改用 `display css status` |
+| power | display power | no | 部分机型 `display device power`。S12700E：`display power` 可用 |
+| fan | display fan | no | S12700E 可用 |
+| environment | display environment | no | 温度。**S12700E**：`display environment` 仅补全到 `version`（CAN 版本，勿采）；改用 `display temperature all` |
+| health | display health | no | 部分机型综合健康。S12700E 可用（电压+温+电+风扇+CPU/内存，约 20KB，与上列重叠，次优先） |
+| alarm_active | display alarm active | no | **活跃告警，优先**。S12700E：命令接受，空输出 = 无告警（勿当失败）。勿采 `display alarm information`（告警字典，体量过大） |
+| trapbuffer | display trapbuffer size 50 | no | 条数可调；无 size 语法则 `display trapbuffer`。S12700E：size 50 可用 |
+| logbuffer | display logbuffer size 50 | no | 部分版本支持 starttime；无则 size/默认。**S12700E 无 starttime**，近 24h 走解析侧过滤 |
+| clock | display clock | no | 设备当前时间。S12700E：`YYYY-MM-DD HH:MM:SS+08:00` |
+| ntp | display ntp status | no | 或 `display ntp-service status`；无则 optional 失败。S12700E：`display ntp status` 可用 |
+
+#### dev-02（S12700E-8 CSS）点名 2026-08-14
+
+对照表与 raw：`tests/fixtures/huawei_s12700e_standard/PROBE_RESULTS.md`。T2 实现时按上表分流，禁止按 hostname 写死。
 
 ### H3C draft
 
@@ -180,7 +184,7 @@ ADX 与 LSW 命令可能不一致，按 `device_type` 分表，禁止按 hostnam
 
 ### 实现顺序
 
-1. dev-02 点名验证 Huawei 表 → fixtures  
+1. ~~dev-02 点名验证 Huawei 表 → fixtures~~（2026-08-14 完成，见 `tests/fixtures/huawei_s12700e_standard/`）  
 2. `profiles/standard.py` + `parsers/huawei_standard.py` 最小 schema  
 3. CLI `--profile standard`；basic 回归  
 4. 同厂商第二台 → H3C → DPtech（对照 LSW 手册）  

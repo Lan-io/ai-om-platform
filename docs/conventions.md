@@ -78,7 +78,7 @@ python scripts/collect.py --profile basic --all
 | Profile | 状态 | 内容边界 |
 | --- | --- | --- |
 | basic | **已实现并冻结** | 身份、CPU/内存、接口概况、配置备份 |
-| standard | 命令表 draft，代码未实现 | 堆叠/主备、环境（电源/风扇/温度）、告警摘要 |
+| standard | Huawei S12700E 已点名；代码未实现 | 堆叠/主备、环境（电源/风扇/温度）、告警摘要、日志采样、时钟 |
 | deep | 占位 | 邻居、路由、会话、光模块等专项 |
 
 - basic **不再增加命令**；旧文档中的告警/堆叠/环境已移出 basic，归属 standard。
