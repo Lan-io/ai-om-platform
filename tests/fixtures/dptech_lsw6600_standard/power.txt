@@ -1,0 +1,6 @@
+Power:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Frame[0] power[0] status: Normal.
+Frame[0] power[1] status: Normal.
+Frame[1] power[0] status: Normal.
+Frame[1] power[1] status: Normal.

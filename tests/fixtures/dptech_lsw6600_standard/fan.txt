@@ -1,0 +1,12 @@
+Fan:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Frame[0] fan[0] status: Normal Fan gear: Low. Fan speed(R/min): 3132~3828.
+Fan:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Frame[0] fan[1] status: Normal Fan gear: Low. Fan speed(R/min): 3132~3828.
+Fan:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Frame[1] fan[0] status: Normal Fan gear: Low. Fan speed(R/min): 3132~3828.
+Fan:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Frame[1] fan[1] status: Normal Fan gear: Low. Fan speed(R/min): 3132~3828.

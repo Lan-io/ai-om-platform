@@ -8,7 +8,7 @@
 | 项 | 结论 |
 | --- | --- |
 | basic | **冻结**当前实现，不再扩命令 |
-| standard | Huawei + H3C 已实现；DPtech 未实现 |
+| standard | Huawei + H3C 已实现；DPtech LSW 已点名（未实现采集） |
 | deep | 占位，不实现 |
 | Netmiko | **不引入**；会话层自研 Paramiko |
 | ntc-templates | 仅 standard/deep 表格式可试点；basic 禁止；**T2 首版不引入** |
@@ -27,7 +27,7 @@
 | 调度 | 每日默认 | 每日或工作日 | 按需 |
 | required | 高 | **首版全部 optional**（避免机型差异拖垮） | 低 |
 | 解析产物 | identity / resources / interfaces / config_backup | stack / environment / alarms / clock | 按场景 |
-| 状态 | **已实现并冻结** | **Huawei + H3C 已实现；DPtech 未实现** | 未实现 |
+| 状态 | **已实现并冻结** | **Huawei + H3C 已实现；DPtech LSW 已点名未实现采集** | 未实现 |
 
 ### 成功标准（共用）
 
@@ -125,9 +125,25 @@
 **禁止采集**：全量 logfile、告警字典。  
 **trapbuffer**：P2T5 再点 `display trapbuffer` / `size 50` → unrecognized，**不纳入**命令表。
 
-### DPtech draft
+### DPtech LSW（dev-05 LSW6600 已点名 draft，2026-08-16）
 
-仍为 draft，**未点名、未实现**。对照 `资料库/迪普LSW6600交换机/` 后再收紧。
+对照表与 raw：`tests/fixtures/dptech_lsw6600_standard/PROBE_RESULTS.md`。  
+手册：`资料库/迪普LSW6600交换机/` 命令手册 v6.2.3。  
+**未实现采集/解析**；`supports_standard_profile` 不含 DPtech；CLI `--profile standard` 对 DPtech 仍 exit 2。  
+首版实现时 **全部 optional**。禁止按 hostname/IP 写死。ADX 命令可能不同，须按 `device_type` 分表。
+
+| name | command（点名锁定） | required | 说明 |
+| --- | --- | --- | --- |
+| device | `show device` | no | 双框槽位 |
+| stack | `show vsm` | no | VSM master/slave |
+| power | `show environment power` | no | 无独立 `show power` |
+| fan | `show environment fan` | no | 无独立 `show fan` |
+| environment | `show environment` | no | 温度+风扇+电源综合；亦可 `show environment temperature` |
+| log | `show logging syslog recent 50` | no | 手册限量（缺省 25）。**勿** `show logging`（仅统计）；禁止 TFTP 导出 |
+| clock | `show clock` | no | `Sun Aug 16 20:52:44 2026 GMT +8:00` |
+| ntp | `show ntp status` | no | |
+
+**不纳入**：独立 `show alarm`（手册无、实机 Unknown command）。近期异常从 syslog recent 的 Critical/Warnings 采样。
 
 ### 实现顺序
 
@@ -136,7 +152,8 @@
 3. ~~同厂商第二台（dev-08 S5720）~~（完成）
 4. ~~H3C standard 点名（dev-01）~~（完成）
 5. ~~H3C standard 实现（dev-01）~~（P2T5 完成）
-6. DPtech standard 点名
+6. ~~DPtech LSW standard 点名（dev-05）~~（P2T6 完成；采集未实现）
+7. DPtech LSW standard 实现（仅 switch；ADX 另点）
 
 ---
 
@@ -162,5 +179,5 @@ T2 首版：**纯自研**解析，不引入 ntc。后续仅表格式稳定命令
 
 - `src/aion/profiles/basic.py` / `src/aion/profiles/standard.py`
 - `src/aion/parsers/huawei_standard.py` / `src/aion/parsers/h3c_standard.py`
-- `tests/fixtures/huawei_s12700e_standard/` / `tests/fixtures/huawei_s5720_standard/` / `tests/fixtures/h3c_s10506_standard/`
+- `tests/fixtures/huawei_s12700e_standard/` / `tests/fixtures/huawei_s5720_standard/` / `tests/fixtures/h3c_s10506_standard/` / `tests/fixtures/dptech_lsw6600_standard/`
 - `docs/conventions.md` / `PROGRESS.md`

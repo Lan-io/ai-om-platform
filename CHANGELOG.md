@@ -4,6 +4,10 @@
 
 ### Added
 
+- **P2 T6：DPtech LSW standard 命令点名（dev-05 LSW6600，2026-08-16）**
+  - 仅探测 + fixtures：`tests/fixtures/dptech_lsw6600_standard/`；脚本 `scripts/probe_dptech_standard.py`
+  - 手册 v6.2.3 + 实机：`show device` / `show vsm` / `show environment*` / `show logging syslog recent 50` / `show clock` / `show ntp status`
+  - 无独立 `show alarm`；**未**实现 DPtech collect/parser，standard 对 DPtech 仍 exit 2
 - **P2 T5：H3C standard 最小实现（dev-01，2026-08-14）**
   - `src/aion/profiles/standard.py` 支持 H3C；`src/aion/parsers/h3c_standard.py`
   - schema 与 Huawei 对齐：`stack`（`stack_type=irf`）/ `environment` / `alarms` / `clock`

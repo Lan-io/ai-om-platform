@@ -1,0 +1,6 @@
+ChassisID    SlotID    BoardName Online      Status
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+0 0 LSW6600-24XGS2CQ Present     Normal
+0 1 Offline     Forbidden
+1 0 LSW6600-24XGS2CQ Present     Normal
+1 1 Offline     Forbidden

@@ -1,0 +1,18 @@
+The current status:
+The VSM mode is: master.
+The VSM ID is: 0.
+The VSM uplink port is: tengige0_0_22,tengige0_0_23.
+There is no VSM downlink port.
+The VSM preferential local forwarding is disable.
+The VSM divide detection is disable.
++++++++++++++++++++++++++++++++++++++++++++++
+The VSM ID is: 0.
+The VSM mode is: master.
+The VSM uplink node ID is: 1.
+There is no VSM downlink node.
+---------------------------------------------
+The VSM ID is: 1.
+The VSM mode is: slave.
+There is no VSM uplink node.
+The VSM downlink node ID is: 0.
+---------------------------------------------

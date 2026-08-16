@@ -1,0 +1,33 @@
+Temperature(Celsius):
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -- - - - - - - - - - - - - - - -
+Slot ID   Board Name Board Temperature    CPU Temperature    Switch-chip Temperature       
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -- - - - - - - - - - - - - - - -
+0 LSW6600-24XGS2CQ      26 53 54 
+2 LSW6600-24XGS2CQ      24 48 48 
+
+Fan:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Frame[0] fan[0] status: Normal Fan gear: Low. Fan speed(R/min): 3132~3828.
+
+Fan:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Frame[0] fan[1] status: Normal Fan gear: Low. Fan speed(R/min): 3132~3828.
+
+Fan:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Frame[1] fan[0] status: Normal Fan gear: Low. Fan speed(R/min): 3132~3828.
+
+Fan:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Frame[1] fan[1] status: Normal Fan gear: Low. Fan speed(R/min): 3132~3828.
+ 
+CF-card:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+CF card status: Normal.
+
+Power:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Frame[0] power[0] status: Normal.
+Frame[0] power[1] status: Normal.
+Frame[1] power[0] status: Normal.
+Frame[1] power[1] status: Normal.
