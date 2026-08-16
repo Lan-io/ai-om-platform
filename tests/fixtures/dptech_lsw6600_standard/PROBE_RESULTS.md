@@ -5,7 +5,7 @@
 - 会话层：现有 `src/aion/ssh/`（Paramiko），只读账号 nmclaw，私钥 `nmclaw_rsa`
 - 手册：`资料库/迪普LSW6600交换机/` 命令手册 v6.2.3
 - 探测：`python scripts/probe_dptech_standard.py --device-id dev-05`
-- **本轮不实现** DPtech standard 采集/解析；`collect.py --profile standard --device-id dev-05` 仍为未实现（exit 2）
+- T6 仅点名；**T7 已实现**采集/解析（`collect.py --profile standard --device-id dev-05` exit 0；仅 switch）
 
 ## 对照表
 

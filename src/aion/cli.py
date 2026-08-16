@@ -32,7 +32,7 @@ def _parse_date(value: str) -> date:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "AI-OM-Platform collector. Profiles: basic, standard (Huawei, H3C). "
+            "AI-OM-Platform collector. Profiles: basic, standard (Huawei, H3C, DPtech LSW). "
             "Single device or sequential --all (inventory array order)."
         ),
     )

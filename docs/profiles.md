@@ -8,7 +8,7 @@
 | 项 | 结论 |
 | --- | --- |
 | basic | **冻结**当前实现，不再扩命令 |
-| standard | Huawei + H3C 已实现；DPtech LSW 已点名（未实现采集） |
+| standard | Huawei + H3C + DPtech LSW 已实现；ADX 未实现 |
 | deep | 占位，不实现 |
 | Netmiko | **不引入**；会话层自研 Paramiko |
 | ntc-templates | 仅 standard/deep 表格式可试点；basic 禁止；**T2 首版不引入** |
@@ -27,7 +27,7 @@
 | 调度 | 每日默认 | 每日或工作日 | 按需 |
 | required | 高 | **首版全部 optional**（避免机型差异拖垮） | 低 |
 | 解析产物 | identity / resources / interfaces / config_backup | stack / environment / alarms / clock | 按场景 |
-| 状态 | **已实现并冻结** | **Huawei + H3C 已实现；DPtech LSW 已点名未实现采集** | 未实现 |
+| 状态 | **已实现并冻结** | **Huawei + H3C + DPtech LSW 已实现；ADX 未实现** | 未实现 |
 
 ### 成功标准（共用）
 
@@ -125,12 +125,12 @@
 **禁止采集**：全量 logfile、告警字典。  
 **trapbuffer**：P2T5 再点 `display trapbuffer` / `size 50` → unrecognized，**不纳入**命令表。
 
-### DPtech LSW（dev-05 LSW6600 已点名 draft，2026-08-16）
+### DPtech LSW（dev-05 LSW6600 已实现，2026-08-16）
 
 对照表与 raw：`tests/fixtures/dptech_lsw6600_standard/PROBE_RESULTS.md`。  
-手册：`资料库/迪普LSW6600交换机/` 命令手册 v6.2.3。  
-**未实现采集/解析**；`supports_standard_profile` 不含 DPtech；CLI `--profile standard` 对 DPtech 仍 exit 2。  
-首版实现时 **全部 optional**。禁止按 hostname/IP 写死。ADX 命令可能不同，须按 `device_type` 分表。
+代码：`src/aion/profiles/standard.py` + `src/aion/parsers/dptech_standard.py`。  
+**仅 `device_type=switch`**。ADX（loadbalancer）仍未实现，CLI exit 2 / 批量 skip。  
+**全部 optional**。禁止按 hostname/IP 写死。VSM 映射到 `stack.json`（`stack_type=vsm`）。
 
 | name | command（点名锁定） | required | 说明 |
 | --- | --- | --- | --- |
@@ -152,8 +152,9 @@
 3. ~~同厂商第二台（dev-08 S5720）~~（完成）
 4. ~~H3C standard 点名（dev-01）~~（完成）
 5. ~~H3C standard 实现（dev-01）~~（P2T5 完成）
-6. ~~DPtech LSW standard 点名（dev-05）~~（P2T6 完成；采集未实现）
-7. DPtech LSW standard 实现（仅 switch；ADX 另点）
+6. ~~DPtech LSW standard 点名（dev-05）~~（完成）
+7. ~~DPtech LSW standard 实现（dev-05）~~（P2T7 完成；仅 switch）
+8. ADX standard 点名（若需要）
 
 ---
 
@@ -178,6 +179,6 @@ T2 首版：**纯自研**解析，不引入 ntc。后续仅表格式稳定命令
 ## 相关路径
 
 - `src/aion/profiles/basic.py` / `src/aion/profiles/standard.py`
-- `src/aion/parsers/huawei_standard.py` / `src/aion/parsers/h3c_standard.py`
+- `src/aion/parsers/huawei_standard.py` / `src/aion/parsers/h3c_standard.py` / `src/aion/parsers/dptech_standard.py`
 - `tests/fixtures/huawei_s12700e_standard/` / `tests/fixtures/huawei_s5720_standard/` / `tests/fixtures/h3c_s10506_standard/` / `tests/fixtures/dptech_lsw6600_standard/`
 - `docs/conventions.md` / `PROGRESS.md`

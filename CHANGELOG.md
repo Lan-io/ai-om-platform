@@ -4,6 +4,11 @@
 
 ### Added
 
+- **P2 T7：DPtech LSW standard 最小实现（dev-05，2026-08-16）**
+  - `src/aion/profiles/standard.py` 支持 DPtech **switch only**；`src/aion/parsers/dptech_standard.py`
+  - schema 对齐：`stack`（`stack_type=vsm`）/ `environment` / `alarms`（active=0）/ `clock`
+  - 日志 `show logging syslog recent 50` ISO 时间戳可解析；ADX `--profile standard` 仍 exit 2
+  - 实机 dev-05 standard+basic exit 0；dev-01 / dev-02 standard 回归 exit 0
 - **P2 T6：DPtech LSW standard 命令点名（dev-05 LSW6600，2026-08-16）**
   - 仅探测 + fixtures：`tests/fixtures/dptech_lsw6600_standard/`；脚本 `scripts/probe_dptech_standard.py`
   - 手册 v6.2.3 + 实机：`show device` / `show vsm` / `show environment*` / `show logging syslog recent 50` / `show clock` / `show ntp status`

@@ -1,10 +1,10 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-08-14
+**Last Updated**: 2026-08-16
 
 ## Current Phase
 
-阶段 1 — **basic 已冻结**；Huawei + H3C standard 已通。**DPtech LSW standard 已在 dev-05 点名，采集未实现**。
+阶段 1 — **basic 已冻结**；**Huawei + H3C + DPtech LSW standard 已通**。ADX standard 未实现。
 
 ## Decisions（2026-08-14）
 
@@ -48,7 +48,12 @@
 - [x] **P2 T6** DPtech LSW standard 命令点名（2026-08-16，仅探测）
   - 对照：`tests/fixtures/dptech_lsw6600_standard/PROBE_RESULTS.md`
   - 要点：`show vsm`；环境用 `show environment [power\|fan]`；日志用 `show logging syslog recent 50`；**无 show alarm**
-  - **未实现** DPtech collect/parser；`--profile standard --device-id dev-05` 仍 exit 2
+  - **未实现** DPtech collect/parser；`--profile standard --device-id dev-05` 仍 exit 2（T6 当时状态；T7 已实现）
+- [x] **P2 T7** DPtech LSW standard 最小实现（2026-08-16）
+  - `profiles/standard.py` 仅 switch；`parsers/dptech_standard.py`（VSM→stack、environment 综合表、ISO 日志 24h）
+  - 无独立 alarm：`active_count=0`，不从 syslog 伪造活跃告警
+  - 实机：dev-05 standard+basic exit 0；回归 dev-01 / dev-02 standard exit 0
+  - ADX dev-03 `--profile standard` exit 2
 
 ## Next（执行顺序）
 
@@ -60,11 +65,12 @@
 | 4 | ~~同厂商第二台 + meta 分文件~~ | T3 完成 |
 | 5 | ~~H3C standard 点名（dev-01）~~ | T4 完成 |
 | 6 | ~~H3C standard 实现（dev-01）~~ | T5 完成 |
-| 7 | ~~DPtech LSW standard 点名（dev-05）~~ | **T6 完成（未实现采集）** |
-| 8 | DPtech LSW standard 实现 | 仅 switch；ADX 另点 |
-| 9 | （可选）ntc 试点 | 仅表格式、schema 映射 |
-| 10 | Windows 任务计划 | `--profile basic --all` 每日 |
-| 11 | paramiko 5.x | 仅当设备侧 SSH 算法升级后评估 |
+| 7 | ~~DPtech LSW standard 点名（dev-05）~~ | T6 完成 |
+| 8 | ~~DPtech LSW standard 实现（dev-05）~~ | **T7 完成（仅 switch）** |
+| 9 | ADX standard 点名（若需要） | 勿套用 LSW 表 |
+| 10 | （可选）ntc 试点 | 仅表格式、schema 映射 |
+| 11 | Windows 任务计划 | `--profile basic --all` 每日 |
+| 12 | paramiko 5.x | 仅当设备侧 SSH 算法升级后评估 |
 
 ## Notes
 

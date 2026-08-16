@@ -67,7 +67,7 @@ python scripts/collect.py --profile basic --all
 ```
 
 - `--profile`：`basic` 或 `standard`；其它值退出码 2
-- `standard` 目前 Huawei + H3C；其它厂商单台 exit 2，批量 skip
+- `standard` 目前 Huawei + H3C + DPtech LSW（switch）；ADX 及其它厂商单台 exit 2，批量 skip
 - `--device-id` 与 `--all` 互斥，必须具备其中之一
 - 批量按 `docs/device-inventory.json` **数组顺序**、单进程顺序执行；单台失败默认继续
 - 批量只采集：`enabled: true` + 非空文件名 `ssh_key` + 已实现该 profile 的 vendor
@@ -86,7 +86,7 @@ python scripts/collect.py --profile basic --all
 | Profile | 状态 | 内容边界 |
 | --- | --- | --- |
 | basic | **已实现并冻结** | 身份、CPU/内存、接口概况、配置备份 |
-| standard | Huawei + H3C 已实现；DPtech LSW 已点名未实现采集 | 堆叠/主备、环境（电源/风扇/温度）、告警摘要、日志采样、时钟 |
+| standard | Huawei + H3C + DPtech LSW 已实现；ADX 未实现 | 堆叠/主备、环境（电源/风扇/温度）、告警摘要、日志采样、时钟 |
 | deep | 占位 | 邻居、路由、会话、光模块等专项 |
 
 - basic **不再增加命令**；旧文档中的告警/堆叠/环境已移出 basic，归属 standard。

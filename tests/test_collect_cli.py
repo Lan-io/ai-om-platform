@@ -36,13 +36,14 @@ def _device(
     ssh_key: str | None = "nmclaw_rsa",
     hostname: str = "host",
     ip: str = "10.0.0.1",
+    device_type: str = "switch",
 ) -> dict:
     row: dict = {
         "id": device_id,
         "hostname": hostname,
         "management_ip": ip,
         "vendor": vendor,
-        "device_type": "switch",
+        "device_type": device_type,
         "enabled": enabled,
         "username": "nmclaw",
         "ssh_port": 22,
@@ -97,9 +98,20 @@ class TestBasicSelection(unittest.TestCase):
     def test_standard_skip_unsupported_vendor(self) -> None:
         self.assertIsNone(profile_skip_reason(_device("dev-02", vendor="Huawei"), "standard"))
         self.assertIsNone(profile_skip_reason(_device("dev-01", vendor="H3C"), "standard"))
+        self.assertIsNone(
+            profile_skip_reason(_device("dev-05", vendor="DPtech", device_type="switch"), "standard")
+        )
         self.assertIn(
-            "vendor='DPtech'",
-            profile_skip_reason(_device("dev-03", vendor="DPtech"), "standard") or "",
+            "DPtech",
+            profile_skip_reason(
+                _device("dev-03", vendor="DPtech", device_type="loadbalancer"),
+                "standard",
+            )
+            or "",
+        )
+        self.assertIn(
+            "vendor='Cisco'",
+            profile_skip_reason(_device("d5", vendor="Cisco"), "standard") or "",
         )
 
     def test_select_preserves_inventory_array_order(self) -> None:
@@ -250,11 +262,12 @@ class TestCollectBatch(unittest.TestCase):
                 settings={"ssh": {}},
             )
 
-    def test_standard_batch_skips_dptech_includes_h3c(self) -> None:
+    def test_standard_batch_skips_adx_includes_lsw(self) -> None:
         devices = [
             _device("dev-01", vendor="H3C"),
             _device("dev-02", vendor="Huawei"),
-            _device("dev-03", vendor="DPtech"),
+            _device("dev-03", vendor="DPtech", device_type="loadbalancer"),
+            _device("dev-05", vendor="DPtech", device_type="switch"),
         ]
         inv = self._inventory(devices)
         work = Path(tempfile.mkdtemp())
@@ -275,12 +288,13 @@ class TestCollectBatch(unittest.TestCase):
                 project_root=work,
             )
 
-        self.assertEqual(seen, ["dev-01", "dev-02"])
+        self.assertEqual(seen, ["dev-01", "dev-02", "dev-05"])
         self.assertTrue(batch.success)
         self.assertEqual(batch.outcomes[0].status, "ok")
         self.assertEqual(batch.outcomes[1].status, "ok")
         self.assertEqual(batch.outcomes[2].status, "skipped")
         self.assertIn("DPtech", batch.outcomes[2].message)
+        self.assertEqual(batch.outcomes[3].status, "ok")
         self.assertTrue((work / "data" / "2026-08-14" / "summary_standard.json").is_file())
 
     def test_basic_then_standard_summaries_coexist(self) -> None:

@@ -13,6 +13,7 @@ from aion.inventory import InventoryError, get_device, load_inventory, resolve_d
 from aion.parsers.dptech_basic import parse_dptech_basic
 from aion.parsers.h3c_basic import parse_h3c_basic
 from aion.parsers.huawei_basic import parse_huawei_basic
+from aion.parsers.dptech_standard import parse_dptech_standard
 from aion.parsers.h3c_standard import parse_h3c_standard
 from aion.parsers.huawei_standard import parse_huawei_standard
 from aion.paths import (
@@ -132,7 +133,13 @@ def profile_skip_reason(device: dict[str, Any], profile: str) -> str | None:
             return f"basic profile not implemented for vendor={vendor!r}"
         return None
     if profile == "standard":
-        if not supports_standard_profile(vendor):
+        dtype = device.get("device_type")
+        if not supports_standard_profile(vendor, dtype):
+            if vendor == "DPtech":
+                return (
+                    f"standard profile not implemented for vendor='DPtech' "
+                    f"device_type={dtype!r} (LSW switch only)"
+                )
             return f"standard profile not implemented for vendor={vendor!r}"
         return None
     return f"unsupported profile {profile!r}"
@@ -518,7 +525,7 @@ def collect_standard(
     project_root: Path | None = None,
 ) -> CollectResult:
     """
-    Run standard profile against one device (Huawei + H3C).
+    Run standard profile against one device (Huawei + H3C + DPtech LSW).
 
     Raises InventoryError for inventory/unsupported-vendor issues (CLI -> 2).
     All standard commands are optional: SSH success + loop finished => success.
@@ -623,6 +630,8 @@ def collect_standard(
         parsed = parse_huawei_standard(raw_outputs)
     elif vendor == "H3C":
         parsed = parse_h3c_standard(raw_outputs)
+    elif vendor == "DPtech":
+        parsed = parse_dptech_standard(raw_outputs)
 
     if parsed:
         write_json(data_dir / "stack.json", parsed.get("stack", {}))

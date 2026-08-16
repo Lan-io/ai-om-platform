@@ -97,12 +97,15 @@ class TestStandardCommandTable(unittest.TestCase):
     def test_other_vendor_raises(self) -> None:
         self.assertTrue(supports_standard_profile("Huawei"))
         self.assertTrue(supports_standard_profile("H3C"))
-        for vendor in ("DPtech", "Cisco"):
-            with self.assertRaises(ValueError) as ctx:
-                get_standard_commands(vendor)
-            self.assertIn("not implemented", str(ctx.exception))
-            self.assertIn(vendor, str(ctx.exception))
-            self.assertFalse(supports_standard_profile(vendor))
+        self.assertTrue(supports_standard_profile("DPtech", "switch"))
+        self.assertFalse(supports_standard_profile("DPtech"))
+        self.assertFalse(supports_standard_profile("DPtech", "loadbalancer"))
+        with self.assertRaises(ValueError) as ctx:
+            get_standard_commands("DPtech", "loadbalancer")
+        self.assertIn("ADX", str(ctx.exception))
+        with self.assertRaises(ValueError):
+            get_standard_commands("Cisco")
+        self.assertFalse(supports_standard_profile("Cisco"))
 
 
 class TestHuaweiStandardParser(unittest.TestCase):
@@ -293,15 +296,15 @@ class TestCollectStandardWiring(unittest.TestCase):
         self.addCleanup(lambda: Path(tmp.name).unlink(missing_ok=True))
         return Path(tmp.name)
 
-    def test_dptech_single_device_raises_inventory_error(self) -> None:
+    def test_dptech_adx_raises_inventory_error(self) -> None:
         inv = self._inventory(
             [
                 {
                     "id": "dev-03",
-                    "hostname": "dptech",
+                    "hostname": "dptech-adx",
                     "management_ip": "10.0.0.1",
                     "vendor": "DPtech",
-                    "device_type": "switch",
+                    "device_type": "loadbalancer",
                     "enabled": True,
                     "username": "nmclaw",
                     "ssh_port": 22,
@@ -317,7 +320,7 @@ class TestCollectStandardWiring(unittest.TestCase):
                 settings={"ssh": {}},
             )
         self.assertIn("DPtech", str(ctx.exception))
-        self.assertIn("not implemented", str(ctx.exception))
+        self.assertIn("ADX", str(ctx.exception))
 
     def test_writes_standard_json_not_config_backup(self) -> None:
         raw = _load_dev02_raw()

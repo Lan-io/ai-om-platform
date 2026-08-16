@@ -1,4 +1,4 @@
-"""Standard inspection profile — Huawei + H3C (DPtech not implemented)."""
+"""Standard inspection profile — Huawei + H3C + DPtech LSW (ADX not implemented)."""
 
 from __future__ import annotations
 
@@ -85,10 +85,40 @@ _H3C_STANDARD: list[CollectCommand] = [
     ),
 ]
 
-# Log/trap buffers can be slow; collect uses config-length timeout.
-STANDARD_LONG_TIMEOUT_NAMES = frozenset({"trapbuffer", "logbuffer"})
+# DPtech Conplat LSW — docs/profiles.md (dev-05 LSW6600 点名锁定).
+# All required=False. LSW table only; ADX (loadbalancer) is not implemented.
+# Never select by hostname/IP.
+_DPTECH_LSW_STANDARD: list[CollectCommand] = [
+    CollectCommand(name="device", command="show device", required=False),
+    CollectCommand(name="stack", command="show vsm", required=False),
+    CollectCommand(
+        name="power",
+        command="show environment power",
+        required=False,
+    ),
+    CollectCommand(
+        name="fan",
+        command="show environment fan",
+        required=False,
+    ),
+    CollectCommand(
+        name="environment",
+        command="show environment",
+        required=False,
+    ),
+    CollectCommand(
+        name="log",
+        command="show logging syslog recent 50",
+        required=False,
+    ),
+    CollectCommand(name="clock", command="show clock", required=False),
+    CollectCommand(name="ntp", command="show ntp status", required=False),
+]
 
-SUPPORTED_STANDARD_VENDORS = ("Huawei", "H3C")
+# Log/trap buffers can be slow; collect uses config-length timeout.
+STANDARD_LONG_TIMEOUT_NAMES = frozenset({"trapbuffer", "logbuffer", "log"})
+
+SUPPORTED_STANDARD_VENDORS = ("Huawei", "H3C", "DPtech")
 
 
 def get_standard_commands(
@@ -98,22 +128,35 @@ def get_standard_commands(
     """
     Return standard profile commands for the given vendor.
 
-    Huawei and H3C implemented. Other vendors raise ValueError (CLI → exit 2).
-    ``device_type`` is accepted for the same signature as basic; neither
-    vendor forks the table by type. Never select by hostname/IP.
+    Huawei and H3C: one table per vendor. DPtech: LSW switch only
+    (loadbalancer / ADX raises). Never select by hostname/IP.
     """
-    _ = device_type
+    dtype = (device_type or "").strip().lower()
     if vendor == "Huawei":
         return list(_HUAWEI_STANDARD)
     if vendor == "H3C":
         return list(_H3C_STANDARD)
-    supported = ", ".join(SUPPORTED_STANDARD_VENDORS)
+    if vendor == "DPtech":
+        if dtype == "switch":
+            return list(_DPTECH_LSW_STANDARD)
+        raise ValueError(
+            f"Standard profile not implemented for vendor='DPtech' "
+            f"device_type={device_type!r} (LSW switch only; ADX not implemented)."
+        )
+    supported = "Huawei, H3C, DPtech switch"
     raise ValueError(
         f"Standard profile not implemented for vendor={vendor!r} "
         f"(supported: {supported})."
     )
 
 
-def supports_standard_profile(vendor: str) -> bool:
-    """True when standard commands exist for this vendor."""
-    return vendor in SUPPORTED_STANDARD_VENDORS
+def supports_standard_profile(
+    vendor: str,
+    device_type: str | None = None,
+) -> bool:
+    """True when standard commands exist for this vendor (+ type when needed)."""
+    if vendor in ("Huawei", "H3C"):
+        return True
+    if vendor == "DPtech":
+        return (device_type or "").strip().lower() == "switch"
+    return False
