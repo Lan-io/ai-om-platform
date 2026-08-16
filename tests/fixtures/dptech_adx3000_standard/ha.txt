@@ -1,0 +1,8 @@
+hotbackup : enable
+hotbackup mode : silence
+state : master
+local    priority : 255
+neighbor priority : 255
+bitflag : 0
+state switchover time    :2026-05-29 13:34:25
+duration after switchover:79days10hours1minute50seconds

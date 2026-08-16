@@ -1,0 +1,30 @@
+Temperature(Celsius):
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -- - - - - - - - - - - - - - - -
+Slot ID   Board Name Board Temperature    CPU Temperature    Switch-chip Temperature       
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -- - - - - - - - - - - - - - - -
+0 DP1GEXM 33 36 41 
+
+Fan:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Fan[0] status: Normal Fan gear: Low. Fan speed(R/min): 3132~3828.
+
+Fan:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Fan[1] status: Normal Fan gear: Low. Fan speed(R/min): 3132~3828.
+
+Fan:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Fan[2] status: Normal Fan gear: Low. Fan speed(R/min): 3132~3828.
+
+Fan:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Fan[3] status: Normal Fan gear: Low. Fan speed(R/min): 3132~3828.
+
+ CF-card:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+CF card status: Normal.
+
+Power:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Power[0] status: Normal.
+Power[1] status: Normal.

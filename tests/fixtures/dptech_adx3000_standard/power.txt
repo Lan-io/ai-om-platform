@@ -1,0 +1,4 @@
+Power:
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Power[0] status: Normal.
+Power[1] status: Normal.

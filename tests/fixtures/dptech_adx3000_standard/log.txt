@@ -1,0 +1,60 @@
+| 2026-08-16 00:00:01  | Warnings | SYSM | PublicSystem | OperLog20260815.l文件无内容，已被删除
+| 2026-08-16 00:00:01  | Warnings | SYSM | PublicSystem | DiaLog20260815.l文件无内容，已被删除
+| 2026-08-16 00:00:01  | Warnings | SYSM | PublicSystem | SysLog20260815.l文件无内容，已被删除
+| 2026-08-14 00:00:01  | Warnings | SYSM | PublicSystem | SysLog20260813.l文件无内容，已被删除
+| 2026-08-12 00:00:01  | Warnings | SYSM | PublicSystem | OperLog20260811.l文件无内容，已被删除
+| 2026-08-11 11:24:50  | Notifications | LLB | PublicSystem | 链路 CMCC5 下行流量大小已恢复正常。
+| 2026-08-11 11:24:48  | Notifications | LLB | PublicSystem | 链路 CMCC5 下行流量大小超出下行带宽阈值，将调度到其他链路。当前下行流量：[917 Mbps]，下行带宽阈值：[900 Mbps]。
+| 2026-08-11 00:00:01  | Warnings | SYSM | PublicSystem | OperLog20260810.l文件无内容，已被删除
+| 2026-08-11 00:00:01  | Warnings | SYSM | PublicSystem | DiaLog20260810.l文件无内容，已被删除
+| 2026-08-11 00:00:01  | Warnings | SYSM | PublicSystem | SysLog20260810.l文件无内容，已被删除
+| 2026-08-09 00:00:01  | Warnings | SYSM | PublicSystem | OperLog20260808.l文件无内容，已被删除
+| 2026-08-09 00:00:01  | Warnings | SYSM | PublicSystem | DiaLog20260808.l文件无内容，已被删除
+| 2026-08-08 00:00:01  | Warnings | SYSM | PublicSystem | SysLog20260807.l文件无内容，已被删除
+| 2026-08-06 15:14:30  | Notifications | nat | PublicSystem | NAT64/66规则数:3，编译成功。
+| 2026-08-06 15:14:30  | Notifications | ip6_pf_policy | PublicSystem | IPv6包过滤规则数:1，编译成功。
+| 2026-08-06 15:14:30  | Notifications | packet_filter | PublicSystem | 包过滤编译成功。
+| 2026-08-06 15:14:30  | Notifications | nat | PublicSystem | NAT不需要编译。
+| 2026-08-06 15:13:08  | Notifications | nat | PublicSystem | NAT64/66规则数:3，编译成功。
+| 2026-08-06 15:13:08  | Notifications | ip6_pf_policy | PublicSystem | IPv6包过滤规则数:1，编译成功。
+| 2026-08-06 15:13:08  | Notifications | packet_filter | PublicSystem | 包过滤编译成功。
+| 2026-08-06 15:13:08  | Notifications | nat | PublicSystem | NAT不需要编译。
+| 2026-08-06 12:53:26  | Notifications | nat | PublicSystemlite_autoindex_tb_sip_count_limit_2tb_sip_count_limitC | NAT64/66规则数:3，编译成功。
+ | 2026-08-06 12:53:26  | Notifications | ip6_pf_policy | PublicSystem | IPv6包过滤规则数:1，编译成功。
+| 2026-08-06 12:53:26  | Notifications | packet_filter | PublicSystem | 包过滤编译成功。
+| 2026-08-06 12:53:26  | Notifications | nat | PublicSystem | NAT不需要编译。
+| 2026-08-06 12:52:39  | Notifications | nat | PublicSystem | NAT64/66规则数:3，编译成功。
+| 2026-08-06 12:52:39  | Notifications | ip6_pf_policy | PublicSystem | IPv6包过滤规则数:1，编译成功。
+| 2026-08-06 12:52:39  | Notifications | packet_filter | PublicSystem | 包过滤编译成功。
+| 2026-08-06 12:52:39  | Notifications | nat | PublicSystem | NAT不需要编译。
+| 2026-08-06 12:50:00  | Notifications | nat | PublicSystem | NAT64/66规则数:3，编译成功。
+| 2026-08-06 12:50:00  | Notifications | ip6_pf_policy | PublicSystem | IPv6包过滤规则数:1，编译成功。
+| 2026-08-06 12:50:00  | Notifications | packet_filter | PublicSystemBLE `tb_url_control_list_info`
+(
+	`id` INTEGER NOT NU | 包过滤编译成功。
+| 2026-08-06 12:50:00  | Notifications | nat | PublicSystematching_type` INTEGER DEFAULT 0,
+	`header_control_type | NAT不需要编译。
+| 2026-08-06 00:00:01  | Warnings | SYSM | PublicSystemtatus_code_id))UiC | DiaLog20260805.l文件无内容，已被删除
+| 2026-08-06 00:00:01  | Warnings | SYSM | PublicSystemULT 65535, 
+	`push_name`		TEXT NOT NULL, 
+	`refer_num | SysLog20260805.l文件无内容，已被删除
+| 2026-08-04 00:00:01  | Warnings | SYSM | PublicSystemtime` INTEGER DEFAULT 3600, `ser1` TEXT DEFAULT `0.0.0. | OperLog20260803.l文件无内容，已被删除
+| 2026-08-03 00:00:01  | Warnings | SYSM | PublicSystem | DiaLog20260802.l文件无内容，已被删除
+| 2026-08-02 00:00:01  | Warnings | SYSM | PublicSystem | OperLog20260801.l文件无内容，已被删除
+| 2026-08-02 00:00:01  | Warnings | SYSM | PublicSystem | DiaLog20260801.l文件无内容，已被删除
+| 2026-08-01 00:00:01  | Warnings | SYSM | PublicSystemC | OperLog20260731.l文件无内容，已被删除
+| 2026-07-31 00:46:55  | Informational | RTPOLICY     | PublicSystemULT "", 
+ `chunk_mode`  	 TEXT DEFAULT "", 
+	PRIMARY  | NO.344 IPv4策略路由健康检查[CMCC3]状态变为可达。
+| 2026-07-31 00:46:55  | Warnings | Trackip      | PublicSystement` TEXT NOT NULL,
+`case_sensitive` INTEGER DEFAULT 0 | 健康检查状态改变: name:CMCC3 state:reachable No.344。
+| 2026-07-31 00:46:55  | Warnings | Trackip      | PublicSystemR DEFAULT 0,
+`action_type` INTEGER DEFAULT 0,
+`action | Name:CMCC3 状态改变为:reachable addr:112.54.83.193
+| 2026-07-31 00:46:51  | Notifications | LLB | PublicSystem | 链路CMCC3恢复，上次的故障是健康监测至少通过目标数未达标。
+| 2026-07-31 00:45:55  | Informational | RTPOLICY     | PublicSystem | NO.343 IPv4策略路由健康检查[CMCC3]状态变为不可达。
+| 2026-07-31 00:45:55  | Critical | Trackip      | PublicSystem | 健康检查状态改变: name:CMCC3 state:unreachable No.343。
+| 2026-07-31 00:45:55  | Critical | Trackip      | PublicSystem | Name:CMCC3 状态改变为:unreachable addr:112.54.83.193
+| 2026-07-31 00:45:54  | Notifications | LLB | PublicSystem | 指定健康监测目标收发包异常。监测目标：[112.54.83.193/]，所属链路：[CMCC3]，协议：[ICMP]，目标状态：[down]，原因是ICMP响应超时。
+| 2026-07-31 00:45:52  | Critical | LLB | PublicSystem | 链路CMCC3故障，原因是健康监测通过目标数（0个）未达到至少通过目标数（1个）。
+| 2026-07-31 00:36:03  | Notifications | LLB | PublicSystemINTEGER | 链路CMCC2恢复，上次的故障是健康监测至少通过目标数未达标。

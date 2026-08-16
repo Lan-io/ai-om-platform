@@ -1,0 +1,10 @@
+Clock is unsynchronized,stratum 16, no reference clock
+Precision is 2^-23 
+Current time is Sun Aug 16 23:36:19 2026 
+Clock offset is 0.0000 msec
+Root delay is 0.0000 msec 
+Root dispersion is 474389.8802 msec 
+System poll interval is 4 sec 
+Last update is never updated 
+Authentication is disabled
+Version is 4 

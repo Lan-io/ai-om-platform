@@ -1,0 +1,22 @@
+hotbackup : enable
+hotb type : silence
+sync port : bond0
+sync neigh ip : 1.1.1.2
+track vrrp : 
+init priority : 255
+heartbeat ifname       : bond0
+heartbeat timeout      : 1
+neigh timeout : 4
+arp algorith : multi backoff
+arp send times : 6
+arp send interval      : 1
+silence ifname : tengige0_0,tengige0_1,tengige0_4,tengige0_5,tengige0_6
+listen ifname : bond1  priority: 10
+listen ifname : bond2  priority: 10
+config-sync module all     : enable
+config-sync module session : enable
+config-sync module route   : enable
+config-sync module vlan    : enable
+config-sync module vpn     : enable
+force silence : disable
+trackip sync port       : hx

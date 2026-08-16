@@ -4,6 +4,11 @@
 
 ### Added
 
+- **P2 T8：DPtech ADX standard 命令点名（dev-03 ADX3000，2026-08-16）**
+  - 仅探测 + fixtures：`tests/fixtures/dptech_adx3000_standard/`；脚本 `scripts/probe_dptech_adx_standard.py`
+  - 手册 v5.0 + 实机：`show device` / `show hotbackup state` / `show hotbackup configuration` / `show environment*` / `show logging syslog recent 50` / `show clock` / `show ntp status`
+  - 无 VSM（`show vsm` unknown）；无独立 `show alarm`；**未**实现 ADX collect/parser，standard 对 loadbalancer 仍 exit 2
+  - 未改 LSW 命令表，未改 basic
 - **P2 T7：DPtech LSW standard 最小实现（dev-05，2026-08-16）**
   - `src/aion/profiles/standard.py` 支持 DPtech **switch only**；`src/aion/parsers/dptech_standard.py`
   - schema 对齐：`stack`（`stack_type=vsm`）/ `environment` / `alarms`（active=0）/ `clock`

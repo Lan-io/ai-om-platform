@@ -8,14 +8,14 @@
 | 项 | 结论 |
 | --- | --- |
 | basic | **冻结**当前实现，不再扩命令 |
-| standard | Huawei + H3C + DPtech LSW 已实现；ADX 未实现 |
+| standard | Huawei + H3C + DPtech LSW 已实现；ADX 已点名未实现 |
 | deep | 占位，不实现 |
 | Netmiko | **不引入**；会话层自研 Paramiko |
 | ntc-templates | 仅 standard/deep 表格式可试点；basic 禁止；**T2 首版不引入** |
 | Nornir | 暂缓 |
 | 日志 | 活跃告警 + 限量 trap/log 采样；近 24h **解析侧**过滤；不做全量日志 |
 
-资料：`资料库/迪普LSW6600交换机/` 已含 LSW 命令手册 v6.2.3 等。
+资料：`资料库/迪普LSW6600交换机/` 已含 LSW 命令手册 v6.2.3 等；ADX 运维手册 v5.0 在 `资料库/`。
 
 ---
 
@@ -27,7 +27,7 @@
 | 调度 | 每日默认 | 每日或工作日 | 按需 |
 | required | 高 | **首版全部 optional**（避免机型差异拖垮） | 低 |
 | 解析产物 | identity / resources / interfaces / config_backup | stack / environment / alarms / clock | 按场景 |
-| 状态 | **已实现并冻结** | **Huawei + H3C + DPtech LSW 已实现；ADX 未实现** | 未实现 |
+| 状态 | **已实现并冻结** | **Huawei + H3C + DPtech LSW 已实现；ADX 已点名未实现** | 未实现 |
 
 ### 成功标准（共用）
 
@@ -129,7 +129,7 @@
 
 对照表与 raw：`tests/fixtures/dptech_lsw6600_standard/PROBE_RESULTS.md`。  
 代码：`src/aion/profiles/standard.py` + `src/aion/parsers/dptech_standard.py`。  
-**仅 `device_type=switch`**。ADX（loadbalancer）仍未实现，CLI exit 2 / 批量 skip。  
+**仅 `device_type=switch`**。ADX（loadbalancer）仍未实现，CLI exit 2 / 批量 skip；命令表见下方 **ADX 独立段**，禁止把 ADX 并入本表。  
 **全部 optional**。禁止按 hostname/IP 写死。VSM 映射到 `stack.json`（`stack_type=vsm`）。
 
 | name | command（点名锁定） | required | 说明 |
@@ -145,6 +145,29 @@
 
 **不纳入**：独立 `show alarm`（手册无、实机 Unknown command）。近期异常从 syslog recent 的 Critical/Warnings 采样。
 
+### DPtech ADX（dev-03 ADX3000 已点名，2026-08-16；未实现）
+
+对照表与 raw：`tests/fixtures/dptech_adx3000_standard/PROBE_RESULTS.md`。  
+探测脚本：`scripts/probe_dptech_adx_standard.py`。  
+**`device_type=loadbalancer` 仍未实现**：`supports_standard_profile` 为 False，CLI exit 2 / 批量 skip。  
+**全部 optional**。禁止按 hostname/IP 写死。**禁止**把下表并入 LSW 命令表。
+
+主备是 **静默双机 hotbackup**，不是 VSM。`show vsm` / `show stack` 本机 Unknown command。
+
+| name | command（点名锁定） | required | 说明 |
+| --- | --- | --- | --- |
+| device | `show device` | no | Slot 0 DP1GEXM / Slot 1 SEC-SSD。`show slot information` 本机 unknown |
+| ha | `show hotbackup state` | no | silence / master；后续实现勿套 LSW `show vsm` |
+| ha_config | `show hotbackup configuration` | no | 心跳/同步口、静默口、trackip |
+| power | `show environment power` | no | 无独立 `show power` |
+| fan | `show environment fan` | no | 无独立 `show fan` |
+| environment | `show environment` | no | 温度+风扇+电源+CF-card |
+| log | `show logging syslog recent 50` | no | 手册限量（缺省 25）。**勿** `show logging`（仅统计）；禁止 TFTP 导出 |
+| clock | `show clock` | no | `Sun Aug 16 23:35:20 2026 GMT +8:00` |
+| ntp | `show ntp status` | no | 命令可用；本机 unsynchronized / stratum 16。`show ntp` unknown |
+
+**不纳入**：`show vsm` / `show stack`；独立 `show alarm`（手册无、实机 Unknown command）。近期异常从 syslog recent 的 Critical/Warnings 采样。
+
 ### 实现顺序
 
 1. ~~dev-02 点名~~（完成）
@@ -154,7 +177,8 @@
 5. ~~H3C standard 实现（dev-01）~~（P2T5 完成）
 6. ~~DPtech LSW standard 点名（dev-05）~~（完成）
 7. ~~DPtech LSW standard 实现（dev-05）~~（P2T7 完成；仅 switch）
-8. ADX standard 点名（若需要）
+8. ~~ADX standard 点名（dev-03）~~（P2T8 完成；**未实现**采集）
+9. ADX standard 实现（若需要；独立表，勿并入 LSW）
 
 ---
 
@@ -180,5 +204,6 @@ T2 首版：**纯自研**解析，不引入 ntc。后续仅表格式稳定命令
 
 - `src/aion/profiles/basic.py` / `src/aion/profiles/standard.py`
 - `src/aion/parsers/huawei_standard.py` / `src/aion/parsers/h3c_standard.py` / `src/aion/parsers/dptech_standard.py`
-- `tests/fixtures/huawei_s12700e_standard/` / `tests/fixtures/huawei_s5720_standard/` / `tests/fixtures/h3c_s10506_standard/` / `tests/fixtures/dptech_lsw6600_standard/`
+- `tests/fixtures/huawei_s12700e_standard/` / `tests/fixtures/huawei_s5720_standard/` / `tests/fixtures/h3c_s10506_standard/` / `tests/fixtures/dptech_lsw6600_standard/` / `tests/fixtures/dptech_adx3000_standard/`
+- `scripts/probe_dptech_adx_standard.py`（ADX 点名；不改 collect）
 - `docs/conventions.md` / `PROGRESS.md`

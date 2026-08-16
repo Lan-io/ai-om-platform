@@ -1,0 +1,5 @@
+SlotID    BoardName Online      Status
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+0 DP1GEXM Present     Normal
+1 SEC-SSD Present     Normal
+2 Offline     Forbidden

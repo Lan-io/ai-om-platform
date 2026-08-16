@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-阶段 1 — **basic 已冻结**；**Huawei + H3C + DPtech LSW standard 已通**。ADX standard 未实现。
+阶段 1 — **basic 已冻结**；**Huawei + H3C + DPtech LSW standard 已通**。ADX standard **已点名、未实现**。
 
 ## Decisions（2026-08-14）
 
@@ -54,6 +54,10 @@
   - 无独立 alarm：`active_count=0`，不从 syslog 伪造活跃告警
   - 实机：dev-05 standard+basic exit 0；回归 dev-01 / dev-02 standard exit 0
   - ADX dev-03 `--profile standard` exit 2
+- [x] **P2 T8** DPtech ADX standard 命令点名（2026-08-16，仅探测）
+  - 对照：`tests/fixtures/dptech_adx3000_standard/PROBE_RESULTS.md`
+  - 要点：主备是 **`show hotbackup state`**（silence/master）；**无 `show vsm`**；环境用 `show environment [power|fan]`；日志用 `show logging syslog recent 50`；**无 show alarm**；`show ntp status` 可用但本机未同步
+  - **未实现** ADX collect/parser；`--profile standard --device-id dev-03` 仍 exit 2
 
 ## Next（执行顺序）
 
@@ -67,10 +71,11 @@
 | 6 | ~~H3C standard 实现（dev-01）~~ | T5 完成 |
 | 7 | ~~DPtech LSW standard 点名（dev-05）~~ | T6 完成 |
 | 8 | ~~DPtech LSW standard 实现（dev-05）~~ | **T7 完成（仅 switch）** |
-| 9 | ADX standard 点名（若需要） | 勿套用 LSW 表 |
-| 10 | （可选）ntc 试点 | 仅表格式、schema 映射 |
-| 11 | Windows 任务计划 | `--profile basic --all` 每日 |
-| 12 | paramiko 5.x | 仅当设备侧 SSH 算法升级后评估 |
+| 9 | ~~ADX standard 点名（dev-03）~~ | **T8 完成（仅点名；未实现）** |
+| 10 | ADX standard 实现（若需要） | 独立命令表；勿并入 LSW；勿改 basic |
+| 11 | （可选）ntc 试点 | 仅表格式、schema 映射 |
+| 12 | Windows 任务计划 | `--profile basic --all` 每日 |
+| 13 | paramiko 5.x | 仅当设备侧 SSH 算法升级后评估 |
 
 ## Notes
 
