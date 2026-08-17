@@ -1,0 +1,131 @@
+# Windows 每日 basic `--all` 任务计划
+
+采集机（本机 Windows）用任务计划程序每天跑一轮只读 basic 巡检。  
+**只调度 basic**，不调度 standard。
+
+等价命令：
+
+```text
+python scripts/collect.py --profile basic --all
+```
+
+包装脚本优先用仓库 `.venv\Scripts\python.exe`（已验证的 3.11 全路径）。  
+P2T11 建议触发 02:30；本机最终锁定 **每天 06:00**（+08:00），见下表。
+
+## 文件
+
+| 路径 | 作用 |
+| --- | --- |
+| `scripts/run_basic_all.ps1` | 包装脚本（禁止 bat）。按脚本位置切到仓库根，调用 Python，追加写日志，回传 collect 退出码 |
+| 本文件 | 注册 / 立即跑 / 核验 / 卸载 / 排查 |
+
+产物约定见 `docs/conventions.md`：`data/YYYY-MM-DD/summary_basic.json` 为当日 basic 批量真源。
+
+## 前提
+
+- 工作目录：仓库根（当前为 `D:\ai-om-platform`）
+- Python 3.11+，依赖已装在仓库 `.venv`（含 paramiko 3.x）
+- 只读账号 `nmclaw` 的私钥在当前用户 `~/.ssh/`，文件名写在 `docs/device-inventory.json` 的 `ssh_key`
+- **禁止**把私钥写进脚本或任务参数
+- 任务以**当前登录用户**运行（Interactive），以便读到该用户的 `~/.ssh`。若需“不论是否登录都跑”，须改 LogonType 并在本文件改写账户原则（本机未启用）
+
+## 任务参数（本机最终值）
+
+| 项 | 值 |
+| --- | --- |
+| 名称 | `AI-OM-basic-daily` |
+| 触发 | **每天 06:00**（本地 +08:00）；错过则开机后补跑（StartWhenAvailable） |
+| 完整命令行 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\ai-om-platform\scripts\run_basic_all.ps1` |
+| 起始于 | `D:\ai-om-platform`（仓库根） |
+| 运行账户 | 当前采集用户 Interactive / Limited（须能读 `~/.ssh`） |
+| 超时 | 3 小时 |
+| 失败策略 | 采集默认 continue（不用 `--fail-fast`） |
+| 日志 | `logs/basic-all-YYYY-MM-DD.log`（按日 append；`logs/` 已 gitignore） |
+
+## 注册（管理员 PowerShell 通常不需要）
+
+在仓库根执行：
+
+```powershell
+$repo = (Resolve-Path ".").Path
+$ps1  = Join-Path $repo "scripts\run_basic_all.ps1"
+$action = New-ScheduledTaskAction `
+    -Execute "powershell.exe" `
+    -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$ps1`"" `
+    -WorkingDirectory $repo
+$trigger = New-ScheduledTaskTrigger -Daily -At 06:00
+$settings = New-ScheduledTaskSettingsSet `
+    -StartWhenAvailable `
+    -AllowStartIfOnBatteries `
+    -DontStopIfGoingOnBatteries `
+    -ExecutionTimeLimit (New-TimeSpan -Hours 3)
+$principal = New-ScheduledTaskPrincipal `
+    -UserId "$env:USERDOMAIN\$env:USERNAME" `
+    -LogonType Interactive `
+    -RunLevel Limited
+Register-ScheduledTask `
+    -TaskName "AI-OM-basic-daily" `
+    -Action $action `
+    -Trigger $trigger `
+    -Settings $settings `
+    -Principal $principal `
+    -Description "AI-OM-Platform daily read-only basic --all" `
+    -Force
+```
+
+## 立即运行（验收）
+
+```powershell
+Start-ScheduledTask -TaskName "AI-OM-basic-daily"
+Get-ScheduledTask -TaskName "AI-OM-basic-daily" | Select-Object TaskName, State
+Get-ScheduledTaskInfo -TaskName "AI-OM-basic-daily"
+```
+
+任务结束后检查：
+
+```text
+data/YYYY-MM-DD/summary_basic.json
+```
+
+至少确认：`profile=basic`、`mode=all`、`order=inventory-array`、eligible / attempted / succeeded / failed / skipped。  
+同目录 `summary.json` 仅为最后一次 batch 兼容副本。  
+运行日志：`logs/basic-all-YYYY-MM-DD.log`（不入库）。
+
+也可在仓库根直接跑包装脚本（与任务同一入口）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_basic_all.ps1
+```
+
+## 查询 / 停用 / 删除
+
+```powershell
+Get-ScheduledTask -TaskName "AI-OM-basic-daily"
+Disable-ScheduledTask -TaskName "AI-OM-basic-daily"
+Enable-ScheduledTask -TaskName "AI-OM-basic-daily"
+Unregister-ScheduledTask -TaskName "AI-OM-basic-daily" -Confirm:$false
+```
+
+## 常见失败排查
+
+| 现象 | 先查 | 处置 |
+| --- | --- | --- |
+| 任务未出现 / `Get-ScheduledTask` 找不到 | 是否在本机注册、名称是否为 `AI-OM-basic-daily` | 按上文「注册」重跑；不要另起 standard 任务 |
+| 到点没跑，LastRunTime 很旧 | 用户未登录（Interactive）；机器休眠/关机 | 登录采集账户；`StartWhenAvailable` 会在开机后补跑。若必须未登录运行，另改 LogonType 并更新本文件 |
+| LastTaskResult ≠ 0，日志无 collect SUMMARY | PowerShell 策略、脚本路径、工作目录 | 任务动作必须带 `-ExecutionPolicy Bypass`；`WorkingDirectory` 必须是仓库根；手动：`powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_basic_all.ps1` |
+| 日志有 `[error] unexpected` / 找不到 python | `.venv` 被删或未装依赖 | 恢复 `.venv` 并 `pip install -r requirements.txt`；脚本回退的 `python` 须在该账户 PATH 上 |
+| `summary_basic.json` 的 `failed>0` | 单台 SSH / 命令失败，不是调度器假成功 | 看 `devices[].status=fail` 的 id 与 `message`；看当日 `data/YYYY-MM-DD/<id>/meta_basic.json`。环境/账号问题记失败 id，禁止改 required 伪装成功 |
+| 退出码 2 | 参数或清单错误（profile / inventory） | 确认动作未改成 `--profile standard`；`docs/device-inventory.json` 可读 |
+| 认证失败、读不到私钥 | 任务账户与 `~/.ssh` 不一致；`ssh_key` 不是文件名 | 私钥只放用户 `~/.ssh/<ssh_key>`；禁止在任务参数里写密钥或口令 |
+| 日志在但 `summary_basic.json` 没有 | 看日志是否写到别的盘符/旧工作目录 | 包装脚本用 `$PSScriptRoot` 定位仓库根；不要从别的目录复制一份脚本单独跑 |
+
+collect 退出码：`0` 应采全部成功 / `1` 至少一台采集失败 / `2` 参数或清单错误。  
+调度器 `LastTaskResult` 与包装脚本 exit 一致。
+
+## 禁止
+
+- 禁止改 `src/aion/profiles/basic.py` 命令表
+- 禁止注册 standard 日批
+- 禁止提交 `raw/`、`data/`、`logs/`、`backups/` 运行时数据
+- 禁止把 SSH 私钥路径写进脚本或任务
+- 禁止用 `.bat` 替代本包装脚本

@@ -1,0 +1,36 @@
+# Daily wrapper: collect.py --profile basic --all
+# Invoked by Windows Task Scheduler. Do not add standard here.
+# Keys stay in the user's ~/.ssh via inventory ssh_key filenames.
+
+$ErrorActionPreference = "Stop"
+
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+Set-Location -LiteralPath $RepoRoot
+
+$VenvPython = Join-Path $RepoRoot ".venv\Scripts\python.exe"
+if (Test-Path -LiteralPath $VenvPython) {
+    $Python = $VenvPython
+} else {
+    $Python = "python"
+}
+
+$LogDir = Join-Path $RepoRoot "logs"
+if (-not (Test-Path -LiteralPath $LogDir)) {
+    New-Item -ItemType Directory -Path $LogDir | Out-Null
+}
+$Stamp = Get-Date -Format "yyyy-MM-dd"
+$LogFile = Join-Path $LogDir ("basic-all-{0}.log" -f $Stamp)
+
+$Header = "[{0}] start python={1} cwd={2} profile=basic --all" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Python, $RepoRoot
+Add-Content -LiteralPath $LogFile -Value $Header -Encoding utf8
+
+$Collect = Join-Path $RepoRoot "scripts\collect.py"
+& $Python $Collect --profile basic --all 2>&1 | Tee-Object -FilePath $LogFile -Append
+$Code = $LASTEXITCODE
+if ($null -eq $Code) {
+    $Code = 1
+}
+
+$Footer = "[{0}] exit={1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Code
+Add-Content -LiteralPath $LogFile -Value $Footer -Encoding utf8
+exit $Code
