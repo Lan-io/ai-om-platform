@@ -4,6 +4,10 @@
 
 ### Added
 
+- **P2 T12：Windows 每日 standard `--all` 任务计划（2026-08-17）**
+  - `scripts/run_standard_all.ps1` + `docs/ops-windows-standard-schedule.md`；任务 `AI-OM-standard-daily` 每天 03:30
+  - 立即运行 LastTaskResult=0；`summary_standard.json` eligible=22 / attempted=22 / succeeded=22 / failed=0 / skipped=0
+  - 未改 `AI-OM-basic-daily`；未改命令表；未提交 raw/data/密钥
 - **P2 T11：Windows 每日 basic `--all` 任务计划（2026-08-17）**
   - `scripts/run_basic_all.ps1` + `docs/ops-windows-basic-schedule.md`；任务 `AI-OM-basic-daily` 每天 02:30
   - 立即运行验证：LastTaskResult=0；`summary_basic.json` eligible=22 / attempted=22 / succeeded=22 / failed=0 / skipped=0

@@ -124,7 +124,7 @@ collect 退出码：`0` 应采全部成功 / `1` 至少一台采集失败 / `2` 
 ## 禁止
 
 - 禁止改 `src/aion/profiles/basic.py` 命令表
-- 禁止注册 standard 日批
+- 禁止改动本任务的时间、脚本或任务名；standard 日批见 `docs/ops-windows-standard-schedule.md`
 - 禁止提交 `raw/`、`data/`、`logs/`、`backups/` 运行时数据
 - 禁止把 SSH 私钥路径写进脚本或任务
 - 禁止用 `.bat` 替代本包装脚本

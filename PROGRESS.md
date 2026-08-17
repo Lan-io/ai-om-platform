@@ -74,6 +74,11 @@
   - 任务名 `AI-OM-basic-daily`，每日 02:30；立即运行验证 exit 0
   - `data/2026-08-17/summary_basic.json`：eligible=22 attempted=22 succeeded=22 failed=0 skipped=0
   - 未改 basic 命令表；未注册 standard 日批；未提交 raw/data/密钥
+- [x] **P2 T12** Windows 每日 standard `--all` 任务计划（2026-08-17）
+  - `scripts/run_standard_all.ps1`；`docs/ops-windows-standard-schedule.md`
+  - 任务 `AI-OM-standard-daily`，每日 03:30；立即运行 LastTaskResult=0
+  - `summary_standard.json`：eligible=22 attempted=22 succeeded=22 failed=0 skipped=0
+  - `AI-OM-basic-daily` 仍为 02:30 / `run_basic_all.ps1`；未改命令表；未提交 raw/data/密钥
 
 ## Next（执行顺序）
 
@@ -91,8 +96,10 @@
 | 10 | ~~ADX standard 实现（dev-03）~~ | **T9 完成（独立表；未并入 LSW）** |
 | 11 | ~~standard `--all` 冒烟~~ | **T10 完成：22/22 成功，failed=0** |
 | 12 | ~~Windows 任务计划~~ | **T11 完成：`AI-OM-basic-daily` 每日 02:30** |
-| 13 | （可选）ntc 试点 | 仅表格式、schema 映射 |
-| 14 | paramiko 5.x | 仅当设备侧 SSH 算法升级后评估 |
+| 13 | ~~standard 日批~~ | **T12 完成：`AI-OM-standard-daily` 每日 03:30** |
+| 14 | （可选）ntc 试点 | 仅表格式、schema 映射 |
+| 15 | paramiko 5.x | 仅当设备侧 SSH 算法升级后评估 |
+| 16 | 分析与日报 | P2 调度收口后的主线 |
 
 ## Notes
 
