@@ -145,7 +145,7 @@
 
 **不纳入**：独立 `show alarm`（手册无、实机 Unknown command）。近期异常从 syslog recent 的 Critical/Warnings 采样。
 
-### DPtech ADX（dev-03 ADX3000 已实现，2026-08-16）
+### DPtech ADX（dev-03 ADX3000 已实现，2026-08-17）
 
 对照表与 raw：`tests/fixtures/dptech_adx3000_standard/PROBE_RESULTS.md`。  
 代码：`src/aion/profiles/standard.py` + `src/aion/parsers/dptech_standard.py`。  

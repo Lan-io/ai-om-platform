@@ -63,6 +63,12 @@
   - `stack_type=hotbackup`；环境兼容无 Frame[] 的 `Power[n]`/`Fan[n]`；`alarms.active_count=0`
   - 实机：dev-03 standard+basic exit 0；回归 dev-05 LSW / dev-02 Huawei standard exit 0
   - 未改 basic；未并入 LSW 表
+- [x] **P2 T10** standard `--all` 冒烟（2026-08-17）
+  - `collect.py --profile standard --all` exit 0
+  - eligible=22 attempted=22 succeeded=22 failed=0 skipped=0
+  - 真源 `data/2026-08-17/summary_standard.json`（profile=standard / mode=all / order=inventory-array）
+  - 抽查：Huawei switch / H3C switch / DPtech LSW / DPtech ADX 四类 `meta_standard.json` + stack/environment/alarms/clock 均在
+  - 未改 basic；未提交 raw/data
 
 ## Next（执行顺序）
 
@@ -78,9 +84,10 @@
 | 8 | ~~DPtech LSW standard 实现（dev-05）~~ | **T7 完成（仅 switch）** |
 | 9 | ~~ADX standard 点名（dev-03）~~ | **T8 完成（仅点名；未实现）** |
 | 10 | ~~ADX standard 实现（dev-03）~~ | **T9 完成（独立表；未并入 LSW）** |
-| 11 | （可选）ntc 试点 | 仅表格式、schema 映射 |
+| 11 | ~~standard `--all` 冒烟~~ | **T10 完成：22/22 成功，failed=0** |
 | 12 | Windows 任务计划 | `--profile basic --all` 每日 |
-| 13 | paramiko 5.x | 仅当设备侧 SSH 算法升级后评估 |
+| 13 | （可选）ntc 试点 | 仅表格式、schema 映射 |
+| 14 | paramiko 5.x | 仅当设备侧 SSH 算法升级后评估 |
 
 ## Notes
 

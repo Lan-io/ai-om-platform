@@ -265,7 +265,7 @@ class TestDPtechAdxStandardParser(unittest.TestCase):
 
 
 class TestCollectDPtechStandardWiring(unittest.TestCase):
-    def test_writes_json_and_adx_rejected(self) -> None:
+    def test_writes_json_lsw_wiring(self) -> None:
         raw = _load_dev05_raw()
         command_out = {
             "show device": raw["device"],

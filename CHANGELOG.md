@@ -4,6 +4,11 @@
 
 ### Added
 
+- **P2 T10：standard `--all` 冒烟（2026-08-17）**
+  - `python scripts/collect.py --profile standard --all` exit 0
+  - eligible=22 / attempted=22 / succeeded=22 / failed=0 / skipped=0
+  - 真源 `data/2026-08-17/summary_standard.json`；抽查 Huawei/H3C/LSW/ADX 四类 meta 与产物齐全
+  - 未改 basic；未提交 raw/data
 - **P2 T9：DPtech ADX standard 最小实现（dev-03，2026-08-17）**
   - 独立 `_DPTECH_ADX_STANDARD`（9 条 optional，无 vsm/alarm）；`parse_dptech_standard` 按 `ha`/`stack` 分流
   - schema：`stack_type=hotbackup`；环境解析 `Power[n]`/`Fan[n]`（不破坏 LSW Frame[]）；`active_count=0`
