@@ -55,6 +55,7 @@ temp/
 - 厂商差异通过 vendor 字段分发到对应解析逻辑
 - 脚本必须可独立命令行运行，并返回明确成功/失败状态
 - **会话层**：自研 Paramiko 客户端（`src/aion/ssh/`）。**不引入 Netmiko。**
+- **解析**：自研 parser。**不引入 ntc-templates**（三厂商输出差异大，该库覆盖不了本机机型）。
 
 ### CLI
 
@@ -64,6 +65,8 @@ temp/
 python scripts/collect.py --profile basic --device-id <id>
 python scripts/collect.py --profile standard --device-id <id>
 python scripts/collect.py --profile basic --all
+python scripts/generate_daily_report.py
+python scripts/generate_daily_report.py --date YYYY-MM-DD
 ```
 
 - `--profile`：`basic` 或 `standard`；其它值退出码 2
@@ -76,10 +79,11 @@ python scripts/collect.py --profile basic --all
 - 批量结束写入 `data/YYYY-MM-DD/summary_<profile>.json`（真源），并同步一份 `summary.json`（最后一次 batch）
 - 单设备 meta 写入 `data/YYYY-MM-DD/<id>/meta_<profile>.json`（真源），并同步一份 `meta.json`（最后一次采集）
 - 兼容入口：`scripts/collect_basic.py` 转调统一入口（自动补 `--profile basic`）
+- 日报：`python scripts/generate_daily_report.py [--date YYYY-MM-DD]`，只读 `data/YYYY-MM-DD/`，写出 `reports/YYYY-MM-DD/daily_inspection.md`；不调用模型、不采集。退出码：`0` 已写出报告（缺摘要/单机 JSON 则该段降级说明）/ `2` 参数错误或该日 `data/` 目录不存在
 
 ### 采集 Profile
 
-**完整定义、命令表、成功标准、ntc-templates 分流见 `docs/profiles.md`（单一事实源）。**
+**完整定义、命令表、成功标准见 `docs/profiles.md`（单一事实源）。**
 
 摘要：
 
@@ -163,9 +167,9 @@ cast(Any, self.transport)._send_message(msg)
 ### 3. 依赖与兼容范围
 
 - `requirements.txt` 中明确版本范围（当前：`paramiko>=3.5,<4`）
-- 锁定原因：Paramiko 5 移除了 SHA-1 KEX，部分接入交换机（如 S5720）无法连接
+- 锁定原因：较新的 Paramiko 主版本移除了 SHA-1 KEX，部分接入交换机（如 S5720）无法连接；设备侧 SSH 算法升级前保持 3.x
 - **不引入 netmiko**
-- ntc-templates：仅允许在 standard/deep 解析中试点，且须遵守 `docs/profiles.md` 分流规则；basic 禁止依赖
+- **不引入 ntc-templates**；解析自研
 
 ### 4. 编辑器与类型检查（建议，非阻断门禁）
 

@@ -3,7 +3,7 @@
 **单一事实源**：采集 profile 的目标、命令边界、成功标准、解析策略。  
 实现以代码为准；本文锁定约定。变更同步 CHANGELOG / PROGRESS。
 
-## 决策摘要（2026-08-14）
+## 决策摘要（2026-08-14；ntc / 会话层于 2026-08-17 P3T1 书面关闭）
 
 | 项 | 结论 |
 | --- | --- |
@@ -11,7 +11,7 @@
 | standard | Huawei + H3C + DPtech LSW + ADX 已实现 |
 | deep | 占位，不实现 |
 | Netmiko | **不引入**；会话层自研 Paramiko |
-| ntc-templates | 仅 standard/deep 表格式可试点；basic 禁止；**T2 首版不引入** |
+| ntc-templates | **不引入**；basic / standard / deep 均不采用。三厂商（含 DPtech）输出差异大，现有解析已自研覆盖 |
 | Nornir | 暂缓 |
 | 日志 | 活跃告警 + 限量 trap/log 采样；近 24h **解析侧**过滤；不做全量日志 |
 
@@ -42,7 +42,7 @@
 ## basic（冻结）
 
 与 `src/aion/profiles/basic.py` 一致。**禁止再增加命令。**  
-解析：`parsers/*_basic.py`。basic **禁止** ntc-templates。
+解析：`parsers/*_basic.py`（自研）。
 
 （命令表略，见代码与历史版本；Huawei / H3C / DPtech 已全量跑通。）
 
@@ -189,9 +189,9 @@
 
 ---
 
-## 解析与 ntc-templates
+## 解析策略
 
-T2 首版：**纯自研**解析，不引入 ntc。后续仅表格式稳定命令可试点。
+**纯自研**解析（`parsers/*_basic.py` / `parsers/*_standard.py`）。**不引入 ntc-templates**：Huawei / H3C / DPtech（含 ADX）输出格式差异大，该库覆盖不了本机机型，引入后仍要做 schema 映射并增加依赖。
 
 ---
 
@@ -207,4 +207,5 @@ T2 首版：**纯自研**解析，不引入 ntc。后续仅表格式稳定命令
 - `src/aion/parsers/huawei_standard.py` / `src/aion/parsers/h3c_standard.py` / `src/aion/parsers/dptech_standard.py`
 - `tests/fixtures/huawei_s12700e_standard/` / `tests/fixtures/huawei_s5720_standard/` / `tests/fixtures/h3c_s10506_standard/` / `tests/fixtures/dptech_lsw6600_standard/` / `tests/fixtures/dptech_adx3000_standard/`
 - `scripts/probe_dptech_adx_standard.py`（ADX 点名；不改 collect）
+- `scripts/generate_daily_report.py`（日报；只读 data/，不采集）
 - `docs/conventions.md` / `PROGRESS.md`

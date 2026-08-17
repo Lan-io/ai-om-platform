@@ -39,7 +39,7 @@
 - 访问 paramiko 等第三方库内部属性/方法（存根未导出、Pylance 报 `reportAttributeAccessIssue`）时，必须用 `cast(Any, ...)` 或 `# type: ignore[attr-defined]` 并注释原因；禁止留红线，禁止全局关类型检查。细则见 `docs/conventions.md`「访问第三方库内部属性」。
 - **basic profile 已冻结**（见 `docs/profiles.md`），禁止再向 basic 命令表增加告警/堆叠/环境等项。
 - **不引入 Netmiko**；会话层保持自研 Paramiko 客户端。
-- ntc-templates 仅可在 standard/deep 解析中按 `docs/profiles.md` 分流规则试点；basic 路径禁止依赖。
+- **不引入 ntc-templates**；basic / standard / deep 解析均自研。三厂商（含 DPtech）输出差异大，该库覆盖不了本机机型。
 
 ## Tech Preferences
 

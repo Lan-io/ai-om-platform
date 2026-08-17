@@ -4,6 +4,11 @@
 
 ### Added
 
+- **P3 T1：每日巡检报告 MVP + 关闭开放项（2026-08-17）**
+  - `scripts/generate_daily_report.py` + `src/aion/report.py`：从 `data/YYYY-MM-DD/` 生成 `reports/YYYY-MM-DD/daily_inspection.md`
+  - 批次摘要、失败设备、CPU/内存/告警/NTP/备份要点；缺文件降级说明；不调用模型
+  - 退出码：`0` 已写出 / `2` 参数错误或当日 `data/` 目录不存在
+  - 单测：`tests/test_daily_report.py`
 - **P2 T12：Windows 每日 standard `--all` 任务计划（2026-08-17）**
   - `scripts/run_standard_all.ps1` + `docs/ops-windows-standard-schedule.md`；任务 `AI-OM-standard-daily` 每天 03:30
   - 立即运行 LastTaskResult=0；`summary_standard.json` eligible=22 / attempted=22 / succeeded=22 / failed=0 / skipped=0
@@ -64,7 +69,7 @@
   - 明确不做：全量日志导出、邻居/路由/光模块（归 deep）
   - 资料库已含迪普 LSW6600 命令手册 v6.2.3、典型配置手册 v7.0、用户手册 v6.1
 - **Profile 约定冻结与初稿（2026-08-14）**
-  - `docs/profiles.md`；basic 冻结；不引入 Netmiko；ntc 仅 standard/deep 可试点
+  - `docs/profiles.md`；basic 冻结；不引入 Netmiko；解析自研
   - PROJECT / conventions / AGENTS / PROGRESS 对齐
 - **统一采集入口 + basic 顺序批量（2026-08-13）** 及阶段 1 各厂商最小验证（见既有条目与 PROGRESS）
 
@@ -72,3 +77,4 @@
 
 - standard 范围：由「仅堆叠/环境/告警」扩展为含日志采样与时钟；日志为限量采样而非全量
 - 文档：basic 与代码对齐；PROGRESS 压缩差异表；AGENTS 去掉 netmiko 优先表述
+- **P3 T1 决策（2026-08-17）**：不引入 ntc-templates（basic/standard/deep 均不采用）；paramiko 维持 `>=3.5,<4`，设备侧 SSH 算法升级并另开专项评估前不升主版本。路线图不再将这两项列为待办。

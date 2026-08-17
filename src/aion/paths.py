@@ -58,6 +58,17 @@ def backups_device_file(
     return base / "backups" / collection_date(day) / f"{device_id}.cfg"
 
 
+def reports_day_dir(day: date | None = None, root: Path | None = None) -> Path:
+    """reports/YYYY-MM-DD/"""
+    base = root or PROJECT_ROOT
+    return base / "reports" / collection_date(day)
+
+
+def daily_inspection_file(day: date | None = None, root: Path | None = None) -> Path:
+    """reports/YYYY-MM-DD/daily_inspection.md"""
+    return reports_day_dir(day, root) / "daily_inspection.md"
+
+
 def command_to_filename(command: str) -> str:
     """Map a CLI command to a safe raw filename stem + .txt."""
     name = command.strip().lower()

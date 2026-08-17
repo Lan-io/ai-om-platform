@@ -4,16 +4,21 @@
 
 ## Current Phase
 
-阶段 1 — **basic 已冻结**；**Huawei + H3C + DPtech LSW + ADX standard 已通**。
+阶段 2 — **日报 / 分析起步**。阶段 1 采集已收口（basic 冻结；Huawei + H3C + DPtech LSW + ADX standard 已通）。P3T1 日报 MVP 已完成。
 
 ## Decisions（2026-08-14）
 
 - **basic 冻结**：不再增加命令。
 - **standard**：堆叠·环境·**活跃告警**·**限量日志/trap 采样（近 24h 解析侧过滤）**·**clock/ntp**；不做全量日志导出。
 - **deep** / **Netmiko** / **Nornir**：占位 / 不引入 / 暂缓。
-- **ntc-templates**：仅 standard/deep 可试点；basic 禁止。
 - 资料：`资料库/迪普LSW6600交换机/` 已含命令手册 v6.2.3、典型配置 v7.0、用户手册 v6.1。
 - Profile 单一事实源：`docs/profiles.md`。
+
+## Decisions（2026-08-17，P3T1）
+
+- **ntc-templates：不引入**；basic / standard / deep 均不采用。原因：三厂商（含 DPtech ADX/LSW）输出差异大，现有解析已自研覆盖，引入后仍要做 schema 映射并增加依赖。
+- **paramiko：维持 `requirements.txt` 中 `paramiko>=3.5,<4`**。较新主版本移除 SHA-1 KEX，本机部分接入交换机（如 S5720）仅提供该类算法；设备侧 SSH 算法升级并另开专项评估前不升级。
+- 日常巡检与日报均为纯 Python，运行时不调用模型。
 
 ## Done
 
@@ -79,6 +84,11 @@
   - 任务 `AI-OM-standard-daily`，每日 03:30；立即运行 LastTaskResult=0
   - `summary_standard.json`：eligible=22 attempted=22 succeeded=22 failed=0 skipped=0
   - `AI-OM-basic-daily` 仍为 02:30 / `run_basic_all.ps1`；未改命令表；未提交 raw/data/密钥
+- [x] **P3 T1** 关闭开放项 + 每日巡检报告 MVP（2026-08-17）
+  - 书面关闭：不引入 ntc-templates；paramiko 钉死 3.x（见上方 Decisions）
+  - `scripts/generate_daily_report.py`：读 `data/YYYY-MM-DD/`，写 `reports/YYYY-MM-DD/daily_inspection.md`
+  - 纯标准库逻辑，不调模型；缺摘要/单机 JSON 则该段降级说明
+  - 未改 basic/standard 命令表；未改 `requirements.txt` 版本范围
 
 ## Next（执行顺序）
 
@@ -97,9 +107,10 @@
 | 11 | ~~standard `--all` 冒烟~~ | **T10 完成：22/22 成功，failed=0** |
 | 12 | ~~Windows 任务计划~~ | **T11 完成：`AI-OM-basic-daily` 每日 02:30** |
 | 13 | ~~standard 日批~~ | **T12 完成：`AI-OM-standard-daily` 每日 03:30** |
-| 14 | （可选）ntc 试点 | 仅表格式、schema 映射 |
-| 15 | paramiko 5.x | 仅当设备侧 SSH 算法升级后评估 |
-| 16 | 分析与日报 | P2 调度收口后的主线 |
+| 14 | ~~关闭 ntc / paramiko 升级开放项 + 日报 MVP~~ | **P3T1 完成** |
+| 15 | （可选）日报挂接任务计划 | 在 basic/standard 日批之后生成；另开任务 |
+| 16 | （可选）阈值外置 / 登记表 xlsx | 另开任务 |
+| 17 | 分析与故障检测 | 阶段 2 主线 |
 
 ## Notes
 
