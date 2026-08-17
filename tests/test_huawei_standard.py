@@ -16,7 +16,6 @@ if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
 from aion.collect import collect_one  # noqa: E402
-from aion.inventory import InventoryError  # noqa: E402
 from aion.parsers.huawei_standard import parse_huawei_standard  # noqa: E402
 from aion.profiles.standard import (  # noqa: E402
     get_standard_commands,
@@ -98,11 +97,11 @@ class TestStandardCommandTable(unittest.TestCase):
         self.assertTrue(supports_standard_profile("Huawei"))
         self.assertTrue(supports_standard_profile("H3C"))
         self.assertTrue(supports_standard_profile("DPtech", "switch"))
+        self.assertTrue(supports_standard_profile("DPtech", "loadbalancer"))
         self.assertFalse(supports_standard_profile("DPtech"))
-        self.assertFalse(supports_standard_profile("DPtech", "loadbalancer"))
-        with self.assertRaises(ValueError) as ctx:
-            get_standard_commands("DPtech", "loadbalancer")
-        self.assertIn("ADX", str(ctx.exception))
+        adx = get_standard_commands("DPtech", "loadbalancer")
+        self.assertTrue(any(c.name == "ha" for c in adx))
+        self.assertFalse(any("vsm" in c.command for c in adx))
         with self.assertRaises(ValueError):
             get_standard_commands("Cisco")
         self.assertFalse(supports_standard_profile("Cisco"))
@@ -295,32 +294,6 @@ class TestCollectStandardWiring(unittest.TestCase):
         tmp.close()
         self.addCleanup(lambda: Path(tmp.name).unlink(missing_ok=True))
         return Path(tmp.name)
-
-    def test_dptech_adx_raises_inventory_error(self) -> None:
-        inv = self._inventory(
-            [
-                {
-                    "id": "dev-03",
-                    "hostname": "dptech-adx",
-                    "management_ip": "10.0.0.1",
-                    "vendor": "DPtech",
-                    "device_type": "loadbalancer",
-                    "enabled": True,
-                    "username": "nmclaw",
-                    "ssh_port": 22,
-                    "ssh_key": "nmclaw_rsa",
-                }
-            ]
-        )
-        with self.assertRaises(InventoryError) as ctx:
-            collect_one(
-                "dev-03",
-                profile="standard",
-                inventory_path=inv,
-                settings={"ssh": {}},
-            )
-        self.assertIn("DPtech", str(ctx.exception))
-        self.assertIn("ADX", str(ctx.exception))
 
     def test_writes_standard_json_not_config_backup(self) -> None:
         raw = _load_dev02_raw()

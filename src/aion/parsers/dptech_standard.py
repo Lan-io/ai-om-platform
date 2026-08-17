@@ -1,4 +1,4 @@
-"""DPtech LSW parsers for the standard profile (self-written, no ntc)."""
+"""DPtech LSW + ADX parsers for the standard profile (self-written, no ntc)."""
 
 from __future__ import annotations
 
@@ -43,8 +43,16 @@ _PWR_RE = re.compile(
     r"Frame\[(?P<frame>\d+)\]\s*power\[(?P<id>\d+)\]\s*status:\s*(?P<state>\S+)",
     re.IGNORECASE,
 )
+_PWR_BOX_RE = re.compile(
+    r"Power\[(?P<id>\d+)\]\s*status:\s*(?P<state>\S+)",
+    re.IGNORECASE,
+)
 _FAN_RE = re.compile(
     r"Frame\[(?P<frame>\d+)\]\s*fan\[(?P<id>\d+)\]\s*status:\s*(?P<state>\S+)",
+    re.IGNORECASE,
+)
+_FAN_BOX_RE = re.compile(
+    r"Fan\[(?P<id>\d+)\]\s*status:\s*(?P<state>\S+)",
     re.IGNORECASE,
 )
 _TEMP_RE = re.compile(
@@ -62,10 +70,12 @@ def parse_dptech_standard(
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """
-    Parse DPtech LSW standard outputs into stack / environment / alarms / clock.
+    Parse DPtech LSW / ADX standard outputs into stack / environment / alarms / clock.
 
     Missing or unparseable fields become null / [] / 0; never raises.
-    VSM maps to stack_type='vsm'. No independent alarm command: active_count=0.
+    Raw keys ``ha`` / ``ha_config`` → stack_type='hotbackup'.
+    Raw key ``stack`` (VSM) → stack_type='vsm'.
+    No independent alarm command: active_count=0.
     """
     outputs = raw_outputs or {}
     stack = _parse_stack(outputs)
@@ -93,6 +103,10 @@ def _text(outputs: dict[str, str], name: str) -> str:
 
 
 def _parse_stack(outputs: dict[str, str]) -> dict[str, Any]:
+    ha = _text(outputs, "ha")
+    ha_cfg = _text(outputs, "ha_config")
+    if ha.strip() or ha_cfg.strip():
+        return _parse_hotbackup(ha, ha_cfg)
     text = _text(outputs, "stack")
     members = _parse_vsm_members(text)
     if members:
@@ -100,6 +114,78 @@ def _parse_stack(outputs: dict[str, str]) -> dict[str, Any]:
     if text.strip():
         return {"stack_type": "vsm", "members": [], "raw_source": "stack"}
     return {"stack_type": None, "members": [], "raw_source": None}
+
+
+def _kv_lines(text: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for raw in text.splitlines():
+        if ":" not in raw:
+            continue
+        key, _, value = raw.partition(":")
+        norm = re.sub(r"\s+", " ", key.strip().lower())
+        if not norm:
+            continue
+        out[norm] = value.strip()
+    return out
+
+
+def _int_or_none(value: str | None) -> int | None:
+    if value is None:
+        return None
+    m = re.search(r"-?\d+", value)
+    if not m:
+        return None
+    try:
+        return int(m.group(0))
+    except ValueError:
+        return None
+
+
+def _parse_hotbackup(ha: str, ha_cfg: str) -> dict[str, Any]:
+    state = _kv_lines(ha)
+    cfg = _kv_lines(ha_cfg)
+    role_raw = (state.get("state") or "").strip()
+    role = role_raw.capitalize() if role_raw else None
+    priority = _int_or_none(
+        state.get("local priority") or cfg.get("init priority")
+    )
+    mode = (state.get("hotbackup mode") or cfg.get("hotb type") or "").strip() or None
+    enabled_raw = (state.get("hotbackup") or cfg.get("hotbackup") or "").strip().lower()
+    enabled: bool | None
+    if enabled_raw in ("enable", "enabled"):
+        enabled = True
+    elif enabled_raw in ("disable", "disabled"):
+        enabled = False
+    else:
+        enabled = None
+    member: dict[str, Any] = {
+        "chassis_id": None,
+        "role": role,
+        "priority": priority,
+        "mode": mode,
+        "enabled": enabled,
+        "neighbor_priority": _int_or_none(state.get("neighbor priority")),
+        "heartbeat_if": cfg.get("heartbeat ifname") or None,
+        "sync_port": cfg.get("sync port") or None,
+    }
+    members = (
+        [member]
+        if any(
+            member[k] is not None
+            for k in ("role", "priority", "mode", "enabled")
+        )
+        else []
+    )
+    sources: list[str] = []
+    if ha.strip():
+        sources.append("ha")
+    if ha_cfg.strip():
+        sources.append("ha_config")
+    return {
+        "stack_type": "hotbackup",
+        "members": members,
+        "raw_source": "+".join(sources) if sources else "ha",
+    }
 
 
 def _parse_vsm_members(text: str) -> list[dict[str, Any]]:
@@ -145,16 +231,31 @@ def _parse_power(text: str) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
     for raw in text.splitlines():
         m = _PWR_RE.search(raw)
-        if not m:
+        chassis: int | None
+        pwr_id: str | None = None
+        state: str | None = None
+        if m:
+            chassis = int(m.group("frame"))
+            pwr_id = m.group("id")
+            state = m.group("state").rstrip(".")
+        elif "frame[" not in raw.lower():
+            box = _PWR_BOX_RE.search(raw)
+            if not box:
+                continue
+            chassis = None
+            pwr_id = box.group("id")
+            state = box.group("state").rstrip(".")
+        else:
             continue
-        state = m.group("state").rstrip(".")
+        if pwr_id is None or state is None:
+            continue
         online = "Absent" if state.lower() in ("absent", "abnormal") else "Present"
         if state.lower() == "normal":
             online = "Present"
         items.append(
             {
-                "chassis": int(m.group("frame")),
-                "id": f"PWR{m.group('id')}",
+                "chassis": chassis,
+                "id": f"PWR{pwr_id}",
                 "online": online,
                 "mode": None,
                 "state": state,
@@ -174,9 +275,24 @@ def _parse_fans(text: str) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
     for raw in text.splitlines():
         m = _FAN_RE.search(raw)
-        if not m:
+        chassis: int | None
+        fan_id: str | None = None
+        state: str | None = None
+        if m:
+            chassis = int(m.group("frame"))
+            fan_id = m.group("id")
+            state = m.group("state").rstrip(".")
+        elif "frame[" not in raw.lower():
+            box = _FAN_BOX_RE.search(raw)
+            if not box:
+                continue
+            chassis = None
+            fan_id = box.group("id")
+            state = box.group("state").rstrip(".")
+        else:
             continue
-        state = m.group("state").rstrip(".")
+        if fan_id is None or state is None:
+            continue
         gear = None
         speed = None
         g = _FAN_GEAR_RE.search(raw)
@@ -187,8 +303,8 @@ def _parse_fans(text: str) -> dict[str, Any]:
             speed = s.group(1).rstrip(".")
         items.append(
             {
-                "chassis": int(m.group("frame")),
-                "id": f"FAN{m.group('id')}",
+                "chassis": chassis,
+                "id": f"FAN{fan_id}",
                 "online": "Present" if state.lower() == "normal" else state,
                 "speed": speed,
                 "mode": gear,

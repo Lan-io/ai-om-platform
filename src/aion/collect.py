@@ -138,7 +138,7 @@ def profile_skip_reason(device: dict[str, Any], profile: str) -> str | None:
             if vendor == "DPtech":
                 return (
                     f"standard profile not implemented for vendor='DPtech' "
-                    f"device_type={dtype!r} (LSW switch only)"
+                    f"device_type={dtype!r}"
                 )
             return f"standard profile not implemented for vendor={vendor!r}"
         return None
@@ -525,7 +525,7 @@ def collect_standard(
     project_root: Path | None = None,
 ) -> CollectResult:
     """
-    Run standard profile against one device (Huawei + H3C + DPtech LSW).
+    Run standard profile against one device (Huawei + H3C + DPtech LSW/ADX).
 
     Raises InventoryError for inventory/unsupported-vendor issues (CLI -> 2).
     All standard commands are optional: SSH success + loop finished => success.

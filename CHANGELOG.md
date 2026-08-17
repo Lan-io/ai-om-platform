@@ -4,6 +4,11 @@
 
 ### Added
 
+- **P2 T9：DPtech ADX standard 最小实现（dev-03，2026-08-17）**
+  - 独立 `_DPTECH_ADX_STANDARD`（9 条 optional，无 vsm/alarm）；`parse_dptech_standard` 按 `ha`/`stack` 分流
+  - schema：`stack_type=hotbackup`；环境解析 `Power[n]`/`Fan[n]`（不破坏 LSW Frame[]）；`active_count=0`
+  - 实机 dev-03 standard+basic exit 0；dev-05 LSW / dev-02 Huawei standard 回归 exit 0
+  - 未改 basic；未引入 Netmiko / ntc
 - **P2 T8：DPtech ADX standard 命令点名（dev-03 ADX3000，2026-08-16）**
   - 仅探测 + fixtures：`tests/fixtures/dptech_adx3000_standard/`；脚本 `scripts/probe_dptech_adx_standard.py`
   - 手册 v5.0 + 实机：`show device` / `show hotbackup state` / `show hotbackup configuration` / `show environment*` / `show logging syslog recent 50` / `show clock` / `show ntp status`

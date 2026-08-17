@@ -1,10 +1,10 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-08-16
+**Last Updated**: 2026-08-17
 
 ## Current Phase
 
-阶段 1 — **basic 已冻结**；**Huawei + H3C + DPtech LSW standard 已通**。ADX standard **已点名、未实现**。
+阶段 1 — **basic 已冻结**；**Huawei + H3C + DPtech LSW + ADX standard 已通**。
 
 ## Decisions（2026-08-14）
 
@@ -57,7 +57,12 @@
 - [x] **P2 T8** DPtech ADX standard 命令点名（2026-08-16，仅探测）
   - 对照：`tests/fixtures/dptech_adx3000_standard/PROBE_RESULTS.md`
   - 要点：主备是 **`show hotbackup state`**（silence/master）；**无 `show vsm`**；环境用 `show environment [power|fan]`；日志用 `show logging syslog recent 50`；**无 show alarm**；`show ntp status` 可用但本机未同步
-  - **未实现** ADX collect/parser；`--profile standard --device-id dev-03` 仍 exit 2
+  - **未实现** ADX collect/parser；`--profile standard --device-id dev-03` 仍 exit 2（T8 当时状态；T9 已实现）
+- [x] **P2 T9** DPtech ADX standard 最小实现（dev-03，2026-08-17）
+  - 独立 `_DPTECH_ADX_STANDARD`（9 条全部 optional）；`parsers/dptech_standard.py` 按 raw key 分流
+  - `stack_type=hotbackup`；环境兼容无 Frame[] 的 `Power[n]`/`Fan[n]`；`alarms.active_count=0`
+  - 实机：dev-03 standard+basic exit 0；回归 dev-05 LSW / dev-02 Huawei standard exit 0
+  - 未改 basic；未并入 LSW 表
 
 ## Next（执行顺序）
 
@@ -72,7 +77,7 @@
 | 7 | ~~DPtech LSW standard 点名（dev-05）~~ | T6 完成 |
 | 8 | ~~DPtech LSW standard 实现（dev-05）~~ | **T7 完成（仅 switch）** |
 | 9 | ~~ADX standard 点名（dev-03）~~ | **T8 完成（仅点名；未实现）** |
-| 10 | ADX standard 实现（若需要） | 独立命令表；勿并入 LSW；勿改 basic |
+| 10 | ~~ADX standard 实现（dev-03）~~ | **T9 完成（独立表；未并入 LSW）** |
 | 11 | （可选）ntc 试点 | 仅表格式、schema 映射 |
 | 12 | Windows 任务计划 | `--profile basic --all` 每日 |
 | 13 | paramiko 5.x | 仅当设备侧 SSH 算法升级后评估 |

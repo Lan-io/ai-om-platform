@@ -1,4 +1,4 @@
-"""Standard inspection profile — Huawei + H3C + DPtech LSW (ADX not implemented)."""
+"""Standard inspection profile — Huawei + H3C + DPtech LSW + ADX."""
 
 from __future__ import annotations
 
@@ -86,11 +86,46 @@ _H3C_STANDARD: list[CollectCommand] = [
 ]
 
 # DPtech Conplat LSW — docs/profiles.md (dev-05 LSW6600 点名锁定).
-# All required=False. LSW table only; ADX (loadbalancer) is not implemented.
+# All required=False. LSW table only — do not merge ADX commands here.
 # Never select by hostname/IP.
 _DPTECH_LSW_STANDARD: list[CollectCommand] = [
     CollectCommand(name="device", command="show device", required=False),
     CollectCommand(name="stack", command="show vsm", required=False),
+    CollectCommand(
+        name="power",
+        command="show environment power",
+        required=False,
+    ),
+    CollectCommand(
+        name="fan",
+        command="show environment fan",
+        required=False,
+    ),
+    CollectCommand(
+        name="environment",
+        command="show environment",
+        required=False,
+    ),
+    CollectCommand(
+        name="log",
+        command="show logging syslog recent 50",
+        required=False,
+    ),
+    CollectCommand(name="clock", command="show clock", required=False),
+    CollectCommand(name="ntp", command="show ntp status", required=False),
+]
+
+# DPtech ADX — docs/profiles.md (dev-03 ADX3000 点名锁定).
+# Independent table. HA is hotbackup, not VSM. No show alarm / show vsm.
+# Never select by hostname/IP.
+_DPTECH_ADX_STANDARD: list[CollectCommand] = [
+    CollectCommand(name="device", command="show device", required=False),
+    CollectCommand(name="ha", command="show hotbackup state", required=False),
+    CollectCommand(
+        name="ha_config",
+        command="show hotbackup configuration",
+        required=False,
+    ),
     CollectCommand(
         name="power",
         command="show environment power",
@@ -128,8 +163,8 @@ def get_standard_commands(
     """
     Return standard profile commands for the given vendor.
 
-    Huawei and H3C: one table per vendor. DPtech: LSW switch only
-    (loadbalancer / ADX raises). Never select by hostname/IP.
+    Huawei and H3C: one table per vendor. DPtech: switch → LSW table,
+    loadbalancer → ADX table (separate; never merge). Never hostname/IP.
     """
     dtype = (device_type or "").strip().lower()
     if vendor == "Huawei":
@@ -139,11 +174,13 @@ def get_standard_commands(
     if vendor == "DPtech":
         if dtype == "switch":
             return list(_DPTECH_LSW_STANDARD)
+        if dtype == "loadbalancer":
+            return list(_DPTECH_ADX_STANDARD)
         raise ValueError(
             f"Standard profile not implemented for vendor='DPtech' "
-            f"device_type={device_type!r} (LSW switch only; ADX not implemented)."
+            f"device_type={device_type!r} (supported: switch, loadbalancer)."
         )
-    supported = "Huawei, H3C, DPtech switch"
+    supported = "Huawei, H3C, DPtech switch/loadbalancer"
     raise ValueError(
         f"Standard profile not implemented for vendor={vendor!r} "
         f"(supported: {supported})."
@@ -158,5 +195,5 @@ def supports_standard_profile(
     if vendor in ("Huawei", "H3C"):
         return True
     if vendor == "DPtech":
-        return (device_type or "").strip().lower() == "switch"
+        return (device_type or "").strip().lower() in ("switch", "loadbalancer")
     return False

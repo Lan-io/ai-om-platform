@@ -22,7 +22,7 @@
 ## 阶段
 
 0. 环境与规范、设备清单、核心文档（已完成）
-1. 统一采集与解析引擎（basic 已冻结；Huawei + H3C + DPtech LSW standard 已通）
+1. 统一采集与解析引擎（basic 已冻结；Huawei + H3C + DPtech LSW + ADX standard 已通）
 2. 分析、故障检测、配置备份
 3. 报告与登记自动化
 4. 调度与工作流
@@ -36,7 +36,7 @@
 | Profile | 状态 | 内容 |
 | --- | --- | --- |
 | **basic** | 已实现并冻结 | 身份、CPU/内存、接口概况、配置备份 |
-| **standard** | Huawei + H3C + DPtech LSW 已实现；ADX 已点名未实现 | 堆叠/主备、环境、活跃告警、近期日志采样、时钟/NTP |
+| **standard** | Huawei + H3C + DPtech LSW + ADX 已实现 | 堆叠/主备、环境、活跃告警、近期日志采样、时钟/NTP |
 | **deep** | 占位 | 邻居、路由、会话、光模块等专项 |
 
 ## 约束
