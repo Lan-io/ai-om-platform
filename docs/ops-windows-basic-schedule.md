@@ -9,8 +9,7 @@
 python scripts/collect.py --profile basic --all
 ```
 
-包装脚本优先用仓库 `.venv\Scripts\python.exe`（已验证的 3.11 全路径）。  
-P2T11 建议触发 02:30；本机最终锁定 **每天 06:00**（+08:00），见下表。
+包装脚本优先用仓库 `.venv\Scripts\python.exe`（已验证的 3.11 全路径）。
 
 ## 文件
 
@@ -29,12 +28,12 @@ P2T11 建议触发 02:30；本机最终锁定 **每天 06:00**（+08:00），见
 - **禁止**把私钥写进脚本或任务参数
 - 任务以**当前登录用户**运行（Interactive），以便读到该用户的 `~/.ssh`。若需“不论是否登录都跑”，须改 LogonType 并在本文件改写账户原则（本机未启用）
 
-## 任务参数（本机最终值）
+## 任务参数
 
 | 项 | 值 |
 | --- | --- |
 | 名称 | `AI-OM-basic-daily` |
-| 触发 | **每天 06:00**（本地 +08:00）；错过则开机后补跑（StartWhenAvailable） |
+| 触发 | 每天 02:30；错过则开机后补跑（StartWhenAvailable） |
 | 完整命令行 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\ai-om-platform\scripts\run_basic_all.ps1` |
 | 起始于 | `D:\ai-om-platform`（仓库根） |
 | 运行账户 | 当前采集用户 Interactive / Limited（须能读 `~/.ssh`） |
@@ -53,7 +52,7 @@ $action = New-ScheduledTaskAction `
     -Execute "powershell.exe" `
     -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$ps1`"" `
     -WorkingDirectory $repo
-$trigger = New-ScheduledTaskTrigger -Daily -At 06:00
+$trigger = New-ScheduledTaskTrigger -Daily -At 02:30
 $settings = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable `
     -AllowStartIfOnBatteries `

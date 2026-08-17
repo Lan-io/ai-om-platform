@@ -71,7 +71,7 @@
   - 未改 basic；未提交 raw/data
 - [x] **P2 T11** Windows 每日 basic `--all` 任务计划（2026-08-17）
   - 包装脚本 `scripts/run_basic_all.ps1`（无 bat）；说明 `docs/ops-windows-basic-schedule.md`
-  - 任务名 `AI-OM-basic-daily`，每日 06:00；立即运行验证 exit 0
+  - 任务名 `AI-OM-basic-daily`，每日 02:30；立即运行验证 exit 0
   - `data/2026-08-17/summary_basic.json`：eligible=22 attempted=22 succeeded=22 failed=0 skipped=0
   - 未改 basic 命令表；未注册 standard 日批；未提交 raw/data/密钥
 
@@ -90,7 +90,7 @@
 | 9 | ~~ADX standard 点名（dev-03）~~ | **T8 完成（仅点名；未实现）** |
 | 10 | ~~ADX standard 实现（dev-03）~~ | **T9 完成（独立表；未并入 LSW）** |
 | 11 | ~~standard `--all` 冒烟~~ | **T10 完成：22/22 成功，failed=0** |
-| 12 | ~~Windows 任务计划~~ | **T11 完成：`AI-OM-basic-daily` 每日 06:00** |
+| 12 | ~~Windows 任务计划~~ | **T11 完成：`AI-OM-basic-daily` 每日 02:30** |
 | 13 | （可选）ntc 试点 | 仅表格式、schema 映射 |
 | 14 | paramiko 5.x | 仅当设备侧 SSH 算法升级后评估 |
 
