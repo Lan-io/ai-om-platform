@@ -14,7 +14,7 @@
     "backups",
     "reports",
     "资料库",
-    "**/venv"
+    "**/venv", ".venv"
   ],
   "ignore": [
     "raw",
