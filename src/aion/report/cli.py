@@ -1,0 +1,126 @@
+"""CLI orchestration: load_day → analyze → write analysis.json + HTML (+ optional MD)."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from dataclasses import dataclass
+from datetime import date, datetime
+from pathlib import Path
+
+from aion.analysis import DayLoadError, analyze_day, load_day
+from aion.config import PROJECT_ROOT
+from aion.paths import (
+    daily_analysis_file,
+    daily_inspection_file,
+    daily_inspection_html_file,
+)
+from aion.report.renderer import render_html, render_markdown
+from aion.storage import write_json
+
+
+class ReportError(Exception):
+    """Unrecoverable report input error (CLI exit code 2)."""
+
+
+@dataclass
+class ReportOutputs:
+    analysis: Path
+    html: Path
+    markdown: Path | None = None
+
+
+def _parse_date(value: str) -> date:
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            f"Invalid date {value!r}, expected YYYY-MM-DD"
+        ) from exc
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Generate daily inspection analysis.json and HTML from local "
+            "data/YYYY-MM-DD JSON. Does not call a model. Does not collect."
+        ),
+        epilog=(
+            "Exit codes: 0 = formal files written (missing JSON sections degrade); "
+            "2 = invalid arguments, or data/YYYY-MM-DD does not exist. "
+            "Formal deliverables: analysis.json + daily_inspection.html. "
+            "Markdown is optional debug (default: also write)."
+        ),
+    )
+    parser.add_argument(
+        "--date",
+        type=_parse_date,
+        default=None,
+        help="Data date directory YYYY-MM-DD (default: today)",
+    )
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=None,
+        help="Project root containing data/ and reports/ (default: inferred)",
+    )
+    parser.add_argument(
+        "--no-markdown",
+        action="store_true",
+        help="Do not write the debug daily_inspection.md",
+    )
+    return parser
+
+
+def generate_daily_report(
+    day: date,
+    *,
+    root: Path | None = None,
+    generated_at: datetime | None = None,
+    write_markdown: bool = True,
+) -> ReportOutputs:
+    """Write analysis.json + HTML (and optional MD). Raises ReportError if no data dir."""
+    project_root = root or PROJECT_ROOT
+    try:
+        snapshot = load_day(day, root=project_root)
+    except DayLoadError as exc:
+        raise ReportError(str(exc)) from exc
+    analysis = analyze_day(snapshot, generated_at=generated_at)
+    analysis_path = daily_analysis_file(day, project_root)
+    html_path = daily_inspection_html_file(day, project_root)
+    write_json(analysis_path, analysis)
+    html_path.parent.mkdir(parents=True, exist_ok=True)
+    html_path.write_text(render_html(analysis), encoding="utf-8", newline="\n")
+    md_path: Path | None = None
+    if write_markdown:
+        md_path = daily_inspection_file(day, project_root)
+        md_path.write_text(render_markdown(analysis), encoding="utf-8", newline="\n")
+    return ReportOutputs(analysis=analysis_path, html=html_path, markdown=md_path)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    day = args.date or date.today()
+    root = args.root.resolve() if args.root is not None else PROJECT_ROOT
+    try:
+        outputs = generate_daily_report(
+            day,
+            root=root,
+            write_markdown=not args.no_markdown,
+        )
+    except ReportError as exc:
+        print(f"[error] {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"[error] {exc}", file=sys.stderr)
+        return 2
+    print(f"[ok] analysis={outputs.analysis}")
+    print(f"[ok] html={outputs.html}")
+    if outputs.markdown is not None:
+        print(f"[ok] markdown={outputs.markdown} (debug)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

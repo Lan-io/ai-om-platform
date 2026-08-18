@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-Generate reports/YYYY-MM-DD/daily_inspection.md from local data JSON.
+Generate reports/YYYY-MM-DD/analysis.json and daily_inspection.html.
 
 Examples:
   python scripts/generate_daily_report.py
   python scripts/generate_daily_report.py --date 2026-08-17
+  python scripts/generate_daily_report.py --date 2026-08-17 --no-markdown
 
 Exit codes:
-  0 — report written (missing JSON sections degrade to notes, not a crash)
+  0 — formal files written (missing JSON sections degrade to notes)
   2 — invalid arguments, or data/YYYY-MM-DD does not exist
 """
 

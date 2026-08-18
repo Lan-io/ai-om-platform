@@ -148,6 +148,24 @@ class TestHuaweiStandardParser(unittest.TestCase):
         self.assertLess(temp["count"], 40)
         self.assertIsNotNone(temp["max_c"])
 
+    def test_active_sample_keeps_more_than_eight_lines(self) -> None:
+        rows = []
+        for idx in range(1, 12):
+            rows.append(
+                f'{idx}/Independent/2026-08-18 11:00:00+08:00/-/0x1/'
+                f"hwPortDown/Major/Start/ The physical status of the port "
+                f'changed to Down. (EntPhysicalName="GigabitEthernet4/0/{idx}", '
+                f'PortDownReason="LOS")'
+            )
+        parsed = parse_huawei_standard(
+            {"alarm_active": "\n".join(rows)},
+            now=_NOW,
+        )
+        alarms = parsed["alarms"]
+        self.assertEqual(alarms["active_count"], 11)
+        self.assertEqual(len(alarms["active_sample"]), 11)
+        self.assertIn("GigabitEthernet4/0/11", alarms["active_sample"][-1])
+
     def test_empty_alarm_active_is_zero(self) -> None:
         alarms = self.parsed["alarms"]
         self.assertEqual(self.raw["alarm_active"].strip(), "")

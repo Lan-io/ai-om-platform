@@ -6,6 +6,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+# Cap recent log/trap excerpts only. Active alarms are kept in full.
 _SAMPLE_LIMIT = 8
 
 _MONTHS = {
@@ -280,7 +281,7 @@ def _parse_alarms(outputs: dict[str, str], *, ref: datetime) -> dict[str, Any]:
     return {
         "active_count": len(active_lines),
         "max_severity": _max_severity(active_lines),
-        "active_sample": active_lines[:_SAMPLE_LIMIT],
+        "active_sample": active_lines,
         "trap_count": len(trap_lines),
         "log_count": len(log_lines),
         "recent_log_count": len(log_lines),

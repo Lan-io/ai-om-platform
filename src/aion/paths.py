@@ -65,8 +65,18 @@ def reports_day_dir(day: date | None = None, root: Path | None = None) -> Path:
 
 
 def daily_inspection_file(day: date | None = None, root: Path | None = None) -> Path:
-    """reports/YYYY-MM-DD/daily_inspection.md"""
+    """reports/YYYY-MM-DD/daily_inspection.md (optional debug)."""
     return reports_day_dir(day, root) / "daily_inspection.md"
+
+
+def daily_inspection_html_file(day: date | None = None, root: Path | None = None) -> Path:
+    """reports/YYYY-MM-DD/daily_inspection.html (formal report)."""
+    return reports_day_dir(day, root) / "daily_inspection.html"
+
+
+def daily_analysis_file(day: date | None = None, root: Path | None = None) -> Path:
+    """reports/YYYY-MM-DD/analysis.json"""
+    return reports_day_dir(day, root) / "analysis.json"
 
 
 def command_to_filename(command: str) -> str:

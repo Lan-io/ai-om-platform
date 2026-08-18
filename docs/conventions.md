@@ -32,8 +32,10 @@ data/
     summary.json            # 仅本次 batch（兼容）
 reports/
   YYYY-MM-DD/
-    daily_inspection.md
-    registration.xlsx
+    analysis.json           # 当日分析真源
+    daily_inspection.html   # 正式日报
+    daily_inspection.md     # 可选调试
+    registration.xlsx       # 未实现
 backups/
   YYYY-MM-DD/
     <device-id>.cfg
@@ -79,7 +81,7 @@ python scripts/generate_daily_report.py --date YYYY-MM-DD
 - 批量结束写入 `data/YYYY-MM-DD/summary_<profile>.json`（真源），并同步一份 `summary.json`（最后一次 batch）
 - 单设备 meta 写入 `data/YYYY-MM-DD/<id>/meta_<profile>.json`（真源），并同步一份 `meta.json`（最后一次采集）
 - 兼容入口：`scripts/collect_basic.py` 转调统一入口（自动补 `--profile basic`）
-- 日报：`python scripts/generate_daily_report.py [--date YYYY-MM-DD]`，只读 `data/YYYY-MM-DD/`，写出 `reports/YYYY-MM-DD/daily_inspection.md`；不调用模型、不采集。退出码：`0` 已写出报告（缺摘要/单机 JSON 则该段降级说明）/ `2` 参数错误或该日 `data/` 目录不存在
+- 日报：`python scripts/generate_daily_report.py [--date YYYY-MM-DD]`，只读 `data/YYYY-MM-DD/`，写出 `reports/YYYY-MM-DD/analysis.json` 与 `daily_inspection.html`（正式）；默认另写 `daily_inspection.md`（调试，可用 `--no-markdown` 关闭）。不调用模型、不采集。规则见 `docs/reporting.md`。退出码：`0` 已写出正式文件（缺摘要/单机 JSON 则该段降级）/ `2` 参数错误或该日 `data/` 目录不存在
 
 ### 采集 Profile
 
@@ -170,6 +172,7 @@ cast(Any, self.transport)._send_message(msg)
 - 锁定原因：较新的 Paramiko 主版本移除了 SHA-1 KEX，部分接入交换机（如 S5720）无法连接；设备侧 SSH 算法升级前保持 3.x
 - **不引入 netmiko**
 - **不引入 ntc-templates**；解析自研
+- 日报允许 **jinja2**；禁止 pandas / matplotlib / playwright / weasyprint
 
 ### 4. 编辑器与类型检查（建议，非阻断门禁）
 

@@ -1,4 +1,4 @@
-"""Tests for daily inspection report generation (no live collection)."""
+"""Tests for analysis engine and HTML daily report (no live collection)."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ _SRC = _ROOT / "src"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
+from aion.analysis import analyze_day, load_day  # noqa: E402
 from aion.report import ReportError, generate_daily_report, main  # noqa: E402
 
 
@@ -22,13 +23,119 @@ def _write_json(path: Path, payload: object) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def _inventory_row(
+    device_id: str,
+    hostname: str,
+    ip: str,
+    *,
+    vendor: str = "Huawei",
+    role: str = "access",
+    tags: list[str] | None = None,
+) -> dict:
+    return {
+        "id": device_id,
+        "hostname": hostname,
+        "management_ip": ip,
+        "vendor": vendor,
+        "role": role,
+        "device_type": "switch",
+        "enabled": True,
+        "tags": tags or [],
+    }
+
+
+def _mini_day(root: Path, day: str = "2026-02-01") -> Path:
+    """Core fail + high CPU + NTP unsync, as required by P3T2."""
+    _write_json(
+        root / "docs" / "device-inventory.json",
+        [
+            _inventory_row(
+                "core-01",
+                "CORE-SW-1",
+                "10.0.0.1",
+                role="core",
+                tags=["critical"],
+            ),
+            _inventory_row("acc-01", "ACC-SW-1", "10.0.0.2", role="access"),
+            _inventory_row("acc-02", "ACC-SW-2", "10.0.0.3", role="access"),
+        ],
+    )
+    day_dir = root / "data" / day
+    _write_json(
+        day_dir / "summary_basic.json",
+        {
+            "profile": "basic",
+            "eligible_count": 3,
+            "succeeded_count": 2,
+            "failed_count": 1,
+            "skipped_count": 0,
+            "started_at": f"{day} 02:30:00",
+            "finished_at": f"{day} 02:31:00",
+            "devices": [
+                {
+                    "device_id": "core-01",
+                    "hostname": "CORE-SW-1",
+                    "vendor": "Huawei",
+                    "status": "fail",
+                    "message": "SSH timeout",
+                },
+                {
+                    "device_id": "acc-01",
+                    "hostname": "ACC-SW-1",
+                    "vendor": "Huawei",
+                    "status": "ok",
+                    "message": "OK",
+                },
+                {
+                    "device_id": "acc-02",
+                    "hostname": "ACC-SW-2",
+                    "vendor": "Huawei",
+                    "status": "ok",
+                    "message": "OK",
+                },
+            ],
+        },
+    )
+    _write_json(
+        day_dir / "acc-01" / "identity.json",
+        {"hostname": "ACC-SW-1"},
+    )
+    _write_json(
+        day_dir / "acc-01" / "resources.json",
+        {
+            "cpu": {"system_cpu_usage_percent": 91.0},
+            "memory": {"memory_using_percent": 12.0},
+        },
+    )
+    _write_json(
+        day_dir / "acc-01" / "config_backup.json",
+        {"collected": True},
+    )
+    _write_json(
+        day_dir / "acc-02" / "identity.json",
+        {"hostname": "ACC-SW-2"},
+    )
+    _write_json(
+        day_dir / "acc-02" / "clock.json",
+        {"ntp_synchronized": False, "ntp_detail": "unsynchronized; stratum=16"},
+    )
+    _write_json(
+        day_dir / "acc-02" / "config_backup.json",
+        {"collected": True},
+    )
+    return day_dir
+
+
 class TestDailyReportCli(unittest.TestCase):
     def test_missing_data_dir_exits_2(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             code = main(["--date", "2026-01-01", "--root", str(root)])
             self.assertEqual(code, 2)
-            self.assertFalse((root / "reports" / "2026-01-01" / "daily_inspection.md").exists())
+            self.assertFalse((root / "reports" / "2026-01-01" / "analysis.json").exists())
+            self.assertFalse(
+                (root / "reports" / "2026-01-01" / "daily_inspection.html").exists()
+            )
 
     def test_invalid_date_exits_2(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -36,140 +143,474 @@ class TestDailyReportCli(unittest.TestCase):
                 main(["--date", "2026/01/01", "--root", tmp])
             self.assertEqual(ctx.exception.code, 2)
 
-    def test_empty_day_dir_writes_degraded_report(self) -> None:
+    def test_empty_day_dir_writes_formal_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "data" / "2026-01-02").mkdir(parents=True)
             code = main(["--date", "2026-01-02", "--root", str(root)])
             self.assertEqual(code, 0)
-            text = (root / "reports" / "2026-01-02" / "daily_inspection.md").read_text(
+            analysis = json.loads(
+                (root / "reports" / "2026-01-02" / "analysis.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            html = (root / "reports" / "2026-01-02" / "daily_inspection.html").read_text(
                 encoding="utf-8"
             )
-            self.assertIn("无 basic 批次", text)
-            self.assertIn("无 standard 批次", text)
-            self.assertIn("无批次摘要，无法列出失败设备", text)
-            self.assertIn("本报告由脚本生成，未调用模型", text)
+            self.assertEqual(analysis["health_score"], 100)
+            self.assertEqual(analysis["risk_level"], "LOW")
+            self.assertFalse(analysis["profiles"]["basic"]["present"])
+            self.assertFalse(analysis["profiles"]["standard"]["present"])
+            self.assertIn("每日网络巡检报告", html)
+            self.assertIn("未调用模型", html)
 
-    def test_highlights_and_fail_table(self) -> None:
+    def test_p0_p2_p3_and_html_uses_hostname(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            day_dir = root / "data" / "2026-01-03"
-            _write_json(
-                day_dir / "summary_basic.json",
-                {
-                    "profile": "basic",
-                    "eligible_count": 2,
-                    "succeeded_count": 1,
-                    "failed_count": 1,
-                    "skipped_count": 0,
-                    "started_at": "2026-01-03 02:30:00",
-                    "finished_at": "2026-01-03 02:31:00",
-                    "devices": [
-                        {
-                            "device_id": "dev-01",
-                            "hostname": "sw-ok",
-                            "vendor": "Huawei",
-                            "status": "ok",
-                            "message": "OK",
-                        },
-                        {
-                            "device_id": "dev-02",
-                            "hostname": "sw-fail",
-                            "vendor": "H3C",
-                            "status": "fail",
-                            "message": "SSH timeout",
-                        },
-                    ],
-                },
-            )
-            _write_json(
-                day_dir / "dev-01" / "identity.json",
-                {"hostname": "sw-ok"},
-            )
-            _write_json(
-                day_dir / "dev-01" / "resources.json",
-                {
-                    "cpu": {"system_cpu_usage_percent": 91.0},
-                    "memory": {"memory_using_percent": 12.0},
-                },
-            )
-            _write_json(
-                day_dir / "dev-01" / "alarms.json",
-                {"active_count": 3},
-            )
-            _write_json(
-                day_dir / "dev-01" / "clock.json",
-                {
-                    "ntp_synchronized": False,
-                    "ntp_detail": "unsynchronized; stratum=16",
-                },
-            )
-            _write_json(
-                day_dir / "dev-01" / "environment.json",
-                {"temperature": {"abnormal": 2, "max_c": 88}},
-            )
-            _write_json(
-                day_dir / "dev-01" / "config_backup.json",
-                {"collected": False},
-            )
-
-            path = generate_daily_report(
-                date(2026, 1, 3),
+            _mini_day(root, "2026-02-01")
+            outputs = generate_daily_report(
+                date(2026, 2, 1),
                 root=root,
-                generated_at=datetime(2026, 1, 3, 8, 0, 0),
+                generated_at=datetime(2026, 2, 1, 8, 0, 0),
             )
-            text = path.read_text(encoding="utf-8")
-            self.assertIn("生成时间：2026-01-03 08:00:00", text)
-            self.assertIn("| basic |", text)
-            self.assertIn("| 2 | 1 | 1 | 0 |", text)
-            self.assertIn("无 standard 批次", text)
-            self.assertIn("dev-02", text)
-            self.assertIn("[basic] SSH timeout", text)
-            self.assertIn("CPU 91%", text)
-            self.assertIn("| 3 |", text)
-            self.assertIn("unsynchronized; stratum=16", text)
-            self.assertIn("collected=false", text)
-            self.assertIn("数据来自本地 JSON", text)
-            self.assertIn("未调用模型", text)
-            self.assertNotIn("ntc", text.lower())
+            analysis = json.loads(outputs.analysis.read_text(encoding="utf-8"))
+            html = outputs.html.read_text(encoding="utf-8")
+            md = outputs.markdown.read_text(encoding="utf-8") if outputs.markdown else ""
 
-    def test_compat_summary_json_used_when_named_missing(self) -> None:
+            sevs = {(r["severity"], r["code"], r["hostname"]) for r in analysis["risks"]}
+            self.assertIn(("P0", "collect_fail", "CORE-SW-1"), sevs)
+            self.assertIn(("P2", "cpu_critical", "ACC-SW-1"), sevs)
+            self.assertIn(("P3", "ntp_unsync", "ACC-SW-2"), sevs)
+            self.assertEqual(analysis["risk_level"], "CRITICAL")
+            self.assertLess(analysis["health_score"], 100)
+            self.assertTrue(analysis["risks"])
+            for risk in analysis["risks"]:
+                self.assertTrue(risk["problem"])
+                self.assertTrue(risk["impact"])
+                self.assertTrue(risk["recommendation"])
+
+            self.assertIn("CORE-SW-1", html)
+            self.assertIn("10.0.0.1", html)
+            self.assertIn("ACC-SW-1", html)
+            self.assertIn("每日网络巡检报告", html)
+            self.assertNotIn("<th>device_id</th>", html.lower())
+            self.assertNotIn("<th>设备ID</th>", html)
+            self.assertIn("<th>主机名</th>", html)
+            self.assertIn("未调用模型", html)
+            self.assertNotIn("ntc", html.lower())
+
+            self.assertIn("CORE-SW-1", md)
+            self.assertIn("调试", md)
+
+    def test_cpu_90_is_p2_not_also_p3(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            day_dir = root / "data" / "2026-01-04"
             _write_json(
-                day_dir / "summary.json",
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("acc-01", "ACC-SW-1", "10.0.0.2")],
+            )
+            day_dir = root / "data" / "2026-02-02"
+            _write_json(
+                day_dir / "acc-01" / "resources.json",
                 {
-                    "profile": "basic",
-                    "eligible_count": 1,
-                    "succeeded_count": 1,
-                    "failed_count": 0,
-                    "skipped_count": 0,
-                    "devices": [
-                        {
-                            "device_id": "dev-01",
-                            "hostname": "only-basic",
-                            "vendor": "Huawei",
-                            "status": "ok",
-                        }
-                    ],
+                    "cpu": {"system_cpu_usage_percent": 90.0},
+                    "memory": {"memory_using_percent": 81.0},
                 },
             )
+            snapshot = load_day(date(2026, 2, 2), root=root)
+            analysis = analyze_day(snapshot)
+            codes = [r["code"] for r in analysis["risks"]]
+            self.assertIn("cpu_critical", codes)
+            self.assertNotIn("cpu_high", codes)
+            self.assertIn("mem_high", codes)
+            self.assertNotIn("mem_critical", codes)
+
+    def test_critical_backup_is_p1_access_backup_is_p3(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
             _write_json(
-                day_dir / "dev-01" / "config_backup.json",
-                {"collected": True},
+                root / "docs" / "device-inventory.json",
+                [
+                    _inventory_row(
+                        "core-01",
+                        "CORE-SW-1",
+                        "10.0.0.1",
+                        role="core",
+                        tags=["critical"],
+                    ),
+                    _inventory_row("acc-01", "ACC-SW-1", "10.0.0.2"),
+                ],
             )
-            text = generate_daily_report(date(2026, 1, 4), root=root).read_text(
-                encoding="utf-8"
-            )
-            self.assertIn("summary.json（兼容）", text)
-            self.assertIn("全部 1 台 `config_backup.collected=true`", text)
-            self.assertIn("无 standard 批次", text)
+            day_dir = root / "data" / "2026-02-03"
+            _write_json(day_dir / "core-01" / "config_backup.json", {"collected": False})
+            _write_json(day_dir / "acc-01" / "config_backup.json", {"collected": False})
+            analysis = analyze_day(load_day(date(2026, 2, 3), root=root))
+            by_host = {r["hostname"]: r for r in analysis["risks"] if r["code"] == "backup_missing"}
+            self.assertEqual(by_host["CORE-SW-1"]["severity"], "P1")
+            self.assertEqual(by_host["ACC-SW-1"]["severity"], "P3")
 
     def test_generate_raises_when_day_missing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ReportError):
                 generate_daily_report(date(2099, 1, 1), root=Path(tmp))
+
+    def test_backup_cfg_on_disk_not_flagged_when_collected_false(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("acc-01", "ACC-SW-1", "10.0.0.2")],
+            )
+            day_dir = root / "data" / "2026-03-01"
+            _write_json(day_dir / "acc-01" / "identity.json", {"hostname": "ACC-SW-1"})
+            _write_json(day_dir / "acc-01" / "config_backup.json", {"collected": False})
+            cfg = root / "backups" / "2026-03-01" / "acc-01.cfg"
+            cfg.parent.mkdir(parents=True)
+            cfg.write_text("hostname ACC-SW-1\n", encoding="utf-8")
+            analysis = analyze_day(load_day(date(2026, 3, 1), root=root))
+            self.assertEqual(analysis["counts"]["backup_missing"], 0)
+            self.assertFalse(
+                any(r.get("code") == "backup_missing" for r in analysis["risks"])
+            )
+
+    def test_backup_missing_when_no_json_and_no_cfg(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("acc-01", "ACC-SW-1", "10.0.0.2")],
+            )
+            day_dir = root / "data" / "2026-03-02"
+            _write_json(day_dir / "acc-01" / "identity.json", {"hostname": "ACC-SW-1"})
+            analysis = analyze_day(load_day(date(2026, 3, 2), root=root))
+            self.assertEqual(analysis["counts"]["backup_missing"], 1)
+            codes = [r["code"] for r in analysis["risks"]]
+            self.assertIn("backup_missing", codes)
+
+    def test_empty_power_slot_is_not_a_risk(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [
+                    _inventory_row("agg-psu", "AGG-PSU", "10.0.1.1", role="aggregation"),
+                    _inventory_row(
+                        "core-crit",
+                        "CORE-CRIT",
+                        "10.0.1.2",
+                        role="core",
+                        tags=["critical"],
+                    ),
+                ],
+            )
+            day = "2026-03-03"
+            _write_json(
+                root / "data" / day / "agg-psu" / "alarms.json",
+                {
+                    "active_count": 2,
+                    "max_severity": "INFO",
+                    "active_sample": [
+                        "-      -     INFO    Power 2 is absent.",
+                        "-      -     INFO    Power 3 is absent.",
+                    ],
+                },
+            )
+            _write_json(
+                root / "data" / day / "core-crit" / "alarms.json",
+                {
+                    "active_count": 1,
+                    "active_sample": [
+                        "1/Independent/2022-06-01 19:59:25+08:00/-/0xffdc2002/"
+                        "hwChassisFail/Critical/Start/ OID 1.3.6.1.4.1.2011.5.25.219.2.1.3 "
+                        'The chassis partially failed. (EntPhysicalName="CHASSIS 1")'
+                    ],
+                },
+            )
+            analysis = analyze_day(load_day(date(2026, 3, 3), root=root))
+            alarm_risks = [r for r in analysis["risks"] if str(r.get("code", "")).startswith("alarm_")]
+            hosts = {r["hostname"] for r in alarm_risks}
+            self.assertNotIn("AGG-PSU", hosts)
+            self.assertFalse(any(r["code"] == "alarm_power_absent" for r in alarm_risks))
+            crit = next(r for r in alarm_risks if r["hostname"] == "CORE-CRIT")
+            self.assertEqual(crit["severity"], "P1")
+            self.assertIn("机框", crit["problem"])
+            self.assertNotIn("0xffdc", crit["problem"])
+
+    def test_alarm_html_has_sample_deduction_and_not_generic_copy(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [
+                    _inventory_row("acc-01", "ACC-SW-1", "10.0.0.2", role="aggregation"),
+                    _inventory_row("acc-ok", "ACC-OK", "10.0.0.4"),
+                ],
+            )
+            day_dir = root / "data" / "2026-03-04"
+            _write_json(
+                day_dir / "summary_basic.json",
+                {
+                    "profile": "basic",
+                    "eligible_count": 2,
+                    "succeeded_count": 2,
+                    "failed_count": 0,
+                    "skipped_count": 0,
+                    "devices": [
+                        {
+                            "device_id": "acc-01",
+                            "hostname": "ACC-SW-1",
+                            "status": "ok",
+                        },
+                        {
+                            "device_id": "acc-ok",
+                            "hostname": "ACC-OK",
+                            "status": "ok",
+                        },
+                    ],
+                },
+            )
+            sample = (
+                "7/Independent/2025-12-25 08:51:29+08:00/-/0x40c12014/"
+                "hwPortPhysicalEthHalfDuplexAlarm/Warning/Start/OID "
+                "1.3.6.1.4.1.2011.5.25.129.2.5.11 The port works in half duplex mode. "
+                "(EntPhysicalName=GigabitEthernet0/0/39)"
+            )
+            _write_json(
+                day_dir / "acc-01" / "alarms.json",
+                {"active_count": 1, "active_sample": [sample]},
+            )
+            _write_json(day_dir / "acc-01" / "config_backup.json", {"collected": True})
+            _write_json(day_dir / "acc-ok" / "identity.json", {"hostname": "ACC-OK"})
+            _write_json(day_dir / "acc-ok" / "config_backup.json", {"collected": True})
+            outputs = generate_daily_report(date(2026, 3, 4), root=root)
+            analysis = json.loads(outputs.analysis.read_text(encoding="utf-8"))
+            html = outputs.html.read_text(encoding="utf-8")
+            alarm_risks = [r for r in analysis["risks"] if str(r["code"]).startswith("alarm_")]
+            self.assertTrue(alarm_risks)
+            self.assertIn("半双工", alarm_risks[0]["problem"])
+            self.assertIsInstance(alarm_risks[0]["deduction"], int)
+            self.assertNotIn("设备已上报未清除告警", alarm_risks[0]["impact"])
+            self.assertNotIn("按告警内容评估是否需现场或远程处理", alarm_risks[0]["recommendation"])
+            self.assertIn("half duplex", html.lower())
+            self.assertRegex(html, r"−\s*\d+")
+            self.assertIn("ACC-OK", html)
+            self.assertIn("巡检设备一览", html)
+            self.assertIn("<svg", html.lower())
+            self.assertIn("chart-pie", html)
+            self.assertIn("chart-bar", html)
+            pie_ok = next(
+                s["value"] for s in analysis["charts"]["outcome"] if s["key"] == "ok"
+            )
+            self.assertEqual(pie_ok, 1)
+            self.assertEqual(analysis["counts"]["inspected"], 2)
+            recs = " ".join(analysis["recommendations"])
+            self.assertIn("ACC-SW-1", recs)
+            self.assertIn("10.0.0.2", recs)
+            self.assertIn("青岛市教育装备与信息技术中心", html)
+            self.assertIn("18678958207", html)
+
+    def test_shutdown_and_empty_optic_and_access_hd_filtered(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [
+                    _inventory_row("fw-01", "FW-1", "10.1.0.1", role="aggregation"),
+                    _inventory_row("acc-hd", "ACC-HD", "10.1.0.2", role="access"),
+                    _inventory_row("agg-hd", "AGG-HD", "10.1.0.3", role="aggregation"),
+                    _inventory_row("core-log", "CORE-LOG", "10.1.0.4", role="core"),
+                ],
+            )
+            day = "2026-04-01"
+            _write_json(
+                root / "data" / day / "fw-01" / "alarms.json",
+                {
+                    "active_count": 4,
+                    "active_sample": [
+                        'PortDownReason="SHUTDOWN" EntPhysicalName="GigabitEthernet4/1/4"',
+                        'hwOpticalRemove/Critical/Start The optical module is removed. '
+                        '(EntPhysicalName="GigabitEthernet4/1/4")',
+                        'hwOpticalRemove/Critical/Start The optical module is removed. '
+                        '(EntPhysicalName="GigabitEthernet4/1/7")',
+                        'hwPortDown/Major PortDownReason="TRANSCEIVER_OFFLINE" '
+                        'EntPhysicalName="40GE1/1/1"',
+                    ],
+                },
+            )
+            _write_json(
+                root / "data" / day / "acc-hd" / "alarms.json",
+                {
+                    "active_count": 1,
+                    "active_sample": [
+                        "hwPortPhysicalEthHalfDuplexAlarm/Warning/Start "
+                        "The port works in half duplex mode. "
+                        "(EntPhysicalName=GigabitEthernet0/0/39)"
+                    ],
+                },
+            )
+            _write_json(
+                root / "data" / day / "agg-hd" / "alarms.json",
+                {
+                    "active_count": 1,
+                    "active_sample": [
+                        "hwPortPhysicalEthHalfDuplexAlarm/Warning/Start "
+                        "The port works in half duplex mode. "
+                        "(EntPhysicalName=GigabitEthernet1/0/1)"
+                    ],
+                },
+            )
+            _write_json(
+                root / "data" / day / "core-log" / "alarms.json",
+                {
+                    "active_count": 0,
+                    "active_sample": [],
+                    "recent_log_sample": [
+                        "Aug 18 2026 10:00:00 CORE-LOG IFPDT/4/IF_STATE:"
+                        "Interface GigabitEthernet0/0/8 has turned into DOWN state."
+                    ],
+                },
+            )
+            analysis = analyze_day(load_day(date(2026, 4, 1), root=root))
+            codes_by_host: dict[str, list[str]] = {}
+            for risk in analysis["risks"]:
+                codes_by_host.setdefault(risk["hostname"], []).append(risk["code"])
+            fw_codes = codes_by_host.get("FW-1", [])
+            self.assertNotIn("alarm_port_down", fw_codes)
+            self.assertNotIn("alarm_optical_remove", fw_codes)
+            self.assertNotIn("alarm_optical_invalid", fw_codes)
+            self.assertNotIn("alarm_half_duplex", codes_by_host.get("ACC-HD", []))
+            self.assertIn("alarm_half_duplex", codes_by_host.get("AGG-HD", []))
+            self.assertIn("alarm_port_down", codes_by_host.get("CORE-LOG", []))
+            recs = " ".join(analysis["recommendations"])
+            self.assertIn("AGG-HD", recs)
+            self.assertIn("10.1.0.3", recs)
+            html = generate_daily_report(date(2026, 4, 1), root=root).html.read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("青岛市教育装备与信息技术中心", html)
+            self.assertIn("18678958207", html)
+            self.assertIn("AGG-HD", html)
+            self.assertIn("10.1.0.3", html)
+
+    def test_ninth_active_los_line_is_a_risk(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("fw-01", "FW-LOS", "10.3.0.1", role="aggregation")],
+            )
+            samples = [
+                f'{i}/Independent/2022-01-01 00:00:00+08:00/-/x/'
+                f"hwOpticalRemove/Critical/Start The optical module is removed. "
+                f'(EntPhysicalName="GigabitEthernet0/0/{i}")'
+                for i in range(1, 9)
+            ]
+            samples.append(
+                '309825/Independent/2026-08-18 11:01:24+08:00/-/0xffdc204a/'
+                "hwPortDown/Major/Start/ The physical status of the port "
+                'changed to Down. (EntPhysicalName="GigabitEthernet4/0/8", '
+                'PortDownReason="LOS")'
+            )
+            _write_json(
+                root / "data" / "2026-04-03" / "fw-01" / "alarms.json",
+                {
+                    "active_count": 9,
+                    "active_sample": samples,
+                    "recent_log_sample": [],
+                },
+            )
+            analysis = analyze_day(load_day(date(2026, 4, 3), root=root))
+            problems = " ".join(r.get("problem", "") + " " + r.get("sample", "") for r in analysis["risks"])
+            self.assertIn("GigabitEthernet4/0/8", problems)
+            self.assertTrue(
+                any(r["code"] == "alarm_port_down" for r in analysis["risks"])
+            )
+            self.assertFalse(
+                any(r["code"] == "alarm_optical_remove" for r in analysis["risks"])
+            )
+
+    def test_resumed_rx_power_log_is_not_a_risk(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("fw-01", "FW-1", "10.3.0.2", role="aggregation")],
+            )
+            _write_json(
+                root / "data" / "2026-04-04" / "fw-01" / "alarms.json",
+                {
+                    "active_count": 0,
+                    "active_sample": [],
+                    "recent_log_sample": [
+                        "Aug 18 2026 11:01:50 %%01SRM/2/NODERESUME(l): "
+                        "PIC0 of LPU 4: Low Rx Pow WRN of Optical8 resumed."
+                    ],
+                },
+            )
+            analysis = analyze_day(load_day(date(2026, 4, 4), root=root))
+            self.assertFalse(
+                any(str(r.get("code", "")).startswith("alarm_") for r in analysis["risks"])
+            )
+
+    def test_same_port_repeated_down_counts_once(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("acc-flap", "ACC-FLAP", "10.4.0.1", role="access")],
+            )
+            _write_json(
+                root / "data" / "2026-04-05" / "acc-flap" / "alarms.json",
+                {
+                    "active_count": 0,
+                    "active_sample": [],
+                    "recent_log_sample": [
+                        "Aug 18 2026 14:33:35+08:00 ACC-FLAP "
+                        "Interface GigabitEthernet0/0/29 has turned into DOWN state.",
+                        "Aug 18 2026 14:34:15+08:00 ACC-FLAP "
+                        "Interface GigabitEthernet0/0/29 has turned into DOWN state.",
+                    ],
+                },
+            )
+            outputs = generate_daily_report(date(2026, 4, 5), root=root)
+            analysis = json.loads(outputs.analysis.read_text(encoding="utf-8"))
+            html = outputs.html.read_text(encoding="utf-8")
+            downs = [r for r in analysis["risks"] if r["code"] == "alarm_port_down"]
+            self.assertEqual(len(downs), 1)
+            self.assertEqual(int(downs[0]["repeat_count"]), 2)
+            self.assertIn("2 次 up/down", downs[0]["problem"])
+            self.assertNotIn("%%01IFPDT", downs[0]["problem"])
+            self.assertNotIn("14:34:15", downs[0]["problem"])
+            lines = [r for r in analysis["alarm_lines"] if r["code"] == "alarm_port_down"]
+            self.assertEqual(len(lines), 1)
+            self.assertIn("has turned into DOWN", lines[0]["sample"])
+            self.assertIn("当日 2 次 up/down", html)
+            self.assertNotIn("配置备份缺失", html)
+            self.assertIn("配置备份", analysis["backup_summary"])
+            self.assertIn(analysis["backup_summary"], html)
+
+    def test_rx_power_log_is_optical_not_power_fault(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("fw-01", "FW-1", "10.2.0.1", role="aggregation")],
+            )
+            _write_json(
+                root / "data" / "2026-04-02" / "fw-01" / "alarms.json",
+                {
+                    "active_count": 0,
+                    "active_sample": [],
+                    "recent_log_sample": [
+                        'Slot=4;PIC0 of LPU 4 is failed, perhaps Low Rx Pow WRN of Optical8 '
+                        'is abnormal. (Reason="PIC0 ESFP8 RX power low warning.")'
+                    ],
+                },
+            )
+            analysis = analyze_day(load_day(date(2026, 4, 2), root=root))
+            codes = [r["code"] for r in analysis["risks"] if r["hostname"] == "FW-1"]
+            self.assertIn("alarm_optical_rx_low", codes)
+            self.assertNotIn("alarm_power_fault", codes)
 
 
 if __name__ == "__main__":

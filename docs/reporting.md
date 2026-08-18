@@ -1,0 +1,75 @@
+# 日报与风险规则 — AI-OM-Platform
+
+正式交付：`reports/YYYY-MM-DD/analysis.json` + `reports/YYYY-MM-DD/daily_inspection.html`。  
+`daily_inspection.md` 仅为调试副本，默认仍生成，不是唯一交付。
+
+运行时不调用模型。不改采集命令表。
+
+## 如何生成
+
+```text
+python scripts/generate_daily_report.py
+python scripts/generate_daily_report.py --date YYYY-MM-DD
+python scripts/generate_daily_report.py --date YYYY-MM-DD --no-markdown
+```
+
+只读 `data/YYYY-MM-DD/` 与 `docs/device-inventory.json`。  
+退出码：`0` 已写出正式文件（缺摘要/单机 JSON 则该段降级）/ `2` 参数错误或当日 `data/` 不存在。
+
+浏览器打开 HTML，可用系统打印为 PDF（CSS 按 **A4 纵向**；打印对话框可改横向）。
+
+## 流水线
+
+`load_day` → `analyze_day` → 写 `analysis.json` → Jinja2 渲染 HTML（及可选 MD）。
+
+- `src/aion/analysis/load_day.py`
+- `src/aion/analysis/risk_engine.py`
+- `src/aion/report/renderer.py` + `templates/`
+
+同一设备多条问题拆成多条 `risks`（不合并），按 P0→P3、主机名排序。
+
+## 风险规则
+
+判定用 inventory 的 `role` / `tags`，以及已有 JSON 字段。  
+**不再**把「`active_count>0` → 一律 P1 / −10」当作规则。告警按原文级别与类型计分。
+
+| 等级 | 条件 | 扣分 |
+| --- | --- | --- |
+| **P0** | 任一批次 `status=fail`，且 `role=core` 或 `tags` 含 `critical` | 20 |
+| **P1** | 其余采集失败 | 8 |
+| **P1** | 机框故障 / 电源故障（ERROR） | 8 |
+| **P1** | 光模块失效（Critical） | 6 |
+| **P1** | 核心/关键设备备份缺失（JSON 未采集 **且** 当日 `backups/*.cfg` 不存在或空文件） | 6 |
+| **P2** | 非计划端口 Down（日志/告警且非 shutdown）、收光过低 | 3 |
+| **P2** | CPU≥90 或 内存≥90；`temperature.abnormal>0` | 5 |
+| **P3** | 接入半双工（Warning）、电源槽位空置（INFO）及其它 Warning/INFO | 1 |
+| **P3** | CPU≥80 或 内存≥80（未达 90）；NTP 未同步 | 2 |
+| **P3** | 非关键设备备份缺失（同样要求当日无 `.cfg`） | 2 |
+
+备份：**`config_backup.collected=true` 或当日非空 `backups/YYYY-MM-DD/<device-id>.cfg` 即为已备份**。standard-only 目录只要盘上有当日 cfg，不算缺失。
+
+告警 `影响`/`建议` 按类型写死。来源仅为 `alarms.active_sample` 与 `recent_log_sample`（近期日志），不用接口表/配置快照判断 Up/Down。
+
+计划内不记问题：
+
+- 手工 shutdown（`PortDownReason=SHUTDOWN`）的端口：该口 Down / 光模块拔出 / 失效一并忽略
+- 无光模块（`optical module is removed`、`TRANSCEIVER_OFFLINE`）视为空口
+- 接入交换机（`role=access`）半双工忽略；非接入角色仍记
+- 电源槽位空置（INFO `Power N is absent`）视为冗余空槽，不记故障；仅电源故障（faulty/ERROR）记问题
+
+同一设备同一类型多条告警合并为一条风险（扣一次该类型分）。  
+同一设备同一端口当日多次 Up/Down 只计 **一条**、扣 **一次**，文案标明「当日 N 次 up/down」。  
+「网络健康」告警为通栏单列，展示完整原文。配置备份不单独成节、不做图，在「当日巡检成果」下用一句话说明覆盖情况。  
+运维建议每条带 **主机名** 与 **管理地址**。
+
+未尝试采集、也无设备目录的清单行不参与备份缺失判定，也不列入「已巡检」。
+
+## 计分
+
+- `health_score`：从 100 起，减去各风险行的 `deduction`，限制在 0–100。
+- `risk_level`：有 P0 → `CRITICAL`；否则有 P1 → `HIGH`；否则有 P2 → `MEDIUM`；否则 `LOW`（含仅 P3 或无风险）。
+
+## HTML 呈现
+
+主列：主机名、管理地址、厂商、角色。`device_id` 仅作主机名下小字，不作表头主列。  
+含：当日成果饼图/柱状图（inline SVG）、全部已巡检设备一览、风险表、网络健康（告警原文+扣分）。

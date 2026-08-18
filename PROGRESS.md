@@ -1,10 +1,10 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-08-17
+**Last Updated**: 2026-08-18
 
 ## Current Phase
 
-阶段 2 — **日报 / 分析起步**。阶段 1 采集已收口（basic 冻结；Huawei + H3C + DPtech LSW + ADX standard 已通）。P3T1 日报 MVP 已完成。
+阶段 2 — **日报 / 分析**。阶段 1 采集已收口。P3T2 管理级 HTML 日报 + 风险分析已完成。
 
 ## Decisions（2026-08-14）
 
@@ -19,6 +19,15 @@
 - **ntc-templates：不引入**；basic / standard / deep 均不采用。原因：三厂商（含 DPtech ADX/LSW）输出差异大，现有解析已自研覆盖，引入后仍要做 schema 映射并增加依赖。
 - **paramiko：维持 `requirements.txt` 中 `paramiko>=3.5,<4`**。较新主版本移除 SHA-1 KEX，本机部分接入交换机（如 S5720）仅提供该类算法；设备侧 SSH 算法升级并另开专项评估前不升级。
 - 日常巡检与日报均为纯 Python，运行时不调用模型。
+
+## Decisions（2026-08-18，P3T2）
+
+- 日报正式交付：`analysis.json` + `daily_inspection.html`。Markdown 仅调试，不得作为唯一交付。
+- 风险分级 P0–P3 与健康分写死为可调常量，规则见 `docs/reporting.md`；文案为模板，不调模型。
+- 报告主展示主机名 / 管理地址 / 厂商 / 角色；`device_id` 仅次要。
+- 允许 jinja2；禁止 pandas / matplotlib / playwright / ntc / Netmiko。
+- 备份缺失须同时没有 `collected=true` 与当日非空 `backups/*.cfg`。告警扣分按原文级别/类型，禁止 `active_count>0` 一律 P1/−10。
+- 计划内不记问题：手工 shutdown、空口无光模块、接入半双工。接口 Up/Down 只认近期日志/告警原文。运维建议须带主机名与管理地址。
 
 ## Done
 
@@ -84,11 +93,27 @@
   - 任务 `AI-OM-standard-daily`，每日 03:30；立即运行 LastTaskResult=0
   - `summary_standard.json`：eligible=22 attempted=22 succeeded=22 failed=0 skipped=0
   - `AI-OM-basic-daily` 仍为 02:30 / `run_basic_all.ps1`；未改命令表；未提交 raw/data/密钥
-- [x] **P3 T1** 关闭开放项 + 每日巡检报告 MVP（2026-08-17）
+- [x] **P3 T1** 关闭开放项 + 日报入口（2026-08-17）
   - 书面关闭：不引入 ntc-templates；paramiko 钉死 3.x（见上方 Decisions）
-  - `scripts/generate_daily_report.py`：读 `data/YYYY-MM-DD/`，写 `reports/YYYY-MM-DD/daily_inspection.md`
-  - 纯标准库逻辑，不调模型；缺摘要/单机 JSON 则该段降级说明
-  - 未改 basic/standard 命令表；未改 `requirements.txt` 版本范围
+  - 当时以 Markdown 为 MVP 呈现；**正式交付已由 P3T2 改为 HTML + analysis.json**
+  - 未改 basic/standard 命令表
+- [x] **P3 T2** 巡检日报重构：分析引擎 + 管理级 HTML（2026-08-18）
+  - `src/aion/analysis/load_day.py` + `risk_engine.py`；`src/aion/report/`（Jinja2 模板）
+  - 正式产物：`reports/YYYY-MM-DD/analysis.json` + `daily_inspection.html`；MD 仅调试
+  - P0–P3 规则 + 健康分；主展示主机名/IP/角色；不调模型
+  - 依赖仅新增 jinja2；未引入 pandas/matplotlib/playwright/ntc/Netmiko
+  - 未改采集命令表与采集逻辑；规则见 `docs/reporting.md`
+  - 修订：备份认盘上 `.cfg`；告警按种类计分并列出原文；已巡检一览 + SVG 饼/柱图
+- [x] **日报过滤 + 版权 + 全量重采（2026-08-18）**
+  - 过滤 shutdown / 空光模块 / 接入半双工；接入 `recent_log_sample`；建议绑定主机名+IP
+  - HTML 版权：青岛市教育装备与信息技术中心 网络运维团队，电话 18678958207
+  - 全量采集 basic+standard `--all` 均 22/22；报告 `reports/2026-08-18/`
+  - 修改前备份在桌面 `0818备份`
+  - 补：`active_sample` 全量保留；dev-07 第 9 条及以后的 LOS/光模块失效进入报告；resumed 收光忽略
+- [x] **日报呈现（同口多次 Down / 告警全文 / 备份说明，2026-08-18）**
+  - 同端口多次 up/down 合并计数；网络健康通栏展示原文；备份结论并入巡检成果
+  - 回退副本：桌面 `0818备份-2`（含当时 `reports/2026-08-18`）
+  - 再修：空电源槽不告警；风险表短描述；原报告已备份后按 2026-08-18 数据重生成
 
 ## Next（执行顺序）
 
@@ -107,10 +132,12 @@
 | 11 | ~~standard `--all` 冒烟~~ | **T10 完成：22/22 成功，failed=0** |
 | 12 | ~~Windows 任务计划~~ | **T11 完成：`AI-OM-basic-daily` 每日 02:30** |
 | 13 | ~~standard 日批~~ | **T12 完成：`AI-OM-standard-daily` 每日 03:30** |
-| 14 | ~~关闭 ntc / paramiko 升级开放项 + 日报 MVP~~ | **P3T1 完成** |
-| 15 | （可选）日报挂接任务计划 | 在 basic/standard 日批之后生成；另开任务 |
-| 16 | （可选）阈值外置 / 登记表 xlsx | 另开任务 |
-| 17 | 分析与故障检测 | 阶段 2 主线 |
+| 14 | ~~关闭 ntc / paramiko 升级开放项 + 日报入口~~ | **P3T1 完成** |
+| 15 | ~~分析引擎 + 管理级 HTML 日报~~ | **P3T2 完成** |
+| 15b | ~~计划内告警过滤 + 版权 + 全量重采~~ | **2026-08-18 完成** |
+| 16 | （可选）日报挂接任务计划 | 在 basic/standard 日批之后生成 HTML；另开任务 |
+| 17 | （可选）阈值外置 / 登记表 xlsx / PDF | 另开任务 |
+| 18 | 分析与故障检测 | 阶段 2 后续主线 |
 
 ## Notes
 

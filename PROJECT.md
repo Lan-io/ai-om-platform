@@ -23,7 +23,7 @@
 
 0. 环境与规范、设备清单、核心文档（已完成）
 1. 统一采集与解析引擎（basic 已冻结；Huawei + H3C + DPtech LSW + ADX standard 已通）
-2. 分析、故障检测、配置备份（日报 MVP 已起步）
+2. 分析、故障检测、配置备份（日报：分析引擎 + 管理级 HTML）
 3. 报告与登记自动化
 4. 调度与工作流
 5. 拓扑 + 领导驾驶舱
@@ -48,4 +48,4 @@
 
 ## 编码与类型约定
 
-见 `docs/conventions.md`「类型、编码与第三方库」。依赖以 `requirements.txt` 为准（paramiko 3.x）。
+见 `docs/conventions.md`「类型、编码与第三方库」。依赖以 `requirements.txt` 为准（paramiko 3.x、jinja2）。日报规则见 `docs/reporting.md`。

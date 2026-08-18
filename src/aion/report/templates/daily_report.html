@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>每日巡检报告 {{ analysis.date }}</title>
+  <style>{{ styles | safe }}</style>
+</head>
+<body>
+  <div class="page">
+    <header class="masthead">
+      <p class="eyebrow">AI-OM-Platform · 只读巡检 · 未调用模型</p>
+      <h1>每日网络巡检报告</h1>
+      <p class="sub">
+        日期 {{ analysis.date }}
+        · 清单 {{ analysis.inventory_total }} 台
+        · 生成 {{ analysis.generated_at }}
+      </p>
+      <div class="kpis">
+        <div class="kpi">
+          <span class="label">健康分</span>
+          <span class="value">{{ analysis.health_score }}</span>
+          <span class="hint">100 起评，按风险扣分</span>
+        </div>
+        <div class="kpi">
+          <span class="label">风险等级</span>
+          <span class="value level-{{ analysis.risk_level }}">{{ risk_level_label }}</span>
+          <span class="hint">{{ analysis.risk_level }}</span>
+        </div>
+        <div class="kpi">
+          <span class="label">basic 成功率</span>
+          <span class="value">{{ profiles.basic.rate_text }}</span>
+          <span class="hint">{{ profiles.basic.detail }}</span>
+        </div>
+        <div class="kpi">
+          <span class="label">standard 成功率</span>
+          <span class="value">{{ profiles.standard.rate_text }}</span>
+          <span class="hint">{{ profiles.standard.detail }}</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="cards" aria-label="摘要">
+      <div class="card {% if analysis.counts.fail_devices %}warn{% else %}ok{% endif %}">
+        <div class="label">采集失败</div>
+        <div class="value">{{ analysis.counts.fail_devices }}</div>
+      </div>
+      <div class="card {% if analysis.counts.alarm_devices %}warn{% else %}ok{% endif %}">
+        <div class="label">有活跃告警</div>
+        <div class="value">{{ analysis.counts.alarm_devices }}</div>
+      </div>
+      <div class="card {% if analysis.counts.resource_high %}warn{% else %}ok{% endif %}">
+        <div class="label">资源偏高</div>
+        <div class="value">{{ analysis.counts.resource_high }}</div>
+      </div>
+      <div class="card {% if analysis.counts.ntp_unsync %}warn{% else %}ok{% endif %}">
+        <div class="label">NTP 未同步</div>
+        <div class="value">{{ analysis.counts.ntp_unsync }}</div>
+      </div>
+    </section>
+
+    <section>
+      <h2>当日巡检成果</h2>
+      <p class="lead">仅统计当日实际参与巡检的设备（批次尝试或已有 data 目录），不含未采集的清单行。</p>
+      <div class="chart-row">
+        <figure class="chart-card">
+          <figcaption>结果构成（台）</figcaption>
+          <div class="chart-body">
+            {{ pie_svg | safe }}
+            <ul class="chart-legend">
+              {% for slice in analysis.charts.outcome %}
+              <li>
+                <span class="swatch swatch-{{ slice.key }}"></span>
+                {{ slice.label }} {{ slice.value }}
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+        </figure>
+        <figure class="chart-card">
+          <figcaption>风险条数（按等级）</figcaption>
+          <div class="chart-body">
+            {{ bar_svg | safe }}
+          </div>
+        </figure>
+      </div>
+      <p class="lead backup-note">{{ analysis.backup_summary }}</p>
+    </section>
+
+    <section>
+      <h2>巡检设备一览</h2>
+      {% if analysis.inspected %}
+      <table>
+        <thead>
+          <tr>
+            <th>主机名</th>
+            <th>管理地址</th>
+            <th>厂商 / 角色</th>
+            <th>basic</th>
+            <th>standard</th>
+            <th>备份</th>
+            <th>结论</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in analysis.inspected %}
+          <tr>
+            <td class="host">
+              <span class="name">{{ row.hostname }}</span>
+              <span class="sid">{{ row.device_id }}</span>
+            </td>
+            <td>{{ row.management_ip }}</td>
+            <td>{{ row.vendor }} / {{ role_label(row.role) }}</td>
+            <td>{{ row.basic_status }}</td>
+            <td>{{ row.standard_status }}</td>
+            <td>{% if row.backup_present %}有{% else %}无{% endif %}</td>
+            <td>
+              {% if row.outcome == "ok" %}
+              正常
+              {% else %}
+              {{ row.worst_severity }} · {{ row.risk_count }} 项
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty">当日无已巡检设备。</p>
+      {% endif %}
+    </section>
+
+    <section>
+      <h2>风险设备</h2>
+      <p class="lead">按 P0→P3 排列。处理顺序：先核心/关键采集失败，再告警与备份，再资源与时钟。</p>
+      {% if analysis.risks %}
+      <table>
+        <thead>
+          <tr>
+            <th>等级</th>
+            <th>主机名</th>
+            <th>管理地址</th>
+            <th>厂商 / 角色</th>
+            <th>问题</th>
+            <th>影响</th>
+            <th>建议</th>
+            <th>扣分</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for risk in analysis.risks %}
+          <tr>
+            <td><span class="badge badge-{{ risk.severity }}">{{ risk.severity }}</span></td>
+            <td class="host">
+              <span class="name">{{ risk.hostname }}</span>
+              <span class="sid">{{ risk.device_id }}</span>
+            </td>
+            <td>{{ risk.management_ip }}</td>
+            <td>{{ risk.vendor }} / {{ role_label(risk.role) }}</td>
+            <td>{{ risk.problem }}</td>
+            <td>{{ risk.impact }}</td>
+            <td>{{ risk.recommendation }}</td>
+            <td>−{{ risk.deduction }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty">当日未发现需升级处理的风险项。</p>
+      {% endif %}
+    </section>
+
+    {% if analysis.top_cpu or analysis.top_memory %}
+    <section>
+      <h2>资源 TOP</h2>
+      <div class="cols-2">
+        <div>
+          <h3>CPU 使用率</h3>
+          {% if analysis.top_cpu %}
+          <table>
+            <thead>
+              <tr>
+                <th>主机名</th>
+                <th>管理地址</th>
+                <th>角色</th>
+                <th>CPU %</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in analysis.top_cpu %}
+              <tr>
+                <td class="host">
+                  <span class="name">{{ row.hostname }}</span>
+                  <span class="sid">{{ row.device_id }}</span>
+                </td>
+                <td>{{ row.management_ip }}</td>
+                <td>{{ role_label(row.role) }}</td>
+                <td>{{ row.value }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
+          <p class="empty">无 CPU 数据。</p>
+          {% endif %}
+        </div>
+        <div>
+          <h3>内存使用率</h3>
+          {% if analysis.top_memory %}
+          <table>
+            <thead>
+              <tr>
+                <th>主机名</th>
+                <th>管理地址</th>
+                <th>角色</th>
+                <th>内存 %</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in analysis.top_memory %}
+              <tr>
+                <td class="host">
+                  <span class="name">{{ row.hostname }}</span>
+                  <span class="sid">{{ row.device_id }}</span>
+                </td>
+                <td>{{ row.management_ip }}</td>
+                <td>{{ role_label(row.role) }}</td>
+                <td>{{ row.value }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
+          <p class="empty">无内存数据。</p>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+    <section>
+      <h2>网络健康</h2>
+      <h3>活跃告警</h3>
+      {% if groups.alarms %}
+      <table class="alarm-table">
+        <thead>
+          <tr>
+            <th>主机名</th>
+            <th>管理地址</th>
+            <th>级别</th>
+            <th>扣分</th>
+            <th>告警内容</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in groups.alarms %}
+          <tr>
+            <td class="host">
+              <span class="name">{{ row.hostname }}</span>
+              <span class="sid">{{ row.device_id }}</span>
+            </td>
+            <td>{{ row.management_ip }}</td>
+            <td>{{ row.native_level or row.severity }}</td>
+            <td>−{{ row.deduction }}</td>
+            <td class="alarm">
+              {% if row.repeat_count and row.repeat_count > 1 %}
+              <span class="repeat">当日 {{ row.repeat_count }} 次 up/down</span>
+              {% endif %}
+              {{ row.sample_full or row.sample or row.problem }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty">无活跃告警，或当日无告警数据。</p>
+      {% endif %}
+      <h3>NTP 未同步</h3>
+      {% if groups.ntp %}
+      <table>
+        <thead>
+          <tr>
+            <th>主机名</th>
+            <th>管理地址</th>
+            <th>问题</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in groups.ntp %}
+          <tr>
+            <td class="host">
+              <span class="name">{{ row.hostname }}</span>
+              <span class="sid">{{ row.device_id }}</span>
+            </td>
+            <td>{{ row.management_ip }}</td>
+            <td>{{ row.problem }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty">无 NTP 未同步记录，或当日无时钟数据。</p>
+      {% endif %}
+    </section>
+
+    <section>
+      <h2>批次执行记录</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Profile</th>
+            <th>状态</th>
+            <th>应采</th>
+            <th>成功</th>
+            <th>失败</th>
+            <th>跳过</th>
+            <th>起止时间</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for name, row in profiles.items() %}
+          <tr>
+            <td>{{ name }}</td>
+            <td>{{ row.status }}</td>
+            <td>{{ row.eligible }}</td>
+            <td>{{ row.succeeded }}</td>
+            <td>{{ row.failed }}</td>
+            <td>{{ row.skipped }}</td>
+            <td>{{ row.window }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>运维建议</h2>
+      <ul class="recs">
+        {% for item in analysis.recommendations %}
+        <li>{{ item }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <footer>
+      <p>
+        数据来自本地 <code>data/{{ analysis.date }}/</code> 结构化 JSON 与设备清单。
+        本报告由脚本生成，未调用模型。正式交付为 HTML 与 <code>analysis.json</code>；Markdown 仅为调试副本。
+        可用浏览器打印为 PDF（A4 纵向）。
+      </p>
+      <p class="copyright">
+        © 青岛市教育装备与信息技术中心　网络运维团队　开发建设及维护　联系电话：18678958207
+      </p>
+    </footer>
+  </div>
+</body>
+</html>

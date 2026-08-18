@@ -207,5 +207,6 @@
 - `src/aion/parsers/huawei_standard.py` / `src/aion/parsers/h3c_standard.py` / `src/aion/parsers/dptech_standard.py`
 - `tests/fixtures/huawei_s12700e_standard/` / `tests/fixtures/huawei_s5720_standard/` / `tests/fixtures/h3c_s10506_standard/` / `tests/fixtures/dptech_lsw6600_standard/` / `tests/fixtures/dptech_adx3000_standard/`
 - `scripts/probe_dptech_adx_standard.py`（ADX 点名；不改 collect）
-- `scripts/generate_daily_report.py`（日报；只读 data/，不采集）
+- `scripts/generate_daily_report.py`（日报；只读 data/；正式产物 HTML + analysis.json）
+- `docs/reporting.md`（风险规则与计分）
 - `docs/conventions.md` / `PROGRESS.md`

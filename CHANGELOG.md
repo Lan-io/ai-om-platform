@@ -4,11 +4,34 @@
 
 ### Added
 
-- **P3 T1：每日巡检报告 MVP + 关闭开放项（2026-08-17）**
-  - `scripts/generate_daily_report.py` + `src/aion/report.py`：从 `data/YYYY-MM-DD/` 生成 `reports/YYYY-MM-DD/daily_inspection.md`
-  - 批次摘要、失败设备、CPU/内存/告警/NTP/备份要点；缺文件降级说明；不调用模型
-  - 退出码：`0` 已写出 / `2` 参数错误或当日 `data/` 目录不存在
-  - 单测：`tests/test_daily_report.py`
+- **日报文案修订（2026-08-18）**
+  - 电源槽位空置（INFO absent）视为正常，不进风险/告警
+  - 风险表问题列改为标题+实体短描述；全文只在「网络健康」
+- **日报呈现修订（2026-08-18）**
+  - 同设备同端口当日多次 Up/Down 合并为一条（标「当日 N 次」），只扣一次
+  - 网络健康告警改为通栏单列，展示完整原文
+  - 「配置备份缺失」小节删除；成果区一句话说明备份覆盖（无备份饼图/柱图）
+- **告警采样修订（2026-08-18）**：Huawei/H3C `active_sample` 不再截断为 8 条；dev-07 的 GE4/0/8 LOS、40GE1/0/1 光模块失效、GE4/1/3 协商失败进入分析。已恢复的收光（resumed）不记问题。
+- **日报过滤修订（2026-08-18）**：计划内接口噪声不再进问题表
+  - 手工 shutdown 端口及其光模块告警忽略；无光模块/空口忽略；接入交换机半双工忽略
+  - 接口 Up/Down 只认 `active_sample` + `recent_log_sample`；收光过低不再误判为电源故障
+  - 运维建议每条带主机名与管理地址；页脚版权：青岛市教育装备与信息技术中心网络运维团队 / 18678958207
+  - 当日全量 basic+standard `--all`（22/22）后生成 `reports/2026-08-18/`
+  - 回退副本：桌面 `0818备份`
+- **P3 T2 修订：备份判定、告警原文、扣分与全量设备图（2026-08-18）**
+  - 备份：`collected=true` **或** 当日非空 `backups/<date>/<id>.cfg` 即不算缺失
+  - 告警按类型/级别计分（INFO 空槽、半双工低于机框/电源故障）；网络健康列出原文摘要与扣分
+  - 风险表影响/建议按告警种类写死，去掉空泛套话
+  - HTML 增加已巡检设备一览 + inline SVG 饼图/柱状图
+- **P3 T2：巡检日报重构（分析引擎 + 管理级 HTML，2026-08-18）**
+  - `src/aion/analysis/`（`load_day` + `risk_engine`）与 `src/aion/report/`（Jinja2 + CSS）
+  - 正式产物：`reports/YYYY-MM-DD/analysis.json`、`daily_inspection.html`；MD 仅调试
+  - P0–P3、健康分与风险等级；报告主列为主机名/管理地址/角色
+  - 依赖新增 `jinja2>=3.1,<4`；规则说明 `docs/reporting.md`
+  - 单测覆盖分级与生成路径：`tests/test_daily_report.py`
+- **P3 T1：关闭开放项 + 日报入口（2026-08-17）**
+  - 书面关闭 ntc / paramiko 主版本升级待办；CLI `scripts/generate_daily_report.py`
+  - 当时 Markdown 仅为过渡呈现，正式交付见 P3T2
 - **P2 T12：Windows 每日 standard `--all` 任务计划（2026-08-17）**
   - `scripts/run_standard_all.ps1` + `docs/ops-windows-standard-schedule.md`；任务 `AI-OM-standard-daily` 每天 03:30
   - 立即运行 LastTaskResult=0；`summary_standard.json` eligible=22 / attempted=22 / succeeded=22 / failed=0 / skipped=0
@@ -78,3 +101,4 @@
 - standard 范围：由「仅堆叠/环境/告警」扩展为含日志采样与时钟；日志为限量采样而非全量
 - 文档：basic 与代码对齐；PROGRESS 压缩差异表；AGENTS 去掉 netmiko 优先表述
 - **P3 T1 决策（2026-08-17）**：不引入 ntc-templates（basic/standard/deep 均不采用）；paramiko 维持 `>=3.5,<4`，设备侧 SSH 算法升级并另开专项评估前不升主版本。路线图不再将这两项列为待办。
+- **P3 T2（2026-08-18）**：日报正式交付改为 HTML + `analysis.json`；Markdown 不再作为唯一/正式交付。采集链路未改。
