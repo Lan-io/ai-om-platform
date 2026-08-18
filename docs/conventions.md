@@ -69,6 +69,7 @@ python scripts/collect.py --profile standard --device-id <id>
 python scripts/collect.py --profile basic --all
 python scripts/generate_daily_report.py
 python scripts/generate_daily_report.py --date YYYY-MM-DD
+python scripts/generate_daily_report.py --no-markdown
 ```
 
 - `--profile`：`basic` 或 `standard`；其它值退出码 2
@@ -82,6 +83,7 @@ python scripts/generate_daily_report.py --date YYYY-MM-DD
 - 单设备 meta 写入 `data/YYYY-MM-DD/<id>/meta_<profile>.json`（真源），并同步一份 `meta.json`（最后一次采集）
 - 兼容入口：`scripts/collect_basic.py` 转调统一入口（自动补 `--profile basic`）
 - 日报：`python scripts/generate_daily_report.py [--date YYYY-MM-DD]`，只读 `data/YYYY-MM-DD/`，写出 `reports/YYYY-MM-DD/analysis.json` 与 `daily_inspection.html`（正式）；默认另写 `daily_inspection.md`（调试，可用 `--no-markdown` 关闭）。不调用模型、不采集。规则见 `docs/reporting.md`。退出码：`0` 已写出正式文件（缺摘要/单机 JSON 则该段降级）/ `2` 参数错误或该日 `data/` 目录不存在
+- Windows 日批包装：`scripts/run_basic_all.ps1`（`AI-OM-basic-daily` 02:30）、`scripts/run_standard_all.ps1`（`AI-OM-standard-daily` 03:30）、`scripts/run_report_daily.ps1`（`AI-OM-report-daily` 04:00，`--no-markdown`）。说明见 `docs/ops-windows-*-schedule.md`。
 
 ### 采集 Profile
 

@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-阶段 2 — **日报 / 分析**。阶段 1 采集已收口。P3T2 管理级 HTML 日报 + 风险分析已完成。
+阶段 3 — **报告与登记自动化**。阶段 1 采集已收口；P3T2 管理级 HTML 日报已完成。P3T3 日报挂接任务计划已完成，无人值守调度闭环已闭合（02:30 basic → 03:30 standard → 04:00 report）。
 
 ## Decisions（2026-08-14）
 
@@ -114,6 +114,13 @@
   - 同端口多次 up/down 合并计数；网络健康通栏展示原文；备份结论并入巡检成果
   - 回退副本：桌面 `0818备份-2`（含当时 `reports/2026-08-18`）
   - 再修：空电源槽不告警；风险表短描述；原报告已备份后按 2026-08-18 数据重生成
+- [x] **P3 T3** 日报挂接 Windows 任务计划（2026-08-18）
+  - `scripts/run_report_daily.ps1`；说明 `docs/ops-windows-report-schedule.md`；`docs/conventions.md` 补日批包装入口一句
+  - 任务 `AI-OM-report-daily`，每日 04:00（standard 03:30 之后缓冲）；`--no-markdown`
+  - 正式产物 `reports/YYYY-MM-DD/analysis.json` + `daily_inspection.html`；不写调试 MD
+  - 手动包装脚本 exit 0；立即运行 LastTaskResult=0；日志含 start/exit
+  - `AI-OM-basic-daily` 仍为 02:30 / `run_basic_all.ps1`；`AI-OM-standard-daily` 仍为 03:30 / `run_standard_all.ps1`
+  - 未改命令表 / parsers / risk_engine / 模板；未引入新依赖；未提交 raw/data/logs/reports/密钥
 
 ## Next（执行顺序）
 
@@ -135,9 +142,10 @@
 | 14 | ~~关闭 ntc / paramiko 升级开放项 + 日报入口~~ | **P3T1 完成** |
 | 15 | ~~分析引擎 + 管理级 HTML 日报~~ | **P3T2 完成** |
 | 15b | ~~计划内告警过滤 + 版权 + 全量重采~~ | **2026-08-18 完成** |
-| 16 | （可选）日报挂接任务计划 | 在 basic/standard 日批之后生成 HTML；另开任务 |
-| 17 | （可选）阈值外置 / 登记表 xlsx / PDF | 另开任务 |
-| 18 | 分析与故障检测 | 阶段 2 后续主线 |
+| 16 | ~~日报挂接任务计划~~ | **P3T3 完成：`AI-OM-report-daily` 每日 04:00** |
+| 17 | 数据保留与清理 | **P3T4（建议下一步）** |
+| 18 | （可选）阈值外置 / 登记表 xlsx / PDF | 另开任务 |
+| 19 | 分析与故障检测 | 阶段 2 后续主线 |
 
 ## Notes
 
@@ -145,3 +153,4 @@
 - 只读账号 nmclaw；运行时数据不入库
 - 命令表与日志策略以 `docs/profiles.md` 为准，勿多处复制
 - 同一天 basic + standard 产物共存；**真源**为 `meta_<profile>.json` / `summary_<profile>.json`；`meta.json` / `summary.json` 仅为最后一次
+- Windows 日批：`AI-OM-basic-daily` 02:30 → `AI-OM-standard-daily` 03:30 → `AI-OM-report-daily` 04:00（`--no-markdown`）

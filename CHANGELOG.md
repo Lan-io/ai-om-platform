@@ -4,6 +4,13 @@
 
 ### Added
 
+- **P3 T3：日报挂接 Windows 任务计划（2026-08-18）**
+  - `scripts/run_report_daily.ps1` + `docs/ops-windows-report-schedule.md`；任务 `AI-OM-report-daily` 每天 04:00
+  - 调用 `generate_daily_report.py --no-markdown`；正式产物 `analysis.json` + `daily_inspection.html`，不写调试 MD
+  - 手动包装脚本 exit 0；立即运行 LastTaskResult=0；日志 `logs/report-daily-YYYY-MM-DD.log` 含 start/exit
+  - `docs/conventions.md` 补日批包装入口一句
+  - 未改 `AI-OM-basic-daily`（仍 02:30）/ `AI-OM-standard-daily`（仍 03:30）；未改命令表 / parsers / risk_engine / 模板
+  - 未引入新依赖；未提交 raw/data/logs/reports/密钥
 - **日报文案修订（2026-08-18）**
   - 电源槽位空置（INFO absent）视为正常，不进风险/告警
   - 风险表问题列改为标题+实体短描述；全文只在「网络健康」
@@ -102,3 +109,4 @@
 - 文档：basic 与代码对齐；PROGRESS 压缩差异表；AGENTS 去掉 netmiko 优先表述
 - **P3 T1 决策（2026-08-17）**：不引入 ntc-templates（basic/standard/deep 均不采用）；paramiko 维持 `>=3.5,<4`，设备侧 SSH 算法升级并另开专项评估前不升主版本。路线图不再将这两项列为待办。
 - **P3 T2（2026-08-18）**：日报正式交付改为 HTML + `analysis.json`；Markdown 不再作为唯一/正式交付。采集链路未改。
+- **P3 T3（2026-08-18）**：日报挂接 `AI-OM-report-daily` 04:00，正式日批固定 `--no-markdown`；basic/standard 日批时间与脚本路径未改。
