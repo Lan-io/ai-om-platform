@@ -17,6 +17,7 @@ if str(_SRC) not in sys.path:
 
 from aion.collect import collect_one  # noqa: E402
 from aion.parsers.dptech_standard import (  # noqa: E402
+    TEMP_ABNORMAL_C,
     parse_dptech_clock_line,
     parse_dptech_log_timestamp,
     parse_dptech_standard,
@@ -157,6 +158,8 @@ class TestDPtechStandardParser(unittest.TestCase):
         self.assertEqual(temp["source"], "environment")
         self.assertEqual(temp["count"], 6)
         self.assertEqual(temp["max_c"], 54)
+        # Fixture max 54 °C is below TEMP_ABNORMAL_C; not a dead "always 0" rule.
+        self.assertLess(temp["max_c"], TEMP_ABNORMAL_C)
         self.assertEqual(temp["abnormal"], 0)
 
     def test_no_fake_active_alarms(self) -> None:
@@ -235,7 +238,23 @@ class TestDPtechAdxStandardParser(unittest.TestCase):
         self.assertEqual(temp["source"], "environment")
         self.assertEqual(temp["count"], 3)
         self.assertEqual(temp["max_c"], 41)
+        self.assertLess(temp["max_c"], TEMP_ABNORMAL_C)
         self.assertEqual(temp["abnormal"], 0)
+
+    def test_hot_reading_counts_as_abnormal(self) -> None:
+        hot = (
+            "Temperature(Celsius):\n"
+            "Slot ID   Board Name Board Temperature    CPU Temperature    "
+            "Switch-chip Temperature\n"
+            f"0 HOTBOARD      26 53 {TEMP_ABNORMAL_C + 5} \n"
+        )
+        parsed = parse_dptech_standard({"environment": hot}, now=_NOW)
+        temp = parsed["environment"]["temperature"]
+        self.assertGreater(temp["abnormal"], 0)
+        self.assertGreaterEqual(temp["max_c"], TEMP_ABNORMAL_C)
+        hot_items = [i for i in temp["items"] if i["current_c"] >= TEMP_ABNORMAL_C]
+        self.assertTrue(hot_items)
+        self.assertTrue(all(str(i["status"]).lower() != "normal" for i in hot_items))
 
     def test_no_fake_active_alarms_dirty_log_ok(self) -> None:
         alarms = self.parsed["alarms"]

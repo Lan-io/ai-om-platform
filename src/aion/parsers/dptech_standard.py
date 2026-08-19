@@ -60,6 +60,11 @@ _TEMP_RE = re.compile(
     r"(?P<board_t>-?\d+)\s+(?P<cpu_t>-?\d+)\s+(?P<sw_t>-?\d+)\s*$"
 )
 
+# DPtech environment table has no per-sensor Normal/Abnormal column.
+# Readings at or above this Celsius value count as abnormal (audit A3).
+# Known lab fixtures peak at 54 °C / 41 °C and stay Normal under this rule.
+TEMP_ABNORMAL_C = 70
+
 _FAN_GEAR_RE = re.compile(r"Fan gear:\s*(\S+)", re.IGNORECASE)
 _FAN_SPEED_RE = re.compile(r"Fan speed\(R/min\):\s*(\S+)", re.IGNORECASE)
 
@@ -327,21 +332,23 @@ def _parse_temperature(text: str, *, source: str | None) -> dict[str, Any]:
             ("cpu", int(m.group("cpu_t"))),
             ("switch-chip", int(m.group("sw_t"))),
         ):
+            abnormal_item = val >= TEMP_ABNORMAL_C
             items.append(
                 {
                     "chassis": None,
                     "slot": slot,
                     "sensor": name,
-                    "status": "Normal",
+                    "status": "Abnormal" if abnormal_item else "Normal",
                     "current_c": val,
                     "upper_c": None,
                 }
             )
     currents = [i["current_c"] for i in items]
+    abnormal = sum(1 for i in items if str(i["status"]).lower() != "normal")
     return {
         "source": source,
         "count": len(items),
-        "abnormal": 0,
+        "abnormal": abnormal,
         "max_c": max(currents) if currents else None,
         "items": items,
     }

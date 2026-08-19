@@ -109,6 +109,20 @@ def _fail_profiles(record: DeviceRecord) -> list[str]:
     return [name for name in PROFILES if record.statuses.get(name) == "fail"]
 
 
+def _heaviest_alarm(items: list[Any]) -> Any:
+    """Same-kind group representative: worst severity, then highest deduction.
+
+    INFO-then-ERROR must follow the ERROR row, not the first item.
+    """
+    return min(
+        items,
+        key=lambda item: (
+            _SEV_ORDER.get(str(getattr(item, "severity", "")), 9),
+            -int(getattr(item, "deduction", 0) or 0),
+        ),
+    )
+
+
 def _alarm_risks(record: DeviceRecord) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Return (grouped risk rows, per-line rows for 网络健康)."""
     alarm_findings = parse_alarm_samples(record.alarm_samples)
@@ -127,7 +141,7 @@ def _alarm_risks(record: DeviceRecord) -> tuple[list[dict[str, Any]], list[dict[
     lines: list[dict[str, Any]] = []
     risks: list[dict[str, Any]] = []
     for kind, items in group_findings(findings):
-        head = items[0]
+        head = _heaviest_alarm(items)
         problem = brief_problem(items)
         extra = {
             "alarm_kind": kind,

@@ -4,6 +4,15 @@
 
 ### Added
 
+- **P3 T3.1：审计 P0/P1 正确性修复（2026-08-19）**
+  - A1：`ssh/client.py` 会话内 incremental UTF-8 解码，中文跨 TCP 块不再变成 U+FFFD
+  - A4：`connect` 对 `AuthenticationException` / 缺钥 / 无法加载私钥只试一次；仅超时/banner/EOF/`OSError` 重试
+  - A2+B5：识别 H3C `link status is DOWN` 与 DPtech 接口+DOWN；同步识别 `Administratively DOWN` 以免误报 P2
+  - A3：DPtech 温度按阈值（70°C）计 `abnormal`；去掉「无论输入 abnormal 恒 0」的死断言
+  - A7：同 kind 告警组合并时取最重级别与扣分（`docs/reporting.md` 一句澄清）
+  - 回归：`tests/test_ssh_client.py`；`tests/test_daily_report.py` / `tests/test_dptech_standard.py` 增补
+  - **仍待后续**：A5/A6 安全基线、R1–R3 架构重构、P3T4 数据清理；B8 未做
+  - 未改 basic/standard 命令表；未改 `AI-OM-*-daily` 名称与时间；未引入新依赖；未提交运行时数据/密钥
 - **P3 T3：日报挂接 Windows 任务计划（2026-08-18）**
   - `scripts/run_report_daily.ps1` + `docs/ops-windows-report-schedule.md`；任务 `AI-OM-report-daily` 每天 04:00
   - 调用 `generate_daily_report.py --no-markdown`；正式产物 `analysis.json` + `daily_inspection.html`，不写调试 MD

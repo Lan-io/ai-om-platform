@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-08-18
+**Last Updated**: 2026-08-19
 
 ## Current Phase
 
@@ -121,6 +121,14 @@
   - 手动包装脚本 exit 0；立即运行 LastTaskResult=0；日志含 start/exit
   - `AI-OM-basic-daily` 仍为 02:30 / `run_basic_all.ps1`；`AI-OM-standard-daily` 仍为 03:30 / `run_standard_all.ps1`
   - 未改命令表 / parsers / risk_engine / 模板；未引入新依赖；未提交 raw/data/logs/reports/密钥
+- [x] **P3 T3.1** 审计 P0/P1 正确性修复（2026-08-19）
+  - A1：会话 recv 改为 incremental UTF-8，跨 TCP 块不再独立 decode
+  - A4：认证失败 / 缺钥 / 无法加载私钥不重试，仅网络类错误重试
+  - A2+B5：H3C `link status is DOWN` 与 DPtech 接口+DOWN 进 `alarm_port_down`；`Administratively DOWN` 仍过滤
+  - A3：DPtech 温度按 `TEMP_ABNORMAL_C=70` 计 abnormal；改写恒 0 死断言并加过热样本
+  - A7：同 kind 告警组取最重级别/扣分，不再取首条
+  - **未做（仍待后续）**：A5 known_hosts/RejectPolicy、A6 按连接 legacy 回退、R1–R3 架构重构、P3T4 清理、B8 清单 JSON 退出码
+  - 未改命令表与三计划任务名称/时间；未引入新依赖；未提交 raw/data/logs/reports/密钥
 
 ## Next（执行顺序）
 
@@ -143,7 +151,10 @@
 | 15 | ~~分析引擎 + 管理级 HTML 日报~~ | **P3T2 完成** |
 | 15b | ~~计划内告警过滤 + 版权 + 全量重采~~ | **2026-08-18 完成** |
 | 16 | ~~日报挂接任务计划~~ | **P3T3 完成：`AI-OM-report-daily` 每日 04:00** |
+| 16b | ~~审计 P0/P1 正确性修复~~ | **P3T3.1 完成（A1/A4/A2+B5/A3/A7）** |
 | 17 | 数据保留与清理 | **P3T4（建议下一步）** |
+| 17b | 安全基线专项 | **A5+A6**（known_hosts / 按连接 legacy；另开任务 + 全量连接冒烟） |
+| 17c | 架构重构 | **R1–R3**（厂商注册表 / collect 合并 / parser 公共层；另开任务） |
 | 18 | （可选）阈值外置 / 登记表 xlsx / PDF | 另开任务 |
 | 19 | 分析与故障检测 | 阶段 2 后续主线 |
 

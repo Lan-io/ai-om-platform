@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import re
 import socket
 import threading
@@ -21,6 +22,56 @@ from paramiko.message import Message
 
 class SSHError(Exception):
     """SSH connection or command execution failure."""
+
+
+def _is_key_or_auth_ssh_error(exc: SSHError) -> bool:
+    """True when SSHError is a missing/unloadable key or auth failure (do not retry)."""
+    msg = str(exc).lower()
+    return any(
+        token in msg
+        for token in (
+            "no ssh private key configured",
+            "private key not found",
+            "unable to load private key",
+            "publickey authentication failed",
+            "authentication failed",
+            "authentication exception",
+        )
+    )
+
+
+def _is_retryable_connect_error(exc: BaseException) -> bool:
+    """Network-class connect failures may retry; auth/key failures must not.
+
+    Retry: connect timeout, banner/EOF, transient OSError, handshake SSHException.
+    Never retry: AuthenticationException, missing/unloadable private key.
+    """
+    if isinstance(exc, paramiko.AuthenticationException):
+        return False
+    if isinstance(exc, (TimeoutError, socket.timeout, EOFError)):
+        return True
+    if isinstance(exc, OSError):
+        return True
+    if isinstance(exc, paramiko.SSHException):
+        # AuthenticationException already returned False above (it subclasses this).
+        return True
+    if isinstance(exc, SSHError):
+        if _is_key_or_auth_ssh_error(exc):
+            return False
+        cause = exc.__cause__
+        if cause is not None and cause is not exc:
+            if isinstance(cause, paramiko.AuthenticationException):
+                return False
+            if _is_retryable_connect_error(cause):
+                return True
+        msg = str(exc).lower()
+        if any(
+            token in msg
+            for token in ("tcp connect", "timed out", "timeout", "banner", "eof")
+        ):
+            return True
+        return False
+    return False
 
 
 # Paging prompts across vendors (optional ANSI / trailing spaces / NUL already stripped):
@@ -215,6 +266,9 @@ class SSHClient:
         self._client: paramiko.SSHClient | None = None
         self._channel: paramiko.Channel | None = None
         self._recv_buffer = ""
+        # Incremental UTF-8 so a multi-byte glyph split across TCP recvs is not
+        # independently decoded (errors=replace would permanently insert U+FFFD).
+        self._decoder: codecs.IncrementalDecoder | None = None
 
     def __enter__(self) -> "SSHClient":
         self.connect()
@@ -224,19 +278,27 @@ class SSHClient:
         self.close()
 
     def connect(self) -> None:
-        """Connect with retries. Raises SSHError on final failure."""
+        """Connect with retries for network errors only. Raises SSHError on failure.
+
+        AuthenticationException and missing/unloadable-key errors are not retried
+        (one attempt then raise) to avoid AAA lockout. Only network-class errors
+        (connect timeout, banner/EOF, transient OSError) retry up to max_retries.
+        """
         last_error: Exception | None = None
+        attempts = 0
         for attempt in range(1, self.max_retries + 1):
+            attempts = attempt
             try:
                 self._connect_once()
                 return
             except Exception as exc:  # noqa: BLE001 — normalize to SSHError
                 last_error = exc
                 self.close()
-                if attempt < self.max_retries:
-                    time.sleep(self.retry_interval)
+                if not _is_retryable_connect_error(exc) or attempt >= self.max_retries:
+                    break
+                time.sleep(self.retry_interval)
         raise SSHError(
-            f"SSH connect failed after {self.max_retries} attempt(s) "
+            f"SSH connect failed after {attempts} attempt(s) "
             f"to {self.username}@{self.host}:{self.port}: {last_error}"
         ) from last_error
 
@@ -347,6 +409,7 @@ class SSHClient:
         self._client = client
         self._channel = channel
         self._recv_buffer = ""
+        self._reset_decoder()
 
         # Drain banner / initial prompt
         self._read_until_prompt(timeout=self.command_timeout)
@@ -391,7 +454,29 @@ class SSHClient:
             except Exception:  # noqa: BLE001
                 pass
             self._client = None
+        self._flush_decoder()
         self._recv_buffer = ""
+
+    def _reset_decoder(self) -> None:
+        self._decoder = codecs.getincrementaldecoder("utf-8")("replace")
+
+    def _flush_decoder(self) -> None:
+        """Finish incremental decode at session end (incomplete tail → U+FFFD)."""
+        if self._decoder is None:
+            return
+        try:
+            self._decoder.decode(b"", final=True)
+        except Exception:  # noqa: BLE001 — session is ending; drop leftover state
+            pass
+        self._decoder = None
+
+    def _decode_incoming(self, chunk: bytes, *, final: bool = False) -> str:
+        """Decode one recv chunk with session-lifetime UTF-8 state. Never per-chunk decode."""
+        if self._decoder is None:
+            self._reset_decoder()
+        assert self._decoder is not None
+        text = self._decoder.decode(chunk, final)
+        return text.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")
 
     def run(self, command: str, *, timeout: float | None = None) -> str:
         """
@@ -448,12 +533,7 @@ class SSHClient:
                     break
                 if not chunk:
                     break
-                self._recv_buffer += (
-                    chunk.decode("utf-8", errors="replace")
-                    .replace("\r\n", "\n")
-                    .replace("\r", "\n")
-                    .replace("\x00", "")
-                )
+                self._recv_buffer += self._decode_incoming(chunk)
                 deadline = time.time() + quiet_ms / 1000.0
             else:
                 time.sleep(0.01)
@@ -523,10 +603,8 @@ class SSHClient:
                         raise SSHError(f"SSH channel closed unexpectedly on {self.host}")
                     time.sleep(0.02)
                     continue
-                text = chunk.decode("utf-8", errors="replace")
-                # Normalize CR; strip NULs (seen in H3C login banners / DPtech More)
-                text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")
-                collected += text
+                # Incremental decode (shared with drain); do not decode each chunk alone.
+                collected += self._decode_incoming(chunk)
                 last_data_at = time.time()
             else:
                 # DPtech: after a More page-continue, the device may clear the

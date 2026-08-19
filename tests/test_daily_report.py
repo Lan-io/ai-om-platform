@@ -14,7 +14,7 @@ _SRC = _ROOT / "src"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
-from aion.analysis import analyze_day, load_day  # noqa: E402
+from aion.analysis import analyze_day, load_day, parse_alarm_line  # noqa: E402
 from aion.report import ReportError, generate_daily_report, main  # noqa: E402
 
 
@@ -612,6 +612,154 @@ class TestDailyReportCli(unittest.TestCase):
             self.assertIn("alarm_optical_rx_low", codes)
             self.assertNotIn("alarm_power_fault", codes)
 
+    def test_h3c_and_dptech_port_down_enter_risk_admin_down_filtered(self) -> None:
+        """A2+B5: H3C/DPtech unplanned Down is typed; Administratively DOWN is not."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [
+                    _inventory_row(
+                        "h3c-01",
+                        "H3C-AGG",
+                        "10.5.0.1",
+                        vendor="H3C",
+                        role="aggregation",
+                    ),
+                    _inventory_row(
+                        "dp-01",
+                        "DP-LSW",
+                        "10.5.0.2",
+                        vendor="DPtech",
+                        role="aggregation",
+                    ),
+                    _inventory_row(
+                        "h3c-admin",
+                        "H3C-ADMIN",
+                        "10.5.0.3",
+                        vendor="H3C",
+                        role="aggregation",
+                    ),
+                ],
+            )
+            day = "2026-05-01"
+            _write_json(
+                root / "data" / day / "h3c-01" / "alarms.json",
+                {
+                    "active_count": 0,
+                    "active_sample": [],
+                    "recent_log_sample": [
+                        "%Aug 18 10:00:00:000 2026 H3C-AGG IFNET/3/PHY_UPDOWN: "
+                        "Ten-GigabitEthernet1/0/24 link status is DOWN."
+                    ],
+                },
+            )
+            _write_json(
+                root / "data" / day / "dp-01" / "alarms.json",
+                {
+                    "active_count": 0,
+                    "active_sample": [],
+                    "recent_log_sample": [
+                        "| 2026-08-18 10:00:00  | Critical | ifmd | "
+                        "接口tengige1_0_1当前状态:down",
+                        "tengige1_0_2 is DOWN",
+                    ],
+                },
+            )
+            _write_json(
+                root / "data" / day / "h3c-admin" / "alarms.json",
+                {
+                    "active_count": 0,
+                    "active_sample": [],
+                    "recent_log_sample": [
+                        "%Aug 18 10:01:00:000 2026 H3C-ADMIN IFNET/5/LINK_UPDOWN: "
+                        "Ten-GigabitEthernet1/0/8 is Administratively DOWN."
+                    ],
+                },
+            )
+            analysis = analyze_day(load_day(date(2026, 5, 1), root=root))
+            by_host: dict[str, list[dict]] = {}
+            for risk in analysis["risks"]:
+                by_host.setdefault(risk["hostname"], []).append(risk)
+
+            h3c_codes = [r["code"] for r in by_host.get("H3C-AGG", [])]
+            self.assertIn("alarm_port_down", h3c_codes)
+            h3c_down = next(r for r in by_host["H3C-AGG"] if r["code"] == "alarm_port_down")
+            self.assertNotEqual(h3c_down.get("alarm_kind"), "other")
+            blob = " ".join(
+                str(h3c_down.get(k) or "")
+                for k in ("problem", "sample", "sample_full")
+            )
+            self.assertIn("Ten-GigabitEthernet1/0/24", blob)
+
+            dp_codes = [r["code"] for r in by_host.get("DP-LSW", [])]
+            self.assertIn("alarm_port_down", dp_codes)
+            dp_down = next(r for r in by_host["DP-LSW"] if r["code"] == "alarm_port_down")
+            self.assertNotEqual(dp_down.get("alarm_kind"), "other")
+            dp_blob = " ".join(
+                str(dp_down.get(k) or "")
+                for k in ("problem", "sample", "sample_full")
+            )
+            self.assertTrue(
+                "tengige1_0_1" in dp_blob or "tengige1_0_2" in dp_blob,
+                dp_blob,
+            )
+
+            admin_codes = [r["code"] for r in by_host.get("H3C-ADMIN", [])]
+            self.assertNotIn("alarm_port_down", admin_codes)
+            self.assertFalse(
+                any(str(c).startswith("alarm_") for c in admin_codes),
+                admin_codes,
+            )
+
+    def test_same_kind_group_follows_heaviest_not_first(self) -> None:
+        """A7: INFO then ERROR of kind=other → group severity/deduction from ERROR."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [
+                    _inventory_row(
+                        "agg-mix",
+                        "AGG-MIX",
+                        "10.6.0.1",
+                        role="aggregation",
+                    )
+                ],
+            )
+            info_line = "INFO Slot 3 widget threshold crossed."
+            error_line = "ERROR Slot 3 widget threshold crossed."
+            info_finding = parse_alarm_line(info_line)
+            error_finding = parse_alarm_line(error_line)
+            self.assertIsNotNone(info_finding)
+            self.assertIsNotNone(error_finding)
+            assert info_finding is not None and error_finding is not None
+            self.assertEqual(info_finding.kind, error_finding.kind)
+            self.assertEqual(info_finding.kind, "other")
+            self.assertNotEqual(info_finding.severity, error_finding.severity)
+
+            _write_json(
+                root / "data" / "2026-05-02" / "agg-mix" / "alarms.json",
+                {
+                    "active_count": 2,
+                    "active_sample": [info_line, error_line],
+                    "recent_log_sample": [],
+                },
+            )
+            _write_json(
+                root / "data" / "2026-05-02" / "agg-mix" / "config_backup.json",
+                {"collected": True},
+            )
+            analysis = analyze_day(load_day(date(2026, 5, 2), root=root))
+            groups = [r for r in analysis["risks"] if r.get("code") == "alarm_other"]
+            self.assertEqual(len(groups), 1)
+            group = groups[0]
+            self.assertEqual(group["severity"], error_finding.severity)
+            self.assertEqual(group["deduction"], error_finding.deduction)
+            self.assertNotEqual(group["severity"], info_finding.severity)
+            self.assertNotEqual(group["deduction"], info_finding.deduction)
+
 
 if __name__ == "__main__":
     unittest.main()
+

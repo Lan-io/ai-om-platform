@@ -29,8 +29,8 @@ _ENTITY = re.compile(
     re.IGNORECASE,
 )
 _IFACE = re.compile(
-    r"\b((?:Gigabit|Ten-Gigabit|XGigabit|40GE|100GE|GE)Ethernet\S+|"
-    r"40GE\S+|100GE\S+|XGE\S+|GE\d+\S*)",
+    r"\b((?:Ten-Gigabit|XGigabit|Gigabit|FortyGig|HundredGig)?Ethernet\S+|"
+    r"40GE\S+|100GE\S+|XGE\S+|GE\d+\S*|tengige\S+|xgige\S+|gige\S+)",
     re.IGNORECASE,
 )
 _HUMAN = re.compile(
@@ -45,8 +45,33 @@ _IF_LOG = re.compile(
     r"Interface\s+(\S+)\s+has turned into\s+(DOWN|UP)\b",
     re.IGNORECASE,
 )
+# H3C: "Ten-GigabitEthernet1/0/24 link status is DOWN."
+_H3C_LINK_LOG = re.compile(
+    r"(\S+)\s+link status is\s+(DOWN|UP)\b",
+    re.IGNORECASE,
+)
+# DPtech syslog: "接口tengige1_0_1当前状态:down"
+_DPTECH_IF_STATE = re.compile(
+    r"接口(\S+?)当前状态\s*[:：]\s*(down|up)\b",
+    re.IGNORECASE,
+)
+_DPTECH_IF_CLOSE = re.compile(
+    r"关闭接口(\S+?)的链路",
+    re.IGNORECASE,
+)
+# Generic "iface … DOWN" (H3C admin-down, DPtech English, mixed vendors).
+_IF_DOWN_LINE = re.compile(
+    r"(?:"
+    r"(?:ten-?gigabit|xgigabit|gigabit|fortygig|hundredgig)?ethernet\S*"
+    r"|40ge\S*|100ge\S*|xge\S*|ge\d+\S*"
+    r"|tengige\S*|xgige\S*|gige\S*"
+    r")\s+(?:is\s+)?(?:administratively\s+)?down\b"
+    r"|interface\s+\S+\s+(?:is\s+|has\s+)?(?:administratively\s+)?down\b",
+    re.IGNORECASE,
+)
 _SHUTDOWN = re.compile(
-    r'PortDownReason\s*=\s*"?SHUTDOWN"?|\badministrative\s+shutdown\b',
+    r'PortDownReason\s*=\s*"?SHUTDOWN"?|'
+    r"\badministrative(?:ly)?\s+(?:shutdown|down)\b",
     re.IGNORECASE,
 )
 _EMPTY_OPTIC = re.compile(
@@ -203,6 +228,12 @@ def classify_kind(text: str) -> str:
         "portdown" in packed
         or "status of the port changed to down" in t
         or "turned into down" in t
+        or "link status is down" in t
+        or "changed to down" in t
+        or re.search(r"当前状态\s*[:：]\s*down", t)
+        or re.search(r"关闭接口\S+", t)
+        or ("phyupdown" in packed and re.search(r"\bdown\b", t))
+        or _IF_DOWN_LINE.search(t)
     ):
         return "port_down"
     return "other"
@@ -256,6 +287,15 @@ def _entity(text: str) -> str:
     logged = _IF_LOG.search(text)
     if logged:
         return logged.group(1).strip()
+    h3c = _H3C_LINK_LOG.search(text)
+    if h3c:
+        return h3c.group(1).strip()
+    dp_state = _DPTECH_IF_STATE.search(text)
+    if dp_state:
+        return dp_state.group(1).strip()
+    dp_close = _DPTECH_IF_CLOSE.search(text)
+    if dp_close:
+        return dp_close.group(1).strip()
     m = _IFACE.search(text)
     if m:
         return m.group(1).strip()
@@ -355,6 +395,9 @@ def filter_planned_findings(
         if item.kind == "power_absent":
             continue
         if port and port in shutdown_ports and item.kind in _INTERFACE_KINDS:
+            continue
+        # Planned admin-down / SHUTDOWN line itself (H3C Administratively DOWN).
+        if item.kind == "port_down" and is_shutdown_text(item.raw):
             continue
         if item.kind == "optical_remove":
             continue
