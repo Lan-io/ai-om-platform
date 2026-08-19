@@ -35,6 +35,14 @@ def load_settings(config_path: Path | None = None) -> dict[str, Any]:
         "paths": {
             "inventory": "docs/device-inventory.json",
         },
+        # Day-count retention for cleanup_old_data.py (no GFS snapshots).
+        "retention": {
+            "raw_days": 30,
+            "data_days": 90,
+            "backups_days": 180,
+            "logs_days": 90,
+            "reports_days": 365,
+        },
     }
 
     path = config_path

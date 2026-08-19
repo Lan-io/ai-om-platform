@@ -127,8 +127,14 @@
   - A2+B5：H3C `link status is DOWN` 与 DPtech 接口+DOWN 进 `alarm_port_down`；`Administratively DOWN` 仍过滤
   - A3：DPtech 温度按 `TEMP_ABNORMAL_C=70` 计 abnormal；改写恒 0 死断言并加过热样本
   - A7：同 kind 告警组取最重级别/扣分，不再取首条
-  - **未做（仍待后续）**：A5 known_hosts/RejectPolicy、A6 按连接 legacy 回退、R1–R3 架构重构、P3T4 清理、B8 清单 JSON 退出码
+  - **未做（仍待后续）**：A5 known_hosts/RejectPolicy、A6 按连接 legacy 回退、R1–R3 架构重构、B8 清单 JSON 退出码
   - 未改命令表与三计划任务名称/时间；未引入新依赖；未提交 raw/data/logs/reports/密钥
+- [x] **P3 T4** 数据保留与清理（2026-08-19）
+  - `cleanup_old_data.py`：raw 30 / data 90 / backups 180 / logs 90 / reports 365；`--dry-run` / `--date-ref`
+  - 只删日期目录或 logs 带日期文件；保护 `.gitkeep` 与当天
+  - `run_cleanup.ps1` + `docs/ops-windows-cleanup-schedule.md`（可选 `AI-OM-cleanup-weekly` 周日 05:00）
+  - 按天保留，未做 GFS 月度快照
+  - 未改命令表 / parsers / risk_engine / 三任务时间；未引入新依赖；未提交运行时数据
 
 ## Next（执行顺序）
 
@@ -152,9 +158,10 @@
 | 15b | ~~计划内告警过滤 + 版权 + 全量重采~~ | **2026-08-18 完成** |
 | 16 | ~~日报挂接任务计划~~ | **P3T3 完成：`AI-OM-report-daily` 每日 04:00** |
 | 16b | ~~审计 P0/P1 正确性修复~~ | **P3T3.1 完成（A1/A4/A2+B5/A3/A7）** |
-| 17 | 数据保留与清理 | **P3T4（建议下一步）** |
-| 17b | 安全基线专项 | **A5+A6**（known_hosts / 按连接 legacy；另开任务 + 全量连接冒烟） |
+| 17 | ~~数据保留与清理~~ | **P3T4 完成（按天保留；未做 GFS）** |
+| 17b | 安全基线专项 | **A5+A6**（建议下一步；known_hosts / 按连接 legacy；另开任务 + 全量连接冒烟） |
 | 17c | 架构重构 | **R1–R3**（厂商注册表 / collect 合并 / parser 公共层；另开任务） |
+| 17d | 登记表自动化 | **P3T5**（`registration.xlsx`；另开任务） |
 | 18 | （可选）阈值外置 / 登记表 xlsx / PDF | 另开任务 |
 | 19 | 分析与故障检测 | 阶段 2 后续主线 |
 
@@ -164,4 +171,4 @@
 - 只读账号 nmclaw；运行时数据不入库
 - 命令表与日志策略以 `docs/profiles.md` 为准，勿多处复制
 - 同一天 basic + standard 产物共存；**真源**为 `meta_<profile>.json` / `summary_<profile>.json`；`meta.json` / `summary.json` 仅为最后一次
-- Windows 日批：`AI-OM-basic-daily` 02:30 → `AI-OM-standard-daily` 03:30 → `AI-OM-report-daily` 04:00（`--no-markdown`）
+- Windows 日批：`AI-OM-basic-daily` 02:30 → `AI-OM-standard-daily` 03:30 → `AI-OM-report-daily` 04:00（`--no-markdown`）；可选 `AI-OM-cleanup-weekly` 周日 05:00

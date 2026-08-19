@@ -36,3 +36,14 @@ ssh:
 paths:
   # Project root is inferred from script location; override only if needed.
   inventory: "docs/device-inventory.json"
+
+# Day-count retention for scripts/cleanup_old_data.py.
+# A day is expired when (date-ref − day) >= N. The date-ref day is never deleted
+# even if N is 0. Only YYYY-MM-DD directories (or dated files under logs/) are
+# removed; .gitkeep is left alone. GFS monthly snapshots are not implemented.
+retention:
+  raw_days: 30
+  data_days: 90
+  backups_days: 180
+  logs_days: 90
+  reports_days: 365

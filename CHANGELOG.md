@@ -4,6 +4,14 @@
 
 ### Added
 
+- **P3 T4：数据保留与清理（2026-08-19）**
+  - `scripts/cleanup_old_data.py` + `src/aion/cleanup.py`：按天删除超龄 `raw/` `data/` `backups/` `reports/` 日期目录与 `logs/` 带日期文件
+  - 默认保留：raw 30 / data 90 / backups 180 / logs 90 / reports 365；`config/settings.yaml` 的 `retention` 可覆盖
+  - `--dry-run`、`--date-ref YYYY-MM-DD`；不动 `.gitkeep`；不删 date-ref 当天（即使天数为 0）
+  - 包装 `scripts/run_cleanup.ps1`（`logs/cleanup-YYYY-MM-DD.log`）；说明 `docs/ops-windows-cleanup-schedule.md`
+  - 可选任务名 `AI-OM-cleanup-weekly`（周日 05:00）；账户复用已有日批 Principal，不写死用户名
+  - 只做按天保留，**未**做 GFS 月度快照（后续可增强）
+  - 未改三个日批名称/时间；未改命令表 / parsers / risk_engine / 模板；未引入新依赖；未提交运行时数据
 - **P3 T3.1：审计 P0/P1 正确性修复（2026-08-19）**
   - A1：`ssh/client.py` 会话内 incremental UTF-8 解码，中文跨 TCP 块不再变成 U+FFFD
   - A4：`connect` 对 `AuthenticationException` / 缺钥 / 无法加载私钥只试一次；仅超时/banner/EOF/`OSError` 重试
@@ -11,7 +19,7 @@
   - A3：DPtech 温度按阈值（70°C）计 `abnormal`；去掉「无论输入 abnormal 恒 0」的死断言
   - A7：同 kind 告警组合并时取最重级别与扣分（`docs/reporting.md` 一句澄清）
   - 回归：`tests/test_ssh_client.py`；`tests/test_daily_report.py` / `tests/test_dptech_standard.py` 增补
-  - **仍待后续**：A5/A6 安全基线、R1–R3 架构重构、P3T4 数据清理；B8 未做
+  - **仍待后续**：A5/A6 安全基线、R1–R3 架构重构、B8 清单 JSON 退出码
   - 未改 basic/standard 命令表；未改 `AI-OM-*-daily` 名称与时间；未引入新依赖；未提交运行时数据/密钥
 - **P3 T3：日报挂接 Windows 任务计划（2026-08-18）**
   - `scripts/run_report_daily.ps1` + `docs/ops-windows-report-schedule.md`；任务 `AI-OM-report-daily` 每天 04:00
