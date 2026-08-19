@@ -4,6 +4,11 @@
 
 ### Added
 
+- **P3 T6：清单与配置错误统一退出码 2（B8，2026-08-19）**
+  - 清单 JSON 语法错误、非数组、元素非对象、缺 id / id 重复 / 非法 id → `InventoryError`，collect CLI exit 2
+  - `--config` 指定路径不存在不再静默忽略；settings.yaml YAML 语法错误、`ssh`/`retention` 关键类型非法 → `ConfigError`，exit 2
+  - 采集/连接失败仍为 1；成功为 0。单测 `tests/test_inventory_config.py`
+  - 未改命令表与计划任务；未引入新依赖；registration / R1–R3 仍待后续
 - **P3 T5：安全基线 A5 主机密钥 + A6 按连接 legacy（2026-08-19）**
   - 自研 Transport：握手后、认证前对照 `~/.ssh/known_hosts`（`ssh.known_hosts` 可覆盖）
   - 匹配继续；不匹配拒绝且不重试；未知主机 TOFU 追加一行并打日志；去掉死代码 `AutoAddPolicy`
@@ -27,7 +32,7 @@
   - A3：DPtech 温度按阈值（70°C）计 `abnormal`；去掉「无论输入 abnormal 恒 0」的死断言
   - A7：同 kind 告警组合并时取最重级别与扣分（`docs/reporting.md` 一句澄清）
   - 回归：`tests/test_ssh_client.py`；`tests/test_daily_report.py` / `tests/test_dptech_standard.py` 增补
-  - **当时仍待**：A5/A6（已由 P3T5 完成）、R1–R3、B8
+  - **当时仍待**：A5/A6（已由 P3T5 完成）、B8（已由 P3T6 完成）、R1–R3
   - 未改 basic/standard 命令表；未改 `AI-OM-*-daily` 名称与时间；未引入新依赖；未提交运行时数据/密钥
 - **P3 T3：日报挂接 Windows 任务计划（2026-08-18）**
   - `scripts/run_report_daily.ps1` + `docs/ops-windows-report-schedule.md`；任务 `AI-OM-report-daily` 每天 04:00

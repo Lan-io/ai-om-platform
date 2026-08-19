@@ -132,7 +132,7 @@
   - A2+B5：H3C `link status is DOWN` 与 DPtech 接口+DOWN 进 `alarm_port_down`；`Administratively DOWN` 仍过滤
   - A3：DPtech 温度按 `TEMP_ABNORMAL_C=70` 计 abnormal；改写恒 0 死断言并加过热样本
   - A7：同 kind 告警组取最重级别/扣分，不再取首条
-  - **未做（当时）**：A5/A6 已由 P3T5 完成；仍待 R1–R3、B8
+  - **未做（当时）**：A5/A6 已由 P3T5 完成；B8 已由 P3T6 完成；仍待 R1–R3
   - 未改命令表与三计划任务名称/时间；未引入新依赖；未提交 raw/data/logs/reports/密钥
 - [x] **P3 T4** 数据保留与清理（2026-08-19）
   - `cleanup_old_data.py`：raw 30 / data 90 / backups 180 / logs 90 / reports 365；`--dry-run` / `--date-ref`
@@ -151,6 +151,14 @@
   - 真机：`basic` dev-02 / dev-08 exit 0；`basic --all` eligible=22 attempted=22 succeeded=22 failed=0；`standard --all` 22/22 failed=0
   - 未做 inventory `legacy_ssh` 覆盖（22/22 不需要）
   - 未改命令表与四个计划任务名称/时间；未引入新依赖；未提交 raw/data/logs/reports/known_hosts/密钥
+- [x] **P3 T6** 清单/配置退出码 B8（2026-08-19）
+  - `JSONDecodeError` / 非数组 / 元素非对象 / 缺 id / id 重复 / 非法 id（`^[A-Za-z0-9_-]+$`）→ `InventoryError` → collect CLI **exit 2**
+  - `--config` 指定但不存在不再静默回退默认；YAML 语法错误与 `ssh`/`retention` 关键类型非法 → `ConfigError` → **exit 2**
+  - 单设备 `device_id` 不在清单仍为 2；批量清单文件级错误在进循环前 2；单台采集失败仍为 1
+  - 单测：`tests/test_inventory_config.py`；`.venv` 下 `tests/` **166 OK**
+  - 未改命令表 / parsers / risk_engine / 模板 / P3T5 安全策略 / 计划任务名称与时间
+  - 未引入新依赖；未提交运行时数据
+  - **未做**：R1–R3、`registration.xlsx`（另开任务）
 
 ## Next（执行顺序）
 
@@ -178,7 +186,7 @@
 | 17b | ~~安全基线专项 A5+A6~~ | **P3T5 完成：TOFU/不匹配拒绝；legacy 按连接；basic+standard --all 22/22** |
 | 17c | 架构重构 | **R1–R3**（厂商注册表 / collect 合并 / parser 公共层；另开任务） |
 | 17d | 登记表自动化 | **`registration.xlsx`**（另开任务；勿与本轮 P3T5 安全基线混淆） |
-| 17e | 清单退出码 | **B8**（JSON/配置错误应为 2；另开任务） |
+| 17e | ~~清单退出码~~ | **P3T6 / B8 完成**：JSON/配置错误 exit 2 |
 | 18 | （可选）阈值外置 / 登记表 xlsx / PDF | 另开任务 |
 | 19 | 分析与故障检测 | 阶段 2 后续主线 |
 

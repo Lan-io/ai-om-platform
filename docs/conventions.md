@@ -80,7 +80,7 @@ python scripts/cleanup_old_data.py --date-ref YYYY-MM-DD
 - 批量按 `docs/device-inventory.json` **数组顺序**、单进程顺序执行；单台失败默认继续
 - 批量只采集：`enabled: true` + 非空文件名 `ssh_key` + 已实现该 profile 的 vendor
 - 可选 `--fail-fast`：遇首台失败即停
-- 退出码：`0` 全部应采成功 / `1` 至少一台采集失败 / `2` 参数或清单错误
+- 退出码：`0` 全部应采成功 / `1` 至少一台采集失败 / `2` 参数、清单或配置错误（含 JSON 非法、id 重复/非法、`--config` 指定但不存在、settings 语法或 `ssh`/`retention` 关键类型非法）
 - 批量结束写入 `data/YYYY-MM-DD/summary_<profile>.json`（真源），并同步一份 `summary.json`（最后一次 batch）
 - 单设备 meta 写入 `data/YYYY-MM-DD/<id>/meta_<profile>.json`（真源），并同步一份 `meta.json`（最后一次采集）
 - 兼容入口：`scripts/collect_basic.py` 转调统一入口（自动补 `--profile basic`）
