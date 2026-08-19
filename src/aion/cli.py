@@ -16,7 +16,7 @@ from aion.collect import (
     collect_one,
     require_profile,
 )
-from aion.config import PROJECT_ROOT, inventory_path, load_settings
+from aion.config import PROJECT_ROOT, ConfigError, inventory_path, load_settings
 from aion.inventory import InventoryError
 
 
@@ -232,11 +232,18 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
-    config_path = _resolve_config_path(args.config)
     try:
-        settings = load_settings(config_path if config_path.is_file() else None)
+        if args.config is not None:
+            config_path = _resolve_config_path(args.config)
+            settings = load_settings(config_path)
+            print(f"[info] config={config_path}")
+        else:
+            default_cfg = PROJECT_ROOT / "config" / "settings.yaml"
+            settings = load_settings()
+            print(
+                f"[info] config={default_cfg if default_cfg.is_file() else '(defaults)'}"
+            )
         inv_path = inventory_path(settings, args.inventory)
-        print(f"[info] config={config_path if config_path.is_file() else '(defaults)'}")
         if args.collect_all:
             return run_all(
                 profile=profile,
@@ -252,7 +259,7 @@ def main(argv: list[str] | None = None) -> int:
             settings=settings,
             day=args.date,
         )
-    except InventoryError as exc:
+    except (InventoryError, ConfigError) as exc:
         print(f"[error] {exc}", file=sys.stderr)
         return 2
     except FileNotFoundError as exc:

@@ -18,9 +18,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Iterable
 
-import yaml
-
-from aion.config import PROJECT_ROOT, load_settings
+from aion.config import PROJECT_ROOT, ConfigError, load_settings
 
 # Default keep window in days (inclusive of date-ref via age >= retain).
 DEFAULT_RETENTION_DAYS: dict[str, int] = {
@@ -334,10 +332,7 @@ def main(argv: list[str] | None = None) -> int:
             retention=retention,
             dry_run=bool(args.dry_run),
         )
-    except CleanupError as exc:
-        print(f"[error] {exc}", file=sys.stderr)
-        return 2
-    except (ValueError, yaml.YAMLError) as exc:
+    except (CleanupError, ConfigError) as exc:
         print(f"[error] {exc}", file=sys.stderr)
         return 2
     return 0

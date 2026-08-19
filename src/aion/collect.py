@@ -8,7 +8,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Callable
 
-from aion.config import PROJECT_ROOT, known_hosts_path, load_settings
+from aion.config import PROJECT_ROOT, ConfigError, known_hosts_path, load_settings
 from aion.inventory import InventoryError, get_device, load_inventory, resolve_device_ssh_key
 from aion.parsers.dptech_basic import parse_dptech_basic
 from aion.parsers.h3c_basic import parse_h3c_basic
@@ -43,21 +43,41 @@ def _ssh_client_kwargs(
     settings: dict[str, Any],
 ) -> dict[str, Any]:
     """Session kwargs for the self-built SSH client (no command-table data)."""
-    return {
-        "host": device["management_ip"],
-        "username": device["username"],
-        "port": int(device.get("ssh_port") or 22),
-        "private_key_path": key_path,
-        "connect_timeout": float(ssh_cfg.get("connect_timeout", 20)),
-        "banner_timeout": float(ssh_cfg.get("banner_timeout", 20)),
-        "auth_timeout": float(ssh_cfg.get("auth_timeout", 20)),
-        "command_timeout": float(ssh_cfg.get("command_timeout", 60)),
-        "max_retries": int(ssh_cfg.get("max_retries", 3)),
-        "retry_interval": float(ssh_cfg.get("retry_interval", 2)),
-        "max_more_pages": int(ssh_cfg.get("max_more_pages", 5000)),
-        "allow_legacy_algorithms": bool(ssh_cfg.get("allow_legacy_algorithms", True)),
-        "known_hosts_path": known_hosts_path(settings),
-    }
+    device_id = device.get("id", "<unknown>")
+    try:
+        port = int(device.get("ssh_port") or 22)
+    except (TypeError, ValueError) as exc:
+        raise InventoryError(
+            f"Device {device_id} ssh_port is not an integer: {device.get('ssh_port')!r}"
+        ) from exc
+    try:
+        return {
+            "host": device["management_ip"],
+            "username": device["username"],
+            "port": port,
+            "private_key_path": key_path,
+            "connect_timeout": float(ssh_cfg.get("connect_timeout", 20)),
+            "banner_timeout": float(ssh_cfg.get("banner_timeout", 20)),
+            "auth_timeout": float(ssh_cfg.get("auth_timeout", 20)),
+            "command_timeout": float(ssh_cfg.get("command_timeout", 60)),
+            "max_retries": int(ssh_cfg.get("max_retries", 3)),
+            "retry_interval": float(ssh_cfg.get("retry_interval", 2)),
+            "max_more_pages": int(ssh_cfg.get("max_more_pages", 5000)),
+            "allow_legacy_algorithms": bool(ssh_cfg.get("allow_legacy_algorithms", True)),
+            "known_hosts_path": known_hosts_path(settings),
+        }
+    except (TypeError, ValueError) as exc:
+        raise ConfigError(f"Invalid SSH settings types: {exc}") from exc
+
+
+def _config_command_timeout(ssh_cfg: dict[str, Any]) -> float:
+    try:
+        return float(ssh_cfg.get("config_command_timeout", 300))
+    except (TypeError, ValueError) as exc:
+        raise ConfigError(
+            "Invalid SSH settings ssh.config_command_timeout: "
+            f"{ssh_cfg.get('config_command_timeout')!r}"
+        ) from exc
 
 
 @dataclass
@@ -418,7 +438,7 @@ def collect_basic(
     raw_outputs: dict[str, str] = {}
 
     client_kwargs = _ssh_client_kwargs(device, ssh_cfg, key_path, settings)
-    config_timeout = float(ssh_cfg.get("config_command_timeout", 300))
+    config_timeout = _config_command_timeout(ssh_cfg)
 
     try:
         with SSHClient(**client_kwargs) as client:
@@ -565,7 +585,7 @@ def collect_standard(
     raw_outputs: dict[str, str] = {}
 
     client_kwargs = _ssh_client_kwargs(device, ssh_cfg, key_path, settings)
-    config_timeout = float(ssh_cfg.get("config_command_timeout", 300))
+    config_timeout = _config_command_timeout(ssh_cfg)
 
     try:
         with SSHClient(**client_kwargs) as client:

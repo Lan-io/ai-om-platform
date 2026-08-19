@@ -10,7 +10,7 @@ Examples:
 Exit codes:
   0 — all targeted devices succeeded
   1 — at least one collection failure
-  2 — argument / inventory / unsupported-profile error
+  2 — argument / inventory / config / unsupported-profile error
 """
 
 from __future__ import annotations
