@@ -4,6 +4,14 @@
 
 ### Added
 
+- **P3 T5：安全基线 A5 主机密钥 + A6 按连接 legacy（2026-08-19）**
+  - 自研 Transport：握手后、认证前对照 `~/.ssh/known_hosts`（`ssh.known_hosts` 可覆盖）
+  - 匹配继续；不匹配拒绝且不重试；未知主机 TOFU 追加一行并打日志；去掉死代码 `AutoAddPolicy`
+  - 不再把 SHA-1 永久前置到 `paramiko.Transport` 类；`allow_legacy_algorithms` 仅作用于当前连接（true：现代优先后追加 SHA-1；false：不提供 SHA-1、不关 rsa-sha2）
+  - 说明：`docs/ops-ssh-hostkeys.md`、`config/settings.example.yaml`
+  - 单测覆盖 match / mismatch / TOFU / 类级 preferred 无脏状态；`.venv` 下 `tests/` 144 OK
+  - 真机：basic dev-02、dev-08 exit 0；`basic --all` 与 `standard --all` 均为 22/22 failed=0
+  - 未改命令表与四个计划任务名称/时间；未引入新依赖；未提交运行时数据/密钥/known_hosts
 - **P3 T4：数据保留与清理（2026-08-19）**
   - `scripts/cleanup_old_data.py` + `src/aion/cleanup.py`：按天删除超龄 `raw/` `data/` `backups/` `reports/` 日期目录与 `logs/` 带日期文件
   - 默认保留：raw 30 / data 90 / backups 180 / logs 90 / reports 365；`config/settings.yaml` 的 `retention` 可覆盖
@@ -19,7 +27,7 @@
   - A3：DPtech 温度按阈值（70°C）计 `abnormal`；去掉「无论输入 abnormal 恒 0」的死断言
   - A7：同 kind 告警组合并时取最重级别与扣分（`docs/reporting.md` 一句澄清）
   - 回归：`tests/test_ssh_client.py`；`tests/test_daily_report.py` / `tests/test_dptech_standard.py` 增补
-  - **仍待后续**：A5/A6 安全基线、R1–R3 架构重构、B8 清单 JSON 退出码
+  - **当时仍待**：A5/A6（已由 P3T5 完成）、R1–R3、B8
   - 未改 basic/standard 命令表；未改 `AI-OM-*-daily` 名称与时间；未引入新依赖；未提交运行时数据/密钥
 - **P3 T3：日报挂接 Windows 任务计划（2026-08-18）**
   - `scripts/run_report_daily.ps1` + `docs/ops-windows-report-schedule.md`；任务 `AI-OM-report-daily` 每天 04:00

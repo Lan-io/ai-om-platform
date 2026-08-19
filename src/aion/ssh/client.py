@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import codecs
+import logging
 import re
 import socket
 import threading
@@ -17,15 +18,24 @@ from paramiko.common import (
     MSG_USERAUTH_PK_OK,
     cMSG_USERAUTH_REQUEST,
 )
+from paramiko.hostkeys import HostKeyEntry, HostKeys
 from paramiko.message import Message
+
+_LOG = logging.getLogger(__name__)
 
 
 class SSHError(Exception):
     """SSH connection or command execution failure."""
 
 
+class HostKeyMismatchError(SSHError):
+    """Peer host key does not match known_hosts. Do not retry."""
+
+
 def _is_key_or_auth_ssh_error(exc: SSHError) -> bool:
-    """True when SSHError is a missing/unloadable key or auth failure (do not retry)."""
+    """True when SSHError is a missing/unloadable key, auth, or host-key failure."""
+    if isinstance(exc, HostKeyMismatchError):
+        return True
     msg = str(exc).lower()
     return any(
         token in msg
@@ -36,6 +46,10 @@ def _is_key_or_auth_ssh_error(exc: SSHError) -> bool:
             "publickey authentication failed",
             "authentication failed",
             "authentication exception",
+            "host key verification failed",
+            "does not match known_hosts",
+            "failed to persist known_hosts",
+            "unable to read known_hosts",
         )
     )
 
@@ -44,8 +58,11 @@ def _is_retryable_connect_error(exc: BaseException) -> bool:
     """Network-class connect failures may retry; auth/key failures must not.
 
     Retry: connect timeout, banner/EOF, transient OSError, handshake SSHException.
-    Never retry: AuthenticationException, missing/unloadable private key.
+    Never retry: AuthenticationException, missing/unloadable private key,
+    host-key mismatch, or known_hosts I/O after a completed handshake.
     """
+    if isinstance(exc, HostKeyMismatchError):
+        return False
     if isinstance(exc, paramiko.AuthenticationException):
         return False
     if isinstance(exc, (TimeoutError, socket.timeout, EOFError)):
@@ -60,7 +77,7 @@ def _is_retryable_connect_error(exc: BaseException) -> bool:
             return False
         cause = exc.__cause__
         if cause is not None and cause is not exc:
-            if isinstance(cause, paramiko.AuthenticationException):
+            if isinstance(cause, (paramiko.AuthenticationException, HostKeyMismatchError)):
                 return False
             if _is_retryable_connect_error(cause):
                 return True
@@ -96,8 +113,8 @@ _DISABLE_PAGING_COMMANDS = (
 )
 
 # Older Huawei switches (e.g. S5720) only offer these KEX algorithms.
-# Prefer group14-sha1 first when re-enabling (widely implemented in Paramiko 3.x).
-# Note: Paramiko 5 removed SHA-1 KEX entirely — project pins paramiko>=3.5,<4.
+# When enabled they are *appended* (modern-first). Never prepend onto the
+# Transport class. Paramiko 4+ removed SHA-1 KEX — project pins >=3.5,<4.
 _LEGACY_KEX = (
     "diffie-hellman-group14-sha1",
     "diffie-hellman-group-exchange-sha1",
@@ -105,39 +122,155 @@ _LEGACY_KEX = (
 )
 _LEGACY_KEY_TYPES = ("ssh-rsa",)
 
+DEFAULT_KNOWN_HOSTS = Path.home() / ".ssh" / "known_hosts"
 
-def _ensure_legacy_ssh_preferences() -> None:
-    """
-    Ensure Paramiko will offer legacy KEX / host-key algorithms.
 
-    Clearing disabled_algorithms alone is not enough: algorithms missing from
-    Transport preferred lists are never proposed to the peer.
-    """
-    transport_cls = cast(Any, paramiko.Transport)
-    available_kex = set(getattr(transport_cls, "_kex_info", {}) or {})
+def resolve_known_hosts_path(path: Path | str | None) -> Path:
+    """Expand settings/CLI path; empty or None → ~/.ssh/known_hosts."""
+    if path is None:
+        return DEFAULT_KNOWN_HOSTS
+    text = str(path).strip()
+    if not text:
+        return DEFAULT_KNOWN_HOSTS
+    return Path(text).expanduser()
 
-    preferred_kex_current = list(getattr(transport_cls, "_preferred_kex", ()))
-    # Build final preferred KEX list without mutating a possibly strictly typed list
-    prepend_kex: list[str] = []
-    for algo in _LEGACY_KEX:
-        if algo in available_kex and algo not in preferred_kex_current:
-            prepend_kex.append(algo)
-        # Do not advertise KEX names that this paramiko build cannot implement.
-    transport_cls._preferred_kex = tuple(prepend_kex + preferred_kex_current)
 
-    preferred_keys_current = list(getattr(transport_cls, "_preferred_keys", ()))
-    # Add legacy key types if missing
-    new_keys: list[str] = [k for k in _LEGACY_KEY_TYPES if k not in preferred_keys_current]
-    transport_cls._preferred_keys = tuple(preferred_keys_current + new_keys)
+def host_key_fingerprint(key: paramiko.PKey) -> str:
+    """OpenSSH-style SHA256 fingerprint (paramiko 3.2+ ``PKey.fingerprint``)."""
+    return key.fingerprint
+
+
+def known_hosts_lookup_names(host: str, port: int) -> list[str]:
+    """OpenSSH host tokens: ``[host]:port`` first when port is not 22."""
+    if int(port) != 22:
+        return [f"[{host}]:{port}", host]
+    return [host]
 
 
 def _legacy_disabled_algorithms() -> dict[str, list[str]]:
+    """Per-connection only: force classic ssh-rsa for old RSA peers (S5720)."""
     return {
         "pubkeys": ["rsa-sha2-512", "rsa-sha2-256"],
         "kex": [],
         "ciphers": [],
         "macs": [],
     }
+
+
+def apply_ssh_algorithm_policy(
+    transport: paramiko.Transport,
+    *,
+    allow_legacy: bool,
+) -> None:
+    """Set KEX / host-key / pubkey policy on this Transport instance only.
+
+    ``allow_legacy=True``: modern KEX first, then SHA-1 KEX; disable rsa-sha2
+    so old RSA devices can auth with ssh-rsa.
+    ``allow_legacy=False``: do not offer SHA-1 KEX; do not disable rsa-sha2.
+
+    Never assigns ``paramiko.Transport`` class ``_preferred_*`` attributes.
+    """
+    sec = transport.get_security_options()
+    available_kex = set(getattr(type(transport), "_kex_info", {}) or {})
+    current_kex = list(sec.kex)
+    modern = [name for name in current_kex if name not in _LEGACY_KEX]
+    if allow_legacy:
+        extra = [
+            name
+            for name in _LEGACY_KEX
+            if name in available_kex and name not in modern
+        ]
+        sec.kex = modern + extra
+        key_types = list(sec.key_types)
+        available_keys = set(getattr(type(transport), "_key_info", {}) or {})
+        extra_keys = [
+            name
+            for name in _LEGACY_KEY_TYPES
+            if name not in key_types and name in available_keys
+        ]
+        if extra_keys:
+            sec.key_types = key_types + extra_keys
+        transport.disabled_algorithms = _legacy_disabled_algorithms()
+        return
+    sec.kex = modern
+
+
+def verify_host_key(
+    *,
+    host: str,
+    port: int,
+    remote_key: paramiko.PKey,
+    known_hosts_path: Path | str,
+) -> str:
+    """Check the peer host key against an OpenSSH known_hosts file.
+
+    Returns ``\"match\"`` or ``\"tofu\"``. Raises ``HostKeyMismatchError``
+    when the host is already listed but the presented key does not match.
+    Unknown hosts are accepted and **appended** (not a full-file rewrite).
+    """
+    path = resolve_known_hosts_path(known_hosts_path)
+    hosts = HostKeys()
+    if path.is_file():
+        try:
+            hosts.load(str(path))
+        except OSError as exc:
+            raise SSHError(f"Unable to read known_hosts {path}: {exc}") from exc
+
+    found = None
+    for name in known_hosts_lookup_names(host, port):
+        found = hosts.lookup(name)
+        if found:
+            break
+
+    key_type = remote_key.get_name()
+    fingerprint = host_key_fingerprint(remote_key)
+
+    if found:
+        for stored in found.values():
+            if stored == remote_key:
+                return "match"
+        stored_desc = "; ".join(
+            f"{stored.get_name()} {host_key_fingerprint(stored)}"
+            for stored in found.values()
+        )
+        raise HostKeyMismatchError(
+            f"SSH host key verification failed for {host}:{port}: "
+            f"remote key type={key_type} fingerprint={fingerprint} "
+            f"does not match known_hosts ({path}) entries [{stored_desc}]. "
+            f"If the device was legitimately re-keyed, delete the old line "
+            f"for this host in known_hosts and reconnect (TOFU will rewrite). "
+            f"Refusing to continue (possible MITM)."
+        )
+
+    add_name = known_hosts_lookup_names(host, port)[0]
+    _tofu_append_known_hosts(path, add_name, remote_key)
+    _LOG.warning(
+        "TOFU: accepted new SSH host key for %s:%s type=%s fingerprint=%s; "
+        "appended to %s",
+        host,
+        port,
+        key_type,
+        fingerprint,
+        path,
+    )
+    return "tofu"
+
+
+def _tofu_append_known_hosts(path: Path, hostname: str, key: paramiko.PKey) -> None:
+    """Append one OpenSSH known_hosts line. Does not rewrite the rest of the file."""
+    entry = HostKeyEntry([hostname], key)
+    line = entry.to_line()
+    if not line:
+        raise SSHError(f"Unable to format known_hosts line for {hostname}")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8", newline="\n") as fh:
+            fh.write(line)
+    except OSError as exc:
+        raise SSHError(
+            f"TOFU accepted key for {hostname} but failed to persist "
+            f"known_hosts {path}: {exc}"
+        ) from exc
 
 
 def _remote_needs_twostep_pubkey(remote_version: str) -> bool:
@@ -223,6 +356,8 @@ class SSHClient:
     Paramiko-based interactive SSH session for network devices.
 
     - Public key authentication (RFC 4252 two-step for HUAWEI-1.5)
+    - Host-key check after handshake (known_hosts match / mismatch / TOFU)
+    - Per-connection legacy KEX (modern-first; no Transport class mutation)
     - Connect timeout + retries
     - Auto-handles Huawei/H3C '---- More ----' and DPtech '--More(...)--' by sending space
     - Tries session-local paging disable (Huawei + H3C command variants; DPtech has none)
@@ -247,6 +382,7 @@ class SSHClient:
         look_for_keys: bool = False,
         allow_agent: bool = False,
         allow_legacy_algorithms: bool = True,
+        known_hosts_path: Path | str | None = None,
     ) -> None:
         self.host = host
         self.username = username
@@ -262,6 +398,7 @@ class SSHClient:
         self.look_for_keys = look_for_keys
         self.allow_agent = allow_agent
         self.allow_legacy_algorithms = allow_legacy_algorithms
+        self.known_hosts_path = resolve_known_hosts_path(known_hosts_path)
 
         self._client: paramiko.SSHClient | None = None
         self._channel: paramiko.Channel | None = None
@@ -332,9 +469,7 @@ class SSHClient:
         )
 
     def _open_transport(self) -> paramiko.Transport:
-        """TCP + SSH handshake only (no userauth)."""
-        if self.allow_legacy_algorithms:
-            _ensure_legacy_ssh_preferences()
+        """TCP + SSH handshake + host-key check (no userauth)."""
         try:
             sock = socket.create_connection(
                 (self.host, self.port),
@@ -344,13 +479,25 @@ class SSHClient:
             raise SSHError(
                 f"TCP connect failed to {self.host}:{self.port}: {exc}"
             ) from exc
-        transport = paramiko.Transport(sock)
+        try:
+            transport = paramiko.Transport(sock)
+        except Exception:
+            sock.close()
+            raise
         transport.banner_timeout = self.banner_timeout
         transport.auth_timeout = self.auth_timeout
-        if self.allow_legacy_algorithms:
-            transport.disabled_algorithms = _legacy_disabled_algorithms()
+        apply_ssh_algorithm_policy(
+            transport, allow_legacy=self.allow_legacy_algorithms
+        )
         try:
             transport.start_client(timeout=self.connect_timeout)
+            remote_key = transport.get_remote_server_key()
+            verify_host_key(
+                host=self.host,
+                port=self.port,
+                remote_key=remote_key,
+                known_hosts_path=self.known_hosts_path,
+            )
         except Exception:
             transport.close()
             raise
@@ -402,8 +549,8 @@ class SSHClient:
             raise
 
         client = paramiko.SSHClient()
-        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-        # Attach already-authenticated transport so close() still works.
+        # Host-key check already ran on this Transport after start_client.
+        # Attach so close() still tears down the session (no SSHClient.connect).
         cast(Any, client)._transport = transport
 
         self._client = client

@@ -8,12 +8,25 @@ ssh:
   # This field is ignored by collectors; kept only for YAML compatibility.
   private_key_path: ""
 
+  # OpenSSH known_hosts (host-key check runs on the self-built Transport path
+  # after handshake, before publickey auth). Default ~/.ssh/known_hosts.
+  #   - host listed and key matches → continue
+  #   - host listed and key differs → refuse (SSHError; not retried)
+  #   - host missing → Trust-On-First-Use: accept and append a line, log type+fingerprint
+  # Do not set this empty to skip verification. After a legitimate device re-key,
+  # delete the old line for that IP and reconnect (TOFU rewrites). See
+  # docs/ops-ssh-hostkeys.md.
+  known_hosts: "~/.ssh/known_hosts"
+
   # Older network gear may need legacy SSH algorithms, for example:
   #   - KEX: diffie-hellman-group14-sha1, diffie-hellman-group-exchange-sha1
-  #   - pubkey signatures: classic ssh-rsa (disable rsa-sha2-* preference)
-  # When true, paramiko re-enables legacy KEX and forces ssh-rsa for RSA keys.
-  # Verified needed on Huawei S5720 (dev-08); safe on S12700E (dev-02) with ECDSA key.
-  # Requires paramiko 3.x (see requirements.txt) — Paramiko 5 removed SHA-1 KEX.
+  #   - pubkey signatures: classic ssh-rsa (disable rsa-sha2-* on that connection)
+  # true  (compat): that connection only — modern KEX first, then SHA-1; do not
+  #        mutate paramiko.Transport class preferred lists for later hosts.
+  # false: do not offer SHA-1 KEX; do not force-disable rsa-sha2.
+  # Verified needed on Huawei S5720 (dev-08); modern boxes (e.g. S12700E / dev-02)
+  # keep modern KEX because SHA-1 is no longer prepended globally.
+  # Requires paramiko 3.x (see requirements.txt) — Paramiko 4+ removed SHA-1 KEX.
   allow_legacy_algorithms: true
 
   # Connection timeouts (seconds)

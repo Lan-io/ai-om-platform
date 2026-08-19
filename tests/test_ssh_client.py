@@ -7,17 +7,28 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 from unittest.mock import patch
 
 import paramiko
+from paramiko.hostkeys import HostKeys
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SRC = _ROOT / "src"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
-from aion.ssh.client import SSHClient, SSHError  # noqa: E402
+from aion.ssh.client import (  # noqa: E402
+    SSHClient,
+    SSHError,
+    HostKeyMismatchError,
+    _LEGACY_KEX,
+    _is_retryable_connect_error,
+    apply_ssh_algorithm_policy,
+    host_key_fingerprint,
+    resolve_known_hosts_path,
+    verify_host_key,
+)
 
 
 class _FakeChannel:
@@ -198,6 +209,197 @@ class TestConnectRetryClassification(unittest.TestCase):
                 client.connect()
         self.assertEqual(once.call_count, 3)
         self.assertEqual(sleep.call_count, 2)
+
+
+class TestHostKeyVerification(unittest.TestCase):
+    """Drive shipped verify_host_key / retry classification (temp known_hosts)."""
+
+    def _tmp_known_hosts(self) -> Path:
+        return Path(tempfile.mkdtemp()) / "known_hosts"
+
+    def test_match_known_host_continues(self) -> None:
+        path = self._tmp_known_hosts()
+        key = paramiko.ECDSAKey.generate()
+        first = verify_host_key(
+            host="192.0.2.10",
+            port=22,
+            remote_key=key,
+            known_hosts_path=path,
+        )
+        self.assertEqual(first, "tofu")
+        second = verify_host_key(
+            host="192.0.2.10",
+            port=22,
+            remote_key=key,
+            known_hosts_path=path,
+        )
+        self.assertEqual(second, "match")
+        # second call must not append another line
+        lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        self.assertEqual(len(lines), 1)
+
+    def test_mismatch_raises_and_names_host(self) -> None:
+        path = self._tmp_known_hosts()
+        key_a = paramiko.ECDSAKey.generate()
+        key_b = paramiko.ECDSAKey.generate()
+        verify_host_key(
+            host="192.0.2.11",
+            port=22,
+            remote_key=key_a,
+            known_hosts_path=path,
+        )
+        with self.assertRaises(HostKeyMismatchError) as ctx:
+            verify_host_key(
+                host="192.0.2.11",
+                port=22,
+                remote_key=key_b,
+                known_hosts_path=path,
+            )
+        msg = str(ctx.exception)
+        self.assertIn("192.0.2.11", msg)
+        self.assertIn("host key verification failed", msg.lower())
+        self.assertFalse(_is_retryable_connect_error(ctx.exception))
+
+    def test_missing_host_tofu_writes_matching_type_and_fingerprint(self) -> None:
+        path = self._tmp_known_hosts()
+        key = paramiko.ECDSAKey.generate()
+        result = verify_host_key(
+            host="192.0.2.12",
+            port=22,
+            remote_key=key,
+            known_hosts_path=path,
+        )
+        self.assertEqual(result, "tofu")
+        self.assertTrue(path.is_file())
+        text = path.read_text(encoding="utf-8")
+        self.assertIn("192.0.2.12", text)
+        self.assertIn(key.get_name(), text)
+        stored = HostKeys(str(path))
+        self.assertTrue(stored.check("192.0.2.12", key))
+        reloaded = stored.lookup("192.0.2.12")
+        assert reloaded is not None
+        self.assertEqual(
+            host_key_fingerprint(key),
+            host_key_fingerprint(reloaded[key.get_name()]),
+        )
+
+    def test_mismatch_is_not_retried_by_connect(self) -> None:
+        client = SSHClient(
+            "192.0.2.8",
+            "nmclaw",
+            private_key_path=None,
+            max_retries=3,
+            retry_interval=0.05,
+            known_hosts_path=self._tmp_known_hosts(),
+        )
+        mismatch = HostKeyMismatchError(
+            "SSH host key verification failed for 192.0.2.8:22: "
+            "remote key does not match known_hosts"
+        )
+        with (
+            patch.object(client, "_connect_once", side_effect=mismatch) as once,
+            patch("aion.ssh.client.time.sleep") as sleep,
+        ):
+            with self.assertRaises(SSHError) as ctx:
+                client.connect()
+        self.assertEqual(once.call_count, 1)
+        sleep.assert_not_called()
+        self.assertIn("192.0.2.8", str(ctx.exception))
+
+    def test_default_known_hosts_path_is_user_ssh(self) -> None:
+        expected = Path.home() / ".ssh" / "known_hosts"
+        self.assertEqual(resolve_known_hosts_path(None), expected)
+        self.assertEqual(resolve_known_hosts_path(""), expected)
+        self.assertEqual(resolve_known_hosts_path("~/.ssh/known_hosts"), expected)
+
+
+class TestLegacyAlgorithmPolicy(unittest.TestCase):
+    """Instance-only legacy apply; class preferred lists must stay unchanged."""
+
+    def _class_prefs(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        transport_cls = cast(Any, paramiko.Transport)
+        return (
+            tuple(getattr(transport_cls, "_preferred_kex", ()) or ()),
+            tuple(getattr(transport_cls, "_preferred_keys", ()) or ()),
+        )
+
+    def test_legacy_enabled_appends_sha1_modern_first_instance_only(self) -> None:
+        before_kex, before_keys = self._class_prefs()
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            transport = paramiko.Transport(sock)
+            try:
+                apply_ssh_algorithm_policy(transport, allow_legacy=True)
+                offered = list(transport.get_security_options().kex)
+                legacy_indexes = [
+                    i for i, name in enumerate(offered) if name in _LEGACY_KEX
+                ]
+                self.assertTrue(legacy_indexes)
+                self.assertGreater(legacy_indexes[0], 0)
+                for algo in _LEGACY_KEX:
+                    if algo in getattr(paramiko.Transport, "_kex_info", {}):
+                        self.assertIn(algo, offered)
+                disabled = transport.disabled_algorithms or {}
+                self.assertIn("rsa-sha2-256", disabled.get("pubkeys", []))
+            finally:
+                transport.close()
+        finally:
+            sock.close()
+        after_kex, after_keys = self._class_prefs()
+        self.assertEqual(after_kex, before_kex)
+        self.assertEqual(after_keys, before_keys)
+
+    def test_legacy_disabled_offers_no_sha1_and_keeps_rsa_sha2(self) -> None:
+        before_kex, before_keys = self._class_prefs()
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            transport = paramiko.Transport(sock)
+            try:
+                apply_ssh_algorithm_policy(transport, allow_legacy=False)
+                offered = list(transport.get_security_options().kex)
+                for algo in _LEGACY_KEX:
+                    self.assertNotIn(algo, offered)
+                disabled = transport.disabled_algorithms or {}
+                self.assertNotIn("rsa-sha2-256", disabled.get("pubkeys", []))
+            finally:
+                transport.close()
+        finally:
+            sock.close()
+        after_kex, after_keys = self._class_prefs()
+        self.assertEqual(after_kex, before_kex)
+        self.assertEqual(after_keys, before_keys)
+
+    def test_legacy_enabled_connect_path_restores_class_preferences(self) -> None:
+        before_kex, before_keys = self._class_prefs()
+        tmp_hosts = Path(tempfile.mkdtemp()) / "known_hosts"
+        key_dir = Path(tempfile.mkdtemp())
+        key_path = key_dir / "id_test"
+        pkey = paramiko.ECDSAKey.generate()
+        pkey.write_private_key_file(str(key_path))
+        client = SSHClient(
+            "192.0.2.8",
+            "nmclaw",
+            private_key_path=key_path,
+            allow_legacy_algorithms=True,
+            known_hosts_path=tmp_hosts,
+            max_retries=1,
+            connect_timeout=1.0,
+        )
+        with (
+            patch("aion.ssh.client.socket.create_connection") as conn,
+            patch.object(
+                paramiko.Transport,
+                "start_client",
+                side_effect=paramiko.SSHException("handshake failed"),
+            ),
+        ):
+            fake_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            conn.return_value = fake_sock
+            with self.assertRaises(SSHError):
+                client.connect()
+        after_kex, after_keys = self._class_prefs()
+        self.assertEqual(after_kex, before_kex)
+        self.assertEqual(after_keys, before_keys)
 
 
 if __name__ == "__main__":

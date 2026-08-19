@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-阶段 3 — **报告与登记自动化**。阶段 1 采集已收口；P3T2 管理级 HTML 日报已完成。P3T3 日报挂接任务计划已完成，无人值守调度闭环已闭合（02:30 basic → 03:30 standard → 04:00 report）。
+阶段 3 — **报告与登记自动化**。阶段 1 采集已收口；P3T2 管理级 HTML 日报已完成。P3T3 日报挂接任务计划已完成，无人值守调度闭环已闭合（02:30 basic → 03:30 standard → 04:00 report）。P3T5 安全基线（A5 主机密钥 + A6 按连接 legacy）已完成。
 
 ## Decisions（2026-08-14）
 
@@ -28,6 +28,11 @@
 - 允许 jinja2；禁止 pandas / matplotlib / playwright / ntc / Netmiko。
 - 备份缺失须同时没有 `collected=true` 与当日非空 `backups/*.cfg`。告警扣分按原文级别/类型，禁止 `active_count>0` 一律 P1/−10。
 - 计划内不记问题：手工 shutdown、空口无光模块、接入半双工。接口 Up/Down 只认近期日志/告警原文。运维建议须带主机名与管理地址。
+
+## Decisions（2026-08-19，P3T5）
+
+- **主机密钥**：在自研 Transport 握手后校验。未知主机走 TOFU（追加 known_hosts + 日志），已登记但不匹配则拒绝。K3 原文的「RejectPolicy + 带外确认」由本任务覆盖为 TOFU。默认不得关闭校验。
+- **legacy 算法**：`allow_legacy_algorithms` 只作用于当前连接；禁止类级永久前置 SHA-1。paramiko 仍钉 `>=3.5,<4`。
 
 ## Done
 
@@ -127,7 +132,7 @@
   - A2+B5：H3C `link status is DOWN` 与 DPtech 接口+DOWN 进 `alarm_port_down`；`Administratively DOWN` 仍过滤
   - A3：DPtech 温度按 `TEMP_ABNORMAL_C=70` 计 abnormal；改写恒 0 死断言并加过热样本
   - A7：同 kind 告警组取最重级别/扣分，不再取首条
-  - **未做（仍待后续）**：A5 known_hosts/RejectPolicy、A6 按连接 legacy 回退、R1–R3 架构重构、B8 清单 JSON 退出码
+  - **未做（当时）**：A5/A6 已由 P3T5 完成；仍待 R1–R3、B8
   - 未改命令表与三计划任务名称/时间；未引入新依赖；未提交 raw/data/logs/reports/密钥
 - [x] **P3 T4** 数据保留与清理（2026-08-19）
   - `cleanup_old_data.py`：raw 30 / data 90 / backups 180 / logs 90 / reports 365；`--dry-run` / `--date-ref`
@@ -135,6 +140,17 @@
   - `run_cleanup.ps1` + `docs/ops-windows-cleanup-schedule.md`（可选 `AI-OM-cleanup-weekly` 周日 05:00）
   - 按天保留，未做 GFS 月度快照
   - 未改命令表 / parsers / risk_engine / 三任务时间；未引入新依赖；未提交运行时数据
+- [x] **P3 T5** 安全基线 A5+A6（2026-08-19）
+  - A5：自研 Transport 在 `start_client` 之后、公钥认证之前校验主机密钥；默认 `~/.ssh/known_hosts`（`ssh.known_hosts` 可覆盖）
+  - 匹配继续；不匹配 `HostKeyMismatchError`（不重试）；未知主机 TOFU 追加写入并打日志（类型 + SHA256 指纹）
+  - 删除未执行的 `AutoAddPolicy`；禁止默认关闭校验
+  - A6：去掉类级 `_preferred_kex` 永久前置 SHA-1；`apply_ssh_algorithm_policy` 只改当前 Transport
+  - `allow_legacy_algorithms: true`：该连接现代算法优先再追加 SHA-1，并可关 rsa-sha2；`false`：不提供 SHA-1 KEX、不关 rsa-sha2
+  - 运维说明：`docs/ops-ssh-hostkeys.md`；`settings.example.yaml` 已改语义注释
+  - 单测：`tests/test_ssh_client.py`（match / mismatch / TOFU / 类级 preferred 无脏状态）；全量 `tests/` 144 OK
+  - 真机：`basic` dev-02 / dev-08 exit 0；`basic --all` eligible=22 attempted=22 succeeded=22 failed=0；`standard --all` 22/22 failed=0
+  - 未做 inventory `legacy_ssh` 覆盖（22/22 不需要）
+  - 未改命令表与四个计划任务名称/时间；未引入新依赖；未提交 raw/data/logs/reports/known_hosts/密钥
 
 ## Next（执行顺序）
 
@@ -159,9 +175,10 @@
 | 16 | ~~日报挂接任务计划~~ | **P3T3 完成：`AI-OM-report-daily` 每日 04:00** |
 | 16b | ~~审计 P0/P1 正确性修复~~ | **P3T3.1 完成（A1/A4/A2+B5/A3/A7）** |
 | 17 | ~~数据保留与清理~~ | **P3T4 完成（按天保留；未做 GFS）** |
-| 17b | 安全基线专项 | **A5+A6**（建议下一步；known_hosts / 按连接 legacy；另开任务 + 全量连接冒烟） |
+| 17b | ~~安全基线专项 A5+A6~~ | **P3T5 完成：TOFU/不匹配拒绝；legacy 按连接；basic+standard --all 22/22** |
 | 17c | 架构重构 | **R1–R3**（厂商注册表 / collect 合并 / parser 公共层；另开任务） |
-| 17d | 登记表自动化 | **P3T5**（`registration.xlsx`；另开任务） |
+| 17d | 登记表自动化 | **`registration.xlsx`**（另开任务；勿与本轮 P3T5 安全基线混淆） |
+| 17e | 清单退出码 | **B8**（JSON/配置错误应为 2；另开任务） |
 | 18 | （可选）阈值外置 / 登记表 xlsx / PDF | 另开任务 |
 | 19 | 分析与故障检测 | 阶段 2 后续主线 |
 

@@ -31,6 +31,7 @@ def load_settings(config_path: Path | None = None) -> dict[str, Any]:
             "retry_interval": 2,
             "max_more_pages": 5000,
             "allow_legacy_algorithms": True,
+            "known_hosts": "~/.ssh/known_hosts",
         },
         "paths": {
             "inventory": "docs/device-inventory.json",
@@ -64,6 +65,15 @@ def load_settings(config_path: Path | None = None) -> dict[str, Any]:
                 defaults[key] = value
 
     return defaults
+
+
+def known_hosts_path(settings: dict[str, Any]) -> Path:
+    """OpenSSH known_hosts path from settings; default ~/.ssh/known_hosts."""
+    raw = (settings.get("ssh") or {}).get("known_hosts", "")
+    text = str(raw or "").strip()
+    if not text:
+        return Path.home() / ".ssh" / "known_hosts"
+    return Path(text).expanduser()
 
 
 def inventory_path(settings: dict[str, Any], override: Path | None = None) -> Path:

@@ -8,7 +8,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Callable
 
-from aion.config import PROJECT_ROOT, load_settings
+from aion.config import PROJECT_ROOT, known_hosts_path, load_settings
 from aion.inventory import InventoryError, get_device, load_inventory, resolve_device_ssh_key
 from aion.parsers.dptech_basic import parse_dptech_basic
 from aion.parsers.h3c_basic import parse_h3c_basic
@@ -34,6 +34,30 @@ from aion.ssh.client import SSHClient, SSHError
 from aion.storage import write_json, write_raw
 
 SUPPORTED_PROFILES = ("basic", "standard")
+
+
+def _ssh_client_kwargs(
+    device: dict[str, Any],
+    ssh_cfg: dict[str, Any],
+    key_path: Path,
+    settings: dict[str, Any],
+) -> dict[str, Any]:
+    """Session kwargs for the self-built SSH client (no command-table data)."""
+    return {
+        "host": device["management_ip"],
+        "username": device["username"],
+        "port": int(device.get("ssh_port") or 22),
+        "private_key_path": key_path,
+        "connect_timeout": float(ssh_cfg.get("connect_timeout", 20)),
+        "banner_timeout": float(ssh_cfg.get("banner_timeout", 20)),
+        "auth_timeout": float(ssh_cfg.get("auth_timeout", 20)),
+        "command_timeout": float(ssh_cfg.get("command_timeout", 60)),
+        "max_retries": int(ssh_cfg.get("max_retries", 3)),
+        "retry_interval": float(ssh_cfg.get("retry_interval", 2)),
+        "max_more_pages": int(ssh_cfg.get("max_more_pages", 5000)),
+        "allow_legacy_algorithms": bool(ssh_cfg.get("allow_legacy_algorithms", True)),
+        "known_hosts_path": known_hosts_path(settings),
+    }
 
 
 @dataclass
@@ -393,24 +417,7 @@ def collect_basic(
     cmd_results: list[CommandResult] = []
     raw_outputs: dict[str, str] = {}
 
-    host = device["management_ip"]
-    username = device["username"]
-    port = int(device.get("ssh_port") or 22)
-
-    client_kwargs = {
-        "host": host,
-        "username": username,
-        "port": port,
-        "private_key_path": key_path,
-        "connect_timeout": float(ssh_cfg.get("connect_timeout", 20)),
-        "banner_timeout": float(ssh_cfg.get("banner_timeout", 20)),
-        "auth_timeout": float(ssh_cfg.get("auth_timeout", 20)),
-        "command_timeout": float(ssh_cfg.get("command_timeout", 60)),
-        "max_retries": int(ssh_cfg.get("max_retries", 3)),
-        "retry_interval": float(ssh_cfg.get("retry_interval", 2)),
-        "max_more_pages": int(ssh_cfg.get("max_more_pages", 5000)),
-        "allow_legacy_algorithms": bool(ssh_cfg.get("allow_legacy_algorithms", True)),
-    }
+    client_kwargs = _ssh_client_kwargs(device, ssh_cfg, key_path, settings)
     config_timeout = float(ssh_cfg.get("config_command_timeout", 300))
 
     try:
@@ -557,24 +564,7 @@ def collect_standard(
     cmd_results: list[CommandResult] = []
     raw_outputs: dict[str, str] = {}
 
-    host = device["management_ip"]
-    username = device["username"]
-    port = int(device.get("ssh_port") or 22)
-
-    client_kwargs = {
-        "host": host,
-        "username": username,
-        "port": port,
-        "private_key_path": key_path,
-        "connect_timeout": float(ssh_cfg.get("connect_timeout", 20)),
-        "banner_timeout": float(ssh_cfg.get("banner_timeout", 20)),
-        "auth_timeout": float(ssh_cfg.get("auth_timeout", 20)),
-        "command_timeout": float(ssh_cfg.get("command_timeout", 60)),
-        "max_retries": int(ssh_cfg.get("max_retries", 3)),
-        "retry_interval": float(ssh_cfg.get("retry_interval", 2)),
-        "max_more_pages": int(ssh_cfg.get("max_more_pages", 5000)),
-        "allow_legacy_algorithms": bool(ssh_cfg.get("allow_legacy_algorithms", True)),
-    }
+    client_kwargs = _ssh_client_kwargs(device, ssh_cfg, key_path, settings)
     config_timeout = float(ssh_cfg.get("config_command_timeout", 300))
 
     try:
