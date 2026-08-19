@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import cast
 from unittest.mock import patch
 
 import paramiko
@@ -62,7 +63,7 @@ def _unconnected_client(channel: _FakeChannel) -> SSHClient:
         retry_interval=0.01,
         max_more_pages=20,
     )
-    client._channel = channel
+    client._channel = cast(paramiko.Channel, channel)
     return client
 
 
