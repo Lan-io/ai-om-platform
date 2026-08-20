@@ -4,11 +4,17 @@
 
 ### Added
 
+- **P3 T7：设备登记表 registration.xlsx（2026-08-20）**
+  - CLI：`python scripts/generate_registration.py [--date YYYY-MM-DD]`
+  - 正式产物：`reports/YYYY-MM-DD/registration.xlsx`；一行一台，顺序=inventory 数组
+  - 无当日 data 仍输出全量清单（巡检列「无」）；主机名/型号可被当日 identity 覆盖
+  - 依赖新增 `openpyxl>=3.1,<4`；禁止 pandas；未挂独立计划任务
+  - 单测 `tests/test_registration.py`；本机对照 22 台清单顺序一致
 - **P3 T6：清单与配置错误统一退出码 2（B8，2026-08-19）**
   - 清单 JSON 语法错误、非数组、元素非对象、缺 id / id 重复 / 非法 id → `InventoryError`，collect CLI exit 2
   - `--config` 指定路径不存在不再静默忽略；settings.yaml YAML 语法错误、`ssh`/`retention` 关键类型非法 → `ConfigError`，exit 2
   - 采集/连接失败仍为 1；成功为 0。单测 `tests/test_inventory_config.py`
-  - 未改命令表与计划任务；未引入新依赖；registration / R1–R3 仍待后续
+  - 未改命令表与计划任务；未引入新依赖；当时 registration / R1–R3 仍待后续（registration 已由 P3T7 完成）
 - **P3 T5：安全基线 A5 主机密钥 + A6 按连接 legacy（2026-08-19）**
   - 自研 Transport：握手后、认证前对照 `~/.ssh/known_hosts`（`ssh.known_hosts` 可覆盖）
   - 匹配继续；不匹配拒绝且不重试；未知主机 TOFU 追加一行并打日志；去掉死代码 `AutoAddPolicy`

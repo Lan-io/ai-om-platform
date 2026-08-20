@@ -1,0 +1,257 @@
+"""Registration xlsx: inventory-first rows, optional day data, no live SSH."""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from datetime import date, datetime
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+_SRC = _ROOT / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+from openpyxl import Workbook, load_workbook  # noqa: E402
+from openpyxl.worksheet.worksheet import Worksheet  # noqa: E402
+
+from aion.registration import COLUMNS, assemble_rows, generate_registration  # noqa: E402
+from aion.registration.cli import main as reg_main  # noqa: E402
+from aion.registration.xlsx import write_registration_xlsx  # noqa: E402
+
+
+def _active_sheet(wb: Workbook) -> Worksheet:
+    """Stubs type ``Workbook.active`` as optional/chart; our files are worksheets."""
+    ws = wb.active
+    assert isinstance(ws, Worksheet)
+    return ws
+
+
+def _write_json(path: Path, payload: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def _device(
+    device_id: str,
+    *,
+    hostname: str,
+    ip: str,
+    vendor: str = "Huawei",
+    model: str = "S5720",
+    role: str = "access",
+    site: str = "JYFWZX",
+    enabled: bool = True,
+    notes: str = "",
+) -> dict:
+    return {
+        "id": device_id,
+        "hostname": hostname,
+        "management_ip": ip,
+        "vendor": vendor,
+        "model": model,
+        "device_type": "switch",
+        "role": role,
+        "site": site,
+        "enabled": enabled,
+        "username": "nmclaw",
+        "ssh_port": 22,
+        "ssh_key": "nmclaw_rsa",
+        "notes": notes,
+    }
+
+
+def _layout(root: Path, *, with_data: bool = True) -> Path:
+    inv = [
+        _device("dev-01", hostname="AGG-SW", ip="10.0.0.1", role="aggregation"),
+        _device("dev-02", hostname="CORE-SW", ip="10.0.0.2", role="core", vendor="H3C"),
+        _device(
+            "dev-03",
+            hostname="ACC-SW",
+            ip="10.0.0.3",
+            enabled=False,
+            notes="spare",
+        ),
+    ]
+    _write_json(root / "docs" / "device-inventory.json", inv)
+    if not with_data:
+        return root / "docs" / "device-inventory.json"
+
+    day_dir = root / "data" / "2026-08-20"
+    _write_json(
+        day_dir / "summary_basic.json",
+        {
+            "profile": "basic",
+            "devices": [
+                {
+                    "device_id": "dev-01",
+                    "status": "ok",
+                    "message": "OK",
+                },
+                {
+                    "device_id": "dev-02",
+                    "status": "fail",
+                    "message": "SSH timeout",
+                },
+            ],
+        },
+    )
+    _write_json(
+        day_dir / "summary_standard.json",
+        {
+            "profile": "standard",
+            "devices": [
+                {"device_id": "dev-01", "status": "ok", "message": "OK"},
+                {"device_id": "dev-02", "status": "skipped", "message": "disabled"},
+            ],
+        },
+    )
+    _write_json(
+        day_dir / "dev-01" / "identity.json",
+        {
+            "hostname": "AGG-SW-LIVE",
+            "model": "HUAWEI S5720-52X",
+        },
+    )
+    _write_json(
+        day_dir / "dev-01" / "config_backup.json",
+        {"collected": True},
+    )
+    _write_json(
+        day_dir / "dev-01" / "meta_basic.json",
+        {"success": True, "hostname": "AGG-SW-LIVE"},
+    )
+    cfg = root / "backups" / "2026-08-20" / "dev-01.cfg"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text("!\n", encoding="utf-8")
+    return root / "docs" / "device-inventory.json"
+
+
+class TestAssembleRows(unittest.TestCase):
+    def test_order_columns_and_partial_day(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inv = _layout(root)
+            rows = assemble_rows(inv, day=date(2026, 8, 20), root=root)
+            self.assertEqual([r.device_id for r in rows], ["dev-01", "dev-02", "dev-03"])
+            self.assertEqual(len(rows[0].as_tuple()), len(COLUMNS))
+            self.assertEqual(rows[0].hostname, "AGG-SW-LIVE")
+            self.assertEqual(rows[0].model, "HUAWEI S5720-52X")
+            self.assertEqual(rows[0].basic, "ok")
+            self.assertEqual(rows[0].standard, "ok")
+            self.assertEqual(rows[0].backup, "有")
+            self.assertIn("主机名取自当日 identity", rows[0].notes)
+            self.assertEqual(rows[1].basic, "fail")
+            self.assertEqual(rows[1].standard, "skipped")
+            self.assertEqual(rows[1].backup, "无")
+            self.assertIn("SSH timeout", rows[1].notes)
+            self.assertEqual(rows[2].basic, "无")
+            self.assertEqual(rows[2].standard, "无")
+            self.assertEqual(rows[2].enabled, "否")
+            self.assertIn("未启用", rows[2].notes)
+            self.assertIn("spare", rows[2].notes)
+
+    def test_no_data_dir_still_emits_inventory(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inv = _layout(root, with_data=False)
+            rows = assemble_rows(inv, day=date(2026, 8, 20), root=root)
+            self.assertEqual(len(rows), 3)
+            self.assertEqual(rows[0].hostname, "AGG-SW")
+            self.assertEqual(rows[0].basic, "无")
+            self.assertEqual(rows[0].standard, "无")
+            self.assertEqual(rows[0].backup, "无")
+
+
+class TestWorkbook(unittest.TestCase):
+    def test_xlsx_opens_with_headers_and_row_count(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inv = _layout(root)
+            rows = assemble_rows(inv, day=date(2026, 8, 20), root=root)
+            path = root / "reports" / "2026-08-20" / "registration.xlsx"
+            write_registration_xlsx(
+                path,
+                rows,
+                day=date(2026, 8, 20),
+                generated_at=datetime(2026, 8, 20, 12, 0, 0),
+            )
+            self.assertTrue(path.is_file())
+            wb = load_workbook(path)
+            ws = _active_sheet(wb)
+            self.assertEqual(ws.title, "设备登记")
+            self.assertEqual(ws["A1"].value, "设备登记表")
+            header_row = 4
+            headers = [ws.cell(header_row, col).value for col in range(1, len(COLUMNS) + 1)]
+            self.assertEqual(headers, list(COLUMNS))
+            ids = [ws.cell(5 + i, 1).value for i in range(3)]
+            self.assertEqual(ids, ["dev-01", "dev-02", "dev-03"])
+            self.assertEqual(ws.cell(5, 2).value, "AGG-SW-LIVE")
+            self.assertEqual(ws.cell(5, 10).value, "ok")
+            self.assertEqual(ws.cell(5, 12).value, "有")
+            wb.close()
+
+    def test_cli_writes_under_root(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _layout(root)
+            code = reg_main(
+                [
+                    "--date",
+                    "2026-08-20",
+                    "--root",
+                    str(root),
+                ]
+            )
+            self.assertEqual(code, 0)
+            out = root / "reports" / "2026-08-20" / "registration.xlsx"
+            self.assertTrue(out.is_file())
+            wb = load_workbook(out)
+            self.assertEqual(_active_sheet(wb)["A5"].value, "dev-01")
+            wb.close()
+
+    def test_cli_missing_config_exit_2(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _layout(root)
+            missing = root / "no-settings.yaml"
+            code = reg_main(
+                [
+                    "--date",
+                    "2026-08-20",
+                    "--root",
+                    str(root),
+                    "--config",
+                    str(missing),
+                ]
+            )
+            self.assertEqual(code, 2)
+
+    def test_cli_bad_inventory_exit_2(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bad = root / "docs" / "device-inventory.json"
+            bad.parent.mkdir(parents=True)
+            bad.write_text("{not json", encoding="utf-8")
+            code = reg_main(["--date", "2026-08-20", "--root", str(root)])
+            self.assertEqual(code, 2)
+
+    def test_generate_registration_helper(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _layout(root)
+            path = generate_registration(
+                date(2026, 8, 20),
+                root=root,
+                settings={},
+            )
+            self.assertEqual(path.name, "registration.xlsx")
+            self.assertTrue(path.is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()

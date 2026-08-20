@@ -1,10 +1,10 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-08-19
+**Last Updated**: 2026-08-20
 
 ## Current Phase
 
-阶段 3 — **报告与登记自动化**。阶段 1 采集已收口；P3T2 管理级 HTML 日报已完成。P3T3 日报挂接任务计划已完成，无人值守调度闭环已闭合（02:30 basic → 03:30 standard → 04:00 report）。P3T5 安全基线（A5 主机密钥 + A6 按连接 legacy）已完成。
+阶段 3 — **报告与登记自动化**。阶段 1 采集已收口；P3T2 管理级 HTML 日报已完成。P3T3 日报挂接任务计划已完成，无人值守调度闭环已闭合（02:30 basic → 03:30 standard → 04:00 report）。P3T5 安全基线（A5 主机密钥 + A6 按连接 legacy）已完成。P3T7 设备登记表 `registration.xlsx` 已完成。
 
 ## Decisions（2026-08-14）
 
@@ -158,7 +158,17 @@
   - 单测：`tests/test_inventory_config.py`；`.venv` 下 `tests/` **166 OK**
   - 未改命令表 / parsers / risk_engine / 模板 / P3T5 安全策略 / 计划任务名称与时间
   - 未引入新依赖；未提交运行时数据
-  - **未做**：R1–R3、`registration.xlsx`（另开任务）
+  - **未做（当时）**：R1–R3、`registration.xlsx`（已由 P3T7 完成）
+- [x] **P3 T7** 登记表自动化 `registration.xlsx`（2026-08-20）
+  - `src/aion/registration/` + `scripts/generate_registration.py`
+  - 正式产物：`reports/YYYY-MM-DD/registration.xlsx`（conventions 写死）
+  - 以 inventory 数组顺序输出全量行；无当日 data 时巡检列为「无」
+  - 主机名/型号：当日 `identity.json` 非空覆盖清单；备份认 `config_backup.collected` 或当日非空 `.cfg`
+  - 依赖新增 `openpyxl>=3.1,<4`；禁止 pandas
+  - 单测：`tests/test_registration.py`；`.venv` 下 `tests/` **173 OK**；本机 22 行、顺序与清单一致
+  - 未注册独立计划任务；未改命令表 / parsers / risk_engine / SSH / 四任务时间
+  - 未提交运行时数据（xlsx 在 `reports/`，gitignore）
+  - **未做**：R1–R3、阈值外置
 
 ## Next（执行顺序）
 
@@ -185,9 +195,9 @@
 | 17 | ~~数据保留与清理~~ | **P3T4 完成（按天保留；未做 GFS）** |
 | 17b | ~~安全基线专项 A5+A6~~ | **P3T5 完成：TOFU/不匹配拒绝；legacy 按连接；basic+standard --all 22/22** |
 | 17c | 架构重构 | **R1–R3**（厂商注册表 / collect 合并 / parser 公共层；另开任务） |
-| 17d | 登记表自动化 | **`registration.xlsx`**（另开任务；勿与本轮 P3T5 安全基线混淆） |
+| 17d | ~~登记表自动化~~ | **P3T7 完成**：`reports/YYYY-MM-DD/registration.xlsx` |
 | 17e | ~~清单退出码~~ | **P3T6 / B8 完成**：JSON/配置错误 exit 2 |
-| 18 | （可选）阈值外置 / 登记表 xlsx / PDF | 另开任务 |
+| 18 | （可选）阈值外置 / PDF | 另开任务 |
 | 19 | 分析与故障检测 | 阶段 2 后续主线 |
 
 ## Notes

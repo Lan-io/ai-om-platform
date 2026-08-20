@@ -79,6 +79,11 @@ def daily_analysis_file(day: date | None = None, root: Path | None = None) -> Pa
     return reports_day_dir(day, root) / "analysis.json"
 
 
+def registration_xlsx_file(day: date | None = None, root: Path | None = None) -> Path:
+    """reports/YYYY-MM-DD/registration.xlsx (device register)."""
+    return reports_day_dir(day, root) / "registration.xlsx"
+
+
 def command_to_filename(command: str) -> str:
     """Map a CLI command to a safe raw filename stem + .txt."""
     name = command.strip().lower()
