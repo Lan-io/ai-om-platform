@@ -4,6 +4,12 @@
 
 ### Added
 
+- **R2：合并 basic/standard 采集主路径（2026-08-21）**
+  - `_collect_profile` + `_ProfileSpec` 注入命令表、写盘清单、长超时名；SSH 循环与 fail meta 只出现一次
+  - `collect_basic` / `collect_standard` 保留为薄包装；CLI / 产物 schema / 退出码 / P3T9 行为不变
+  - 单测补 `TestProfileMergeWrites`；`.venv` 下 `tests/` **197 OK**
+  - 真机：`basic` dev-08 exit 0；`standard` dev-02 exit 0
+  - 未改命令表 / parsers / 计划任务；**未做 R1 / R3**；未提交运行时数据
 - **P3 T9：K3 残留 P2 正确性（B9 / B10 / 原子写 / ifname，2026-08-21）**
   - B9：单设备采集中途非 SSH 异常（写盘/解析）也写 `meta_<profile>.json`（`success=false` + 可诊断 error），CLI **exit 1**；不删已落盘产物
   - B10：`% Invalid input` / `Invalid command` 纳入命令失败；reject 短语抽到 `aion.cli_reject`；分页禁用仍用更宽 token（含裸 `invalid`），不得误杀会话

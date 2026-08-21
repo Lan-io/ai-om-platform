@@ -193,6 +193,13 @@
   - 单测 `tests/test_p3t9_correctness.py`；`.venv` 下 `tests/` **196 OK**
   - 真机冒烟：`collect.py --profile basic --device-id dev-08` exit 0
   - 未改命令表与计划任务；未做 R1–R3；未提交运行时数据
+- [x] **R2** 合并 basic/standard 采集主路径（2026-08-21）
+  - `_collect_profile` + `_ProfileSpec`：命令循环、required 判定、fail meta 只维护一份
+  - `collect_basic` / `collect_standard` 薄包装；`collect_one` 走统一入口
+  - 产物 schema / exit 码 / P3T9 fail meta / CLI reject / 原子写不变
+  - 单测 `TestProfileMergeWrites`；`.venv` 下 `tests/` **197 OK**
+  - 真机：`basic` dev-08 exit 0；`standard` dev-02 exit 0（optional 的 stack/environment 失败与既有机型差异一致）
+  - 未改命令表与计划任务；**未做 R1 / R3**；未提交运行时数据
 
 ## Next（执行顺序）
 
@@ -218,12 +225,13 @@
 | 16b | ~~审计 P0/P1 正确性修复~~ | **P3T3.1 完成（A1/A4/A2+B5/A3/A7）** |
 | 17 | ~~数据保留与清理~~ | **P3T4 完成（按天保留；未做 GFS）** |
 | 17b | ~~安全基线专项 A5+A6~~ | **P3T5 完成：TOFU/不匹配拒绝；legacy 按连接；basic+standard --all 22/22** |
-| 17c | 架构重构 | **R1–R3**（厂商注册表 / collect 合并 / parser 公共层；另开任务） |
+| 17c | 架构重构 | **R2 完成**（collect 主路径合并）；**R1 / R3 未做**（厂商注册表 / parser 公共层） |
 | 17d | ~~登记表自动化~~ | **P3T7 + P3T7.1 完成**：xlsx 健康列 + `AI-OM-registration-daily` 04:15 |
 | 17e | ~~清单退出码~~ | **P3T6 / B8 完成**：JSON/配置错误 exit 2 |
 | 18 | ~~阈值外置~~ | **P3T8 完成**：settings `thresholds`，日报与登记共用 |
 | 19 | ~~K3 残留 P2 正确性~~ | **P3T9 完成**：B9 fail-meta / B10 CLI reject / 原子写 / ifname |
-| 20 | 分析与故障检测 | 阶段 2 后续主线 |
+| 20 | ~~R2 collect 主路径合并~~ | **R2 完成**：`_collect_profile`；R1/R3 仍未做 |
+| 21 | 分析与故障检测 | 阶段 2 后续主线 |
 
 ## Notes
 

@@ -20,7 +20,9 @@ from aion.collect import (  # noqa: E402
     BatchResult,
     CollectResult,
     basic_skip_reason,
+    collect_basic,
     collect_batch,
+    collect_standard,
     profile_skip_reason,
     require_profile,
     select_basic_devices,
@@ -402,6 +404,82 @@ class TestCliArgs(unittest.TestCase):
         mocked.assert_called_once()
         self.assertEqual(mocked.call_args.kwargs["profile"], "basic")
         self.assertFalse(mocked.call_args.kwargs["fail_fast"])
+
+
+class TestProfileMergeWrites(unittest.TestCase):
+    """R2: one collect path; basic and standard still write different JSON."""
+
+    def test_wrappers_write_profile_specific_json(self) -> None:
+        inv = tempfile.NamedTemporaryFile(
+            mode="w", suffix=".json", delete=False, encoding="utf-8"
+        )
+        json.dump([_device("dev-08", vendor="Huawei", hostname="box")], inv)
+        inv.close()
+        self.addCleanup(lambda: Path(inv.name).unlink(missing_ok=True))
+        work = Path(tempfile.mkdtemp())
+        key = work / "nmclaw_rsa"
+        key.write_text("x", encoding="utf-8")
+
+        class _FakeClient:
+            def __init__(self, **_kwargs: object) -> None:
+                pass
+
+            def __enter__(self) -> "_FakeClient":
+                return self
+
+            def __exit__(self, *_exc: object) -> None:
+                return None
+
+            def run(self, command: str, timeout: float | None = None) -> str:
+                if "alarm active" in command:
+                    return ""
+                return f"# fixture for {command}\nOK\n"
+
+        day = date(2026, 8, 21)
+        kwargs = {
+            "inventory_path": Path(inv.name),
+            "settings": {"ssh": {}},
+            "day": day,
+            "project_root": work,
+        }
+        with (
+            patch("aion.collect.SSHClient", _FakeClient),
+            patch("aion.collect.resolve_device_ssh_key", return_value=key),
+        ):
+            basic = collect_basic("dev-08", **kwargs)
+            standard = collect_standard("dev-08", **kwargs)
+
+        self.assertTrue(basic.success)
+        self.assertTrue(standard.success)
+        self.assertEqual(basic.exit_hint, 0)
+        self.assertEqual(standard.exit_hint, 0)
+        data = work / "data" / "2026-08-21" / "dev-08"
+        for name in (
+            "identity.json",
+            "resources.json",
+            "interfaces.json",
+            "config_backup.json",
+            "meta_basic.json",
+        ):
+            self.assertTrue((data / name).is_file(), name)
+        for name in (
+            "stack.json",
+            "environment.json",
+            "alarms.json",
+            "clock.json",
+            "meta_standard.json",
+        ):
+            self.assertTrue((data / name).is_file(), name)
+        self.assertEqual(
+            json.loads((data / "meta_basic.json").read_text(encoding="utf-8"))["profile"],
+            "basic",
+        )
+        self.assertEqual(
+            json.loads((data / "meta_standard.json").read_text(encoding="utf-8"))[
+                "profile"
+            ],
+            "standard",
+        )
 
 
 if __name__ == "__main__":
