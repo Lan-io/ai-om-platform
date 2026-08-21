@@ -4,11 +4,17 @@
 
 ### Added
 
+- **P3 T7.1：登记表健康一览 + 日批 04:15（2026-08-21）**
+  - 追加列：CPU%、内存%、温度℃、电源、风险、异常摘要；阈值对齐 `risk_engine`（不复制规则）
+  - 风险优先读当日 `analysis.json`；无则轻量调用现有分析。摘要 ≤80 字
+  - 标红：CPU/内存≥90、温度 abnormal、电源故障、P0/P1、巡检 fail、备份「无」；80–90 黄
+  - 任务 `AI-OM-registration-daily` 每天 04:15，Principal 复用 report/standard/basic；未改 02:30/03:30/04:00
+  - 包装 `scripts/run_registration_daily.ps1`；说明 `docs/ops-windows-registration-schedule.md`
 - **P3 T7：设备登记表 registration.xlsx（2026-08-20）**
   - CLI：`python scripts/generate_registration.py [--date YYYY-MM-DD]`
   - 正式产物：`reports/YYYY-MM-DD/registration.xlsx`；一行一台，顺序=inventory 数组
   - 无当日 data 仍输出全量清单（巡检列「无」）；主机名/型号可被当日 identity 覆盖
-  - 依赖新增 `openpyxl>=3.1,<4`；禁止 pandas；未挂独立计划任务
+  - 依赖新增 `openpyxl>=3.1,<4`；禁止 pandas；当时未挂独立计划任务（P3T7.1 已挂 04:15）
   - 单测 `tests/test_registration.py`；本机对照 22 台清单顺序一致
 - **P3 T6：清单与配置错误统一退出码 2（B8，2026-08-19）**
   - 清单 JSON 语法错误、非数组、元素非对象、缺 id / id 重复 / 非法 id → `InventoryError`，collect CLI exit 2

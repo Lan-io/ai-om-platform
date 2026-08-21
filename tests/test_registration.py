@@ -128,7 +128,34 @@ def _layout(root: Path, *, with_data: bool = True) -> Path:
     cfg = root / "backups" / "2026-08-20" / "dev-01.cfg"
     cfg.parent.mkdir(parents=True, exist_ok=True)
     cfg.write_text("!\n", encoding="utf-8")
+    _write_json(
+        day_dir / "dev-01" / "resources.json",
+        {
+            "cpu": {"system_cpu_usage_percent": 91.0},
+            "memory": {"memory_using_percent": 82.0},
+        },
+    )
+    _write_json(
+        day_dir / "dev-01" / "environment.json",
+        {
+            "power": {
+                "present": 1,
+                "count": 2,
+                "items": [
+                    {"id": "PWR0", "online": "Present", "state": "Normal"},
+                    {"id": "PWR1", "online": "Absent", "state": "Absent"},
+                ],
+            },
+            "temperature": {"abnormal": 1, "max_c": 78.0, "items": []},
+        },
+    )
     return root / "docs" / "device-inventory.json"
+
+
+def _fill_rgb(cell: object) -> str:
+    fill = getattr(cell, "fill", None)
+    color = getattr(fill, "fgColor", None)
+    return str(getattr(color, "rgb", "") or "").upper()
 
 
 class TestAssembleRows(unittest.TestCase):
@@ -154,6 +181,43 @@ class TestAssembleRows(unittest.TestCase):
             self.assertEqual(rows[2].enabled, "否")
             self.assertIn("未启用", rows[2].notes)
             self.assertIn("spare", rows[2].notes)
+            self.assertEqual(rows[0].cpu, "91")
+            self.assertEqual(rows[0].memory, "82")
+            self.assertEqual(rows[0].temperature, "78 异常1")
+            self.assertEqual(rows[0].power, "正常")
+            self.assertEqual(rows[0].cpu_flag, "red")
+            self.assertEqual(rows[0].mem_flag, "yellow")
+            self.assertTrue(rows[0].temp_flag)
+            self.assertFalse(rows[0].power_flag)
+            self.assertEqual(rows[2].cpu, "—")
+            self.assertEqual(rows[2].risk, "—")
+
+    def test_analysis_json_preferred_for_risk(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inv = _layout(root)
+            _write_json(
+                root / "reports" / "2026-08-20" / "analysis.json",
+                {
+                    "risks": [
+                        {
+                            "device_id": "dev-01",
+                            "severity": "P1",
+                            "problem": "电源模块故障",
+                        },
+                        {
+                            "device_id": "dev-01",
+                            "severity": "P3",
+                            "problem": "NTP 未同步",
+                        },
+                    ]
+                },
+            )
+            rows = assemble_rows(inv, day=date(2026, 8, 20), root=root)
+            self.assertEqual(rows[0].risk, "P1（2）")
+            self.assertTrue(rows[0].risk_flag)
+            self.assertIn("电源模块故障", rows[0].alerts)
+            self.assertLessEqual(len(rows[0].alerts), 80)
 
     def test_no_data_dir_still_emits_inventory(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -165,6 +229,14 @@ class TestAssembleRows(unittest.TestCase):
             self.assertEqual(rows[0].basic, "无")
             self.assertEqual(rows[0].standard, "无")
             self.assertEqual(rows[0].backup, "无")
+            self.assertEqual(rows[0].cpu, "—")
+            self.assertEqual(rows[0].temperature, "—")
+            self.assertEqual(rows[0].risk, "—")
+            path = root / "out.xlsx"
+            write_registration_xlsx(
+                path, rows, day=date(2026, 8, 20), generated_at=datetime(2026, 8, 20)
+            )
+            self.assertTrue(path.is_file())
 
 
 class TestWorkbook(unittest.TestCase):
@@ -193,6 +265,14 @@ class TestWorkbook(unittest.TestCase):
             self.assertEqual(ws.cell(5, 2).value, "AGG-SW-LIVE")
             self.assertEqual(ws.cell(5, 10).value, "ok")
             self.assertEqual(ws.cell(5, 12).value, "有")
+            self.assertEqual(ws.cell(5, 13).value, "91")
+            self.assertIn("FDE8E8", _fill_rgb(ws.cell(5, 13)))
+            self.assertEqual(ws.cell(5, 14).value, "82")
+            self.assertIn("FFF4CC", _fill_rgb(ws.cell(5, 14)))
+            self.assertEqual(ws.cell(6, 10).value, "fail")
+            self.assertIn("FDE8E8", _fill_rgb(ws.cell(6, 10)))
+            self.assertEqual(ws.cell(6, 12).value, "无")
+            self.assertIn("FDE8E8", _fill_rgb(ws.cell(6, 12)))
             wb.close()
 
     def test_cli_writes_under_root(self) -> None:

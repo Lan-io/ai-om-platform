@@ -4,6 +4,10 @@ Hostname / model rule: if that day's ``identity.json`` has a non-empty
 ``hostname`` or ``model``, it overrides the inventory value (device-reported
 identity is preferred). Inspection columns stay 「无」 when the day has no
 matching summary/meta.
+
+Health columns (CPU/内存/温度/电源/风险/异常摘要) overlay day JSON and,
+when present, ``reports/YYYY-MM-DD/analysis.json``. Risk grading is reused
+from ``risk_engine`` (no second rule set).
 """
 
 from __future__ import annotations
@@ -14,8 +18,20 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from aion.analysis.load_day import as_float, as_int
+from aion.analysis.risk_engine import (
+    CPU_P2_PERCENT,
+    CPU_P3_PERCENT,
+    MEM_P2_PERCENT,
+    MEM_P3_PERCENT,
+)
 from aion.inventory import load_inventory
-from aion.paths import backups_device_file, data_day_dir, data_device_dir
+from aion.paths import (
+    backups_device_file,
+    daily_analysis_file,
+    data_day_dir,
+    data_device_dir,
+)
 
 COLUMNS: tuple[str, ...] = (
     "设备ID",
@@ -30,12 +46,22 @@ COLUMNS: tuple[str, ...] = (
     "当日basic",
     "当日standard",
     "配置备份",
+    "CPU%",
+    "内存%",
+    "温度℃",
+    "电源",
+    "风险",
+    "异常摘要",
     "备注",
 )
 
 _STATUS_KEEP = frozenset({"ok", "fail", "skipped"})
 _NOTE_MAX = 80
+_ALERT_MAX = 80
 _PROFILES = ("basic", "standard")
+_EMPTY = "—"
+_SEV_ORDER = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
+_POWER_FAULT = ("fault", "error", "fail", "abnormal")
 
 
 @dataclass(frozen=True)
@@ -52,7 +78,18 @@ class RegistrationRow:
     basic: str
     standard: str
     backup: str
+    cpu: str
+    memory: str
+    temperature: str
+    power: str
+    risk: str
+    alerts: str
     notes: str
+    cpu_flag: str = ""
+    mem_flag: str = ""
+    temp_flag: bool = False
+    power_flag: bool = False
+    risk_flag: bool = False
 
     def as_tuple(self) -> tuple[str, ...]:
         return (
@@ -68,6 +105,12 @@ class RegistrationRow:
             self.basic,
             self.standard,
             self.backup,
+            self.cpu,
+            self.memory,
+            self.temperature,
+            self.power,
+            self.risk,
+            self.alerts,
             self.notes,
         )
 
@@ -140,6 +183,22 @@ def _clip(text: str, limit: int = _NOTE_MAX) -> str:
     return text[: limit - 1] + "…"
 
 
+def _fmt_number(value: float) -> str:
+    if abs(value - round(value)) < 0.05:
+        return str(int(round(value)))
+    return f"{value:.1f}"
+
+
+def _pct_flag(value: float | None, warn_at: float, crit_at: float) -> str:
+    if value is None:
+        return ""
+    if value >= crit_at:
+        return "red"
+    if value >= warn_at:
+        return "yellow"
+    return ""
+
+
 def _backup_label(
     *,
     device_id: str,
@@ -160,6 +219,142 @@ def _backup_label(
     return "无"
 
 
+def _cpu_mem(resources: Any) -> tuple[str, str, str, str]:
+    if not isinstance(resources, dict):
+        return _EMPTY, _EMPTY, "", ""
+    cpu_raw = resources.get("cpu")
+    mem_raw = resources.get("memory")
+    cpu_map = cpu_raw if isinstance(cpu_raw, dict) else {}
+    mem_map = mem_raw if isinstance(mem_raw, dict) else {}
+    cpu = as_float(cpu_map.get("system_cpu_usage_percent"))
+    mem = as_float(mem_map.get("memory_using_percent"))
+    cpu_text = _fmt_number(cpu) if cpu is not None else _EMPTY
+    mem_text = _fmt_number(mem) if mem is not None else _EMPTY
+    return (
+        cpu_text,
+        mem_text,
+        _pct_flag(cpu, CPU_P3_PERCENT, CPU_P2_PERCENT),
+        _pct_flag(mem, MEM_P3_PERCENT, MEM_P2_PERCENT),
+    )
+
+
+def _temperature(environment: Any) -> tuple[str, bool]:
+    if not isinstance(environment, dict):
+        return _EMPTY, False
+    temp = environment.get("temperature")
+    if not isinstance(temp, dict):
+        return _EMPTY, False
+    max_c = as_float(temp.get("max_c"))
+    abnormal = as_int(temp.get("abnormal")) or 0
+    hot = abnormal > 0
+    if max_c is None and not hot:
+        return _EMPTY, False
+    parts: list[str] = []
+    if max_c is not None:
+        parts.append(_fmt_number(max_c))
+    if hot:
+        parts.append(f"异常{abnormal}")
+    return " ".join(parts), hot
+
+
+def _is_absent_psu(item: dict[str, Any]) -> bool:
+    state = str(item.get("state") or item.get("status") or "").lower()
+    online = str(item.get("online") or "").lower()
+    return "absent" in state or online == "absent"
+
+
+def _is_fault_psu(item: dict[str, Any]) -> bool:
+    if _is_absent_psu(item):
+        return False
+    state = str(item.get("state") or item.get("status") or "").lower()
+    return any(tok in state for tok in _POWER_FAULT)
+
+
+def _power(environment: Any) -> tuple[str, bool]:
+    if not isinstance(environment, dict):
+        return _EMPTY, False
+    power = environment.get("power")
+    if not isinstance(power, dict):
+        return _EMPTY, False
+    items = [i for i in (power.get("items") or []) if isinstance(i, dict)]
+    present = as_int(power.get("present"))
+    if present is None:
+        present = sum(1 for i in items if not _is_absent_psu(i))
+    faults = sum(1 for i in items if _is_fault_psu(i))
+    if faults:
+        return f"异常{faults}", True
+    if present > 0:
+        return "正常", False
+    return _EMPTY, False
+
+
+def _index_risks(rows: list[Any]) -> dict[str, list[dict[str, Any]]]:
+    by_id: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        device_id = _text(row.get("device_id"))
+        if device_id:
+            by_id.setdefault(device_id, []).append(row)
+    return by_id
+
+
+def _load_analysis_risks(root: Path, day: date) -> dict[str, list[dict[str, Any]]] | None:
+    data = _load_json(daily_analysis_file(day, root))
+    if not isinstance(data, dict) or "risks" not in data:
+        return None
+    risks = data.get("risks")
+    if not isinstance(risks, list):
+        return None
+    return _index_risks(risks)
+
+
+def _fallback_risks(root: Path, day: date) -> dict[str, list[dict[str, Any]]] | None:
+    from aion.analysis import DayLoadError, analyze_day, load_day
+
+    try:
+        snapshot = load_day(day, root=root)
+        payload = analyze_day(snapshot)
+    except DayLoadError:
+        return None
+    except (OSError, ValueError, TypeError):
+        return None
+    risks = payload.get("risks") if isinstance(payload, dict) else None
+    if not isinstance(risks, list):
+        return {}
+    return _index_risks(risks)
+
+
+def _risk_cells(
+    device_id: str,
+    *,
+    inspected: bool,
+    by_id: dict[str, list[dict[str, Any]]] | None,
+) -> tuple[str, str, bool]:
+    if by_id is None:
+        return _EMPTY, "", False
+    rows = by_id.get(device_id) or []
+    if not rows:
+        return ("无" if inspected else _EMPTY), "", False
+    worst = min(
+        rows,
+        key=lambda r: _SEV_ORDER.get(str(r.get("severity") or ""), 9),
+    )
+    sev = str(worst.get("severity") or "")
+    if sev not in _SEV_ORDER:
+        sev = _EMPTY
+    label = sev if len(rows) == 1 else f"{sev}（{len(rows)}）"
+    titles: list[str] = []
+    ordered = sorted(
+        rows, key=lambda r: _SEV_ORDER.get(str(r.get("severity") or ""), 9)
+    )
+    for row in ordered:
+        title = _text(row.get("problem"))
+        if title:
+            titles.append(title)
+    return label, _clip("；".join(titles), _ALERT_MAX), sev in ("P0", "P1")
+
+
 def assemble_rows(
     inventory_path: Path,
     *,
@@ -174,6 +369,9 @@ def assemble_rows(
         profile: _summary_by_id(day_dir, profile) if day_present else {}
         for profile in _PROFILES
     }
+    risks_by_id = _load_analysis_risks(root, day)
+    if risks_by_id is None and day_present:
+        risks_by_id = _fallback_risks(root, day)
 
     rows: list[RegistrationRow] = []
     for device in devices:
@@ -199,6 +397,21 @@ def assemble_rows(
         )
         backup = _backup_label(
             device_id=device_id, day=day, root=root, device_dir=device_dir
+        )
+        inspected = (
+            basic in ("ok", "fail")
+            or standard in ("ok", "fail")
+            or device_dir.is_dir()
+        )
+
+        cpu, memory, cpu_flag, mem_flag = _cpu_mem(
+            _load_json(device_dir / "resources.json")
+        )
+        environment = _load_json(device_dir / "environment.json")
+        temperature, temp_flag = _temperature(environment)
+        power, power_flag = _power(environment)
+        risk, alerts, risk_flag = _risk_cells(
+            device_id, inspected=inspected, by_id=risks_by_id
         )
 
         notes_parts: list[str] = []
@@ -234,7 +447,18 @@ def assemble_rows(
                 basic=basic,
                 standard=standard,
                 backup=backup,
+                cpu=cpu,
+                memory=memory,
+                temperature=temperature,
+                power=power,
+                risk=risk,
+                alerts=alerts,
                 notes="；".join(notes_parts),
+                cpu_flag=cpu_flag,
+                mem_flag=mem_flag,
+                temp_flag=temp_flag,
+                power_flag=power_flag,
+                risk_flag=risk_flag,
             )
         )
     return rows

@@ -1,10 +1,10 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-08-20
+**Last Updated**: 2026-08-21
 
 ## Current Phase
 
-阶段 3 — **报告与登记自动化**。阶段 1 采集已收口；P3T2 管理级 HTML 日报已完成。P3T3 日报挂接任务计划已完成，无人值守调度闭环已闭合（02:30 basic → 03:30 standard → 04:00 report）。P3T5 安全基线（A5 主机密钥 + A6 按连接 legacy）已完成。P3T7 设备登记表 `registration.xlsx` 已完成。
+阶段 3 — **报告与登记自动化**。阶段 1 采集已收口；P3T2 管理级 HTML 日报已完成。无人值守调度：02:30 basic → 03:30 standard → 04:00 report → **04:15 registration**。P3T7.1 登记表健康列与日批已完成。
 
 ## Decisions（2026-08-14）
 
@@ -166,8 +166,17 @@
   - 主机名/型号：当日 `identity.json` 非空覆盖清单；备份认 `config_backup.collected` 或当日非空 `.cfg`
   - 依赖新增 `openpyxl>=3.1,<4`；禁止 pandas
   - 单测：`tests/test_registration.py`；`.venv` 下 `tests/` **173 OK**；本机 22 行、顺序与清单一致
-  - 未注册独立计划任务；未改命令表 / parsers / risk_engine / SSH / 四任务时间
+  - 当时未注册独立计划任务（P3T7.1 已挂 04:15）；未改命令表 / parsers / risk_engine / SSH
   - 未提交运行时数据（xlsx 在 `reports/`，gitignore）
+- [x] **P3 T7.1** 登记表健康一览 + 日批挂接（2026-08-21）
+  - 追加 CPU% / 内存% / 温度℃ / 电源 / 风险 / 异常摘要；空槽 INFO 电源不算异常
+  - 风险优先 `analysis.json`，否则调用现有 `analyze_day`；不改 `risk_engine` 语义
+  - 标红：≥90 红、≥80 黄、温度 abnormal、电源故障、P0/P1（整行浅红）、巡检 fail、备份无
+  - `scripts/run_registration_daily.ps1`；`docs/ops-windows-registration-schedule.md`
+  - 任务 `AI-OM-registration-daily` Ready，每天 04:15，Principal=`11295`（复用 report）
+  - 既有任务仍为 basic 02:30 / standard 03:30 / report 04:00
+  - 包装脚本手动 exit 0，日志含 start/exit；本机 2026-08-20 xlsx 22 行、新列与标红可见；`.venv` 下 `tests/` **174 OK**
+  - 未改命令表 / parsers / risk_engine；禁止 pandas；未提交运行时数据
   - **未做**：R1–R3、阈值外置
 
 ## Next（执行顺序）
@@ -195,7 +204,7 @@
 | 17 | ~~数据保留与清理~~ | **P3T4 完成（按天保留；未做 GFS）** |
 | 17b | ~~安全基线专项 A5+A6~~ | **P3T5 完成：TOFU/不匹配拒绝；legacy 按连接；basic+standard --all 22/22** |
 | 17c | 架构重构 | **R1–R3**（厂商注册表 / collect 合并 / parser 公共层；另开任务） |
-| 17d | ~~登记表自动化~~ | **P3T7 完成**：`reports/YYYY-MM-DD/registration.xlsx` |
+| 17d | ~~登记表自动化~~ | **P3T7 + P3T7.1 完成**：xlsx 健康列 + `AI-OM-registration-daily` 04:15 |
 | 17e | ~~清单退出码~~ | **P3T6 / B8 完成**：JSON/配置错误 exit 2 |
 | 18 | （可选）阈值外置 / PDF | 另开任务 |
 | 19 | 分析与故障检测 | 阶段 2 后续主线 |
@@ -206,4 +215,4 @@
 - 只读账号 nmclaw；运行时数据不入库
 - 命令表与日志策略以 `docs/profiles.md` 为准，勿多处复制
 - 同一天 basic + standard 产物共存；**真源**为 `meta_<profile>.json` / `summary_<profile>.json`；`meta.json` / `summary.json` 仅为最后一次
-- Windows 日批：`AI-OM-basic-daily` 02:30 → `AI-OM-standard-daily` 03:30 → `AI-OM-report-daily` 04:00（`--no-markdown`）；可选 `AI-OM-cleanup-weekly` 周日 05:00
+- Windows 日批：`AI-OM-basic-daily` 02:30 → `AI-OM-standard-daily` 03:30 → `AI-OM-report-daily` 04:00（`--no-markdown`）→ `AI-OM-registration-daily` 04:15；可选 `AI-OM-cleanup-weekly` 周日 05:00

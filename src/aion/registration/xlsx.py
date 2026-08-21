@@ -34,6 +34,9 @@ _NONE_FG = "98A2B3"
 _YES_FG = "146C43"
 _NO_FG = "B42318"
 _ACCENT_BAR = "0E7490"
+_WARN_BG = "FFF4CC"
+_WARN_FG = "B45309"
+_ROW_RISK = "FCEEEE"
 
 _ORG = "青岛市教育装备与信息技术中心  网络运维团队"
 _PHONE = "18678958207"
@@ -51,7 +54,13 @@ _COL_WIDTHS: tuple[float, ...] = (
     12,  # basic
     14,  # standard
     11,  # 备份
-    36,  # 备注
+    9,  # CPU%
+    9,  # 内存%
+    12,  # 温度
+    10,  # 电源
+    10,  # 风险
+    28,  # 异常摘要
+    32,  # 备注
 )
 
 _HEADER_ROW = 4
@@ -90,6 +99,10 @@ def _border(
     return Border(left=left, right=right, top=top, bottom=bottom)
 
 
+def _col(name: str) -> int:
+    return COLUMNS.index(name) + 1
+
+
 def _status_style(value: str) -> tuple[Font, PatternFill | None]:
     if value == "ok":
         return _font(size=10, bold=True, color=_OK_FG), _fill(_OK_BG)
@@ -97,11 +110,19 @@ def _status_style(value: str) -> tuple[Font, PatternFill | None]:
         return _font(size=10, bold=True, color=_FAIL_FG), _fill(_FAIL_BG)
     if value == "skipped":
         return _font(size=10, color=_SKIP_FG), None
-    if value == "有":
-        return _font(size=10, bold=True, color=_OK_FG), _fill(_OK_BG)
     if value == "无":
         return _font(size=10, color=_NONE_FG), None
+    if value == "有":
+        return _font(size=10, bold=True, color=_OK_FG), _fill(_OK_BG)
     return _font(size=10, color=_INK), None
+
+
+def _flag_style(flag: str) -> tuple[Font, PatternFill] | None:
+    if flag == "red":
+        return _font(size=10, bold=True, color=_FAIL_FG), _fill(_FAIL_BG)
+    if flag == "yellow":
+        return _font(size=10, bold=True, color=_WARN_FG), _fill(_WARN_BG)
+    return None
 
 
 def _active_worksheet(wb: Workbook) -> Worksheet:
@@ -202,25 +223,56 @@ def _paint_header(ws: Worksheet, ncols: int) -> None:
 
 def _paint_row(ws: Worksheet, excel_row: int, row: RegistrationRow, zebra: bool) -> None:
     values = row.as_tuple()
-    base_fill = _fill(_ROW_B if zebra else _ROW_A)
+    if row.risk_flag:
+        base_fill = _fill(_ROW_RISK)
+    else:
+        base_fill = _fill(_ROW_B if zebra else _ROW_A)
     thin = _side("hair", _LINE)
     body_border = _border(left=thin, right=thin, top=thin, bottom=thin)
     wrap = Alignment(horizontal="left", vertical="center", wrap_text=True)
     center = Alignment(horizontal="center", vertical="center")
+    col_basic = _col("当日basic")
+    col_std = _col("当日standard")
+    col_backup = _col("配置备份")
+    col_cpu = _col("CPU%")
+    col_mem = _col("内存%")
+    col_temp = _col("温度℃")
+    col_power = _col("电源")
+    col_risk = _col("风险")
+    col_alerts = _col("异常摘要")
+    col_notes = _col("备注")
+    status_cols = {col_basic, col_std}
+    metric_cols = {col_cpu, col_mem, col_temp, col_power, col_risk, 9}
 
-    status_cols = {10, 11, 12}  # basic / standard / backup
     for col, value in enumerate(values, start=1):
         cell = ws.cell(excel_row, col, value)
         cell.border = body_border
         cell.number_format = "@"
-        if col in status_cols or col == 9:
+        if col in metric_cols or col in status_cols or col == col_backup:
             cell.alignment = center
         else:
             cell.alignment = wrap
 
-        if col in status_cols:
-            font, fill = _status_style(value)
-            cell.font = font
+        extra = None
+        if col == col_cpu:
+            extra = _flag_style(row.cpu_flag)
+        elif col == col_mem:
+            extra = _flag_style(row.mem_flag)
+        elif col == col_temp and row.temp_flag:
+            extra = _flag_style("red")
+        elif col == col_power and row.power_flag:
+            extra = _flag_style("red")
+        elif col == col_risk and row.risk_flag:
+            extra = _flag_style("red")
+        elif col == col_backup and value == "无":
+            extra = _flag_style("red")
+        elif col == col_backup and value == "有":
+            extra = _status_style("有")
+        elif col in status_cols:
+            extra = _status_style(value)
+
+        if extra is not None:
+            cell.font, fill = extra
             cell.fill = fill if fill is not None else base_fill
         elif col == 9:
             if value == "是":
@@ -232,7 +284,7 @@ def _paint_row(ws: Worksheet, excel_row: int, row: RegistrationRow, zebra: bool)
             cell.font = _font(size=10, bold=True, color=_NAVY, name=_FONT_LATIN)
             cell.fill = base_fill
             cell.alignment = center
-        elif col == 13:
+        elif col in (col_notes, col_alerts):
             cell.font = _font(size=9, color=_MUTED)
             cell.fill = base_fill
         else:
@@ -240,7 +292,6 @@ def _paint_row(ws: Worksheet, excel_row: int, row: RegistrationRow, zebra: bool)
             cell.fill = base_fill
 
         if col == 1:
-            # Left accent bar on the first column.
             cell.border = _border(
                 left=_side("medium", _ACCENT_BAR),
                 right=thin,
