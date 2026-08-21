@@ -240,7 +240,8 @@ def classify_kind(text: str) -> str:
 
 
 def normalize_ifname(name: str) -> str:
-    text = (name or "").strip().strip('"').lower()
+    # Strip hyphens first so Ten-GigabitEthernet and TenGigabitEthernet align.
+    text = (name or "").strip().strip('"').lower().replace("-", "")
     for src, dst in (
         ("hundredgige", "100ge"),
         ("fortygige", "40ge"),

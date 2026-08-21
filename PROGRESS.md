@@ -184,6 +184,15 @@
   - 单测 `tests/test_thresholds.py`；`.venv` 下 `tests/` **183 OK**
   - 未改命令表 / parsers / 计划任务；未提交运行时数据
   - **未做**：R1–R3
+- [x] **P3 T9** K3 残留 P2 正确性 B9/B10/原子写/ifname（2026-08-21）
+  - B9：磁盘/解析等非 SSH 异常写 fail meta（`success=false`），exit 1，保留已采 raw
+  - B10：共享 `aion.cli_reject`；补 `Invalid input` / `Invalid command`；paging 禁用仍含裸 `invalid`，不误杀会话
+  - JSON/raw 原子写（`*.tmp` + `os.replace`）
+  - `normalize_ifname` 去连字符；Huawei 口名回归 + H3C `Ten-GigabitEthernet` 对齐
+  - 可选：meta `ssh_key` 仅文件名；requirements 注释 4.0
+  - 单测 `tests/test_p3t9_correctness.py`；`.venv` 下 `tests/` **196 OK**
+  - 真机冒烟：`collect.py --profile basic --device-id dev-08` exit 0
+  - 未改命令表与计划任务；未做 R1–R3；未提交运行时数据
 
 ## Next（执行顺序）
 
@@ -213,7 +222,8 @@
 | 17d | ~~登记表自动化~~ | **P3T7 + P3T7.1 完成**：xlsx 健康列 + `AI-OM-registration-daily` 04:15 |
 | 17e | ~~清单退出码~~ | **P3T6 / B8 完成**：JSON/配置错误 exit 2 |
 | 18 | ~~阈值外置~~ | **P3T8 完成**：settings `thresholds`，日报与登记共用 |
-| 19 | 分析与故障检测 | 阶段 2 后续主线 |
+| 19 | ~~K3 残留 P2 正确性~~ | **P3T9 完成**：B9 fail-meta / B10 CLI reject / 原子写 / ifname |
+| 20 | 分析与故障检测 | 阶段 2 后续主线 |
 
 ## Notes
 

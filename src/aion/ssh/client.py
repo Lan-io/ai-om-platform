@@ -21,6 +21,8 @@ from paramiko.common import (
 from paramiko.hostkeys import HostKeyEntry, HostKeys
 from paramiko.message import Message
 
+from aion.cli_reject import paging_disable_rejected
+
 _LOG = logging.getLogger(__name__)
 
 
@@ -562,29 +564,15 @@ class SSHClient:
         self._read_until_prompt(timeout=self.command_timeout)
 
         # Session-local: disable paging if permitted (does not change saved config).
-        # Try Huawei then H3C variants; unrecognized CLI text still returns without
-        # raising — inspect output and fall through. On total failure rely on More.
+        # Try Huawei then H3C variants; unrecognized / invalid CLI text still
+        # returns without raising — try the next command. On total failure rely
+        # on More. Shared tokens: aion.cli_reject (collect uses a narrower set).
         for paging_cmd in _DISABLE_PAGING_COMMANDS:
             try:
                 out = self.run(paging_cmd, timeout=15)
             except SSHError:
                 continue
-            lower = (out or "").lower()
-            if any(
-                token in lower
-                for token in (
-                    "unrecognized",
-                    "unknown command",
-                    "incomplete",
-                    "invalid",
-                    "wrong parameter",
-                    "ambiguous",
-                    "% error",
-                    "未知命令",
-                    "不完整",
-                    "错误",
-                )
-            ):
+            if paging_disable_rejected(out):
                 continue
             break
 

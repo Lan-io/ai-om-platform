@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Callable
 
+from aion.cli_reject import cli_rejected_message as _cli_rejected_message
 from aion.config import PROJECT_ROOT, ConfigError, known_hosts_path, load_settings
 from aion.inventory import InventoryError, get_device, load_inventory, resolve_device_ssh_key
 from aion.parsers.dptech_basic import parse_dptech_basic
@@ -408,6 +408,7 @@ def collect_basic(
 
     Raises InventoryError for inventory/parameter issues (CLI -> exit 2).
     Returns CollectResult with success flag for collect/connect issues (CLI -> 0/1).
+    Unexpected non-SSH exceptions (disk I/O, parse) also write fail meta (exit 1).
     """
     root = project_root or PROJECT_ROOT
     settings = settings if settings is not None else load_settings()
@@ -458,7 +459,44 @@ def collect_basic(
                     raw_file = raw_dir / command_to_filename(item.command)
                     if raw_file.is_file():
                         raw_outputs[item.name] = raw_file.read_text(encoding="utf-8")
-    except SSHError as exc:
+
+        required_failed = [r for r in cmd_results if r.required and not r.ok]
+        success = len(required_failed) == 0
+
+        # Structured parse by vendor (stage 1: Huawei + H3C + DPtech)
+        parsed: dict[str, Any] = {}
+        if vendor == "Huawei":
+            parsed = parse_huawei_basic(raw_outputs)
+        elif vendor == "H3C":
+            parsed = parse_h3c_basic(raw_outputs)
+        elif vendor == "DPtech":
+            parsed = parse_dptech_basic(raw_outputs)
+
+        if parsed:
+            identity = parsed.get("identity", {}) or {}
+            # Fill hostname from inventory when CLI output has no sysname
+            if not identity.get("hostname"):
+                identity["hostname"] = device.get("hostname")
+            if not identity.get("model") and device.get("model"):
+                identity["model"] = device.get("model")
+            write_json(data_dir / "identity.json", identity)
+            write_json(data_dir / "resources.json", parsed.get("resources", {}))
+            write_json(data_dir / "interfaces.json", parsed.get("interfaces", {}))
+
+        config_cmd = next(
+            (r for r in cmd_results if r.name == "current_configuration"), None
+        )
+        config_info = {
+            "collected": bool(config_cmd and config_cmd.ok),
+            "raw_path": config_cmd.raw_path if config_cmd else None,
+            "bytes": config_cmd.bytes if config_cmd else 0,
+            "backup_path": None,
+        }
+        backup_file = backups_device_file(device_id, collect_day, root)
+        if config_cmd and config_cmd.ok and backup_file.is_file():
+            config_info["backup_path"] = str(backup_file)
+        write_json(data_dir / "config_backup.json", config_info)
+
         finished = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         meta = _build_meta(
             device=device,
@@ -467,80 +505,50 @@ def collect_basic(
             collect_day=collect_day,
             key_path=key_path,
             cmd_results=cmd_results,
-            success=False,
-            error=str(exc),
+            success=success,
+            error=None if success else "One or more required commands failed",
             raw_dir=raw_dir,
             data_dir=data_dir,
             profile="basic",
         )
         _write_device_meta(data_dir, meta, "basic")
+
+        msg = "OK" if success else meta["error"]
         return CollectResult(
-            success=False,
+            success=success,
             device_id=device_id,
-            exit_hint=1,
+            exit_hint=0 if success else 1,
             meta=meta,
-            message=str(exc),
+            message=msg or "",
         )
-
-    required_failed = [r for r in cmd_results if r.required and not r.ok]
-    success = len(required_failed) == 0
-
-    # Structured parse by vendor (stage 1: Huawei + H3C + DPtech)
-    parsed: dict[str, Any] = {}
-    if vendor == "Huawei":
-        parsed = parse_huawei_basic(raw_outputs)
-    elif vendor == "H3C":
-        parsed = parse_h3c_basic(raw_outputs)
-    elif vendor == "DPtech":
-        parsed = parse_dptech_basic(raw_outputs)
-
-    if parsed:
-        identity = parsed.get("identity", {}) or {}
-        # Fill hostname from inventory when CLI output has no sysname
-        if not identity.get("hostname"):
-            identity["hostname"] = device.get("hostname")
-        if not identity.get("model") and device.get("model"):
-            identity["model"] = device.get("model")
-        write_json(data_dir / "identity.json", identity)
-        write_json(data_dir / "resources.json", parsed.get("resources", {}))
-        write_json(data_dir / "interfaces.json", parsed.get("interfaces", {}))
-
-    config_cmd = next((r for r in cmd_results if r.name == "current_configuration"), None)
-    config_info = {
-        "collected": bool(config_cmd and config_cmd.ok),
-        "raw_path": config_cmd.raw_path if config_cmd else None,
-        "bytes": config_cmd.bytes if config_cmd else 0,
-        "backup_path": None,
-    }
-    backup_file = backups_device_file(device_id, collect_day, root)
-    if config_cmd and config_cmd.ok and backup_file.is_file():
-        config_info["backup_path"] = str(backup_file)
-    write_json(data_dir / "config_backup.json", config_info)
-
-    finished = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    meta = _build_meta(
-        device=device,
-        started=started,
-        finished=finished,
-        collect_day=collect_day,
-        key_path=key_path,
-        cmd_results=cmd_results,
-        success=success,
-        error=None if success else "One or more required commands failed",
-        raw_dir=raw_dir,
-        data_dir=data_dir,
-        profile="basic",
-    )
-    _write_device_meta(data_dir, meta, "basic")
-
-    msg = "OK" if success else meta["error"]
-    return CollectResult(
-        success=success,
-        device_id=device_id,
-        exit_hint=0 if success else 1,
-        meta=meta,
-        message=msg or "",
-    )
+    except (InventoryError, ConfigError):
+        raise
+    except SSHError as exc:
+        return _collect_failure_result(
+            device=device,
+            device_id=device_id,
+            started=started,
+            collect_day=collect_day,
+            key_path=key_path,
+            cmd_results=cmd_results,
+            raw_dir=raw_dir,
+            data_dir=data_dir,
+            profile="basic",
+            error=str(exc),
+        )
+    except Exception as exc:  # noqa: BLE001 — disk/parse must leave fail meta
+        return _collect_failure_result(
+            device=device,
+            device_id=device_id,
+            started=started,
+            collect_day=collect_day,
+            key_path=key_path,
+            cmd_results=cmd_results,
+            raw_dir=raw_dir,
+            data_dir=data_dir,
+            profile="basic",
+            error=f"{type(exc).__name__}: {exc}",
+        )
 
 
 def collect_standard(
@@ -557,6 +565,7 @@ def collect_standard(
     Raises InventoryError for inventory/unsupported-vendor issues (CLI -> 2).
     All standard commands are optional: SSH success + loop finished => success.
     Empty alarm output is a successful command (active_count=0).
+    Unexpected non-SSH exceptions (disk I/O, parse) write fail meta (exit 1).
     Does not write config_backup.
     """
     root = project_root or PROJECT_ROOT
@@ -608,7 +617,24 @@ def collect_standard(
                     raw_file = raw_dir / command_to_filename(item.command)
                     if raw_file.is_file():
                         raw_outputs[item.name] = raw_file.read_text(encoding="utf-8")
-    except SSHError as exc:
+
+        required_failed = [r for r in cmd_results if r.required and not r.ok]
+        success = len(required_failed) == 0
+
+        parsed: dict[str, Any] = {}
+        if vendor == "Huawei":
+            parsed = parse_huawei_standard(raw_outputs)
+        elif vendor == "H3C":
+            parsed = parse_h3c_standard(raw_outputs)
+        elif vendor == "DPtech":
+            parsed = parse_dptech_standard(raw_outputs)
+
+        if parsed:
+            write_json(data_dir / "stack.json", parsed.get("stack", {}))
+            write_json(data_dir / "environment.json", parsed.get("environment", {}))
+            write_json(data_dir / "alarms.json", parsed.get("alarms", {}))
+            write_json(data_dir / "clock.json", parsed.get("clock", {}))
+
         finished = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         meta = _build_meta(
             device=device,
@@ -617,62 +643,50 @@ def collect_standard(
             collect_day=collect_day,
             key_path=key_path,
             cmd_results=cmd_results,
-            success=False,
-            error=str(exc),
+            success=success,
+            error=None if success else "One or more required commands failed",
             raw_dir=raw_dir,
             data_dir=data_dir,
             profile="standard",
         )
         _write_device_meta(data_dir, meta, "standard")
+
+        msg = "OK" if success else meta["error"]
         return CollectResult(
-            success=False,
+            success=success,
             device_id=device_id,
-            exit_hint=1,
+            exit_hint=0 if success else 1,
             meta=meta,
-            message=str(exc),
+            message=msg or "",
         )
-
-    required_failed = [r for r in cmd_results if r.required and not r.ok]
-    success = len(required_failed) == 0
-
-    parsed: dict[str, Any] = {}
-    if vendor == "Huawei":
-        parsed = parse_huawei_standard(raw_outputs)
-    elif vendor == "H3C":
-        parsed = parse_h3c_standard(raw_outputs)
-    elif vendor == "DPtech":
-        parsed = parse_dptech_standard(raw_outputs)
-
-    if parsed:
-        write_json(data_dir / "stack.json", parsed.get("stack", {}))
-        write_json(data_dir / "environment.json", parsed.get("environment", {}))
-        write_json(data_dir / "alarms.json", parsed.get("alarms", {}))
-        write_json(data_dir / "clock.json", parsed.get("clock", {}))
-
-    finished = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    meta = _build_meta(
-        device=device,
-        started=started,
-        finished=finished,
-        collect_day=collect_day,
-        key_path=key_path,
-        cmd_results=cmd_results,
-        success=success,
-        error=None if success else "One or more required commands failed",
-        raw_dir=raw_dir,
-        data_dir=data_dir,
-        profile="standard",
-    )
-    _write_device_meta(data_dir, meta, "standard")
-
-    msg = "OK" if success else meta["error"]
-    return CollectResult(
-        success=success,
-        device_id=device_id,
-        exit_hint=0 if success else 1,
-        meta=meta,
-        message=msg or "",
-    )
+    except (InventoryError, ConfigError):
+        raise
+    except SSHError as exc:
+        return _collect_failure_result(
+            device=device,
+            device_id=device_id,
+            started=started,
+            collect_day=collect_day,
+            key_path=key_path,
+            cmd_results=cmd_results,
+            raw_dir=raw_dir,
+            data_dir=data_dir,
+            profile="standard",
+            error=str(exc),
+        )
+    except Exception as exc:  # noqa: BLE001 — disk/parse must leave fail meta
+        return _collect_failure_result(
+            device=device,
+            device_id=device_id,
+            started=started,
+            collect_day=collect_day,
+            key_path=key_path,
+            cmd_results=cmd_results,
+            raw_dir=raw_dir,
+            data_dir=data_dir,
+            profile="standard",
+            error=f"{type(exc).__name__}: {exc}",
+        )
 
 
 def _write_device_meta(data_dir: Path, meta: dict[str, Any], profile: str) -> None:
@@ -681,30 +695,45 @@ def _write_device_meta(data_dir: Path, meta: dict[str, Any], profile: str) -> No
     write_json(data_dir / "meta.json", meta)
 
 
-# Device CLI rejected the command (SSH still returned text). Conservative
-# phrases only — do not use generic tokens like "error" that appear in configs.
-_CLI_REJECTED_RE = re.compile(
-    r"(unrecognized command|unknown command|wrong parameter|"
-    r"incomplete command found|ambiguous command)",
-    re.IGNORECASE,
-)
-
-
-def _cli_rejected_message(output: str) -> str | None:
-    """Return a short error if output is a CLI reject, else None."""
-    if not output:
-        return None
-    # Only treat as reject when the body is short (real show/display output is longer).
-    sample = output.strip()
-    if len(sample) > 800:
-        return None
-    if _CLI_REJECTED_RE.search(sample):
-        for ln in sample.splitlines():
-            text = ln.strip()
-            if _CLI_REJECTED_RE.search(text):
-                return text[:200]
-        return "CLI rejected command"
-    return None
+def _collect_failure_result(
+    *,
+    device: dict[str, Any],
+    device_id: str,
+    started: str,
+    collect_day: date,
+    key_path: Path,
+    cmd_results: list[CommandResult],
+    raw_dir: Path,
+    data_dir: Path,
+    profile: str,
+    error: str,
+) -> CollectResult:
+    """Write fail meta and return exit_hint=1. Do not delete existing artifacts."""
+    finished = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    meta = _build_meta(
+        device=device,
+        started=started,
+        finished=finished,
+        collect_day=collect_day,
+        key_path=key_path,
+        cmd_results=cmd_results,
+        success=False,
+        error=error,
+        raw_dir=raw_dir,
+        data_dir=data_dir,
+        profile=profile,
+    )
+    try:
+        _write_device_meta(data_dir, meta, profile)
+    except Exception:  # noqa: BLE001 — still report collect fail if meta I/O dies
+        pass
+    return CollectResult(
+        success=False,
+        device_id=device_id,
+        exit_hint=1,
+        meta=meta,
+        message=error,
+    )
 
 
 def _run_one_command(
@@ -789,7 +818,7 @@ def _build_meta(
         "finished_at": finished,
         "success": success,
         "error": error,
-        "ssh_key": str(key_path),
+        "ssh_key": key_path.name,
         "raw_dir": str(raw_dir),
         "data_dir": str(data_dir),
         "commands": [

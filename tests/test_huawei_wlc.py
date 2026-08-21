@@ -66,6 +66,13 @@ class TestHuaweiWlcCommands(unittest.TestCase):
         self.assertIsNotNone(msg)
         self.assertIn("Unrecognized command", msg or "")
 
+    def test_cli_reject_detected_on_invalid_input(self) -> None:
+        msg = _cli_rejected_message(
+            " ^\nError: Invalid input detected at '^' marker.\n"
+        )
+        self.assertIsNotNone(msg)
+        self.assertIn("Invalid input", msg or "")
+
     def test_cli_reject_not_triggered_on_long_config(self) -> None:
         body = (
             "interface GigabitEthernet0/0/1\n description unrecognized command lab\n"

@@ -4,6 +4,15 @@
 
 ### Added
 
+- **P3 T9：K3 残留 P2 正确性（B9 / B10 / 原子写 / ifname，2026-08-21）**
+  - B9：单设备采集中途非 SSH 异常（写盘/解析）也写 `meta_<profile>.json`（`success=false` + 可诊断 error），CLI **exit 1**；不删已落盘产物
+  - B10：`% Invalid input` / `Invalid command` 纳入命令失败；reject 短语抽到 `aion.cli_reject`；分页禁用仍用更宽 token（含裸 `invalid`），不得误杀会话
+  - `storage.write_json` / `write_raw`：同目录 `*.tmp` → `os.replace`
+  - `normalize_ifname` 归一前去掉 `-`，`Ten-GigabitEthernet` 与无连字符形式对齐
+  - 可选：meta 的 `ssh_key` 只记文件名；`requirements.txt` 注释改为 Paramiko **4.0** 移除 SHA-1 KEX
+  - 单测 `tests/test_p3t9_correctness.py`；`.venv` 下 `tests/` **196 OK**
+  - 真机冒烟：`basic` dev-08 exit 0
+  - 未改命令表 / 计划任务时间 / risk 扣分 / TOFU / legacy；未做 R1–R3；未提交运行时数据
 - **P3 T8：阈值外置（2026-08-21）**
   - `thresholds:`：`cpu_p3/p2_percent`、`mem_p3/p2_percent`、`temp_abnormal_c`（默认 80/90/70）
   - 单一入口 `aion.thresholds.get_thresholds`；日报 `analyze_day` 与登记标红共用
