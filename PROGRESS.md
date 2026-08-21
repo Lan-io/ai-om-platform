@@ -175,9 +175,15 @@
   - `scripts/run_registration_daily.ps1`；`docs/ops-windows-registration-schedule.md`
   - 任务 `AI-OM-registration-daily` Ready，每天 04:15，Principal=`11295`（复用 report）
   - 既有任务仍为 basic 02:30 / standard 03:30 / report 04:00
-  - 包装脚本手动 exit 0，日志含 start/exit；本机 2026-08-20 xlsx 22 行、新列与标红可见；`.venv` 下 `tests/` **174 OK**
-  - 未改命令表 / parsers / risk_engine；禁止 pandas；未提交运行时数据
-  - **未做**：R1–R3、阈值外置
+  - 包装脚本手动 exit 0，日志含 start/exit；本机 2026-08-20 xlsx 22 行、新列与标红可见
+  - 未改命令表 / parsers / 任务时间；禁止 pandas；未提交运行时数据
+- [x] **P3 T8** 阈值外置（2026-08-21）
+  - settings `thresholds`：cpu/mem P3=80 P2=90，`temp_abnormal_c=70`（与原常量一致）
+  - `get_thresholds` 单一入口；`analyze_day(thresholds=)`；登记标红不再单独 import 模块常量
+  - 非法类型 ConfigError；无该段则行为不变
+  - 单测 `tests/test_thresholds.py`；`.venv` 下 `tests/` **183 OK**
+  - 未改命令表 / parsers / 计划任务；未提交运行时数据
+  - **未做**：R1–R3
 
 ## Next（执行顺序）
 
@@ -206,7 +212,7 @@
 | 17c | 架构重构 | **R1–R3**（厂商注册表 / collect 合并 / parser 公共层；另开任务） |
 | 17d | ~~登记表自动化~~ | **P3T7 + P3T7.1 完成**：xlsx 健康列 + `AI-OM-registration-daily` 04:15 |
 | 17e | ~~清单退出码~~ | **P3T6 / B8 完成**：JSON/配置错误 exit 2 |
-| 18 | （可选）阈值外置 / PDF | 另开任务 |
+| 18 | ~~阈值外置~~ | **P3T8 完成**：settings `thresholds`，日报与登记共用 |
 | 19 | 分析与故障检测 | 阶段 2 后续主线 |
 
 ## Notes

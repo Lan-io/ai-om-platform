@@ -7,9 +7,11 @@ import sys
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
+from typing import Any
 
 from aion.analysis import DayLoadError, analyze_day, load_day
-from aion.config import PROJECT_ROOT
+from aion.config import PROJECT_ROOT, ConfigError, load_settings
+from aion.thresholds import Thresholds, get_thresholds
 from aion.paths import (
     daily_analysis_file,
     daily_inspection_file,
@@ -78,6 +80,8 @@ def generate_daily_report(
     root: Path | None = None,
     generated_at: datetime | None = None,
     write_markdown: bool = True,
+    settings: dict[str, Any] | None = None,
+    thresholds: Thresholds | None = None,
 ) -> ReportOutputs:
     """Write analysis.json + HTML (and optional MD). Raises ReportError if no data dir."""
     project_root = root or PROJECT_ROOT
@@ -85,7 +89,12 @@ def generate_daily_report(
         snapshot = load_day(day, root=project_root)
     except DayLoadError as exc:
         raise ReportError(str(exc)) from exc
-    analysis = analyze_day(snapshot, generated_at=generated_at)
+    if thresholds is None:
+        cfg = settings if settings is not None else load_settings()
+        thresholds = get_thresholds(cfg)
+    analysis = analyze_day(
+        snapshot, generated_at=generated_at, thresholds=thresholds
+    )
     analysis_path = daily_analysis_file(day, project_root)
     html_path = daily_inspection_html_file(day, project_root)
     write_json(analysis_path, analysis)
@@ -109,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
             root=root,
             write_markdown=not args.no_markdown,
         )
-    except ReportError as exc:
+    except (ReportError, ConfigError) as exc:
         print(f"[error] {exc}", file=sys.stderr)
         return 2
     except OSError as exc:

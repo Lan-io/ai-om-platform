@@ -96,7 +96,7 @@ def generate_registration(
     project_root = root or PROJECT_ROOT
     cfg = settings if settings is not None else load_settings()
     inv = _inventory_path(cfg, inventory_path, project_root)
-    rows = assemble_rows(inv, day=day, root=project_root)
+    rows = assemble_rows(inv, day=day, root=project_root, settings=cfg)
     out = registration_xlsx_file(day, project_root)
     return write_registration_xlsx(out, rows, day=day, generated_at=generated_at)
 

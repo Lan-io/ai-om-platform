@@ -41,9 +41,9 @@ python scripts/generate_daily_report.py --date YYYY-MM-DD --no-markdown
 | **P1** | 光模块失效（Critical） | 6 |
 | **P1** | 核心/关键设备备份缺失（JSON 未采集 **且** 当日 `backups/*.cfg` 不存在或空文件） | 6 |
 | **P2** | 非计划端口 Down（日志/告警且非 shutdown）、收光过低 | 3 |
-| **P2** | CPU≥90 或 内存≥90；`temperature.abnormal>0` | 5 |
+| **P2** | CPU≥`cpu_p2_percent`（默认 90）或 内存≥`mem_p2_percent`（默认 90）；`temperature.abnormal>0` | 5 |
 | **P3** | 接入半双工（Warning）、电源槽位空置（INFO）及其它 Warning/INFO | 1 |
-| **P3** | CPU≥80 或 内存≥80（未达 90）；NTP 未同步 | 2 |
+| **P3** | CPU≥`cpu_p3_percent`（默认 80）或 内存≥`mem_p3_percent`（默认 80）（未达 P2 线）；NTP 未同步 | 2 |
 | **P3** | 非关键设备备份缺失（同样要求当日无 `.cfg`） | 2 |
 
 备份：**`config_backup.collected=true` 或当日非空 `backups/YYYY-MM-DD/<device-id>.cfg` 即为已备份**。standard-only 目录只要盘上有当日 cfg，不算缺失。
@@ -63,6 +63,20 @@ python scripts/generate_daily_report.py --date YYYY-MM-DD --no-markdown
 运维建议每条带 **主机名** 与 **管理地址**。
 
 未尝试采集、也无设备目录的清单行不参与备份缺失判定，也不列入「已巡检」。
+
+## 阈值（settings）
+
+CPU / 内存 / 温度线可在 `config/settings.yaml` 的 `thresholds:` 覆盖，日报与登记表走同一 `get_thresholds`。缺省与改前硬编码一致：
+
+| 键 | 默认 | 含义 |
+| --- | --- | --- |
+| `cpu_p3_percent` | 80 | CPU 黄 / P3 |
+| `cpu_p2_percent` | 90 | CPU 红 / P2 |
+| `mem_p3_percent` | 80 | 内存黄 / P3 |
+| `mem_p2_percent` | 90 | 内存红 / P2 |
+| `temp_abnormal_c` | 70 | 与 DPtech 解析异常线对齐；登记表 max_c≥该值标红 |
+
+无 `thresholds` 段时行为不变。非法类型 → `ConfigError`（CLI exit 2）。不改风险 kind 分类与告警过滤白名单。示例见 `config/settings.example.yaml`。
 
 ## 计分
 

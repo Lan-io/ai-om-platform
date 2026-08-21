@@ -4,6 +4,10 @@
 
 ### Added
 
+- **P3 T8：阈值外置（2026-08-21）**
+  - `thresholds:`：`cpu_p3/p2_percent`、`mem_p3/p2_percent`、`temp_abnormal_c`（默认 80/90/70）
+  - 单一入口 `aion.thresholds.get_thresholds`；日报 `analyze_day` 与登记标红共用
+  - 缺省行为与原硬编码一致；非法类型 `ConfigError`；未改 parsers / 任务时间 / kind 逻辑
 - **P3 T7.1：登记表健康一览 + 日批 04:15（2026-08-21）**
   - 追加列：CPU%、内存%、温度℃、电源、风险、异常摘要；阈值对齐 `risk_engine`（不复制规则）
   - 风险优先读当日 `analysis.json`；无则轻量调用现有分析。摘要 ≤80 字

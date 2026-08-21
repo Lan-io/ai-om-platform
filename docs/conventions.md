@@ -181,6 +181,7 @@ cast(Any, self.transport)._send_message(msg)
 - **不引入 netmiko**
 - **不引入 ntc-templates**；解析自研
 - 日报允许 **jinja2**；登记表允许 **openpyxl**；禁止 pandas / matplotlib / playwright / weasyprint
+- 运行时 CPU/内存/温度阈值以 `config/settings.yaml` 的 `thresholds` 为准（`aion.thresholds.get_thresholds`）；代码内仅为默认值。非法类型 → `ConfigError`
 
 ### 4. 编辑器与类型检查（建议，非阻断门禁）
 

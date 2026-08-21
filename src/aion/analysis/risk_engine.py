@@ -10,9 +10,10 @@ Severity (per finding):
       Critical/ERROR hardware (chassis fail, power fault, optical invalid);
       core/critical backup missing when neither JSON collected nor dated .cfg
 - P2  Major (port Down, optical removed);
-      CPU>=90 or memory>=90; temperature.abnormal>0
+      CPU>=cpu_p2_percent (default 90) or memory>=mem_p2_percent (default 90);
+      temperature.abnormal>0
 - P3  Warning/INFO alarms (half-duplex, power-absent INFO);
-      CPU>=80 or memory>=80 (if not already P2);
+      CPU>=cpu_p3_percent (default 80) or memory>=mem_p3_percent (default 80);
       ntp_synchronized is false;
       non-critical backup missing
 
@@ -39,11 +40,13 @@ from aion.analysis.alarm_text import (
     parse_alarm_samples,
 )
 from aion.analysis.load_day import DaySnapshot, DeviceRecord, PROFILES
+from aion.thresholds import DEFAULT_THRESHOLDS, Thresholds, get_thresholds
 
-CPU_P2_PERCENT = 90.0
-CPU_P3_PERCENT = 80.0
-MEM_P2_PERCENT = 90.0
-MEM_P3_PERCENT = 80.0
+# Defaults only; runtime uses get_thresholds(settings) / analyze_day(thresholds=).
+CPU_P2_PERCENT = DEFAULT_THRESHOLDS.cpu_p2_percent
+CPU_P3_PERCENT = DEFAULT_THRESHOLDS.cpu_p3_percent
+MEM_P2_PERCENT = DEFAULT_THRESHOLDS.mem_p2_percent
+MEM_P3_PERCENT = DEFAULT_THRESHOLDS.mem_p3_percent
 TOP_N = 10
 
 # Fallback only when a row has no explicit deduction.
@@ -184,8 +187,13 @@ def _alarm_risks(record: DeviceRecord) -> tuple[list[dict[str, Any]], list[dict[
     return risks, lines
 
 
-def collect_risks(record: DeviceRecord) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def collect_risks(
+    record: DeviceRecord,
+    *,
+    thresholds: Thresholds | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Emit zero or more risk rows, plus flattened alarm lines."""
+    t = thresholds if thresholds is not None else get_thresholds(None)
     risks: list[dict[str, Any]] = []
     failed = _fail_profiles(record)
     if failed:
@@ -250,25 +258,25 @@ def collect_risks(record: DeviceRecord) -> tuple[list[dict[str, Any]], list[dict
 
     cpu = record.cpu_percent
     if cpu is not None:
-        if cpu >= CPU_P2_PERCENT:
+        if cpu >= t.cpu_p2_percent:
             risks.append(
                 _risk(
                     record,
                     severity="P2",
                     code="cpu_critical",
-                    problem=f"CPU 使用率 {cpu:g}%（≥{CPU_P2_PERCENT:g}%）",
+                    problem=f"CPU 使用率 {cpu:g}%（≥{t.cpu_p2_percent:g}%）",
                     impact="控制面或转发面可能已接近过载。",
                     recommendation="核查异常流量、环路或进程，必要时限流或扩容。",
                     deduction=DEDUCTION_CPU_P2,
                 )
             )
-        elif cpu >= CPU_P3_PERCENT:
+        elif cpu >= t.cpu_p3_percent:
             risks.append(
                 _risk(
                     record,
                     severity="P3",
                     code="cpu_high",
-                    problem=f"CPU 使用率 {cpu:g}%（≥{CPU_P3_PERCENT:g}%）",
+                    problem=f"CPU 使用率 {cpu:g}%（≥{t.cpu_p3_percent:g}%）",
                     impact="资源偏高，尚未到紧急阈值。",
                     recommendation="纳入观察，对比历史是否持续走高。",
                     deduction=DEDUCTION_CPU_P3,
@@ -277,25 +285,25 @@ def collect_risks(record: DeviceRecord) -> tuple[list[dict[str, Any]], list[dict
 
     mem = record.memory_percent
     if mem is not None:
-        if mem >= MEM_P2_PERCENT:
+        if mem >= t.mem_p2_percent:
             risks.append(
                 _risk(
                     record,
                     severity="P2",
                     code="mem_critical",
-                    problem=f"内存使用率 {mem:g}%（≥{MEM_P2_PERCENT:g}%）",
+                    problem=f"内存使用率 {mem:g}%（≥{t.mem_p2_percent:g}%）",
                     impact="内存紧张可能导致协议或业务中断。",
                     recommendation="核查内存泄漏或表项膨胀，预留处理窗口。",
                     deduction=DEDUCTION_MEM_P2,
                 )
             )
-        elif mem >= MEM_P3_PERCENT:
+        elif mem >= t.mem_p3_percent:
             risks.append(
                 _risk(
                     record,
                     severity="P3",
                     code="mem_high",
-                    problem=f"内存使用率 {mem:g}%（≥{MEM_P3_PERCENT:g}%）",
+                    problem=f"内存使用率 {mem:g}%（≥{t.mem_p3_percent:g}%）",
                     impact="内存偏高，建议持续观察。",
                     recommendation="纳入观察，对比历史是否持续走高。",
                     deduction=DEDUCTION_MEM_P3,
@@ -482,14 +490,16 @@ def analyze_day(
     snapshot: DaySnapshot,
     *,
     generated_at: datetime | None = None,
+    thresholds: Thresholds | None = None,
 ) -> dict[str, Any]:
     """Build the analysis.json object from a DaySnapshot."""
+    t = thresholds if thresholds is not None else get_thresholds(None)
     generated = generated_at or datetime.now()
     risks: list[dict[str, Any]] = []
     alarm_lines: list[dict[str, Any]] = []
     risks_by_device: dict[str, list[dict[str, Any]]] = {}
     for rec in snapshot.devices:
-        device_risks, device_alarms = collect_risks(rec)
+        device_risks, device_alarms = collect_risks(rec, thresholds=t)
         risks_by_device[rec.device_id] = device_risks
         risks.extend(device_risks)
         alarm_lines.extend(device_alarms)
@@ -521,8 +531,8 @@ def analyze_day(
     resource_ids = {
         rec.device_id
         for rec in snapshot.devices
-        if (rec.cpu_percent is not None and rec.cpu_percent >= CPU_P3_PERCENT)
-        or (rec.memory_percent is not None and rec.memory_percent >= MEM_P3_PERCENT)
+        if (rec.cpu_percent is not None and rec.cpu_percent >= t.cpu_p3_percent)
+        or (rec.memory_percent is not None and rec.memory_percent >= t.mem_p3_percent)
     }
     ntp_ids = {
         rec.device_id for rec in snapshot.devices if rec.ntp_synchronized is False

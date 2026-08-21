@@ -60,3 +60,14 @@ retention:
   backups_days: 180
   logs_days: 90
   reports_days: 365
+
+# Report / registration thresholds. Defaults match former risk_engine constants.
+# Missing this section keeps the same behaviour. Illegal types → ConfigError (exit 2).
+# cpu/mem P3 = yellow / P3; P2 = red / P2. temp_abnormal_c aligns with DPtech 70°C line
+# (parser still writes environment.abnormal; registration also flags max_c ≥ this value).
+thresholds:
+  cpu_p3_percent: 80
+  cpu_p2_percent: 90
+  mem_p3_percent: 80
+  mem_p2_percent: 90
+  temp_abnormal_c: 70

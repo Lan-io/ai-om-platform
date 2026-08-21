@@ -111,6 +111,10 @@ def _validate_settings(settings: dict[str, Any], path: Path) -> None:
                 f"settings paths.inventory must be a non-empty string: {path}"
             )
 
+    from aion.thresholds import get_thresholds
+
+    settings["thresholds"] = get_thresholds(settings, source=path).as_settings_map()
+
 
 def _default_settings() -> dict[str, Any]:
     return {
@@ -140,6 +144,14 @@ def _default_settings() -> dict[str, Any]:
             "logs_days": 90,
             "reports_days": 365,
         },
+        # Report / registration thresholds (defaults = former risk_engine constants).
+        "thresholds": {
+            "cpu_p3_percent": 80,
+            "cpu_p2_percent": 90,
+            "mem_p3_percent": 80,
+            "mem_p2_percent": 90,
+            "temp_abnormal_c": 70,
+        },
     }
 
 
@@ -147,7 +159,8 @@ def load_settings(config_path: Path | None = None) -> dict[str, Any]:
     """Load settings from YAML file; missing default file yields defaults.
 
     An explicit ``config_path`` that does not exist, YAML syntax errors, and
-    illegal ``ssh`` / ``retention`` types raise ``ConfigError`` (CLI exit 2).
+    illegal ``ssh`` / ``retention`` / ``thresholds`` types raise ``ConfigError``
+    (CLI exit 2).
 
     SSH private keys are NOT configured here. Each device must declare
     ``ssh_key`` (filename under ``~/.ssh/``) in ``docs/device-inventory.json``.

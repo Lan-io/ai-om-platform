@@ -19,13 +19,8 @@ from pathlib import Path
 from typing import Any
 
 from aion.analysis.load_day import as_float, as_int
-from aion.analysis.risk_engine import (
-    CPU_P2_PERCENT,
-    CPU_P3_PERCENT,
-    MEM_P2_PERCENT,
-    MEM_P3_PERCENT,
-)
 from aion.inventory import load_inventory
+from aion.thresholds import Thresholds, get_thresholds
 from aion.paths import (
     backups_device_file,
     daily_analysis_file,
@@ -219,7 +214,7 @@ def _backup_label(
     return "无"
 
 
-def _cpu_mem(resources: Any) -> tuple[str, str, str, str]:
+def _cpu_mem(resources: Any, t: Thresholds) -> tuple[str, str, str, str]:
     if not isinstance(resources, dict):
         return _EMPTY, _EMPTY, "", ""
     cpu_raw = resources.get("cpu")
@@ -233,12 +228,12 @@ def _cpu_mem(resources: Any) -> tuple[str, str, str, str]:
     return (
         cpu_text,
         mem_text,
-        _pct_flag(cpu, CPU_P3_PERCENT, CPU_P2_PERCENT),
-        _pct_flag(mem, MEM_P3_PERCENT, MEM_P2_PERCENT),
+        _pct_flag(cpu, t.cpu_p3_percent, t.cpu_p2_percent),
+        _pct_flag(mem, t.mem_p3_percent, t.mem_p2_percent),
     )
 
 
-def _temperature(environment: Any) -> tuple[str, bool]:
+def _temperature(environment: Any, t: Thresholds) -> tuple[str, bool]:
     if not isinstance(environment, dict):
         return _EMPTY, False
     temp = environment.get("temperature")
@@ -246,13 +241,14 @@ def _temperature(environment: Any) -> tuple[str, bool]:
         return _EMPTY, False
     max_c = as_float(temp.get("max_c"))
     abnormal = as_int(temp.get("abnormal")) or 0
-    hot = abnormal > 0
+    over = max_c is not None and max_c >= t.temp_abnormal_c
+    hot = abnormal > 0 or over
     if max_c is None and not hot:
         return _EMPTY, False
     parts: list[str] = []
     if max_c is not None:
         parts.append(_fmt_number(max_c))
-    if hot:
+    if abnormal > 0:
         parts.append(f"异常{abnormal}")
     return " ".join(parts), hot
 
@@ -309,12 +305,14 @@ def _load_analysis_risks(root: Path, day: date) -> dict[str, list[dict[str, Any]
     return _index_risks(risks)
 
 
-def _fallback_risks(root: Path, day: date) -> dict[str, list[dict[str, Any]]] | None:
+def _fallback_risks(
+    root: Path, day: date, thresholds: Thresholds
+) -> dict[str, list[dict[str, Any]]] | None:
     from aion.analysis import DayLoadError, analyze_day, load_day
 
     try:
         snapshot = load_day(day, root=root)
-        payload = analyze_day(snapshot)
+        payload = analyze_day(snapshot, thresholds=thresholds)
     except DayLoadError:
         return None
     except (OSError, ValueError, TypeError):
@@ -360,8 +358,11 @@ def assemble_rows(
     *,
     day: date,
     root: Path,
+    settings: dict[str, Any] | None = None,
+    thresholds: Thresholds | None = None,
 ) -> list[RegistrationRow]:
     """One row per inventory device, in array order. Missing day data is allowed."""
+    t = thresholds if thresholds is not None else get_thresholds(settings)
     devices = load_inventory(inventory_path)
     day_dir = data_day_dir(day, root)
     day_present = day_dir.is_dir()
@@ -371,7 +372,7 @@ def assemble_rows(
     }
     risks_by_id = _load_analysis_risks(root, day)
     if risks_by_id is None and day_present:
-        risks_by_id = _fallback_risks(root, day)
+        risks_by_id = _fallback_risks(root, day, t)
 
     rows: list[RegistrationRow] = []
     for device in devices:
@@ -405,10 +406,10 @@ def assemble_rows(
         )
 
         cpu, memory, cpu_flag, mem_flag = _cpu_mem(
-            _load_json(device_dir / "resources.json")
+            _load_json(device_dir / "resources.json"), t
         )
         environment = _load_json(device_dir / "environment.json")
-        temperature, temp_flag = _temperature(environment)
+        temperature, temp_flag = _temperature(environment, t)
         power, power_flag = _power(environment)
         risk, alerts, risk_flag = _risk_cells(
             device_id, inspected=inspected, by_id=risks_by_id
