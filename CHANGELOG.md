@@ -4,6 +4,13 @@
 
 ### Added
 
+- **R3：抽取 parser 公共层（2026-08-21）**
+  - 新建 `src/aion/parsers/_common.py`：文本/行、月份、KV、缺省时区 UTC+8、24h 过滤骨架、alarm 装配
+  - Huawei / H3C / DPtech standard 删除本地重复；厂商 CLI 正则与堆叠/环境解析仍留在各文件
+  - basic 辅助（接口表挑选、CLI error token）有厂商差异，未并入
+  - 未改命令表 / JSON 字段名 / risk 语义；`.venv` 下 `tests/` **197 OK**
+  - 真机：`basic` dev-08 exit 0；`standard` dev-02 exit 0
+  - **未做 R1**；未提交运行时数据
 - **R2：合并 basic/standard 采集主路径（2026-08-21）**
   - `_collect_profile` + `_ProfileSpec` 注入命令表、写盘清单、长超时名；SSH 循环与 fail meta 只出现一次
   - `collect_basic` / `collect_standard` 保留为薄包装；CLI / 产物 schema / 退出码 / P3T9 行为不变

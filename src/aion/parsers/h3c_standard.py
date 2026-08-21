@@ -6,23 +6,17 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-# Cap recent log/trap excerpts only. Active alarms are kept in full.
-_SAMPLE_LIMIT = 8
-
-_MONTHS = {
-    "Jan": 1,
-    "Feb": 2,
-    "Mar": 3,
-    "Apr": 4,
-    "May": 5,
-    "Jun": 6,
-    "Jul": 7,
-    "Aug": 8,
-    "Sep": 9,
-    "Oct": 10,
-    "Nov": 11,
-    "Dec": 12,
-}
+from aion.parsers._common import (
+    DEFAULT_TZ,
+    alarms_payload,
+    filter_recent_lines,
+    iso_offset_colon,
+    kv_line as _kv_line,
+    matching_lines,
+    month_number,
+    output_text as _text,
+    resolve_reference,
+)
 
 # %Aug 14 08:43:20:084 2026 hostname MSG
 _H3C_LOG_TS_RE = re.compile(
@@ -88,14 +82,11 @@ def parse_h3c_standard(
     stack = _parse_stack(outputs)
     environment = _parse_environment(outputs)
     clock = _parse_clock(outputs)
-    ref = now
-    if ref is None:
-        ref = _datetime_from_device_time(clock.get("device_time"))
-    if ref is None:
-        ref = datetime.now().astimezone()
-    elif ref.tzinfo is None:
-        tz = _tz_from_clock(clock) or timezone(timedelta(hours=8))
-        ref = ref.replace(tzinfo=tz)
+    ref = resolve_reference(
+        now,
+        clock.get("device_time"),
+        naive_tz=_tz_from_clock(clock) or DEFAULT_TZ,
+    )
     alarms = _parse_alarms(outputs, ref=ref)
     return {
         "stack": stack,
@@ -103,11 +94,6 @@ def parse_h3c_standard(
         "alarms": alarms,
         "clock": clock,
     }
-
-
-def _text(outputs: dict[str, str], name: str) -> str:
-    value = outputs.get(name)
-    return value if isinstance(value, str) else ""
 
 
 def _parse_stack(outputs: dict[str, str]) -> dict[str, Any]:
@@ -244,51 +230,32 @@ def _parse_temperature(text: str, *, source: str | None) -> dict[str, Any]:
 
 def _parse_alarms(outputs: dict[str, str], *, ref: datetime) -> dict[str, Any]:
     active_lines = _alarm_lines(_text(outputs, "alarm"))
-    trap_lines = _buffer_event_lines(_text(outputs, "trapbuffer"))
-    log_lines = _buffer_event_lines(_text(outputs, "logbuffer"))
+    trap_lines = matching_lines(_text(outputs, "trapbuffer"), _H3C_LOG_TS_RE)
+    log_lines = matching_lines(_text(outputs, "logbuffer"), _H3C_LOG_TS_RE)
+    default_tz = ref.tzinfo or DEFAULT_TZ
 
-    default_tz = ref.tzinfo or timezone(timedelta(hours=8))
-    parsed_any = False
-    recent: list[str] = []
-    for line in log_lines + trap_lines:
-        ts = parse_h3c_log_timestamp(line, default_tz)
-        if ts is None:
-            continue
-        parsed_any = True
-        if ts >= ref - timedelta(hours=24):
-            recent.append(line)
+    def _ts(line: str) -> datetime | None:
+        return parse_h3c_log_timestamp(line, default_tz)
 
-    # 24h sample prefers logs; traps counted separately.
-    recent_logs: list[str] = []
-    log_parsed = False
-    for line in log_lines:
-        ts = parse_h3c_log_timestamp(line, default_tz)
-        if ts is None:
-            continue
-        log_parsed = True
-        if ts >= ref - timedelta(hours=24):
-            recent_logs.append(line)
-
+    time_filter, recent_count, sample, log_parsed = filter_recent_lines(
+        log_lines, _ts, ref
+    )
+    parsed_any = log_parsed or any(_ts(line) is not None for line in trap_lines)
     if log_lines and not log_parsed:
         time_filter = "none"
         recent_count = 0
-        sample: list[str] = []
+        sample = []
     else:
-        time_filter = "parsed" if (log_parsed or parsed_any) else "none"
-        recent_count = len(recent_logs)
-        sample = recent_logs[:_SAMPLE_LIMIT]
-
-    return {
-        "active_count": len(active_lines),
-        "max_severity": _max_severity(active_lines),
-        "active_sample": active_lines,
-        "trap_count": len(trap_lines),
-        "log_count": len(log_lines),
-        "recent_log_count": len(log_lines),
-        "recent_log_last_24h_count": recent_count,
-        "recent_log_sample": sample,
-        "time_filter": time_filter,
-    }
+        time_filter = "parsed" if parsed_any else "none"
+    return alarms_payload(
+        active_lines=active_lines,
+        trap_count=len(trap_lines),
+        log_lines=log_lines,
+        time_filter=time_filter,
+        recent_count=recent_count,
+        sample=sample,
+        max_severity=_max_severity(active_lines),
+    )
 
 
 def _alarm_lines(text: str) -> list[str]:
@@ -327,26 +294,15 @@ def _max_severity(lines: list[str]) -> str | None:
     return None
 
 
-def _buffer_event_lines(text: str) -> list[str]:
-    events: list[str] = []
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line:
-            continue
-        if _H3C_LOG_TS_RE.search(line):
-            events.append(line)
-    return events
-
-
 def parse_h3c_log_timestamp(line: str, default_tz: Any = None) -> datetime | None:
     """Parse H3C log/trap timestamps. Public for unit tests."""
     m = _H3C_LOG_TS_RE.search(line)
     if not m:
         return None
-    mon = _MONTHS.get(m.group("mon")[:1].upper() + m.group("mon")[1:].lower())
+    mon = month_number(m.group("mon"))
     if mon is None:
         return None
-    tz = default_tz or timezone(timedelta(hours=8))
+    tz = default_tz or DEFAULT_TZ
     try:
         return datetime(
             int(m.group("year")),
@@ -363,7 +319,7 @@ def parse_h3c_log_timestamp(line: str, default_tz: Any = None) -> datetime | Non
 
 def parse_h3c_clock_line(text: str) -> datetime | None:
     """Parse H3C ``display clock`` first line. Public for unit tests."""
-    tz = timezone(timedelta(hours=8))
+    tz = DEFAULT_TZ
     add = _TZ_ADD_RE.search(text)
     if add:
         tz = timezone(
@@ -398,10 +354,7 @@ def _parse_clock(outputs: dict[str, str]) -> dict[str, Any]:
     device_time = None
     timezone_name = None
     if parsed is not None:
-        device_time = parsed.strftime("%Y-%m-%d %H:%M:%S%z")
-        # +0800 -> +08:00
-        if device_time and len(device_time) >= 5 and device_time[-5] in "+-":
-            device_time = f"{device_time[:-2]}:{device_time[-2:]}"
+        device_time = iso_offset_colon(parsed)
     add = _TZ_ADD_RE.search(clock_text)
     if add:
         timezone_name = f"{add.group(1)}+{add.group(2)}:{add.group(3)}"
@@ -438,13 +391,6 @@ def _parse_clock(outputs: dict[str, str]) -> dict[str, Any]:
     }
 
 
-def _kv_line(text: str, key: str) -> str | None:
-    m = re.search(rf"{key}\s*:\s*(.+)$", text, re.I | re.M)
-    if not m:
-        return None
-    return m.group(1).strip()
-
-
 def _tz_from_clock(clock: dict[str, Any]) -> timezone | None:
     name = clock.get("timezone")
     if not isinstance(name, str):
@@ -453,24 +399,3 @@ def _tz_from_clock(clock: dict[str, Any]) -> timezone | None:
     if not m:
         return None
     return timezone(timedelta(hours=int(m.group(1)), minutes=int(m.group(2))))
-
-
-def _datetime_from_device_time(value: Any) -> datetime | None:
-    if not isinstance(value, str) or not value.strip():
-        return None
-    m = re.match(
-        r"(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})([+-]\d{2}:\d{2})?",
-        value.strip(),
-    )
-    if not m:
-        return None
-    tz = timezone(timedelta(hours=8))
-    if m.group(3):
-        sign = 1 if m.group(3)[0] == "+" else -1
-        hh, mm = m.group(3)[1:].split(":")
-        tz = timezone(sign * timedelta(hours=int(hh), minutes=int(mm)))
-    try:
-        dt = datetime.strptime(f"{m.group(1)} {m.group(2)}", "%Y-%m-%d %H:%M:%S")
-    except ValueError:
-        return None
-    return dt.replace(tzinfo=tz)

@@ -200,6 +200,12 @@
   - 单测 `TestProfileMergeWrites`；`.venv` 下 `tests/` **197 OK**
   - 真机：`basic` dev-08 exit 0；`standard` dev-02 exit 0（optional 的 stack/environment 失败与既有机型差异一致）
   - 未改命令表与计划任务；**未做 R1 / R3**；未提交运行时数据
+- [x] **R3** 抽取 parser 公共层（2026-08-21）
+  - `parsers/_common.py`：清洗、月份、KV、UTC+8 缺省时区、24h 过滤、alarm 装配
+  - 三份 standard parser 改为导入；消除 Huawei 缺省 UTC 与 H3C/DPtech +8 的分叉
+  - basic 未抽（接口挑选/CLI error 有厂商差异）
+  - 单测 197 OK；真机 `basic` dev-08 / `standard` dev-02 均 exit 0
+  - **未做 R1**；未改命令表 / schema / risk；未提交运行时数据
 
 ## Next（执行顺序）
 
@@ -225,13 +231,14 @@
 | 16b | ~~审计 P0/P1 正确性修复~~ | **P3T3.1 完成（A1/A4/A2+B5/A3/A7）** |
 | 17 | ~~数据保留与清理~~ | **P3T4 完成（按天保留；未做 GFS）** |
 | 17b | ~~安全基线专项 A5+A6~~ | **P3T5 完成：TOFU/不匹配拒绝；legacy 按连接；basic+standard --all 22/22** |
-| 17c | 架构重构 | **R2 完成**（collect 主路径合并）；**R1 / R3 未做**（厂商注册表 / parser 公共层） |
+| 17c | 架构重构 | **R2 / R3 完成**；**R1 未做**（厂商注册表） |
 | 17d | ~~登记表自动化~~ | **P3T7 + P3T7.1 完成**：xlsx 健康列 + `AI-OM-registration-daily` 04:15 |
 | 17e | ~~清单退出码~~ | **P3T6 / B8 完成**：JSON/配置错误 exit 2 |
 | 18 | ~~阈值外置~~ | **P3T8 完成**：settings `thresholds`，日报与登记共用 |
 | 19 | ~~K3 残留 P2 正确性~~ | **P3T9 完成**：B9 fail-meta / B10 CLI reject / 原子写 / ifname |
-| 20 | ~~R2 collect 主路径合并~~ | **R2 完成**：`_collect_profile`；R1/R3 仍未做 |
-| 21 | 分析与故障检测 | 阶段 2 后续主线 |
+| 20 | ~~R2 collect 主路径合并~~ | **R2 完成**：`_collect_profile` |
+| 21 | ~~R3 parser 公共层~~ | **R3 完成**：`parsers/_common.py`；R1 仍未做 |
+| 22 | 分析与故障检测 | 阶段 2 后续主线 |
 
 ## Notes
 

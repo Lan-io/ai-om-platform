@@ -3,26 +3,20 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Any
 
-# Cap recent log/trap excerpts only. Active alarms are kept in full.
-_SAMPLE_LIMIT = 8
-
-_MONTHS = {
-    "Jan": 1,
-    "Feb": 2,
-    "Mar": 3,
-    "Apr": 4,
-    "May": 5,
-    "Jun": 6,
-    "Jul": 7,
-    "Aug": 8,
-    "Sep": 9,
-    "Oct": 10,
-    "Nov": 11,
-    "Dec": 12,
-}
+from aion.parsers._common import (
+    DEFAULT_TZ,
+    alarms_payload,
+    filter_recent_lines,
+    kv_line as _kv_line,
+    matching_lines,
+    month_number,
+    output_text as _text,
+    parse_tz_offset,
+    resolve_reference,
+)
 
 # #Aug 15 2025 22:41:27+08:00  or  Aug 14 2026 14:31:23+08:00
 _LOG_TS_RE = re.compile(
@@ -110,13 +104,7 @@ def parse_huawei_standard(
     stack = _parse_stack(outputs)
     environment = _parse_environment(outputs)
     clock = _parse_clock(outputs)
-    ref = now
-    if ref is None:
-        ref = _datetime_from_device_time(clock.get("device_time"))
-    if ref is None:
-        ref = datetime.now().astimezone()
-    elif ref.tzinfo is None:
-        ref = ref.replace(tzinfo=timezone.utc)
+    ref = resolve_reference(now, clock.get("device_time"))
     alarms = _parse_alarms(outputs, ref=ref)
     return {
         "stack": stack,
@@ -124,11 +112,6 @@ def parse_huawei_standard(
         "alarms": alarms,
         "clock": clock,
     }
-
-
-def _text(outputs: dict[str, str], name: str) -> str:
-    value = outputs.get(name)
-    return value if isinstance(value, str) else ""
 
 
 def _parse_stack(outputs: dict[str, str]) -> dict[str, Any]:
@@ -336,44 +319,24 @@ def _parse_temperature(text: str, *, source: str | None) -> dict[str, Any]:
 
 
 def _parse_alarms(outputs: dict[str, str], *, ref: datetime) -> dict[str, Any]:
-    active_text = _text(outputs, "alarm_active")
-    trap_text = _text(outputs, "trapbuffer")
-    log_text = _text(outputs, "logbuffer")
-    active_lines = _active_alarm_lines(active_text)
-    trap_lines = _buffer_event_lines(trap_text)
-    log_lines = _buffer_event_lines(log_text)
-
-    default_tz = ref.tzinfo or timezone.utc
-    parsed_any = False
-    recent: list[str] = []
-    for line in log_lines:
-        ts = _parse_log_timestamp(line, default_tz)
-        if ts is None:
-            continue
-        parsed_any = True
-        if ts >= ref - timedelta(hours=24):
-            recent.append(line)
-
-    if log_lines and not parsed_any:
-        time_filter = "none"
-        recent_count = 0
-        sample: list[str] = []
-    else:
-        time_filter = "parsed" if parsed_any else "none"
-        recent_count = len(recent)
-        sample = recent[:_SAMPLE_LIMIT]
-
-    return {
-        "active_count": len(active_lines),
-        "max_severity": None,
-        "active_sample": active_lines,
-        "trap_count": len(trap_lines),
-        "log_count": len(log_lines),
-        "recent_log_count": len(log_lines),
-        "recent_log_last_24h_count": recent_count,
-        "recent_log_sample": sample,
-        "time_filter": time_filter,
-    }
+    active_lines = _active_alarm_lines(_text(outputs, "alarm_active"))
+    trap_lines = matching_lines(_text(outputs, "trapbuffer"), _LOG_TS_RE)
+    log_lines = matching_lines(_text(outputs, "logbuffer"), _LOG_TS_RE)
+    default_tz = ref.tzinfo or DEFAULT_TZ
+    time_filter, recent_count, sample, _parsed = filter_recent_lines(
+        log_lines,
+        lambda line: _parse_log_timestamp(line, default_tz),
+        ref,
+    )
+    return alarms_payload(
+        active_lines=active_lines,
+        trap_count=len(trap_lines),
+        log_lines=log_lines,
+        time_filter=time_filter,
+        recent_count=recent_count,
+        sample=sample,
+        max_severity=None,
+    )
 
 
 def _active_alarm_lines(text: str) -> list[str]:
@@ -402,25 +365,14 @@ def _active_alarm_lines(text: str) -> list[str]:
     return structured if structured else generic
 
 
-def _buffer_event_lines(text: str) -> list[str]:
-    events: list[str] = []
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line:
-            continue
-        if _LOG_TS_RE.search(line):
-            events.append(line)
-    return events
-
-
 def _parse_log_timestamp(line: str, default_tz: Any) -> datetime | None:
     m = _LOG_TS_RE.search(line)
     if not m:
         return None
-    mon = _MONTHS.get(m.group("mon")[:1].upper() + m.group("mon")[1:].lower())
+    mon = month_number(m.group("mon"))
     if mon is None:
         return None
-    tz = _parse_tz(m.group("tz")) or default_tz
+    tz = parse_tz_offset(m.group("tz")) or default_tz
     try:
         return datetime(
             int(m.group("year")),
@@ -433,18 +385,6 @@ def _parse_log_timestamp(line: str, default_tz: Any) -> datetime | None:
         )
     except ValueError:
         return None
-
-
-def _parse_tz(value: str | None) -> timezone | None:
-    if not value:
-        return None
-    m = re.fullmatch(r"([+-])(\d{2}):(\d{2})", value)
-    if not m:
-        return None
-    sign = 1 if m.group(1) == "+" else -1
-    hours = int(m.group(2))
-    mins = int(m.group(3))
-    return timezone(sign * timedelta(hours=hours, minutes=mins))
 
 
 def _parse_clock(outputs: dict[str, str]) -> dict[str, Any]:
@@ -493,27 +433,3 @@ def _parse_clock(outputs: dict[str, str]) -> dict[str, Any]:
         "ntp_synchronized": synced,
         "ntp_detail": detail,
     }
-
-
-def _kv_line(text: str, key: str) -> str | None:
-    m = re.search(rf"{key}\s*:\s*(.+)$", text, re.I | re.M)
-    if not m:
-        return None
-    return m.group(1).strip()
-
-
-def _datetime_from_device_time(value: Any) -> datetime | None:
-    if not isinstance(value, str) or not value.strip():
-        return None
-    m = _ISO_TS_RE.search(value)
-    if not m:
-        return None
-    tz = _parse_tz(m.group("tz")) or timezone.utc
-    try:
-        dt = datetime.strptime(
-            f"{m.group('date')} {m.group('time')}",
-            "%Y-%m-%d %H:%M:%S",
-        )
-    except ValueError:
-        return None
-    return dt.replace(tzinfo=tz)

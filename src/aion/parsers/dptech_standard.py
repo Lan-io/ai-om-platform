@@ -6,22 +6,16 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-_SAMPLE_LIMIT = 8
-
-_MONTHS = {
-    "Jan": 1,
-    "Feb": 2,
-    "Mar": 3,
-    "Apr": 4,
-    "May": 5,
-    "Jun": 6,
-    "Jul": 7,
-    "Aug": 8,
-    "Sep": 9,
-    "Oct": 10,
-    "Nov": 11,
-    "Dec": 12,
-}
+from aion.parsers._common import (
+    DEFAULT_TZ,
+    alarms_payload,
+    filter_recent_lines,
+    iso_offset_colon,
+    matching_lines,
+    month_number,
+    output_text as _text,
+    resolve_reference,
+)
 
 # | 2026-08-15 00:04:01  | Notifications | SYSM | ...
 _LOG_TS_RE = re.compile(
@@ -86,13 +80,7 @@ def parse_dptech_standard(
     stack = _parse_stack(outputs)
     environment = _parse_environment(outputs)
     clock = _parse_clock(outputs)
-    ref = now
-    if ref is None:
-        ref = _datetime_from_device_time(clock.get("device_time"))
-    if ref is None:
-        ref = datetime.now().astimezone()
-    elif ref.tzinfo is None:
-        ref = ref.replace(tzinfo=timezone(timedelta(hours=8)))
+    ref = resolve_reference(now, clock.get("device_time"))
     alarms = _parse_alarms(outputs, ref=ref)
     return {
         "stack": stack,
@@ -100,11 +88,6 @@ def parse_dptech_standard(
         "alarms": alarms,
         "clock": clock,
     }
-
-
-def _text(outputs: dict[str, str], name: str) -> str:
-    value = outputs.get(name)
-    return value if isinstance(value, str) else ""
 
 
 def _parse_stack(outputs: dict[str, str]) -> dict[str, Any]:
@@ -356,49 +339,22 @@ def _parse_temperature(text: str, *, source: str | None) -> dict[str, Any]:
 
 def _parse_alarms(outputs: dict[str, str], *, ref: datetime) -> dict[str, Any]:
     # No independent alarm command; do not invent active rows from syslog.
-    log_lines = _buffer_event_lines(_text(outputs, "log"))
-    default_tz = ref.tzinfo or timezone(timedelta(hours=8))
-    parsed_any = False
-    recent: list[str] = []
-    for line in log_lines:
-        ts = parse_dptech_log_timestamp(line, default_tz)
-        if ts is None:
-            continue
-        parsed_any = True
-        if ts >= ref - timedelta(hours=24):
-            recent.append(line)
-
-    if log_lines and not parsed_any:
-        time_filter = "none"
-        recent_count = 0
-        sample: list[str] = []
-    else:
-        time_filter = "parsed" if parsed_any else "none"
-        recent_count = len(recent)
-        sample = recent[:_SAMPLE_LIMIT]
-
-    return {
-        "active_count": 0,
-        "max_severity": None,
-        "active_sample": [],
-        "trap_count": 0,
-        "log_count": len(log_lines),
-        "recent_log_count": len(log_lines),
-        "recent_log_last_24h_count": recent_count,
-        "recent_log_sample": sample,
-        "time_filter": time_filter,
-    }
-
-
-def _buffer_event_lines(text: str) -> list[str]:
-    events: list[str] = []
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line:
-            continue
-        if _LOG_TS_RE.search(line):
-            events.append(line)
-    return events
+    log_lines = matching_lines(_text(outputs, "log"), _LOG_TS_RE)
+    default_tz = ref.tzinfo or DEFAULT_TZ
+    time_filter, recent_count, sample, _parsed = filter_recent_lines(
+        log_lines,
+        lambda line: parse_dptech_log_timestamp(line, default_tz),
+        ref,
+    )
+    return alarms_payload(
+        active_lines=[],
+        trap_count=0,
+        log_lines=log_lines,
+        time_filter=time_filter,
+        recent_count=recent_count,
+        sample=sample,
+        max_severity=None,
+    )
 
 
 def parse_dptech_log_timestamp(
@@ -408,7 +364,7 @@ def parse_dptech_log_timestamp(
     m = _LOG_TS_RE.search(line)
     if not m:
         return None
-    tz = default_tz or timezone(timedelta(hours=8))
+    tz = default_tz or DEFAULT_TZ
     try:
         dt = datetime.strptime(
             f"{m.group('date')} {m.group('time')}",
@@ -424,7 +380,7 @@ def parse_dptech_clock_line(text: str) -> datetime | None:
     m = _CLOCK_RE.search(text or "")
     if not m:
         return None
-    mon = _MONTHS.get(m.group("mon")[:1].upper() + m.group("mon")[1:].lower())
+    mon = month_number(m.group("mon"))
     if mon is None:
         return None
     tzh = m.group("tzh")
@@ -437,7 +393,7 @@ def parse_dptech_clock_line(text: str) -> datetime | None:
             sign = -1
         tz = timezone(sign * timedelta(hours=hh, minutes=mm))
     else:
-        tz = timezone(timedelta(hours=8))
+        tz = DEFAULT_TZ
     try:
         return datetime(
             int(m.group("year")),
@@ -459,11 +415,7 @@ def _parse_clock(outputs: dict[str, str]) -> dict[str, Any]:
     device_time = None
     timezone_name = None
     if parsed is not None:
-        raw = parsed.strftime("%Y-%m-%d %H:%M:%S%z")
-        if len(raw) >= 5 and raw[-5] in "+-":
-            device_time = f"{raw[:-2]}:{raw[-2:]}"
-        else:
-            device_time = raw
+        device_time = iso_offset_colon(parsed)
         timezone_name = "UTC+08:00" if parsed.utcoffset() else None
         if parsed.tzinfo is not None:
             off = parsed.utcoffset()
@@ -504,24 +456,3 @@ def _parse_clock(outputs: dict[str, str]) -> dict[str, Any]:
         "ntp_synchronized": synced,
         "ntp_detail": detail,
     }
-
-
-def _datetime_from_device_time(value: Any) -> datetime | None:
-    if not isinstance(value, str) or not value.strip():
-        return None
-    m = re.match(
-        r"(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})([+-]\d{2}:\d{2})?",
-        value.strip(),
-    )
-    if not m:
-        return None
-    tz = timezone(timedelta(hours=8))
-    if m.group(3):
-        sign = 1 if m.group(3)[0] == "+" else -1
-        hh, mm = m.group(3)[1:].split(":")
-        tz = timezone(sign * timedelta(hours=int(hh), minutes=int(mm)))
-    try:
-        dt = datetime.strptime(f"{m.group(1)} {m.group(2)}", "%Y-%m-%d %H:%M:%S")
-    except ValueError:
-        return None
-    return dt.replace(tzinfo=tz)
