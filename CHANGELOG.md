@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- **本机 Cursor 卡顿治理（2026-08-24）**：`.vscode/settings.json` 增加 `files.watcherExclude` / `search.exclude`（raw/data/logs/temp/backups/reports/资料库/.venv）；新增 `.cursorignore`、`.cursorindexingignore`。原因：VS Code/Cursor 文件监视与索引不完全吃 `.gitignore`（尤其 `raw/**` + `!raw/.gitkeep`），资料库 PDF 也未被 gitignore。用户侧另还原第三方汉化对 `D:\cursor` 核心文件的补丁，并关闭 GitLens 行内 blame/CodeLens/Launchpad/GitKraken MCP。未改采集/解析/计划任务。
+
 ### Added
 
 - **R3：抽取 parser 公共层（2026-08-21）**
