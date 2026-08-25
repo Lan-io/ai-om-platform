@@ -2,5 +2,36 @@
   "python.analysis.diagnosticMode": "workspace",
   "python.analysis.autoImportCompletions": true,
   "markdown.validate.enabled": true,
-  "python-envs.defaultEnvManager": "ms-python.python:system"
+  "python-envs.defaultEnvManager": "ms-python.python:system",
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true,
+    "**/.venv/**": true,
+    "**/venv/**": true,
+    "**/__pycache__/**": true,
+    "**/raw/**": true,
+    "**/data/**": true,
+    "**/logs/**": true,
+    "**/temp/**": true,
+    "**/backups/**": true,
+    "**/reports/**": true,
+    "**/资料库/**": true
+  },
+  "search.exclude": {
+    "**/.venv": true,
+    "**/venv": true,
+    "**/__pycache__": true,
+    "**/raw": true,
+    "**/data": true,
+    "**/logs": true,
+    "**/temp": true,
+    "**/backups": true,
+    "**/reports": true,
+    "**/资料库": true
+  },
+  "files.exclude": {
+    "**/.venv": true,
+    "**/__pycache__": true
+  }
 }

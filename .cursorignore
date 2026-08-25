@@ -1,0 +1,6 @@
+# Always skip from default AI context (never needed).
+.venv/
+venv/
+__pycache__/
+*.pyc
+.git/

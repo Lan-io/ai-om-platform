@@ -1,0 +1,21 @@
+# Skip AI/codebase indexing. Agent can still open these if asked.
+# .gitignore is not enough: Cursor file watching and indexing
+# do not fully honor gitignore (especially raw/** + !raw/.gitkeep).
+
+.venv/
+venv/
+__pycache__/
+*.pyc
+.git/
+
+raw/
+data/
+logs/
+temp/
+backups/
+reports/
+资料库/
+
+**/*.pdf
+**/*.xlsx
+**/*.html
