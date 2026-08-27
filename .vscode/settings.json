@@ -33,5 +33,9 @@
   "files.exclude": {
     "**/.venv": true,
     "**/__pycache__": true
-  }
+  },
+  "grok.soundNotifications": true,
+  "grok.showThinking": true,
+  "grok.useCtrlEnterToSend": true,
+  "grok.voiceLanguage": "zh"
 }
