@@ -1,4 +1,11 @@
 {
+  "terminal.integrated.defaultProfile.windows": "pwsh",
+  "terminal.integrated.profiles.windows": {
+    "pwsh": {
+      "path": "pwsh.exe",
+      "icon": "terminal-powershell"
+    }
+  },
   "python.analysis.diagnosticMode": "workspace",
   "python.analysis.autoImportCompletions": true,
   "markdown.validate.enabled": true,
@@ -42,5 +49,7 @@
   "http.proxyStrictSSL": true,
   "http.systemCertificates": true,
   "cursor.general.disableHttp2": false,
-  "grok.cliPath": "${userHome}/.grok/bin/grok.exe"
+  "grok.cliPath": "${userHome}/.grok/bin/grok.exe",
+  "cursorpyright.analysis.autoImportCompletions": true,
+  "cursorpyright.analysis.diagnosticMode": "workspace"
 }

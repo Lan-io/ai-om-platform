@@ -1,7 +1,10 @@
 {
   "recommendations": [
     "ms-python.python",
-    "ms-python.vscode-pylance",
+    "anysphere.cursorpyright",
     "DavidAnson.vscode-markdownlint"
+  ],
+  "unwantedRecommendations": [
+    "ms-python.vscode-pylance"
   ]
 }
