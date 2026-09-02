@@ -48,4 +48,4 @@
 
 ## 编码与类型约定
 
-见 `docs/conventions.md`「类型、编码与第三方库」。依赖以 `requirements.txt` 为准（paramiko 3.x、jinja2、openpyxl）。日报规则见 `docs/reporting.md`。
+领域细节以 docs 为准，本文件只做摘要：Profile → `docs/profiles.md`；日报 → `docs/reporting.md`；目录/CLI/类型 → `docs/conventions.md`。依赖以 `requirements.txt` 为准（paramiko 3.x、jinja2、openpyxl）。

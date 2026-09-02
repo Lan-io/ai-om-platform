@@ -2,12 +2,19 @@
 
 ## Unreleased
 
-### Changed
-
-- **本机 Cursor 卡顿治理（2026-08-24）**：`.vscode/settings.json` 增加 `files.watcherExclude` / `search.exclude`（raw/data/logs/temp/backups/reports/资料库/.venv）；新增 `.cursorignore`、`.cursorindexingignore`。原因：VS Code/Cursor 文件监视与索引不完全吃 `.gitignore`（尤其 `raw/**` + `!raw/.gitkeep`），资料库 PDF 也未被 gitignore。用户侧另还原第三方汉化对 `D:\cursor` 核心文件的补丁，并关闭 GitLens 行内 blame/CodeLens/Launchpad/GitKraken MCP。未改采集/解析/计划任务。
-
 ### Added
 
+- **Cursor 规范分层（2026-09-02）**
+  - 新增 `.cursor/rules/`：`01-project-context` … `07-reporting`（短规则，指向 docs，不复制命令表/进度/阈值）
+  - `AGENTS.md` 增加 Source of Truth 与按需 Session Start；Hard Rules 保留
+  - `docs/conventions.md` 写明 `.gitignore` / `.cursorindexingignore` / `.cursorignore` 职责
+  - `PROJECT.md` 增加领域文档 SSOT 指针
+  - 未改采集/解析/日报/计划任务；未做 R1；未建 Skill / Hook / CI
+- **Cursor 规划/审计护栏（2026-09-02）**
+  - 新增 `08-planning-audit.mdc`（`alwaysApply: true`）：纯聊天规划/全量审计时补齐 `03`–`07` 未按 glob 挂载的护栏
+  - `03`–`07` 补强 `description`（含「全量审计」「后续规划」等触发词），支持 Apply Intelligently
+  - `AGENTS.md` Session Start 增加「审计 / 架构设计 / 后续规划」行
+  - 未改业务代码与计划任务
 - **R3：抽取 parser 公共层（2026-08-21）**
   - 新建 `src/aion/parsers/_common.py`：文本/行、月份、KV、缺省时区 UTC+8、24h 过滤骨架、alarm 装配
   - Huawei / H3C / DPtech standard 删除本地重复；厂商 CLI 正则与堆叠/环境解析仍留在各文件
@@ -177,6 +184,8 @@
 
 ### Changed
 
+- **Cursor ignore（2026-09-02，随规范分层）**：`.cursorignore` 补 `.env` / `config/settings.yaml` / 私钥类模式（best-effort，不是密钥管理）。`.cursorindexingignore` 去掉全局 `**/*.html`（避免误伤 `src/aion/report/templates/daily_report.html`）；`资料库/**` 不索引、`!资料库/**/` + `!资料库/**/*.md` 保持手册目录（含子目录）可检索——单纯 `!资料库/**/*.md` 在 gitignore 语义下因父目录被排除而无法重新包含子目录里的 .md，已用 `git check-ignore` 取证修复。
+- **本机 Cursor 卡顿治理（2026-08-24）**：`.vscode/settings.json` 增加 `files.watcherExclude` / `search.exclude`（raw/data/logs/temp/backups/reports/资料库/.venv）；新增 `.cursorignore`、`.cursorindexingignore`。原因：VS Code/Cursor 文件监视与索引不完全吃 `.gitignore`（尤其 `raw/**` + `!raw/.gitkeep`），资料库 PDF 也未被 gitignore。用户侧另还原第三方汉化对 `D:\cursor` 核心文件的补丁，并关闭 GitLens 行内 blame/CodeLens/Launchpad/GitKraken MCP。未改采集/解析/计划任务。
 - standard 范围：由「仅堆叠/环境/告警」扩展为含日志采样与时钟；日志为限量采样而非全量
 - 文档：basic 与代码对齐；PROGRESS 压缩差异表；AGENTS 去掉 netmiko 优先表述
 - **P3 T1 决策（2026-08-17）**：不引入 ntc-templates（basic/standard/deep 均不采用）；paramiko 维持 `>=3.5,<4`，设备侧 SSH 算法升级并另开专项评估前不升主版本。路线图不再将这两项列为待办。

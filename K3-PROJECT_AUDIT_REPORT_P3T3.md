@@ -259,7 +259,7 @@ ai-om-collector-vX.Y.zip (或 git tag)
 | P0-1 | SSH 私钥是仓库外手工资产，强绑 `Path.home()/.ssh` 与运行账户 | `inventory.py:64`；`~/.ssh/nmclaw_rsa,nmclaw_ecdsa` | 支持 `AION_SSH_KEY_DIR` 环境变量或 `settings.yaml: ssh.key_dir` 覆盖；MIGRATION.md 写明：拷密钥 → 校验权限 → `collect.py --profile basic --device-id dev-01` 冒烟 |
 | P0-2 | 无环境 bootstrap；`.venv` 被 gitignore，回落系统 python 即 ImportError | `run_*.ps1` 的 venv 探测；`scripts/collect.py:21-24` 的 `sys.path.insert` hack | `bootstrap.ps1`（venv + `pip install -r requirements.txt` + 版本断言）；中期 `pyproject.toml` + entry points 消除 sys.path hack，Windows/Linux 共用启动命令 |
 | P0-3 | 任务计划是文档手工步骤，不在版本库；命令行硬编码 `D:\ai-om-platform`；账户写法在 WORKGROUP 机器会失败（§4） | 三篇 ops 文档 | `install_schedules.ps1`：路径 `$PSScriptRoot` 推导、账户回退链、注册后 `schtasks /query` 自检 |
-| P1-1 | 真实设备清单（内网 IP/用户名/拓扑）已提交并推送 GitHub | `docs/device-inventory.json` 在 git 内，remote 为 github.com:azjxhp-sudo/ai-om-platform | ① 确认仓库为 private；② 拆分为 `device-inventory.example.json`（入库）+ 真实清单 gitignore（同 settings.yaml 模式）；③ 评估 git 历史清理 |
+| P1-1 | 真实设备清单（内网 IP/用户名/拓扑）已提交并推送 GitHub | `docs/device-inventory.json` 在 git 内，remote 为 github.com:Lan-io/ai-om-platform | ① 确认仓库为 private；② 拆分为 `device-inventory.example.json`（入库）+ 真实清单 gitignore（同 settings.yaml 模式）；③ 评估 git 历史清理 |
 | P1-2 | Interactive 登录方式要求采集账户保持登录 | §4.2 | 评估 S4U/服务账户（见 §4.3） |
 | P1-3 | 无数据保留/归档边界 | §5-T2 | cleanup 脚本 + GFS 策略 |
 | P2-1 | 无 `.gitattributes`，本机 `core.autocrlf=true`，跨平台交付 eol 不确定 | git config | 添加 `.gitattributes`：`* text=auto`、`*.ps1 eol=crlf`、`*.sh eol=lf` |

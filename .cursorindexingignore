@@ -1,6 +1,7 @@
-# Skip AI/codebase indexing. Agent can still open these if asked.
-# .gitignore is not enough: Cursor file watching and indexing
-# do not fully honor gitignore (especially raw/** + !raw/.gitkeep).
+# Skip AI/codebase indexing. Agent can still open these if asked
+# (@-mention / Read). Do not copy this list into .cursorignore.
+# .gitignore is not enough: Cursor indexing does not fully honor
+# gitignore (especially raw/** + !raw/.gitkeep).
 
 .venv/
 venv/
@@ -14,8 +15,12 @@ logs/
 temp/
 backups/
 reports/
-资料库/
+
+# Manuals: keep PDFs out of the default index; markdown catalogs stay searchable.
+# !资料库/**/ un-excludes directories so nested .md can be re-included.
+资料库/**
+!资料库/**/
+!资料库/**/*.md
 
 **/*.pdf
 **/*.xlsx
-**/*.html

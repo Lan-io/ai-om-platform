@@ -14,16 +14,23 @@
 
 数据流：本机采集 → API 推送结构化结果 → 平台存储 → 看板展示。
 
-**重要**：日常定时巡检由纯 Python 脚本执行（不调用模型）。模型仅用于开发、迭代脚本和复杂故障分析。
+**重要**：日常定时巡检、日报、登记表由纯 Python 脚本执行（不调用模型）。模型仅用于开发、迭代脚本和复杂故障分析。
 
-## Key Files（每次新会话必须先读）
+## Source of Truth
 
-- AGENTS.md（本文件）
-- PROJECT.md
-- PROGRESS.md
-- docs/device-inventory.json
-- docs/conventions.md
-- docs/profiles.md（profile 命令边界与成功标准，单一事实源）
+代码是实现真相。文档冲突时先识别并报告，不要自行选边改代码。
+
+| 问题 | 读哪里 |
+| --- | --- |
+| 项目目标与阶段摘要 | `PROJECT.md` |
+| 当前阶段、已完成工作、历史决策 | `PROGRESS.md` |
+| 目录、CLI、依赖、类型、ignore | `docs/conventions.md` |
+| Profile 命令边界与成功标准 | `docs/profiles.md` |
+| 日报与风险规则 | `docs/reporting.md` |
+| 设备清单 | `docs/device-inventory.json` |
+| SSH 主机密钥 / legacy | `docs/ops-ssh-hostkeys.md` |
+
+不要把上述文档中的摘要扩展成新规则，也不要把命令表、进度、阈值数字复制进 Cursor Rules。
 
 ## Hard Rules
 
@@ -35,7 +42,7 @@
 - 重要进度与决策变更必须同步更新 PROGRESS.md 和 CHANGELOG.md。
 - 不提交 raw/、data/、logs/、temp/、backups/ 下的运行时数据。
 - 脚本必须模块化，可独立命令行运行，返回明确成功/失败状态。
-- 资料库/ 目录下存放了部分厂商官方手册和文档链接，编写采集与解析逻辑时可随时查阅参考，优先以官方文档为准。
+- `资料库/` 默认不参与索引；编写采集与解析时可 `@` 打开对应手册或 `资料库/**/*.md` 链接页，优先以官方文档为准。
 - 访问 paramiko 等第三方库内部属性/方法（存根未导出、Pylance 报 `reportAttributeAccessIssue`）时，必须用 `cast(Any, ...)` 或 `# type: ignore[attr-defined]` 并注释原因；禁止留红线，禁止全局关类型检查。细则见 `docs/conventions.md`「访问第三方库内部属性」。
 - **basic profile 已冻结**（见 `docs/profiles.md`），禁止再向 basic 命令表增加告警/堆叠/环境等项。
 - **不引入 Netmiko**；会话层保持自研 Paramiko 客户端。
@@ -55,6 +62,16 @@
 
 ## Session Start
 
-1. 读取本文件、PROJECT.md、PROGRESS.md、docs/device-inventory.json、docs/profiles.md
-2. 确认当前阶段
-3. 再开始任务
+默认以本文件为准，**不要每个会话都读齐全部领域文档和 22 台 inventory**。
+
+按任务再读：
+
+| 任务 | 再读 |
+| --- | --- |
+| **审计 / 架构设计 / 后续规划**（可不改代码） | `PROGRESS.md` + 话题相关 `docs/*.md`；遵守 `.cursor/rules/08-planning-audit.mdc` |
+| 判断当前阶段 / 下一步 | `PROGRESS.md` |
+| 改 parser / profile / 命令边界 | `docs/profiles.md`、`docs/conventions.md`、对应 fixtures |
+| 改日报 / 风险 / 登记表 | `docs/reporting.md`、`docs/conventions.md` |
+| 改 SSH / 主机密钥 / 算法 | `docs/conventions.md`、`docs/ops-ssh-hostkeys.md` |
+| 新增或修改设备 | `docs/device-inventory.json`、`docs/conventions.md` |
+| 改架构或阶段目标 | `PROJECT.md`、`PROGRESS.md` |

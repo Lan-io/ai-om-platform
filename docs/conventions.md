@@ -185,10 +185,20 @@ cast(Any, self.transport)._send_message(msg)
 
 ### 4. 编辑器与类型检查（建议，非阻断门禁）
 
-- VSCode 使用工作区解释器（见 `.vscode/settings.json`），确保能解析已安装的 `paramiko`
+- VSCode / Cursor 使用工作区解释器（见 `.vscode/settings.json`），确保能解析已安装的 `paramiko`
 - 类型分析以仓库根 **`pyrightconfig.json`** 为准（`typeCheckingMode` / `extraPaths` 写在此文件，**不要**再写进 `.vscode/settings.json`，否则 Pylance 会报 settingsNotOverridable）
 - 假阳性用局部 `cast` / `type: ignore`，不要全局关闭检查
 - CI 接入 pyright 作为后续增强，**当前阶段不强制**
+
+三套 ignore **职责不同，禁止抄成同一份**：
+
+| 文件 | 作用 | 放什么 |
+| --- | --- | --- |
+| `.gitignore` | 不进 Git | 运行时数据、`config/settings.yaml`、venv |
+| `.cursorindexingignore` | 默认不进 AI 索引，**仍可 `@` / Read** | `raw/` `data/` `logs/` `temp/` `backups/` `reports/`、资料库 PDF；`资料库/**/*.md` 应保持可索引 |
+| `.cursorignore` | AI 尽量看不见（best-effort，不是密钥管理系统） | venv、`.env`、私钥、`config/settings.yaml` |
+
+不要把 `raw/`、`data/`、`reports/`、`资料库/` 放进 `.cursorignore`（调试日报与对照手册会断掉）。不要把源码模板（如 `src/aion/report/templates/*.html`）用全局 `**/*.html` 排除出索引。
 
 ### 5. 与“生成器”的关系
 

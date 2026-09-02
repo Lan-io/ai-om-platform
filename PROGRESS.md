@@ -1,10 +1,18 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-08-21
+**Last Updated**: 2026-09-02
 
 ## Current Phase
 
-阶段 3 — **报告与登记自动化**。阶段 1 采集已收口；P3T2 管理级 HTML 日报已完成。无人值守调度：02:30 basic → 03:30 standard → 04:00 report → **04:15 registration**。P3T7.1 登记表健康列与日批已完成。
+阶段 3 — **报告与登记自动化**（采集/日报/登记日批已收口）。Cursor 规范分层已落地（Rules 指向 docs，不复制事实源）。下一主线仍是阶段 2 后续：分析与故障检测。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration。
+
+## Decisions（2026-09-02，Cursor 规范分层）
+
+- **Rule vs 事实源**：`.cursor/rules/*.mdc` 只约束 AI 怎么工作；命令表/目录/日报规则仍以 `docs/profiles.md`、`docs/conventions.md`、`docs/reporting.md` 为准。禁止把 docs 全文搬进 Rule，禁止把 `PROGRESS.md` 写进 Rule。
+- **Session Start 按需读文档**：不再要求每个新会话读齐 inventory 与全部领域文档。
+- **ignore 分层**：`.cursorignore` = AI 尽量不可见（venv + 密钥类）；`.cursorindexingignore` = 默认不索引但仍可 `@`。`资料库/` PDF 不索引，`资料库/**/*.md` 可索引。不把 raw/data/reports/资料库放进 `.cursorignore`。
+- **未做**：R1 厂商注册表；Skills / Hooks / CI；命令表与计划任务不变。
+- **规划/审计护栏（同日补充）**：`08-planning-audit.mdc` 常驻；`03`–`07` 增加 `description` 触发词（全量审计、后续规划等），纯聊天无 `.py` 打开时由 `08` + 智能挂载补齐约束。
 
 ## Decisions（2026-08-14）
 
@@ -206,6 +214,17 @@
   - basic 未抽（接口挑选/CLI error 有厂商差异）
   - 单测 197 OK；真机 `basic` dev-08 / `standard` dev-02 均 exit 0
   - **未做 R1**；未改命令表 / schema / risk；未提交运行时数据
+- [x] **Cursor 规范分层**（2026-09-02）
+  - `AGENTS.md`：Source of Truth + 按需 Session Start；Hard Rules 保留
+  - `.cursor/rules/`：01–07 短规则，指向 docs，不复制命令表/进度/阈值
+  - `.cursorignore` 补密钥类；`.cursorindexingignore` 去掉全局 `**/*.html`（避免误伤日报模板），资料库 Markdown 可索引
+  - `docs/conventions.md` 写明三套 ignore 职责；`PROJECT.md` 一句 SSOT 指针
+  - 未改命令表 / parsers / risk / 计划任务；**未做 R1**；未建 Skill / Hook / CI
+- [x] **Cursor 规划/审计护栏**（2026-09-02）
+  - `08-planning-audit.mdc`：`alwaysApply: true`；纯规划/审计会话补齐 tripwire
+  - `03`–`07`：`description` 含审计/规划触发词；保留 `globs` 供写代码时挂载
+  - `AGENTS.md` Session Start 增「审计 / 架构设计 / 后续规划」行
+  - 未改业务代码 / 计划任务
 
 ## Next（执行顺序）
 
@@ -238,6 +257,8 @@
 | 19 | ~~K3 残留 P2 正确性~~ | **P3T9 完成**：B9 fail-meta / B10 CLI reject / 原子写 / ifname |
 | 20 | ~~R2 collect 主路径合并~~ | **R2 完成**：`_collect_profile` |
 | 21 | ~~R3 parser 公共层~~ | **R3 完成**：`parsers/_common.py`；R1 仍未做 |
+| 21b | ~~Cursor 规范分层~~ | **完成**：Rules 指向 SSOT；未做 R1 / Skills / Hooks |
+| 21c | ~~Cursor 规划/审计护栏~~ | **完成**：`08-planning-audit` + `03`–`07` description |
 | 22 | 分析与故障检测 | 阶段 2 后续主线 |
 
 ## Notes
