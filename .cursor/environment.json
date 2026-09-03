@@ -1,0 +1,4 @@
+{
+  "name": "AI-OM-Platform",
+  "install": "pip install --user -r requirements.txt"
+}
