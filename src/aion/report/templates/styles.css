@@ -312,6 +312,26 @@ ul.recs li {
   margin: 4px 0;
 }
 
+.parse-warnings .notice-list {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+.parse-warnings .notice-list li {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--p3);
+  background: #eff6ff;
+}
+
+.parse-warnings .notice-list .sid {
+  display: inline;
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .empty {
   color: var(--muted);
   font-style: italic;

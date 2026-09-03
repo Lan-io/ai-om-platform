@@ -7,7 +7,7 @@ from aion.analysis.alarm_text import (
     parse_alarm_line,
     parse_alarm_samples,
 )
-from aion.analysis.load_day import DayLoadError, DaySnapshot, DeviceRecord, load_day
+from aion.analysis.load_day import DayLoadError, DaySnapshot, DeviceRecord, collect_parse_warnings, load_day
 from aion.analysis.risk_engine import analyze_day
 
 __all__ = [
@@ -15,6 +15,7 @@ __all__ = [
     "DaySnapshot",
     "DeviceRecord",
     "analyze_day",
+    "collect_parse_warnings",
     "load_day",
     "brief_problem",
     "collapse_port_repeats",

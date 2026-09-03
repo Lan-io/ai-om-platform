@@ -760,6 +760,128 @@ class TestDailyReportCli(unittest.TestCase):
             self.assertNotEqual(group["deduction"], info_finding.deduction)
 
 
+class TestParseWarnings(unittest.TestCase):
+    """P4T1: corrupt JSON and unparsed log timestamps must be visible, not silent."""
+
+    def test_corrupt_json_emits_warning_not_silent_empty(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("acc-01", "ACC-SW-1", "10.0.0.2")],
+            )
+            day_dir = root / "data" / "2026-06-01"
+            _write_json(day_dir / "acc-01" / "identity.json", {"hostname": "ACC-SW-1"})
+            _write_json(day_dir / "acc-01" / "config_backup.json", {"collected": True})
+            (day_dir / "acc-01" / "resources.json").write_text(
+                "{not-json", encoding="utf-8"
+            )
+            snapshot = load_day(date(2026, 6, 1), root=root)
+            rec = next(d for d in snapshot.devices if d.device_id == "acc-01")
+            codes = [w["code"] for w in rec.parse_warnings]
+            self.assertIn("json_invalid", codes)
+            self.assertIsNone(rec.cpu_percent)
+            outputs = generate_daily_report(date(2026, 6, 1), root=root)
+            analysis = json.loads(outputs.analysis.read_text(encoding="utf-8"))
+            html = outputs.html.read_text(encoding="utf-8")
+            warning_codes = [w["code"] for w in analysis["parse_warnings"]]
+            self.assertIn("json_invalid", warning_codes)
+            self.assertTrue(
+                any(w.get("file") == "resources.json" for w in analysis["parse_warnings"])
+            )
+            self.assertEqual(analysis["health_score"], 100)
+            self.assertFalse(
+                any(r.get("code") == "json_invalid" for r in analysis["risks"])
+            )
+            self.assertIn("解析提示", html)
+            self.assertIn("resources.json", html)
+            self.assertIn("badge-P3", html)
+
+    def test_unparsed_log_timestamps_emit_warning(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("acc-01", "ACC-SW-1", "10.0.0.2")],
+            )
+            day_dir = root / "data" / "2026-06-02"
+            _write_json(day_dir / "acc-01" / "identity.json", {"hostname": "ACC-SW-1"})
+            _write_json(day_dir / "acc-01" / "config_backup.json", {"collected": True})
+            _write_json(
+                day_dir / "acc-01" / "alarms.json",
+                {
+                    "active_count": 0,
+                    "active_sample": [],
+                    "log_count": 4,
+                    "recent_log_count": 4,
+                    "recent_log_last_24h_count": 0,
+                    "recent_log_sample": [],
+                    "time_filter": "none",
+                },
+            )
+            snapshot = load_day(date(2026, 6, 2), root=root)
+            rec = snapshot.devices[0]
+            self.assertIn(
+                "log_timestamps_unparsed",
+                [w["code"] for w in rec.parse_warnings],
+            )
+            analysis = json.loads(
+                generate_daily_report(date(2026, 6, 2), root=root).analysis.read_text(
+                    encoding="utf-8"
+                )
+            )
+            codes = [w["code"] for w in analysis["parse_warnings"]]
+            self.assertIn("log_timestamps_unparsed", codes)
+            self.assertEqual(analysis["health_score"], 100)
+            self.assertFalse(
+                any(
+                    r.get("code") == "log_timestamps_unparsed"
+                    for r in analysis["risks"]
+                )
+            )
+
+    def test_empty_logs_do_not_emit_timestamp_warning(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("acc-01", "ACC-SW-1", "10.0.0.2")],
+            )
+            day_dir = root / "data" / "2026-06-03"
+            _write_json(day_dir / "acc-01" / "identity.json", {"hostname": "ACC-SW-1"})
+            _write_json(day_dir / "acc-01" / "config_backup.json", {"collected": True})
+            _write_json(
+                day_dir / "acc-01" / "alarms.json",
+                {
+                    "active_count": 0,
+                    "active_sample": [],
+                    "log_count": 0,
+                    "recent_log_count": 0,
+                    "recent_log_last_24h_count": 0,
+                    "recent_log_sample": [],
+                    "time_filter": "none",
+                },
+            )
+            snapshot = load_day(date(2026, 6, 3), root=root)
+            rec = snapshot.devices[0]
+            self.assertNotIn(
+                "log_timestamps_unparsed",
+                [w["code"] for w in rec.parse_warnings],
+            )
+            analysis = json.loads(
+                generate_daily_report(date(2026, 6, 3), root=root).analysis.read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertFalse(
+                any(
+                    w.get("code") == "log_timestamps_unparsed"
+                    for w in analysis.get("parse_warnings") or []
+                )
+            )
+            self.assertEqual(analysis["health_score"], 100)
+
+
 if __name__ == "__main__":
     unittest.main()
 
