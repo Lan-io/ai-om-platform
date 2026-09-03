@@ -229,7 +229,7 @@
   - `load_day`：JSON 损坏 / 非对象 / basic 成功缺 `resources.json` / standard 成功缺 `alarms.json` 写入设备级 `parse_warnings`；`time_filter=none` 且 `log_count>0` → `log_timestamps_unparsed`
   - `analysis.json` 顶层 `parse_warnings`；HTML「解析提示」P3 展示；**不改** `risk_engine` 扣分与健康分
   - `docs/reporting.md`：parse_warnings 不参与 P0–P2 扣分
-  - 单测：损坏 JSON / 时间戳全失败 / 真正空日志；`.venv` 下 `tests/` 全绿
+  - 单测：损坏 JSON / 时间戳全失败 / 真正空日志；`.venv` 下 `tests/` **200 OK**
   - 未改命令表 / parsers / 日批；**未做 R1**；未跑真机；未提交运行时数据
 
 ## Next（执行顺序）
