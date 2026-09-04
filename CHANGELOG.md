@@ -4,6 +4,13 @@
 
 ### Added
 
+- **P4 T1：解析失败可见性 parse_warnings（2026-09-03）**
+  - `load_day` 对损坏 JSON、非对象 JSON、basic 成功缺 `resources.json`、standard 成功缺 `alarms.json` 记录设备级 `parse_warnings`，不再静默当空数据
+  - `alarms.json` 的 `time_filter=none` 且 `log_count>0` → `log_timestamps_unparsed`（与当日无日志区分）
+  - 日报 `analysis.json` 顶层列出；HTML 以 P3 提示展示；不改 `risk_engine` 扣分 / 健康分 / 计划任务 / 命令表
+  - `docs/reporting.md` 写明 parse_warnings 不参与 P0–P2 扣分
+  - 单测覆盖损坏 JSON、时间戳全失败、真正空日志；`.venv` 下 `tests/` **200 OK**
+  - **未做 R1**；未引入新依赖；未跑真机；未提交运行时数据
 - **Cursor 规范分层（2026-09-02）**
   - 新增 `.cursor/rules/`：`01-project-context` … `07-reporting`（短规则，指向 docs，不复制命令表/进度/阈值）
   - `AGENTS.md` 增加 Source of Truth 与按需 Session Start；Hard Rules 保留

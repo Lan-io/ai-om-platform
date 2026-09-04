@@ -28,6 +28,7 @@ class ProfileBatch:
     started_at: str | None = None
     finished_at: str | None = None
     devices: list[dict[str, Any]] = field(default_factory=list)
+    parse_warnings: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
@@ -66,6 +67,8 @@ class DeviceRecord:
     backup_present: bool = False
     # Judge backup only when the device was attempted or has a data dir.
     backup_applicable: bool = False
+    # Visibility only: JSON damage / unparsed log timestamps. Not a risk row.
+    parse_warnings: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
@@ -87,6 +90,97 @@ def _load_json(path: Path) -> Any | None:
             return json.load(fh)
     except (OSError, json.JSONDecodeError):
         return None
+
+
+def _append_parse_warning(
+    bucket: list[dict[str, Any]],
+    *,
+    code: str,
+    file: str,
+    message: str,
+) -> None:
+    bucket.append({"code": code, "file": file, "message": message})
+
+
+def _read_json_object(
+    path: Path, warnings: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """Load a JSON object. Missing file → None with no warning.
+
+    Existing but damaged / non-object JSON is recorded on ``warnings`` and
+    returns None so callers must not treat it as empty metrics.
+    """
+    if not path.is_file():
+        return None
+    try:
+        with path.open("r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        _append_parse_warning(
+            warnings,
+            code="json_invalid",
+            file=path.name,
+            message=f"{path.name} JSON 损坏或无法读取，已忽略；不得当作空数据。",
+        )
+        return None
+    if not isinstance(data, dict):
+        _append_parse_warning(
+            warnings,
+            code="json_unexpected_type",
+            file=path.name,
+            message=f"{path.name} 不是 JSON 对象，已忽略；不得当作空数据。",
+        )
+        return None
+    return data
+
+
+def collect_parse_warnings(snapshot: DaySnapshot) -> list[dict[str, Any]]:
+    """Flatten device-level (and summary-file) parse_warnings for analysis.json."""
+    rows: list[dict[str, Any]] = []
+    for profile, batch in snapshot.profiles.items():
+        for warning in batch.parse_warnings:
+            rows.append(
+                {
+                    "device_id": "",
+                    "hostname": "",
+                    "management_ip": "",
+                    "vendor": "",
+                    "profile": profile,
+                    **warning,
+                }
+            )
+    for rec in snapshot.devices:
+        for warning in rec.parse_warnings:
+            rows.append(
+                {
+                    "device_id": rec.device_id,
+                    "hostname": rec.hostname,
+                    "management_ip": rec.management_ip,
+                    "vendor": rec.vendor,
+                    **warning,
+                }
+            )
+    return rows
+
+
+def _maybe_log_timestamp_warning(
+    warnings: list[dict[str, Any]], alarms: dict[str, Any]
+) -> None:
+    """time_filter=none with non-empty log lines is not the same as no logs."""
+    time_filter = str(alarms.get("time_filter") or "").strip()
+    log_count = as_int(alarms.get("log_count"))
+    if log_count is None:
+        log_count = as_int(alarms.get("recent_log_count")) or 0
+    if time_filter == "none" and log_count > 0:
+        _append_parse_warning(
+            warnings,
+            code="log_timestamps_unparsed",
+            file="alarms.json",
+            message=(
+                "日志行非空但时间戳全部解析失败，近 24h 样本已清零；"
+                "与当日无日志不同。"
+            ),
+        )
 
 
 def as_float(value: Any) -> float | None:
@@ -138,7 +232,8 @@ def _load_inventory(root: Path) -> list[dict[str, Any]]:
 
 def _load_profile_batch(day_dir: Path, profile: str) -> ProfileBatch:
     named = day_dir / f"summary_{profile}.json"
-    data = _load_json(named)
+    warnings: list[dict[str, Any]] = []
+    data = _read_json_object(named, warnings) if named.is_file() else None
     source = named.name
     if not isinstance(data, dict):
         compat = _load_json(day_dir / "summary.json")
@@ -146,7 +241,7 @@ def _load_profile_batch(day_dir: Path, profile: str) -> ProfileBatch:
             data = compat
             source = "summary.json"
         else:
-            return ProfileBatch(present=False)
+            return ProfileBatch(present=False, parse_warnings=warnings)
     devices = [row for row in (data.get("devices") or []) if isinstance(row, dict)]
     return ProfileBatch(
         present=True,
@@ -158,6 +253,7 @@ def _load_profile_batch(day_dir: Path, profile: str) -> ProfileBatch:
         started_at=data.get("started_at"),
         finished_at=data.get("finished_at"),
         devices=devices,
+        parse_warnings=warnings,
     )
 
 
@@ -222,9 +318,14 @@ def _build_device(
     inv = inventory_by_id.get(device_id, {})
     device_dir = day_dir / device_id
     has_dir = device_dir.is_dir()
-    identity = _load_json(device_dir / "identity.json") if has_dir else None
-    meta_basic = _load_json(device_dir / "meta_basic.json") if has_dir else None
-    meta_std = _load_json(device_dir / "meta_standard.json") if has_dir else None
+    file_warnings: list[dict[str, Any]] = []
+    identity = _read_json_object(device_dir / "identity.json", file_warnings) if has_dir else None
+    meta_basic = (
+        _read_json_object(device_dir / "meta_basic.json", file_warnings) if has_dir else None
+    )
+    meta_std = (
+        _read_json_object(device_dir / "meta_standard.json", file_warnings) if has_dir else None
+    )
     identity_map = identity if isinstance(identity, dict) else {}
     meta = meta_basic if isinstance(meta_basic, dict) else {}
     if not meta and isinstance(meta_std, dict):
@@ -275,6 +376,7 @@ def _build_device(
         fail_messages=fail_messages,
         backup_applicable=has_dir or attempted,
         backup_on_disk=_cfg_on_disk(root, day, device_id),
+        parse_warnings=file_warnings,
     )
     rec.backup_present = rec.backup_collected is True or rec.backup_on_disk
 
@@ -284,41 +386,60 @@ def _build_device(
         rec.backup_present = rec.backup_collected is True or rec.backup_on_disk
         return rec
 
-    resources = _load_json(device_dir / "resources.json")
-    if isinstance(resources, dict):
-        cpu_raw = resources.get("cpu")
-        mem_raw = resources.get("memory")
-        cpu: dict[str, Any] = cpu_raw if isinstance(cpu_raw, dict) else {}
-        mem: dict[str, Any] = mem_raw if isinstance(mem_raw, dict) else {}
-        rec.cpu_percent = as_float(cpu.get("system_cpu_usage_percent"))
-        rec.memory_percent = as_float(mem.get("memory_using_percent"))
+    resources_path = device_dir / "resources.json"
+    if resources_path.is_file():
+        resources = _read_json_object(resources_path, rec.parse_warnings)
+        if isinstance(resources, dict):
+            cpu_raw = resources.get("cpu")
+            mem_raw = resources.get("memory")
+            cpu: dict[str, Any] = cpu_raw if isinstance(cpu_raw, dict) else {}
+            mem: dict[str, Any] = mem_raw if isinstance(mem_raw, dict) else {}
+            rec.cpu_percent = as_float(cpu.get("system_cpu_usage_percent"))
+            rec.memory_percent = as_float(mem.get("memory_using_percent"))
+    elif rec.statuses.get("basic") == "ok":
+        _append_parse_warning(
+            rec.parse_warnings,
+            code="missing_file",
+            file="resources.json",
+            message="basic 采集成功但缺少 resources.json，CPU/内存未计入，不得当作资源正常。",
+        )
 
-    alarms = _load_json(device_dir / "alarms.json")
-    if isinstance(alarms, dict):
-        rec.alarm_active_count = as_int(alarms.get("active_count"))
-        samples = alarms.get("active_sample") or []
-        if isinstance(samples, list):
-            rec.alarm_samples = [str(s) for s in samples if str(s).strip()]
-        logs = alarms.get("recent_log_sample") or []
-        if isinstance(logs, list):
-            rec.recent_logs = [str(s) for s in logs if str(s).strip()]
-        max_sev = alarms.get("max_severity")
-        rec.alarm_max_severity = str(max_sev).strip() if max_sev else None
+    alarms_path = device_dir / "alarms.json"
+    if alarms_path.is_file():
+        alarms = _read_json_object(alarms_path, rec.parse_warnings)
+        if isinstance(alarms, dict):
+            rec.alarm_active_count = as_int(alarms.get("active_count"))
+            samples = alarms.get("active_sample") or []
+            if isinstance(samples, list):
+                rec.alarm_samples = [str(s) for s in samples if str(s).strip()]
+            logs = alarms.get("recent_log_sample") or []
+            if isinstance(logs, list):
+                rec.recent_logs = [str(s) for s in logs if str(s).strip()]
+            max_sev = alarms.get("max_severity")
+            rec.alarm_max_severity = str(max_sev).strip() if max_sev else None
+            _maybe_log_timestamp_warning(rec.parse_warnings, alarms)
+    elif rec.statuses.get("standard") == "ok":
+        _append_parse_warning(
+            rec.parse_warnings,
+            code="missing_file",
+            file="alarms.json",
+            message="standard 采集成功但缺少 alarms.json，不得当作无告警/无日志。",
+        )
 
-    clock = _load_json(device_dir / "clock.json")
+    clock = _read_json_object(device_dir / "clock.json", rec.parse_warnings)
     if isinstance(clock, dict):
         if isinstance(clock.get("ntp_synchronized"), bool):
             rec.ntp_synchronized = clock["ntp_synchronized"]
         rec.ntp_detail = _first_text(clock.get("ntp_detail")) or None
 
-    environment = _load_json(device_dir / "environment.json")
+    environment = _read_json_object(device_dir / "environment.json", rec.parse_warnings)
     if isinstance(environment, dict):
         temperature = environment.get("temperature")
         if isinstance(temperature, dict):
             rec.temperature_abnormal = as_int(temperature.get("abnormal"))
             rec.temperature_max_c = as_float(temperature.get("max_c"))
 
-    backup = _load_json(device_dir / "config_backup.json")
+    backup = _read_json_object(device_dir / "config_backup.json", rec.parse_warnings)
     if isinstance(backup, dict):
         rec.backup_collected = backup.get("collected") is True
     elif rec.backup_applicable and not rec.backup_on_disk:

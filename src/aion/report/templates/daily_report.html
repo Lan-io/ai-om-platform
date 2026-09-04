@@ -87,6 +87,27 @@
       <p class="lead backup-note">{{ analysis.backup_summary }}</p>
     </section>
 
+    {% if analysis.parse_warnings %}
+    <section class="parse-warnings">
+      <h2>解析提示</h2>
+      <p class="lead">P3 提示：JSON 损坏、缺关键文件或日志时间戳无法解析。不升 P0/P1，不参与健康分。</p>
+      <ul class="notice-list">
+        {% for row in analysis.parse_warnings %}
+        <li>
+          <span class="badge badge-P3">P3</span>
+          {% if row.hostname %}
+          <span class="name">{{ row.hostname }}</span>
+          <span class="sid">{{ row.device_id }}</span>
+          {% elif row.file %}
+          <span class="name">{{ row.file }}</span>
+          {% endif %}
+          {{ row.message }}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
     <section>
       <h2>巡检设备一览</h2>
       {% if analysis.inspected %}

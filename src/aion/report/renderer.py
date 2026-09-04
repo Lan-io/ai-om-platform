@@ -207,6 +207,7 @@ def render_html(analysis: dict[str, Any]) -> str:
         analysis["charts"] = {"outcome": [], "severity": []}
     analysis.setdefault("inspected", [])
     analysis.setdefault("backup_summary", "")
+    analysis.setdefault("parse_warnings", [])
     charts = analysis.get("charts") or {}
     html = _env().get_template("daily_report.html").render(
         analysis=analysis,
@@ -298,6 +299,13 @@ def render_markdown(analysis: dict[str, Any]) -> str:
     lines.extend(["", "## 运维建议", ""])
     for item in analysis.get("recommendations") or []:
         lines.append(f"- {item}")
+    warnings = list(analysis.get("parse_warnings") or [])
+    if warnings:
+        lines.extend(["", "## 解析提示（P3，不扣分）", ""])
+        for row in warnings:
+            host = row.get("hostname") or row.get("file") or ""
+            msg = row.get("message") or ""
+            lines.append(f"- {host} {msg}".strip())
     lines.extend(
         [
             "",

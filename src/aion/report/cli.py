@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from aion.analysis import DayLoadError, analyze_day, load_day
+from aion.analysis.load_day import collect_parse_warnings
 from aion.config import PROJECT_ROOT, ConfigError, load_settings
 from aion.thresholds import Thresholds, get_thresholds
 from aion.paths import (
@@ -95,6 +96,7 @@ def generate_daily_report(
     analysis = analyze_day(
         snapshot, generated_at=generated_at, thresholds=thresholds
     )
+    analysis["parse_warnings"] = collect_parse_warnings(snapshot)
     analysis_path = daily_analysis_file(day, project_root)
     html_path = daily_inspection_html_file(day, project_root)
     write_json(analysis_path, analysis)
