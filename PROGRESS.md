@@ -232,9 +232,9 @@
   - 单测：损坏 JSON / 时间戳全失败 / 真正空日志；`.venv` 下 `tests/` **200 OK**
   - 未改命令表 / parsers / 日批；**未做 R1**；未跑真机；未提交运行时数据
 - [x] **P4 T2** 登记表 parse_warnings 列（2026-09-13）
-  - `registration.xlsx` 增加「解析提示」列；按 `device_id` 展示 `parse_warnings` 文案；有内容标黄
-  - 优先当日 `analysis.json`；缺该字段时 `load_day`；**不并入**风险/异常摘要；**不改** `risk_engine` 扣分
-  - 单测：analysis.json 列值与标黄、损坏 JSON 无 analysis 回退、无提示为「—」
+  - `registration.xlsx` 增加「解析提示」列；按 `device_id` 展示当日 `analysis.json` 的 `parse_warnings` 短摘要；有内容标黄，无则空
+  - **不并入**风险/异常摘要；**不改** `risk_engine` 扣分
+  - 单测：有 warning / 无 warning
   - 未改命令表 / parsers / 日批时间；**未做 R1**；未跑真机；未提交运行时数据
 
 ## Next（执行顺序）

@@ -191,8 +191,8 @@ class TestAssembleRows(unittest.TestCase):
             self.assertFalse(rows[0].power_flag)
             self.assertEqual(rows[2].cpu, "—")
             self.assertEqual(rows[2].risk, "—")
-            self.assertIn("alarms.json", rows[0].parse_warnings)
-            self.assertTrue(rows[0].parse_flag)
+            self.assertEqual(rows[0].parse_warnings, "")
+            self.assertFalse(rows[0].parse_flag)
             self.assertEqual(COLUMNS[-2], "解析提示")
             self.assertEqual(COLUMNS[-1], "备注")
 
@@ -224,7 +224,7 @@ class TestAssembleRows(unittest.TestCase):
             self.assertIn("电源模块故障", rows[0].alerts)
             self.assertLessEqual(len(rows[0].alerts), 80)
             self.assertNotIn("resources.json", rows[0].alerts)
-            self.assertEqual(rows[0].parse_warnings, "—")
+            self.assertEqual(rows[0].parse_warnings, "")
 
     def test_no_data_dir_still_emits_inventory(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -239,7 +239,7 @@ class TestAssembleRows(unittest.TestCase):
             self.assertEqual(rows[0].cpu, "—")
             self.assertEqual(rows[0].temperature, "—")
             self.assertEqual(rows[0].risk, "—")
-            self.assertEqual(rows[0].parse_warnings, "—")
+            self.assertEqual(rows[0].parse_warnings, "")
             path = root / "out.xlsx"
             write_registration_xlsx(
                 path, rows, day=date(2026, 8, 20), generated_at=datetime(2026, 8, 20)
@@ -321,7 +321,7 @@ class TestWorkbook(unittest.TestCase):
             self.assertFalse(rows[0].risk_flag)
             self.assertIn("alarms.json", rows[1].parse_warnings)
             self.assertTrue(rows[1].parse_flag)
-            self.assertEqual(rows[2].parse_warnings, "—")
+            self.assertEqual(rows[2].parse_warnings, "")
             self.assertFalse(rows[2].parse_flag)
             path = root / "reg.xlsx"
             write_registration_xlsx(
@@ -333,10 +333,10 @@ class TestWorkbook(unittest.TestCase):
             self.assertEqual(ws.cell(4, parse_col).value, "解析提示")
             self.assertIn("resources.json", str(ws.cell(5, parse_col).value))
             self.assertIn("FFF4CC", _fill_rgb(ws.cell(5, parse_col)))
-            self.assertEqual(ws.cell(7, parse_col).value, "—")
+            self.assertIn(ws.cell(7, parse_col).value, ("", None))
             wb.close()
 
-    def test_parse_warnings_from_load_day_without_analysis(self) -> None:
+    def test_parse_warnings_empty_without_analysis_overlay(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             inv = _layout(root)
@@ -344,9 +344,8 @@ class TestWorkbook(unittest.TestCase):
                 "{not-json", encoding="utf-8"
             )
             rows = assemble_rows(inv, day=date(2026, 8, 20), root=root)
-            self.assertTrue(rows[0].parse_flag)
-            self.assertIn("resources.json", rows[0].parse_warnings)
-            self.assertNotIn("resources.json", rows[0].alerts)
+            self.assertEqual(rows[0].parse_warnings, "")
+            self.assertFalse(rows[0].parse_flag)
 
     def test_cli_writes_under_root(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

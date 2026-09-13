@@ -7,8 +7,8 @@ matching summary/meta.
 
 Health columns (CPU/内存/温度/电源/风险/异常摘要/解析提示) overlay day JSON
 and, when present, ``reports/YYYY-MM-DD/analysis.json``. Risk grading is
-reused from ``risk_engine`` (no second rule set). ``parse_warnings`` is a
-separate column and does not change scoring.
+reused from ``risk_engine`` (no second rule set). 「解析提示」只读
+``analysis.json`` 的 ``parse_warnings``，不改扣分。
 """
 
 from __future__ import annotations
@@ -317,16 +317,17 @@ def _load_analysis_file(root: Path, day: date) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
-def _warnings_from_day(root: Path, day: date) -> dict[str, list[dict[str, Any]]] | None:
-    from aion.analysis import DayLoadError, collect_parse_warnings, load_day
-
-    try:
-        snapshot = load_day(day, root=root)
-    except DayLoadError:
+def _load_analysis_parse_warnings(
+    root: Path, day: date
+) -> dict[str, list[dict[str, Any]]] | None:
+    """Device-level parse_warnings from that day's analysis.json only."""
+    data = _load_analysis_file(root, day)
+    if data is None or "parse_warnings" not in data:
         return None
-    except (OSError, ValueError, TypeError):
-        return None
-    return _index_parse_warnings(collect_parse_warnings(snapshot))
+    warnings = data.get("parse_warnings")
+    if not isinstance(warnings, list):
+        return {}
+    return _index_parse_warnings(warnings)
 
 
 def _load_analysis_risks(root: Path, day: date) -> dict[str, list[dict[str, Any]]] | None:
@@ -337,19 +338,6 @@ def _load_analysis_risks(root: Path, day: date) -> dict[str, list[dict[str, Any]
     if not isinstance(risks, list):
         return None
     return _index_risks(risks)
-
-
-def _load_analysis_parse_warnings(
-    root: Path, day: date
-) -> dict[str, list[dict[str, Any]]] | None:
-    """Prefer analysis.json parse_warnings; else load_day (no scoring)."""
-    data = _load_analysis_file(root, day)
-    if data is not None and "parse_warnings" in data:
-        warnings = data.get("parse_warnings")
-        if not isinstance(warnings, list):
-            return {}
-        return _index_parse_warnings(warnings)
-    return _warnings_from_day(root, day)
 
 
 def _fallback_risks(
@@ -405,10 +393,10 @@ def _parse_warning_cell(
     by_id: dict[str, list[dict[str, Any]]] | None,
 ) -> tuple[str, bool]:
     if by_id is None:
-        return _EMPTY, False
+        return "", False
     rows = by_id.get(device_id) or []
     if not rows:
-        return _EMPTY, False
+        return "", False
     parts: list[str] = []
     for row in rows:
         message = _text(row.get("message")) or _text(row.get("code"))
@@ -418,7 +406,7 @@ def _parse_warning_cell(
         elif message:
             parts.append(message)
     if not parts:
-        return _EMPTY, False
+        return "", False
     return _clip("；".join(parts), _ALERT_MAX), True
 
 
@@ -442,7 +430,7 @@ def assemble_rows(
     risks_by_id = _load_analysis_risks(root, day)
     if risks_by_id is None and day_present:
         risks_by_id = _fallback_risks(root, day, t)
-    warnings_by_id = _load_analysis_parse_warnings(root, day) if day_present else None
+    warnings_by_id = _load_analysis_parse_warnings(root, day)
 
     rows: list[RegistrationRow] = []
     for device in devices:
