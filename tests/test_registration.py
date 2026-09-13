@@ -191,8 +191,8 @@ class TestAssembleRows(unittest.TestCase):
             self.assertFalse(rows[0].power_flag)
             self.assertEqual(rows[2].cpu, "—")
             self.assertEqual(rows[2].risk, "—")
-            self.assertEqual(rows[0].parse_warnings, "—")
-            self.assertFalse(rows[0].parse_flag)
+            self.assertIn("alarms.json", rows[0].parse_warnings)
+            self.assertTrue(rows[0].parse_flag)
             self.assertEqual(COLUMNS[-2], "解析提示")
             self.assertEqual(COLUMNS[-1], "备注")
 
@@ -214,7 +214,8 @@ class TestAssembleRows(unittest.TestCase):
                             "severity": "P3",
                             "problem": "NTP 未同步",
                         },
-                    ]
+                    ],
+                    "parse_warnings": [],
                 },
             )
             rows = assemble_rows(inv, day=date(2026, 8, 20), root=root)
