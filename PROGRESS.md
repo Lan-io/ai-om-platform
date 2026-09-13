@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-09-03
+**Last Updated**: 2026-09-13
 
 ## Current Phase
 
@@ -231,6 +231,11 @@
   - `docs/reporting.md`：parse_warnings 不参与 P0–P2 扣分
   - 单测：损坏 JSON / 时间戳全失败 / 真正空日志；`.venv` 下 `tests/` **200 OK**
   - 未改命令表 / parsers / 日批；**未做 R1**；未跑真机；未提交运行时数据
+- [x] **P4 T2** 登记表 parse_warnings 列（2026-09-13）
+  - `registration.xlsx` 增加「解析提示」列；按 `device_id` 展示当日 `analysis.json` 的 `parse_warnings` 短摘要；有内容标黄，无则空
+  - **不并入**风险/异常摘要；**不改** `risk_engine` 扣分
+  - 单测：有 warning / 无 warning
+  - 未改命令表 / parsers / 日批时间；**未做 R1**；未跑真机；未提交运行时数据
 
 ## Next（执行顺序）
 
@@ -266,6 +271,7 @@
 | 21b | ~~Cursor 规范分层~~ | **完成**：Rules 指向 SSOT；未做 R1 / Skills / Hooks |
 | 21c | ~~Cursor 规划/审计护栏~~ | **完成**：`08-planning-audit` + `03`–`07` description |
 | 21d | ~~P4T1 解析失败可见性~~ | **完成**：`parse_warnings`；不改扣分；R1 仍未做 |
+| 21e | ~~P4T2 登记表 parse_warnings 列~~ | **完成**：xlsx「解析提示」；不改 `risk_engine`；R1 仍未做 |
 | 22 | 分析与故障检测 | 阶段 2 后续主线 |
 
 ## Notes

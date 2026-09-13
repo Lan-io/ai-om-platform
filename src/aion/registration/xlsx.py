@@ -60,6 +60,7 @@ _COL_WIDTHS: tuple[float, ...] = (
     10,  # 电源
     10,  # 风险
     28,  # 异常摘要
+    32,  # 解析提示
     32,  # 备注
 )
 
@@ -240,6 +241,7 @@ def _paint_row(ws: Worksheet, excel_row: int, row: RegistrationRow, zebra: bool)
     col_power = _col("电源")
     col_risk = _col("风险")
     col_alerts = _col("异常摘要")
+    col_parse = _col("解析提示")
     col_notes = _col("备注")
     status_cols = {col_basic, col_std}
     metric_cols = {col_cpu, col_mem, col_temp, col_power, col_risk, 9}
@@ -264,6 +266,8 @@ def _paint_row(ws: Worksheet, excel_row: int, row: RegistrationRow, zebra: bool)
             extra = _flag_style("red")
         elif col == col_risk and row.risk_flag:
             extra = _flag_style("red")
+        elif col == col_parse and row.parse_flag:
+            extra = _flag_style("yellow")
         elif col == col_backup and value == "无":
             extra = _flag_style("red")
         elif col == col_backup and value == "有":
@@ -284,7 +288,7 @@ def _paint_row(ws: Worksheet, excel_row: int, row: RegistrationRow, zebra: bool)
             cell.font = _font(size=10, bold=True, color=_NAVY, name=_FONT_LATIN)
             cell.fill = base_fill
             cell.alignment = center
-        elif col in (col_notes, col_alerts):
+        elif col in (col_notes, col_alerts, col_parse):
             cell.font = _font(size=9, color=_MUTED)
             cell.fill = base_fill
         else:

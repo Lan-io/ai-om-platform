@@ -5,9 +5,10 @@ Hostname / model rule: if that day's ``identity.json`` has a non-empty
 identity is preferred). Inspection columns stay 「无」 when the day has no
 matching summary/meta.
 
-Health columns (CPU/内存/温度/电源/风险/异常摘要) overlay day JSON and,
-when present, ``reports/YYYY-MM-DD/analysis.json``. Risk grading is reused
-from ``risk_engine`` (no second rule set).
+Health columns (CPU/内存/温度/电源/风险/异常摘要/解析提示) overlay day JSON
+and, when present, ``reports/YYYY-MM-DD/analysis.json``. Risk grading is
+reused from ``risk_engine`` (no second rule set). 「解析提示」只读
+``analysis.json`` 的 ``parse_warnings``，不改扣分。
 """
 
 from __future__ import annotations
@@ -47,6 +48,7 @@ COLUMNS: tuple[str, ...] = (
     "电源",
     "风险",
     "异常摘要",
+    "解析提示",
     "备注",
 )
 
@@ -79,12 +81,14 @@ class RegistrationRow:
     power: str
     risk: str
     alerts: str
+    parse_warnings: str
     notes: str
     cpu_flag: str = ""
     mem_flag: str = ""
     temp_flag: bool = False
     power_flag: bool = False
     risk_flag: bool = False
+    parse_flag: bool = False
 
     def as_tuple(self) -> tuple[str, ...]:
         return (
@@ -106,6 +110,7 @@ class RegistrationRow:
             self.power,
             self.risk,
             self.alerts,
+            self.parse_warnings,
             self.notes,
         )
 
@@ -295,9 +300,39 @@ def _index_risks(rows: list[Any]) -> dict[str, list[dict[str, Any]]]:
     return by_id
 
 
-def _load_analysis_risks(root: Path, day: date) -> dict[str, list[dict[str, Any]]] | None:
+def _index_parse_warnings(rows: list[Any]) -> dict[str, list[dict[str, Any]]]:
+    by_id: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        device_id = _text(row.get("device_id"))
+        if not device_id:
+            continue
+        by_id.setdefault(device_id, []).append(row)
+    return by_id
+
+
+def _load_analysis_file(root: Path, day: date) -> dict[str, Any] | None:
     data = _load_json(daily_analysis_file(day, root))
-    if not isinstance(data, dict) or "risks" not in data:
+    return data if isinstance(data, dict) else None
+
+
+def _load_analysis_parse_warnings(
+    root: Path, day: date
+) -> dict[str, list[dict[str, Any]]] | None:
+    """Device-level parse_warnings from that day's analysis.json only."""
+    data = _load_analysis_file(root, day)
+    if data is None or "parse_warnings" not in data:
+        return None
+    warnings = data.get("parse_warnings")
+    if not isinstance(warnings, list):
+        return {}
+    return _index_parse_warnings(warnings)
+
+
+def _load_analysis_risks(root: Path, day: date) -> dict[str, list[dict[str, Any]]] | None:
+    data = _load_analysis_file(root, day)
+    if data is None or "risks" not in data:
         return None
     risks = data.get("risks")
     if not isinstance(risks, list):
@@ -353,6 +388,28 @@ def _risk_cells(
     return label, _clip("；".join(titles), _ALERT_MAX), sev in ("P0", "P1")
 
 
+def _parse_warning_cell(
+    device_id: str,
+    by_id: dict[str, list[dict[str, Any]]] | None,
+) -> tuple[str, bool]:
+    if by_id is None:
+        return "", False
+    rows = by_id.get(device_id) or []
+    if not rows:
+        return "", False
+    parts: list[str] = []
+    for row in rows:
+        message = _text(row.get("message")) or _text(row.get("code"))
+        filename = _text(row.get("file"))
+        if filename and message and filename not in message:
+            parts.append(f"{filename}: {message}")
+        elif message:
+            parts.append(message)
+    if not parts:
+        return "", False
+    return _clip("；".join(parts), _ALERT_MAX), True
+
+
 def assemble_rows(
     inventory_path: Path,
     *,
@@ -373,6 +430,7 @@ def assemble_rows(
     risks_by_id = _load_analysis_risks(root, day)
     if risks_by_id is None and day_present:
         risks_by_id = _fallback_risks(root, day, t)
+    warnings_by_id = _load_analysis_parse_warnings(root, day)
 
     rows: list[RegistrationRow] = []
     for device in devices:
@@ -414,6 +472,7 @@ def assemble_rows(
         risk, alerts, risk_flag = _risk_cells(
             device_id, inspected=inspected, by_id=risks_by_id
         )
+        parse_text, parse_flag = _parse_warning_cell(device_id, warnings_by_id)
 
         notes_parts: list[str] = []
         if device.get("enabled", True) is False:
@@ -454,12 +513,14 @@ def assemble_rows(
                 power=power,
                 risk=risk,
                 alerts=alerts,
+                parse_warnings=parse_text,
                 notes="；".join(notes_parts),
                 cpu_flag=cpu_flag,
                 mem_flag=mem_flag,
                 temp_flag=temp_flag,
                 power_flag=power_flag,
                 risk_flag=risk_flag,
+                parse_flag=parse_flag,
             )
         )
     return rows

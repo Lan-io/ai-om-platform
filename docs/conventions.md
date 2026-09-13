@@ -35,7 +35,7 @@ reports/
     analysis.json           # 当日分析真源
     daily_inspection.html   # 正式日报
     daily_inspection.md     # 可选调试
-    registration.xlsx       # 设备登记表（inventory 全量 + 当日巡检状态）
+    registration.xlsx       # 设备登记表（inventory 全量 + 当日巡检/健康/解析提示）
 backups/
   YYYY-MM-DD/
     <device-id>.cfg
@@ -87,7 +87,7 @@ python scripts/generate_registration.py --date YYYY-MM-DD
 - 单设备 meta 写入 `data/YYYY-MM-DD/<id>/meta_<profile>.json`（真源），并同步一份 `meta.json`（最后一次采集）
 - 兼容入口：`scripts/collect_basic.py` 转调统一入口（自动补 `--profile basic`）
 - 日报：`python scripts/generate_daily_report.py [--date YYYY-MM-DD]`，只读 `data/YYYY-MM-DD/`，写出 `reports/YYYY-MM-DD/analysis.json` 与 `daily_inspection.html`（正式）；默认另写 `daily_inspection.md`（调试，可用 `--no-markdown` 关闭）。不调用模型、不采集。规则见 `docs/reporting.md`。退出码：`0` 已写出正式文件（缺摘要/单机 JSON 则该段降级）/ `2` 参数错误或该日 `data/` 目录不存在
-- 登记表：`python scripts/generate_registration.py [--date YYYY-MM-DD] [--inventory PATH] [--config PATH]`，以 `docs/device-inventory.json` 数组顺序输出全量行到 `reports/YYYY-MM-DD/registration.xlsx`。当日 `data/` 与 `backups/` 可选叠加（basic/standard 状态、配置备份、CPU/内存/温度/电源）；风险列优先读当日 `analysis.json`，没有则轻量调用现有 `risk_engine`。无当日 data 时巡检/健康列填「无」或「—」，仍写出全部清单行。主机名/型号：当日 `identity.json` 非空则覆盖清单。不调用模型、不采集。退出码：`0` 已写出 / `2` 清单或配置错误 / `1` 其它失败。Windows 日批：`scripts/run_registration_daily.ps1`（`AI-OM-registration-daily` 04:15，在 report 04:00 之后）。
+- 登记表：`python scripts/generate_registration.py [--date YYYY-MM-DD] [--inventory PATH] [--config PATH]`，以 `docs/device-inventory.json` 数组顺序输出全量行到 `reports/YYYY-MM-DD/registration.xlsx`。当日 `data/` 与 `backups/` 可选叠加（basic/standard 状态、配置备份、CPU/内存/温度/电源）；风险列优先读当日 `analysis.json`，没有则轻量调用现有 `risk_engine`。「解析提示」列读当日 `analysis.json` 的 `parse_warnings`（按设备短摘要，无则空），不并入异常摘要、不改扣分。无当日 data 时巡检/健康列填「无」或「—」，仍写出全部清单行。主机名/型号：当日 `identity.json` 非空则覆盖清单。不调用模型、不采集。退出码：`0` 已写出 / `2` 清单或配置错误 / `1` 其它失败。Windows 日批：`scripts/run_registration_daily.ps1`（`AI-OM-registration-daily` 04:15，在 report 04:00 之后）。
 - Windows 日批包装：`scripts/run_basic_all.ps1`（`AI-OM-basic-daily` 02:30）、`scripts/run_standard_all.ps1`（`AI-OM-standard-daily` 03:30）、`scripts/run_report_daily.ps1`（`AI-OM-report-daily` 04:00，`--no-markdown`）、`scripts/run_registration_daily.ps1`（`AI-OM-registration-daily` 04:15）。可选周清理：`scripts/run_cleanup.ps1`（`AI-OM-cleanup-weekly`）。说明见 `docs/ops-windows-*-schedule.md`。
 - 清理：`python scripts/cleanup_old_data.py [--dry-run] [--date-ref YYYY-MM-DD]`，按 `config/settings.yaml` 的 `retention`（缺省见 `settings.example.yaml`）删除超龄 `YYYY-MM-DD` 目录或 `logs/` 带日期文件名；不动 `.gitkeep`，不删 date-ref 当天。退出码：`0` 成功（含 dry-run）/ `2` 参数或配置错误。
 

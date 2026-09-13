@@ -82,7 +82,7 @@ CPU / 内存 / 温度线可在 `config/settings.yaml` 的 `thresholds:` 覆盖�
 
 - `health_score`：从 100 起，减去各风险行的 `deduction`，限制在 0–100。
 - `risk_level`：有 P0 → `CRITICAL`；否则有 P1 → `HIGH`；否则有 P2 → `MEDIUM`；否则 `LOW`（含仅 P3 或无风险）。
-- `parse_warnings`：JSON 损坏、缺关键文件、或日志时间戳全部解析失败时的提示；**不参与 P0–P2 扣分**，也不进入健康分公式。HTML 以 P3 提示列出。
+- `parse_warnings`：JSON 损坏、缺关键文件、或日志时间戳全部解析失败时的提示；**不参与 P0–P2 扣分**，也不进入健康分公式。HTML 以 P3 提示列出。登记表单独一列「解析提示」展示当日 `analysis.json` 中按 `device_id` 的短摘要；有内容标黄，无则空；**不并入风险/异常摘要，不改 `risk_engine`**。
 
 ## HTML 呈现
 

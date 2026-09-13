@@ -191,6 +191,10 @@ class TestAssembleRows(unittest.TestCase):
             self.assertFalse(rows[0].power_flag)
             self.assertEqual(rows[2].cpu, "—")
             self.assertEqual(rows[2].risk, "—")
+            self.assertEqual(rows[0].parse_warnings, "")
+            self.assertFalse(rows[0].parse_flag)
+            self.assertEqual(COLUMNS[-2], "解析提示")
+            self.assertEqual(COLUMNS[-1], "备注")
 
     def test_analysis_json_preferred_for_risk(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -210,7 +214,8 @@ class TestAssembleRows(unittest.TestCase):
                             "severity": "P3",
                             "problem": "NTP 未同步",
                         },
-                    ]
+                    ],
+                    "parse_warnings": [],
                 },
             )
             rows = assemble_rows(inv, day=date(2026, 8, 20), root=root)
@@ -218,6 +223,8 @@ class TestAssembleRows(unittest.TestCase):
             self.assertTrue(rows[0].risk_flag)
             self.assertIn("电源模块故障", rows[0].alerts)
             self.assertLessEqual(len(rows[0].alerts), 80)
+            self.assertNotIn("resources.json", rows[0].alerts)
+            self.assertEqual(rows[0].parse_warnings, "")
 
     def test_no_data_dir_still_emits_inventory(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -232,6 +239,7 @@ class TestAssembleRows(unittest.TestCase):
             self.assertEqual(rows[0].cpu, "—")
             self.assertEqual(rows[0].temperature, "—")
             self.assertEqual(rows[0].risk, "—")
+            self.assertEqual(rows[0].parse_warnings, "")
             path = root / "out.xlsx"
             write_registration_xlsx(
                 path, rows, day=date(2026, 8, 20), generated_at=datetime(2026, 8, 20)
@@ -274,6 +282,70 @@ class TestWorkbook(unittest.TestCase):
             self.assertEqual(ws.cell(6, 12).value, "无")
             self.assertIn("FDE8E8", _fill_rgb(ws.cell(6, 12)))
             wb.close()
+
+    def test_parse_warnings_column_from_analysis_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inv = _layout(root)
+            _write_json(
+                root / "reports" / "2026-08-20" / "analysis.json",
+                {
+                    "risks": [
+                        {
+                            "device_id": "dev-01",
+                            "severity": "P3",
+                            "problem": "NTP 未同步",
+                        }
+                    ],
+                    "parse_warnings": [
+                        {
+                            "device_id": "dev-01",
+                            "code": "json_invalid",
+                            "file": "resources.json",
+                            "message": "resources.json JSON 损坏或无法读取，已忽略；不得当作空数据。",
+                        },
+                        {
+                            "device_id": "dev-02",
+                            "code": "log_timestamps_unparsed",
+                            "file": "alarms.json",
+                            "message": "日志行非空但时间戳全部解析失败。",
+                        },
+                    ],
+                },
+            )
+            rows = assemble_rows(inv, day=date(2026, 8, 20), root=root)
+            self.assertIn("resources.json", rows[0].parse_warnings)
+            self.assertTrue(rows[0].parse_flag)
+            self.assertNotIn("resources.json", rows[0].alerts)
+            self.assertEqual(rows[0].risk, "P3")
+            self.assertFalse(rows[0].risk_flag)
+            self.assertIn("alarms.json", rows[1].parse_warnings)
+            self.assertTrue(rows[1].parse_flag)
+            self.assertEqual(rows[2].parse_warnings, "")
+            self.assertFalse(rows[2].parse_flag)
+            path = root / "reg.xlsx"
+            write_registration_xlsx(
+                path, rows, day=date(2026, 8, 20), generated_at=datetime(2026, 8, 20)
+            )
+            wb = load_workbook(path)
+            ws = _active_sheet(wb)
+            parse_col = list(COLUMNS).index("解析提示") + 1
+            self.assertEqual(ws.cell(4, parse_col).value, "解析提示")
+            self.assertIn("resources.json", str(ws.cell(5, parse_col).value))
+            self.assertIn("FFF4CC", _fill_rgb(ws.cell(5, parse_col)))
+            self.assertIn(ws.cell(7, parse_col).value, ("", None))
+            wb.close()
+
+    def test_parse_warnings_empty_without_analysis_overlay(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inv = _layout(root)
+            (root / "data" / "2026-08-20" / "dev-01" / "resources.json").write_text(
+                "{not-json", encoding="utf-8"
+            )
+            rows = assemble_rows(inv, day=date(2026, 8, 20), root=root)
+            self.assertEqual(rows[0].parse_warnings, "")
+            self.assertFalse(rows[0].parse_flag)
 
     def test_cli_writes_under_root(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

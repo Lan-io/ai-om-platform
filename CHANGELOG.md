@@ -4,6 +4,10 @@
 
 ### Added
 
+- **P4 T2：登记表 parse_warnings 列（2026-09-13）**
+  - `registration.xlsx` 增加「解析提示」列，按设备展示当日 `analysis.json` 的 `parse_warnings` 短摘要
+  - 有提示标黄，无则空；不并入风险/异常摘要；不改 `risk_engine` 扣分与健康分
+  - 单测覆盖有/无 warning；不跑真机；未改命令表 / 日批
 - **P4 T1：解析失败可见性 parse_warnings（2026-09-03）**
   - `load_day` 对损坏 JSON、非对象 JSON、basic 成功缺 `resources.json`、standard 成功缺 `alarms.json` 记录设备级 `parse_warnings`，不再静默当空数据
   - `alarms.json` 的 `time_filter=none` 且 `log_count>0` → `log_timestamps_unparsed`（与当日无日志区分）
