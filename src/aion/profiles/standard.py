@@ -165,26 +165,16 @@ def get_standard_commands(
 
     Huawei and H3C: one table per vendor. DPtech: switch → LSW table,
     loadbalancer → ADX table (separate; never merge). Never hostname/IP.
+    Dispatch is the vendor plugin registry (R1), not if/elif on vendor.
     """
-    dtype = (device_type or "").strip().lower()
-    if vendor == "Huawei":
-        return list(_HUAWEI_STANDARD)
-    if vendor == "H3C":
-        return list(_H3C_STANDARD)
-    if vendor == "DPtech":
-        if dtype == "switch":
-            return list(_DPTECH_LSW_STANDARD)
-        if dtype == "loadbalancer":
-            return list(_DPTECH_ADX_STANDARD)
-        raise ValueError(
-            f"Standard profile not implemented for vendor='DPtech' "
-            f"device_type={device_type!r} (supported: switch, loadbalancer)."
-        )
-    supported = "Huawei, H3C, DPtech switch/loadbalancer"
-    raise ValueError(
-        f"Standard profile not implemented for vendor={vendor!r} "
-        f"(supported: {supported})."
-    )
+    from aion.vendors import get_plugin, standard_not_implemented_message
+
+    plugin = get_plugin(vendor)
+    if plugin is None:
+        raise ValueError(standard_not_implemented_message(vendor))
+    if not plugin.supports("standard", device_type):
+        raise ValueError(plugin.not_implemented_message("standard", device_type))
+    return plugin.commands("standard", device_type)
 
 
 def supports_standard_profile(
@@ -192,8 +182,7 @@ def supports_standard_profile(
     device_type: str | None = None,
 ) -> bool:
     """True when standard commands exist for this vendor (+ type when needed)."""
-    if vendor in ("Huawei", "H3C"):
-        return True
-    if vendor == "DPtech":
-        return (device_type or "").strip().lower() in ("switch", "loadbalancer")
-    return False
+    from aion.vendors import get_plugin
+
+    plugin = get_plugin(vendor)
+    return plugin is not None and plugin.supports("standard", device_type)

@@ -4,6 +4,12 @@
 
 ### Added
 
+- **R1：厂商插件注册表（2026-09-14）**
+  - `src/aion/vendors/`：`VendorPlugin` 协议 + 注册表；Huawei / H3C / DPtech 三插件
+  - `collect._parse_outputs` / `profile_skip_reason` / `get_basic_commands` / `get_standard_commands` 只查表，去掉厂商 if/elif
+  - 命令表仍在 `profiles/`，未改 basic（冻结）与 standard 列表；未新增厂商
+  - 单测 `tests/test_vendor_registry.py`（查表、未知厂商/类型拒绝）
+  - 未改日批名称/时间、risk 数字、paramiko `>=3.5,<4`；未跑真机 / `--all`
 - **K3-P2：SSH 会话层残留（空闲超时 / prompt 窗 / drain / socket，2026-09-14）**
   - prompt / paging More 只扫尾部 512 字节窗口，避免大配置全量正则
   - 命令超时改为空闲刷新：持续收数据不再被墙钟总时长打断

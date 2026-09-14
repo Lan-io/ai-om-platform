@@ -54,7 +54,7 @@ temp/
 - 禁止把私钥路径硬编码进代码；`config/settings.yaml` 的 `private_key_path` 已弃用，仅保留超时/重试/算法等会话参数
 - 同时保存原始文本 + 结构化 JSON
 - 必须处理分页、超时、重试
-- 厂商差异通过 vendor 字段分发到对应解析逻辑
+- 厂商差异通过 `src/aion/vendors/` 插件注册表分发（`supports` / `commands` / `parse`）。collect 与 `get_*_commands` 只查表，禁止按 hostname/IP 写死，也禁止在 collect 里堆厂商 if/elif。命令表仍以 `docs/profiles.md` 与 `src/aion/profiles/` 为准。
 - 脚本必须可独立命令行运行，并返回明确成功/失败状态
 - **会话层**：自研 Paramiko 客户端（`src/aion/ssh/`）。**不引入 Netmiko。** 主机密钥默认校验 `~/.ssh/known_hosts`（匹配继续 / 不匹配拒绝 / 未知 TOFU 追加）。legacy 算法按连接启用，不改 Transport 类首选列表。见 `docs/ops-ssh-hostkeys.md`。
 - **解析**：自研 parser。**不引入 ntc-templates**（三厂商输出差异大，该库覆盖不了本机机型）。

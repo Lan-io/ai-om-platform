@@ -10,12 +10,6 @@ from typing import Any, Callable
 from aion.cli_reject import cli_rejected_message as _cli_rejected_message
 from aion.config import PROJECT_ROOT, ConfigError, known_hosts_path, load_settings
 from aion.inventory import InventoryError, get_device, load_inventory, resolve_device_ssh_key
-from aion.parsers.dptech_basic import parse_dptech_basic
-from aion.parsers.h3c_basic import parse_h3c_basic
-from aion.parsers.huawei_basic import parse_huawei_basic
-from aion.parsers.dptech_standard import parse_dptech_standard
-from aion.parsers.h3c_standard import parse_h3c_standard
-from aion.parsers.huawei_standard import parse_huawei_standard
 from aion.paths import (
     backups_device_file,
     command_to_filename,
@@ -24,14 +18,14 @@ from aion.paths import (
     raw_device_dir,
     summary_profile_file,
 )
-from aion.profiles.basic import CollectCommand, get_basic_commands, supports_basic_profile
+from aion.profiles.basic import CollectCommand, get_basic_commands
 from aion.profiles.standard import (
     STANDARD_LONG_TIMEOUT_NAMES,
     get_standard_commands,
-    supports_standard_profile,
 )
 from aion.ssh.client import SSHClient, SSHError
 from aion.storage import write_json, write_raw
+from aion.vendors import get_plugin
 
 SUPPORTED_PROFILES = ("basic", "standard")
 
@@ -201,20 +195,16 @@ def profile_skip_reason(device: dict[str, Any], profile: str) -> str | None:
     if any(sep in name for sep in ("/", "\\")) or name in (".", ".."):
         return "ssh_key must be a filename only"
     vendor = str(device.get("vendor") or "")
+    dtype = device.get("device_type")
+    plugin = get_plugin(vendor)
     if profile == "basic":
-        if not supports_basic_profile(vendor):
+        if plugin is None:
             return f"basic profile not implemented for vendor={vendor!r}"
-        return None
+        return plugin.skip_reason("basic", dtype)
     if profile == "standard":
-        dtype = device.get("device_type")
-        if not supports_standard_profile(vendor, dtype):
-            if vendor == "DPtech":
-                return (
-                    f"standard profile not implemented for vendor='DPtech' "
-                    f"device_type={dtype!r}"
-                )
+        if plugin is None:
             return f"standard profile not implemented for vendor={vendor!r}"
-        return None
+        return plugin.skip_reason("standard", dtype)
     return f"unsupported profile {profile!r}"
 
 
@@ -457,22 +447,11 @@ def collect_standard(
 def _parse_outputs(
     profile: str, vendor: str, raw_outputs: dict[str, str]
 ) -> dict[str, Any]:
-    """Vendor parse dispatch. Uses module globals so tests can patch parser names."""
-    if profile == "basic":
-        if vendor == "Huawei":
-            return parse_huawei_basic(raw_outputs)
-        if vendor == "H3C":
-            return parse_h3c_basic(raw_outputs)
-        if vendor == "DPtech":
-            return parse_dptech_basic(raw_outputs)
+    """Vendor parse dispatch via the plugin registry (R1)."""
+    plugin = get_plugin(vendor)
+    if plugin is None:
         return {}
-    if vendor == "Huawei":
-        return parse_huawei_standard(raw_outputs)
-    if vendor == "H3C":
-        return parse_h3c_standard(raw_outputs)
-    if vendor == "DPtech":
-        return parse_dptech_standard(raw_outputs)
-    return {}
+    return plugin.parse(profile, raw_outputs)
 
 
 def _write_parsed_outputs(
