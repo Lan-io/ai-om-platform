@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-09-13
+**Last Updated**: 2026-09-14
 
 ## Current Phase
 
@@ -236,6 +236,10 @@
   - **不并入**风险/异常摘要；**不改** `risk_engine` 扣分
   - 单测：有 warning / 无 warning
   - 未改命令表 / parsers / 日批时间；**未做 R1**；未跑真机；未提交运行时数据
+- [x] **K3-P2** SSH 会话层残留（2026-09-14）
+  - prompt/More 尾部窗口；空闲超时刷新；drain 真丢弃；回显过宽与正文 `--More--`；send 超时重试；Transport 异常关 socket
+  - 单测 `tests/test_ssh_client.py`；禁止真机 `--all`
+  - 未改命令表 / 日批；paramiko 仍 `>=3.5,<4`；**未做 R1**
 
 ## Next（执行顺序）
 
@@ -272,6 +276,7 @@
 | 21c | ~~Cursor 规划/审计护栏~~ | **完成**：`08-planning-audit` + `03`–`07` description |
 | 21d | ~~P4T1 解析失败可见性~~ | **完成**：`parse_warnings`；不改扣分；R1 仍未做 |
 | 21e | ~~P4T2 登记表 parse_warnings 列~~ | **完成**：xlsx「解析提示」；不改 `risk_engine`；R1 仍未做 |
+| 21f | ~~K3-P2 SSH 会话层残留~~ | **完成**：空闲超时 / prompt 窗 / drain / echo / More / send / socket；R1 仍未做 |
 | 22 | 分析与故障检测 | 阶段 2 后续主线 |
 
 ## Notes

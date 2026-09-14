@@ -4,6 +4,13 @@
 
 ### Added
 
+- **K3-P2：SSH 会话层残留（空闲超时 / prompt 窗 / drain / socket，2026-09-14）**
+  - prompt / paging More 只扫尾部 512 字节窗口，避免大配置全量正则
+  - 命令超时改为空闲刷新：持续收数据不再被墙钟总时长打断
+  - `_drain_channel` 丢弃残留，不拼进下一条命令；回显不再用 `cmd in first`
+  - `--More--` 仅按尾部分页处理，正文形态文本保留
+  - `channel.send` 遇 `socket.timeout` 按 10s 截止重试；`Transport` 构造失败关闭 TCP socket
+  - 单测 fixtures，不跑真机 / `--all`；未改命令表 / 日批 / paramiko 主版本
 - **P4 T2：登记表 parse_warnings 列（2026-09-13）**
   - `registration.xlsx` 增加「解析提示」列，按设备展示当日 `analysis.json` 的 `parse_warnings` 短摘要
   - 有提示标黄，无则空；不并入风险/异常摘要；不改 `risk_engine` 扣分与健康分
