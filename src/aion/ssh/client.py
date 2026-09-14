@@ -105,6 +105,12 @@ _PROMPT_RE = re.compile(
     r"(?:^|\n)\s*(?:<[^>\r\n]+>|\[[^\]\r\n]+\])\s*$",
     re.MULTILINE,
 )
+# Tail window for live prompt / paging-More detection. Full-buffer regex on
+# large configs (e.g. display current-configuration) is O(n²) per recv loop.
+_SCAN_WINDOW = 512
+_SEND_DEADLINE_S = 10.0
+# Interactive PTY width in get_pty; used to recognize wrapped command echo.
+_PTY_WIDTH = 200
 
 # Session-local paging disable (read-only; does not save config).
 # Huawei: screen-length 0 temporary
@@ -481,17 +487,14 @@ class SSHClient:
             raise SSHError(
                 f"TCP connect failed to {self.host}:{self.port}: {exc}"
             ) from exc
+        transport: paramiko.Transport | None = None
         try:
             transport = paramiko.Transport(sock)
-        except Exception:
-            sock.close()
-            raise
-        transport.banner_timeout = self.banner_timeout
-        transport.auth_timeout = self.auth_timeout
-        apply_ssh_algorithm_policy(
-            transport, allow_legacy=self.allow_legacy_algorithms
-        )
-        try:
+            transport.banner_timeout = self.banner_timeout
+            transport.auth_timeout = self.auth_timeout
+            apply_ssh_algorithm_policy(
+                transport, allow_legacy=self.allow_legacy_algorithms
+            )
             transport.start_client(timeout=self.connect_timeout)
             remote_key = transport.get_remote_server_key()
             verify_host_key(
@@ -501,7 +504,16 @@ class SSHClient:
                 known_hosts_path=self.known_hosts_path,
             )
         except Exception:
-            transport.close()
+            if transport is not None:
+                try:
+                    transport.close()
+                except Exception:  # noqa: BLE001 — best-effort teardown
+                    pass
+            else:
+                try:
+                    sock.close()
+                except Exception:  # noqa: BLE001
+                    pass
             raise
         return transport
 
@@ -624,7 +636,7 @@ class SSHClient:
 
         cmd_timeout = self.command_timeout if timeout is None else timeout
 
-        # Clear any residual data
+        # Discard residual bytes so they are not prepended to this command.
         self._drain_channel(quiet_ms=50)
 
         payload = command if command.endswith("\n") else command + "\n"
@@ -634,13 +646,16 @@ class SSHClient:
         return self._clean_output(raw, command)
 
     def _send_bytes(self, data: bytes) -> None:
-        """Send all bytes on the interactive channel (paramiko send may be partial)."""
+        """Send all bytes on the interactive channel (paramiko send may be partial).
+
+        ``channel.settimeout(1.0)`` makes a single ``send`` raise ``socket.timeout``
+        long before the 10s bound; retry until the send deadline.
+        """
         if self._channel is None or self._channel.closed:
             raise SSHError("SSH session is not connected")
         channel = self._channel
         offset = 0
-        # Bound wait so a stuck channel cannot hang forever
-        deadline = time.time() + 10.0
+        deadline = time.time() + _SEND_DEADLINE_S
         while offset < len(data):
             if time.time() > deadline:
                 raise SSHError(
@@ -649,17 +664,29 @@ class SSHClient:
                 )
             try:
                 sent = channel.send(data[offset:])
+            except (TimeoutError, socket.timeout):
+                time.sleep(0.01)
+                continue
             except Exception as exc:  # noqa: BLE001
                 raise SSHError(f"Channel send failed on {self.host}: {exc}") from exc
-            if sent == 0:
+            if not sent:
                 time.sleep(0.01)
                 continue
             offset += sent
 
     def _drain_channel(self, quiet_ms: int = 50) -> None:
+        """Drop leftover channel data. Do not keep it for the next command.
+
+        Bytes are still decoded so the incremental UTF-8 decoder stays consistent
+        while draining; decoded text is discarded. After a quiet period the
+        decoder is reset so an incomplete leftover glyph cannot complete into
+        the next command.
+        """
+        self._recv_buffer = ""
         if self._channel is None:
             return
         deadline = time.time() + quiet_ms / 1000.0
+        discarded = False
         while time.time() < deadline:
             if self._channel.recv_ready():
                 try:
@@ -668,17 +695,19 @@ class SSHClient:
                     break
                 if not chunk:
                     break
-                self._recv_buffer += self._decode_incoming(chunk)
+                discarded = True
+                self._decode_incoming(chunk)
                 deadline = time.time() + quiet_ms / 1000.0
             else:
                 time.sleep(0.01)
+        if discarded:
+            self._reset_decoder()
 
     def _read_until_prompt(self, *, timeout: float) -> str:
         if self._channel is None:
             raise SSHError("SSH session is not connected")
 
         channel = self._channel
-        deadline = time.time() + timeout
         more_count = 0
         collected = self._recv_buffer
         self._recv_buffer = ""
@@ -688,24 +717,24 @@ class SSHClient:
 
         while True:
             now = time.time()
-            if now > deadline:
+            # Idle timeout: receiving data refreshes the wait. Slow devices
+            # streaming a large config must not hit a wall-clock cap.
+            if now - last_data_at > timeout:
                 raise SSHError(
-                    f"Command timed out after {timeout}s "
+                    f"Command idle-timed out after {timeout}s without data "
                     f"(host={self.host}, buffered={len(collected)} bytes)"
                 )
 
-            # Handle paging (Huawei/H3C "---- More ----", DPtech "--More(...)--")
-            if _MORE_RE.search(collected):
+            more_span = _paging_more_span(collected)
+            if more_span is not None:
                 more_count += 1
                 if more_count > self.max_more_pages:
                     raise SSHError(
                         f"Exceeded max More pages ({self.max_more_pages}) on {self.host}"
                     )
-                # Remove the More marker and request next page
-                collected = _MORE_RE.sub("", collected)
-                # Also strip common terminal control around More
+                start, end = more_span
+                collected = collected[:start] + collected[end:]
                 collected = collected.replace("\x1b[42D", "").replace("\x1b[16D", "")
-                # Drop trailing pure-whitespace left after More removal
                 collected = re.sub(r"[ \t]+\Z", "", collected)
                 try:
                     self._send_bytes(b" ")
@@ -716,15 +745,12 @@ class SSHClient:
                 last_data_at = time.time()
                 last_more_at = last_data_at
                 last_page_nudge_at = last_data_at
-                # continue reading
 
-            # Prompt detection: only when no More is pending and channel quiet
             if (
-                not _MORE_RE.search(collected)
+                more_span is None
                 and _looks_like_prompt(collected)
                 and not channel.recv_ready()
             ):
-                # brief quiet window to avoid cutting multi-line prompts mid-stream
                 if time.time() - last_data_at >= 0.15:
                     return collected
 
@@ -738,7 +764,6 @@ class SSHClient:
                         raise SSHError(f"SSH channel closed unexpectedly on {self.host}")
                     time.sleep(0.02)
                     continue
-                # Incremental decode (shared with drain); do not decode each chunk alone.
                 collected += self._decode_incoming(chunk)
                 last_data_at = time.time()
             else:
@@ -769,8 +794,7 @@ class SSHClient:
 
     def _clean_output(self, raw: str, command: str) -> str:
         text = raw.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")
-        # Strip any residual More markers
-        text = _MORE_RE.sub("", text)
+        text = _strip_tail_paging_more(text)
         # Strip ANSI escape sequences (basic)
         text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", text)
         text = text.replace("\x08", "")  # backspace
@@ -778,12 +802,7 @@ class SSHClient:
         text = re.sub(r"[ \t]{8,}", " ", text)
 
         lines = text.split("\n")
-        # Drop first line if it echoes the command
-        if lines:
-            first = lines[0].strip()
-            cmd = command.strip()
-            if first == cmd or first.endswith(cmd) or cmd in first:
-                lines = lines[1:]
+        lines = _strip_echoed_command(lines, command)
 
         # Drop trailing prompt line(s)
         while lines and _is_prompt_line(lines[-1]):
@@ -796,6 +815,70 @@ class SSHClient:
             lines.pop()
 
         return "\n".join(lines) + ("\n" if lines else "")
+
+
+def _paging_more_span(buffer: str) -> tuple[int, int] | None:
+    """Return (start, end) of a paging More marker at the buffer tail.
+
+    Body text that merely contains ``--More--`` is not paging: only a marker
+    with nothing but whitespace after it (inside the tail window) qualifies.
+    """
+    if not buffer:
+        return None
+    window_start = max(0, len(buffer) - _SCAN_WINDOW)
+    window = buffer[window_start:]
+    last: re.Match[str] | None = None
+    for match in _MORE_RE.finditer(window):
+        last = match
+    if last is None:
+        return None
+    if window[last.end() :].strip():
+        return None
+    return window_start + last.start(), window_start + last.end()
+
+
+def _strip_tail_paging_more(text: str) -> str:
+    """Remove leftover paging More at the tail only (never a global sub)."""
+    out = text
+    while True:
+        span = _paging_more_span(out)
+        if span is None:
+            return out
+        start, end = span
+        out = out[:start] + out[end:]
+        out = re.sub(r"[ \t]+\Z", "", out)
+
+
+def _strip_echoed_command(lines: list[str], command: str) -> list[str]:
+    """Drop echoed command line(s), including PTY wraps near width 200.
+
+    Do not use ``cmd in first``: a line that merely contains the command
+    substring would be deleted.
+    """
+    cmd = command.strip()
+    if not lines or not cmd:
+        return lines
+    first = lines[0].strip()
+    if first == cmd or first.endswith(cmd):
+        return lines[1:]
+    if not first or not cmd.startswith(first):
+        return lines
+    if len(first) < min(len(cmd), _PTY_WIDTH - 8):
+        return lines
+    acc = first
+    used = 1
+    while used < len(lines) and len(acc) < len(cmd):
+        nxt = lines[used].strip()
+        if not nxt or _is_prompt_line(lines[used]):
+            break
+        if not cmd.startswith(acc + nxt):
+            break
+        acc += nxt
+        used += 1
+        if acc == cmd:
+            return lines[used:]
+    return lines
+
 
 def _is_prompt_line(line: str) -> bool:
     # Drop NULs / other C0 controls that some vendors inject into banners
@@ -826,4 +909,5 @@ def _looks_like_prompt(buffer: str) -> bool:
         return False
     if _MORE_RE.search(last):
         return False
-    return _is_prompt_line(last) or bool(_PROMPT_RE.search(cleaned[-200:]))
+    tail = cleaned[-_SCAN_WINDOW:] if len(cleaned) > _SCAN_WINDOW else cleaned
+    return _is_prompt_line(last) or bool(_PROMPT_RE.search(tail))

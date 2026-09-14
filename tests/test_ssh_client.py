@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any, cast
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import paramiko
 from paramiko.hostkeys import HostKeys
@@ -23,7 +23,11 @@ from aion.ssh.client import (  # noqa: E402
     SSHError,
     HostKeyMismatchError,
     _LEGACY_KEX,
+    _PTY_WIDTH,
+    _SEND_DEADLINE_S,
     _is_retryable_connect_error,
+    _paging_more_span,
+    _strip_echoed_command,
     apply_ssh_algorithm_policy,
     host_key_fingerprint,
     resolve_known_hosts_path,
@@ -99,18 +103,24 @@ class TestIncrementalUtf8Receive(unittest.TestCase):
         self.assertNotIn("\ufffd", result)
         self.assertIn("<TEST-SW>", result)
 
-    def test_drain_then_read_keeps_decoder_state(self) -> None:
-        body = "配置备份：中文接口"
-        prompt = "\n<TEST-SW>\n"
-        payload = (body + prompt).encode("utf-8")
-        glyph = "中".encode("utf-8")
-        split_at = payload.index(glyph) + 1
-        channel = _FakeChannel([payload[:split_at]])
+    def test_drain_discards_residual_not_prepended(self) -> None:
+        channel = _FakeChannel([b"STALE-BANNER\n"])
         client = _unconnected_client(channel)
         client._drain_channel(quiet_ms=80)
-        channel.queue(payload[split_at:])
+        channel.queue(b"fresh-output\n<TEST-SW>\n")
         result = client._read_until_prompt(timeout=3.0)
-        self.assertIn(body, result)
+        self.assertNotIn("STALE-BANNER", result)
+        self.assertIn("fresh-output", result)
+        client.close()
+
+    def test_drain_resets_decoder_so_leftover_bytes_do_not_desync(self) -> None:
+        glyph = "中".encode("utf-8")
+        channel = _FakeChannel([glyph[:1]])
+        client = _unconnected_client(channel)
+        client._drain_channel(quiet_ms=80)
+        channel.queue("完整中文\n<TEST-SW>\n".encode("utf-8"))
+        result = client._read_until_prompt(timeout=3.0)
+        self.assertIn("完整中文", result)
         self.assertNotIn("\ufffd", result)
         client.close()
 
@@ -400,6 +410,167 @@ class TestLegacyAlgorithmPolicy(unittest.TestCase):
         after_kex, after_keys = self._class_prefs()
         self.assertEqual(after_kex, before_kex)
         self.assertEqual(after_keys, before_keys)
+
+
+class _Clock:
+    """Deterministic clock for idle-timeout / send-deadline tests."""
+
+    def __init__(self, t: float = 0.0) -> None:
+        self.t = t
+
+    def time(self) -> float:
+        return self.t
+
+    def sleep(self, dt: float) -> None:
+        self.t += dt
+
+
+class _ScheduledChannel(_FakeChannel):
+    """Chunks become readable at absolute clock times."""
+
+    def __init__(self, clock: _Clock, events: list[tuple[float, bytes]]) -> None:
+        super().__init__([])
+        self._clock = clock
+        self._events = list(events)
+
+    def recv_ready(self) -> bool:
+        return bool(self._events) and self._clock.t >= self._events[0][0]
+
+    def recv(self, _nbytes: int) -> bytes:
+        if not self.recv_ready():
+            return b""
+        _when, chunk = self._events.pop(0)
+        return chunk
+
+    def exit_status_ready(self) -> bool:
+        return not self._events
+
+
+class TestSessionLayerP2(unittest.TestCase):
+    """K3-P2: idle timeout, prompt/More tail window, drain, echo, send, socket."""
+
+    def test_idle_timeout_refreshes_when_data_arrives(self) -> None:
+        clock = _Clock(0.0)
+        channel = _ScheduledChannel(
+            clock,
+            [
+                (0.0, b"part-one\n"),
+                (0.25, b"part-two\n"),
+                (0.50, b"<TEST-SW>\n"),
+            ],
+        )
+        client = _unconnected_client(channel)
+        with (
+            patch("aion.ssh.client.time.time", clock.time),
+            patch("aion.ssh.client.time.sleep", clock.sleep),
+        ):
+            result = client._read_until_prompt(timeout=0.40)
+        self.assertIn("part-one", result)
+        self.assertIn("part-two", result)
+        self.assertIn("<TEST-SW>", result)
+        self.assertGreater(clock.t, 0.40)
+
+    def test_idle_timeout_fires_when_stream_stalls(self) -> None:
+        clock = _Clock(0.0)
+        channel = _ScheduledChannel(clock, [(0.0, b"partial-without-prompt\n")])
+        client = _unconnected_client(channel)
+        with (
+            patch("aion.ssh.client.time.time", clock.time),
+            patch("aion.ssh.client.time.sleep", clock.sleep),
+        ):
+            with self.assertRaises(SSHError) as ctx:
+                client._read_until_prompt(timeout=0.20)
+        self.assertIn("idle-timed out", str(ctx.exception))
+
+    def test_more_in_body_is_not_stripped_or_paged(self) -> None:
+        payload = "log: user wrote --More-- in the remark\n<TEST-SW>\n"
+        channel = _FakeChannel([payload.encode("utf-8")])
+        client = _unconnected_client(channel)
+        result = client._read_until_prompt(timeout=3.0)
+        self.assertIn("--More--", result)
+        self.assertEqual(channel.sent, [])
+        cleaned = client._clean_output(result, "display logbuffer")
+        self.assertIn("--More--", cleaned)
+
+    def test_tail_more_still_requests_next_page(self) -> None:
+        self.assertIsNotNone(_paging_more_span("page\n ---- More ----"))
+        self.assertIsNone(_paging_more_span("log --More-- then more words\n"))
+
+    def test_echo_substring_is_not_dropped(self) -> None:
+        client = _unconnected_client(_FakeChannel())
+        raw = "Info: display version is disabled\nkept-line\n<TEST-SW>\n"
+        out = client._clean_output(raw, "display version")
+        self.assertIn("Info: display version is disabled", out)
+        self.assertIn("kept-line", out)
+
+    def test_echo_exact_and_wrapped_pty_width(self) -> None:
+        client = _unconnected_client(_FakeChannel())
+        cmd = "x" * (_PTY_WIDTH + 50)
+        wrapped = ("x" * _PTY_WIDTH) + "\n" + ("x" * 50) + "\nconfig-line\n<TEST-SW>\n"
+        out = client._clean_output(wrapped, cmd)
+        self.assertIn("config-line", out)
+        self.assertNotIn("x" * 20, out)
+        exact = "display version\nVRP 8\n<TEST-SW>\n"
+        out2 = client._clean_output(exact, "display version")
+        self.assertIn("VRP 8", out2)
+        self.assertNotIn("display version", out2)
+        self.assertEqual(
+            _strip_echoed_command(["display version", "body"], "display version"),
+            ["body"],
+        )
+
+    def test_send_retries_socket_timeout_until_success(self) -> None:
+        class _FlakySend(_FakeChannel):
+            def __init__(self) -> None:
+                super().__init__([])
+                self.fails_left = 3
+
+            def send(self, data: bytes) -> int:
+                if self.fails_left > 0:
+                    self.fails_left -= 1
+                    raise socket.timeout("timed out")
+                return super().send(data)
+
+        channel = _FlakySend()
+        client = _unconnected_client(channel)
+        client._send_bytes(b"hello\n")
+        self.assertEqual(b"".join(channel.sent), b"hello\n")
+
+    def test_send_deadline_still_raises_on_persistent_timeout(self) -> None:
+        class _AlwaysTimeout(_FakeChannel):
+            def send(self, data: bytes) -> int:
+                raise socket.timeout("timed out")
+
+        clock = _Clock(0.0)
+        client = _unconnected_client(_AlwaysTimeout())
+        with (
+            patch("aion.ssh.client.time.time", clock.time),
+            patch("aion.ssh.client.time.sleep", clock.sleep),
+        ):
+            with self.assertRaises(SSHError) as ctx:
+                client._send_bytes(b"hello\n")
+        self.assertIn("Timed out sending", str(ctx.exception))
+        self.assertGreaterEqual(clock.t, _SEND_DEADLINE_S)
+
+    def test_transport_constructor_error_closes_socket(self) -> None:
+        client = SSHClient(
+            "192.0.2.1",
+            "nmclaw",
+            private_key_path=None,
+            max_retries=1,
+            connect_timeout=1.0,
+        )
+        fake_sock = Mock()
+        with (
+            patch("aion.ssh.client.socket.create_connection", return_value=fake_sock),
+            patch(
+                "aion.ssh.client.paramiko.Transport",
+                side_effect=RuntimeError("transport init failed"),
+            ),
+        ):
+            with self.assertRaises(RuntimeError):
+                client._open_transport()
+        fake_sock.close.assert_called()
 
 
 if __name__ == "__main__":
