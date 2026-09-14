@@ -122,22 +122,14 @@ def get_basic_commands(
     ``device_type`` selects vendor+type variants when needed. Huawei
     switch / firewall / WLC share one table. DPtech switch adds optional
     ``show interface status``. Selection must not use hostname/IP.
+    Dispatch is the vendor plugin registry (R1), not if/elif on vendor.
     """
-    dtype = (device_type or "").strip().lower()
-    if vendor == "Huawei":
-        return list(_HUAWEI_BASIC)
-    if vendor == "H3C":
-        return list(_H3C_BASIC)
-    if vendor == "DPtech":
-        cmds = list(_DPTECH_BASIC)
-        if dtype == "switch":
-            # Insert before running-config so config stays last.
-            cmds.insert(-1, _DPTECH_SWITCH_INTERFACE_STATUS)
-        return cmds
-    raise ValueError(
-        f"Basic profile not implemented for vendor={vendor!r} in stage 1 "
-        f"(supported: Huawei, H3C, DPtech)."
-    )
+    from aion.vendors import basic_not_implemented_message, get_plugin
+
+    plugin = get_plugin(vendor)
+    if plugin is None or not plugin.supports("basic", device_type):
+        raise ValueError(basic_not_implemented_message(vendor))
+    return plugin.commands("basic", device_type)
 
 
 SUPPORTED_BASIC_VENDORS = ("Huawei", "H3C", "DPtech")
@@ -146,4 +138,7 @@ ProfileName = Literal["basic"]
 
 def supports_basic_profile(vendor: str) -> bool:
     """True when stage-1 basic commands exist for this vendor."""
-    return vendor in SUPPORTED_BASIC_VENDORS
+    from aion.vendors import get_plugin
+
+    plugin = get_plugin(vendor)
+    return plugin is not None and plugin.supports("basic", None)

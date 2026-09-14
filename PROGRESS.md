@@ -11,7 +11,7 @@
 - **Rule vs 事实源**：`.cursor/rules/*.mdc` 只约束 AI 怎么工作；命令表/目录/日报规则仍以 `docs/profiles.md`、`docs/conventions.md`、`docs/reporting.md` 为准。禁止把 docs 全文搬进 Rule，禁止把 `PROGRESS.md` 写进 Rule。
 - **Session Start 按需读文档**：不再要求每个新会话读齐 inventory 与全部领域文档。
 - **ignore 分层**：`.cursorignore` = AI 尽量不可见（venv + 密钥类）；`.cursorindexingignore` = 默认不索引但仍可 `@`。`资料库/` PDF 不索引，`资料库/**/*.md` 可索引。不把 raw/data/reports/资料库放进 `.cursorignore`。
-- **未做**：R1 厂商注册表；Skills / Hooks / CI；命令表与计划任务不变。
+- **未做**：Skills / Hooks / CI；命令表与计划任务不变。
 - **规划/审计护栏（同日补充）**：`08-planning-audit.mdc` 常驻；`03`–`07` 增加 `description` 触发词（全量审计、后续规划等），纯聊天无 `.py` 打开时由 `08` + 智能挂载补齐约束。
 
 ## Decisions（2026-08-14）
@@ -236,6 +236,12 @@
   - **不并入**风险/异常摘要；**不改** `risk_engine` 扣分
   - 单测：有 warning / 无 warning
   - 未改命令表 / parsers / 日批时间；**未做 R1**；未跑真机；未提交运行时数据
+- [x] **R1** 厂商插件注册表（2026-09-14）
+  - `VendorPlugin` + `src/aion/vendors/`：Huawei / H3C / DPtech 挂注册表；`collect` / `get_*_commands` / `_parse_outputs` 只查表
+  - 命令表仍在 `profiles/basic.py` 与 `profiles/standard.py`，内容未改；DPtech standard 仍按 `switch`/`loadbalancer` 分表
+  - 单测 `tests/test_vendor_registry.py`：查表、未知厂商、未知 DPtech 类型拒绝
+  - 未新增厂商；未改日批名称/时间、risk 数字、paramiko pin；未跑真机 / `--all`
+
 - [x] **K3-P2** SSH 会话层残留（2026-09-14）
   - prompt/More 尾部窗口；空闲超时刷新；drain 真丢弃；回显过宽与正文 `--More--`；send 超时重试；Transport 异常关 socket
   - 单测 `tests/test_ssh_client.py`；禁止真机 `--all`
@@ -265,18 +271,19 @@
 | 16b | ~~审计 P0/P1 正确性修复~~ | **P3T3.1 完成（A1/A4/A2+B5/A3/A7）** |
 | 17 | ~~数据保留与清理~~ | **P3T4 完成（按天保留；未做 GFS）** |
 | 17b | ~~安全基线专项 A5+A6~~ | **P3T5 完成：TOFU/不匹配拒绝；legacy 按连接；basic+standard --all 22/22** |
-| 17c | 架构重构 | **R2 / R3 完成**；**R1 未做**（厂商注册表） |
+| 17c | 架构重构 | **R1 / R2 / R3 完成**（厂商注册表 + collect 合并 + parser 公共层） |
 | 17d | ~~登记表自动化~~ | **P3T7 + P3T7.1 完成**：xlsx 健康列 + `AI-OM-registration-daily` 04:15 |
 | 17e | ~~清单退出码~~ | **P3T6 / B8 完成**：JSON/配置错误 exit 2 |
 | 18 | ~~阈值外置~~ | **P3T8 完成**：settings `thresholds`，日报与登记共用 |
 | 19 | ~~K3 残留 P2 正确性~~ | **P3T9 完成**：B9 fail-meta / B10 CLI reject / 原子写 / ifname |
 | 20 | ~~R2 collect 主路径合并~~ | **R2 完成**：`_collect_profile` |
-| 21 | ~~R3 parser 公共层~~ | **R3 完成**：`parsers/_common.py`；R1 仍未做 |
-| 21b | ~~Cursor 规范分层~~ | **完成**：Rules 指向 SSOT；未做 R1 / Skills / Hooks |
+| 21 | ~~R3 parser 公共层~~ | **R3 完成**：`parsers/_common.py` |
+| 21b | ~~Cursor 规范分层~~ | **完成**：Rules 指向 SSOT；未建 Skill / Hook / CI |
 | 21c | ~~Cursor 规划/审计护栏~~ | **完成**：`08-planning-audit` + `03`–`07` description |
-| 21d | ~~P4T1 解析失败可见性~~ | **完成**：`parse_warnings`；不改扣分；R1 仍未做 |
-| 21e | ~~P4T2 登记表 parse_warnings 列~~ | **完成**：xlsx「解析提示」；不改 `risk_engine`；R1 仍未做 |
-| 21f | ~~K3-P2 SSH 会话层残留~~ | **完成**：空闲超时 / prompt 窗 / drain / echo / More / send / socket；R1 仍未做 |
+| 21d | ~~P4T1 解析失败可见性~~ | **完成**：`parse_warnings`；不改扣分 |
+| 21e | ~~P4T2 登记表 parse_warnings 列~~ | **完成**：xlsx「解析提示」；不改 `risk_engine` |
+| 21f | ~~K3-P2 SSH 会话层残留~~ | **完成**：空闲超时 / prompt 窗 / drain / echo / More / send / socket |
+| 21g | ~~R1 厂商插件注册表~~ | **完成**：`src/aion/vendors/`；命令表未改 |
 | 22 | 分析与故障检测 | 阶段 2 后续主线 |
 
 ## Notes

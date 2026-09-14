@@ -12,6 +12,7 @@
 | deep | 占位，不实现 |
 | Netmiko | **不引入**；会话层自研 Paramiko |
 | ntc-templates | **不引入**；basic / standard / deep 均不采用。三厂商（含 DPtech）输出差异大，现有解析已自研覆盖 |
+| 厂商分发 | **R1 注册表**：`src/aion/vendors/`（`supports` / `commands` / `parse`）；命令表仍在 `profiles/`，不新增厂商 |
 | Nornir | 暂缓 |
 | 日志 | 活跃告警 + 限量 trap/log 采样；近 24h **解析侧**过滤；不做全量日志 |
 
@@ -42,7 +43,7 @@
 ## basic（冻结）
 
 与 `src/aion/profiles/basic.py` 一致。**禁止再增加命令。**  
-解析：`parsers/*_basic.py`（自研）。
+解析：`parsers/*_basic.py`（自研）。厂商分发走 `src/aion/vendors/` 注册表，不改命令表。
 
 （命令表略，见代码与历史版本；Huawei / H3C / DPtech 已全量跑通。）
 

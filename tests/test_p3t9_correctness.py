@@ -125,7 +125,7 @@ class TestB9FailMeta(unittest.TestCase):
             patch("aion.collect.SSHClient", _FakeClient),
             patch("aion.collect.resolve_device_ssh_key", return_value=self.key),
             patch(
-                "aion.collect.parse_huawei_standard",
+                "aion.vendors.huawei.parse_huawei_standard",
                 side_effect=RuntimeError("parse boom"),
             ),
         ):
