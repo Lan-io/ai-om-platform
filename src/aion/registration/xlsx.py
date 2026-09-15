@@ -53,7 +53,7 @@ _COL_WIDTHS: tuple[float, ...] = (
     8,  # 启用
     12,  # basic
     14,  # standard
-    11,  # 备份
+    22,  # 备份（四态 + 变更短摘要）
     9,  # CPU%
     9,  # 内存%
     12,  # 温度
@@ -116,6 +116,18 @@ def _status_style(value: str) -> tuple[Font, PatternFill | None]:
     if value == "有":
         return _font(size=10, bold=True, color=_OK_FG), _fill(_OK_BG)
     return _font(size=10, color=_INK), None
+
+
+def _backup_style(value: str) -> tuple[Font, PatternFill | None] | None:
+    """缺当日/无 still red; 有变更 is visible, not a missing-backup fill."""
+    text = (value or "").strip()
+    if text in ("无", "缺当日") or text.startswith("缺当日"):
+        return _flag_style("red")
+    if text in ("有", "有备份", "与上次相同"):
+        return _status_style("有")
+    if text == "有变更" or text.startswith("有变更"):
+        return _font(size=10, bold=True, color=_INK), None
+    return None
 
 
 def _flag_style(flag: str) -> tuple[Font, PatternFill] | None:
@@ -268,10 +280,8 @@ def _paint_row(ws: Worksheet, excel_row: int, row: RegistrationRow, zebra: bool)
             extra = _flag_style("red")
         elif col == col_parse and row.parse_flag:
             extra = _flag_style("yellow")
-        elif col == col_backup and value == "无":
-            extra = _flag_style("red")
-        elif col == col_backup and value == "有":
-            extra = _status_style("有")
+        elif col == col_backup:
+            extra = _backup_style(value)
         elif col in status_cols:
             extra = _status_style(value)
 

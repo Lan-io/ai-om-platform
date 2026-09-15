@@ -89,7 +89,7 @@ CPU / 内存 / 温度线可在 `config/settings.yaml` 的 `thresholds:` 覆盖�
 | `unchanged` | 与上次相同 | 当日 `.cfg` 与上一备份日内容一致 |
 | `changed` | 有变更 | 当日 `.cfg` 与上一备份日不同；`backup_change_summary` 为短摘要（行数增减 + 一句摘录），**不落全量 diff** |
 
-HTML「巡检设备一览」备份列展示上述中文。缺当日仍走既有 P1/P3 `backup_missing` 扣分，**不改扣分数字**。配置变更只可见、不另开风险行、不改健康分。空文件与非 `YYYY-MM-DD` 目录不参与「上一备份日」。
+HTML「巡检设备一览」备份列展示上述中文。登记表「配置备份」列读同一 `inspected[]` 字段（无 `analysis.json` 时才回退旧有/无）；缺当日仍标红，变更不改扣分。缺当日仍走既有 P1/P3 `backup_missing` 扣分，**不改扣分数字**。配置变更只可见、不另开风险行、不改健康分。空文件与非 `YYYY-MM-DD` 目录不参与「上一备份日」。
 
 ## 计分
 

@@ -225,6 +225,7 @@ class TestAssembleRows(unittest.TestCase):
             self.assertLessEqual(len(rows[0].alerts), 80)
             self.assertNotIn("resources.json", rows[0].alerts)
             self.assertEqual(rows[0].parse_warnings, "")
+            self.assertEqual(rows[0].backup, "有")
 
     def test_no_data_dir_still_emits_inventory(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -346,6 +347,90 @@ class TestWorkbook(unittest.TestCase):
             rows = assemble_rows(inv, day=date(2026, 8, 20), root=root)
             self.assertEqual(rows[0].parse_warnings, "")
             self.assertFalse(rows[0].parse_flag)
+
+    def test_backup_column_four_states_from_analysis_inspected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inv = [
+                _device("dev-present", hostname="P", ip="10.0.0.1"),
+                _device("dev-missing", hostname="M", ip="10.0.0.2"),
+                _device("dev-same", hostname="S", ip="10.0.0.3"),
+                _device("dev-changed", hostname="C", ip="10.0.0.4"),
+            ]
+            _write_json(root / "docs" / "device-inventory.json", inv)
+            day_dir = root / "data" / "2026-08-20"
+            for device_id in ("dev-present", "dev-missing", "dev-same", "dev-changed"):
+                _write_json(
+                    day_dir / device_id / "meta_basic.json",
+                    {"success": True},
+                )
+            _write_json(
+                root / "reports" / "2026-08-20" / "analysis.json",
+                {
+                    "risks": [],
+                    "inspected": [
+                        {
+                            "device_id": "dev-present",
+                            "backup_status": "present",
+                            "backup_status_label": "有备份",
+                            "backup_change_summary": "",
+                        },
+                        {
+                            "device_id": "dev-missing",
+                            "backup_status": "missing_today",
+                            "backup_status_label": "缺当日",
+                            "backup_change_summary": "",
+                        },
+                        {
+                            "device_id": "dev-same",
+                            "backup_status": "unchanged",
+                            "backup_status_label": "与上次相同",
+                            "backup_change_summary": "",
+                        },
+                        {
+                            "device_id": "dev-changed",
+                            "backup_status": "changed",
+                            "backup_status_label": "有变更",
+                            "backup_change_summary": "较 2026-08-19：+2/-1 行；hostname foo",
+                        },
+                    ],
+                },
+            )
+            rows = assemble_rows(
+                root / "docs" / "device-inventory.json",
+                day=date(2026, 8, 20),
+                root=root,
+            )
+            by_id = {r.device_id: r for r in rows}
+            self.assertEqual(by_id["dev-present"].backup, "有备份")
+            self.assertEqual(by_id["dev-missing"].backup, "缺当日")
+            self.assertEqual(by_id["dev-same"].backup, "与上次相同")
+            self.assertTrue(by_id["dev-changed"].backup.startswith("有变更"))
+            self.assertIn("较 2026-08-19", by_id["dev-changed"].backup)
+            self.assertNotIn("@@", by_id["dev-changed"].backup)
+            self.assertLessEqual(len(by_id["dev-changed"].backup), 80)
+            path = root / "reg.xlsx"
+            write_registration_xlsx(
+                path, rows, day=date(2026, 8, 20), generated_at=datetime(2026, 8, 20)
+            )
+            wb = load_workbook(path)
+            ws = _active_sheet(wb)
+            backup_col = list(COLUMNS).index("配置备份") + 1
+            missing_fill = _fill_rgb(ws.cell(6, backup_col))
+            changed_fill = _fill_rgb(ws.cell(8, backup_col))
+            self.assertEqual(ws.cell(6, backup_col).value, "缺当日")
+            self.assertIn("FDE8E8", missing_fill)
+            self.assertTrue(str(ws.cell(8, backup_col).value).startswith("有变更"))
+            self.assertNotIn("FDE8E8", changed_fill)
+            wb.close()
+
+    def test_backup_falls_back_to_you_wu_without_analysis(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inv = _layout(root)
+            rows = assemble_rows(inv, day=date(2026, 8, 20), root=root)
+            self.assertEqual(rows[0].backup, "有")
+            self.assertEqual(rows[1].backup, "无")
 
     def test_cli_writes_under_root(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

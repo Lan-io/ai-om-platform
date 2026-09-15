@@ -8,7 +8,9 @@ matching summary/meta.
 Health columns (CPU/内存/温度/电源/风险/异常摘要/解析提示) overlay day JSON
 and, when present, ``reports/YYYY-MM-DD/analysis.json``. Risk grading is
 reused from ``risk_engine`` (no second rule set). 「解析提示」只读
-``analysis.json`` 的 ``parse_warnings``，不改扣分。
+``analysis.json`` 的 ``parse_warnings``，不改扣分。「配置备份」优先读当日
+``analysis.json`` ``inspected[].backup_status``（与日报四态一致）；无
+analysis 时才回退旧有/无。变更短摘要不落全量 diff，不改扣分。
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from aion.analysis.backup_continuity import STATUS_CHANGED, status_label
 from aion.analysis.load_day import as_float, as_int
 from aion.inventory import load_inventory
 from aion.thresholds import Thresholds, get_thresholds
@@ -199,13 +202,57 @@ def _pct_flag(value: float | None, warn_at: float, crit_at: float) -> str:
     return ""
 
 
+def _index_inspected(rows: list[Any]) -> dict[str, dict[str, Any]]:
+    by_id: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        device_id = _text(row.get("device_id"))
+        if device_id:
+            by_id[device_id] = row
+    return by_id
+
+
+def _load_analysis_inspected(
+    root: Path, day: date
+) -> dict[str, dict[str, Any]] | None:
+    """Per-device inspected[] from that day's analysis.json, if present."""
+    data = _load_analysis_file(root, day)
+    if data is None or "inspected" not in data:
+        return None
+    inspected = data.get("inspected")
+    if not isinstance(inspected, list):
+        return {}
+    return _index_inspected(inspected)
+
+
+def _backup_from_inspected(row: dict[str, Any]) -> str | None:
+    status = _text(row.get("backup_status"))
+    if not status:
+        return None
+    label = status_label(status)
+    if status != STATUS_CHANGED:
+        return label
+    summary = _text(row.get("backup_change_summary"))
+    if not summary:
+        return label
+    return _clip(f"{label} {summary}", _ALERT_MAX)
+
+
 def _backup_label(
     *,
     device_id: str,
     day: date,
     root: Path,
     device_dir: Path,
+    inspected: dict[str, dict[str, Any]] | None,
 ) -> str:
+    if inspected is not None:
+        row = inspected.get(device_id)
+        if isinstance(row, dict):
+            from_analysis = _backup_from_inspected(row)
+            if from_analysis is not None:
+                return from_analysis
     cfg = backups_device_file(device_id, day, root)
     on_disk = False
     try:
@@ -431,6 +478,7 @@ def assemble_rows(
     if risks_by_id is None and day_present:
         risks_by_id = _fallback_risks(root, day, t)
     warnings_by_id = _load_analysis_parse_warnings(root, day)
+    inspected_by_id = _load_analysis_inspected(root, day)
 
     rows: list[RegistrationRow] = []
     for device in devices:
@@ -455,7 +503,11 @@ def assemble_rows(
             device_id, summaries["standard"], metas["standard"]
         )
         backup = _backup_label(
-            device_id=device_id, day=day, root=root, device_dir=device_dir
+            device_id=device_id,
+            day=day,
+            root=root,
+            device_dir=device_dir,
+            inspected=inspected_by_id,
         )
         inspected = (
             basic in ("ok", "fail")

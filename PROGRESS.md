@@ -248,6 +248,11 @@
   - HTML 巡检一览备份列展示；缺当日走既有 `backup_missing`；**不改**扣分数字
   - 单测有/无备份、相同、变更；未改命令表 / 日批 / 厂商；未跑真机 / `--all`
 
+- [x] **P2 T2** 登记表备份列对齐 LAN-35 四态（LAN-36，2026-09-15）
+  - `registration.xlsx`「配置备份」读 `inspected[].backup_status`；无 analysis 回退有/无
+  - 缺当日标红；变更短摘要、不改 `risk_engine`；单测四态
+  - 未改命令表 / 日批名称与时间；未跑真机 / `--all`
+
 - [x] **K3-P2** SSH 会话层残留（2026-09-14）
   - prompt/More 尾部窗口；空闲超时刷新；drain 真丢弃；回显过宽与正文 `--More--`；send 超时重试；Transport 异常关 socket
   - 单测 `tests/test_ssh_client.py`；禁止真机 `--all`
@@ -291,6 +296,7 @@
 | 21f | ~~K3-P2 SSH 会话层残留~~ | **完成**：空闲超时 / prompt 窗 / drain / echo / More / send / socket |
 | 21g | ~~R1 厂商插件注册表~~ | **完成**：`src/aion/vendors/`；命令表未改 |
 | 21h | ~~P2T1 配置备份连续性~~ | **完成（LAN-35）**：有备份/缺当日/相同/变更；不改扣分 |
+| 21i | ~~P2T2 登记表备份列四态~~ | **完成（LAN-36）**：xlsx 对齐 `inspected[].backup_status`；不改扣分 |
 | 22 | 分析与故障检测 | 阶段 2 后续主线 |
 
 ## Notes

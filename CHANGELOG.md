@@ -4,6 +4,11 @@
 
 ### Added
 
+- **P2T2 / LAN-36：登记表备份列对齐 LAN-35 四态（2026-09-15）**
+  - `registration.xlsx`「配置备份」优先读当日 `analysis.json` `inspected[].backup_status`（有备份 / 缺当日 / 与上次相同 / 有变更）
+  - 中文与日报一致；`changed` 附短摘要，不落全量 diff；无 analysis 时回退旧有/无
+  - 缺当日仍标红；变更不改 `risk_engine` 扣分
+  - 单测覆盖四态；未改命令表 / 日批名称与时间 / paramiko
 - **P2T1 / LAN-35：配置备份连续性与变更可见（2026-09-15）**
   - 对比当日与上一存在非空 `.cfg` 的备份日；`analysis.json` `inspected[]` 写出有备份 / 缺当日 / 与上次相同 / 有变更（短摘要，不落全量 diff）
   - 日报 HTML 备份列展示上述状态；缺当日仍走既有 `backup_missing` 扣分，不改数字；变更不另开风险行
