@@ -4,6 +4,11 @@
 
 ### Added
 
+- **P2T3 / LAN-37：备份对比忽略时钟/banner/密文噪声（2026-09-15）**
+  - `backup_continuity` 对比前丢掉行内时间戳、单独 `!`/空白行、显然 banner/密文重编码；语义不变 → `unchanged`
+  - 归一化后仍有命令增删 → `changed`，短摘要、不落全量 diff
+  - 单测：仅时间戳、仅 `!`、ADX 式密文重编码、真正命令增删
+  - 不改 `risk_engine` 扣分、登记表列映射、命令表、日批、paramiko
 - **P2T2 / LAN-36：登记表备份列对齐 LAN-35 四态（2026-09-15）**
   - `registration.xlsx`「配置备份」优先读当日 `analysis.json` `inspected[].backup_status`（有备份 / 缺当日 / 与上次相同 / 有变更）
   - 中文与日报一致；`changed` 附短摘要，不落全量 diff；无 analysis 时回退旧有/无
