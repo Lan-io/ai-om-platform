@@ -93,9 +93,9 @@
       <p class="lead">
         对比昨日 <code>{{ analysis.trend.previous_date }}</code> 的 analysis.json。
         新增 {{ analysis.trend.counts.new }} ·
-        连续出现 {{ analysis.trend.counts.continuing }} ·
+        历史未恢复 {{ analysis.trend.counts.continuing }} ·
         今日消失 {{ analysis.trend.counts.resolved }}。
-        不改当日扣分。
+        年龄按日报日期链，不采信设备时钟。不改当日扣分。
       </p>
       {% set trend_rows = (analysis.trend.new or []) + (analysis.trend.continuing or []) + (analysis.trend.resolved or []) %}
       {% if trend_rows %}
@@ -114,7 +114,11 @@
           {% for row in trend_rows %}
           <tr>
             <td><span class="badge badge-trend-{{ row.status }}">{{ row.status_label }}</span></td>
-            <td>{% if row.consecutive_days %}{{ row.consecutive_days }}{% else %}—{% endif %}</td>
+            <td>
+              {% if row.age_label %}{{ row.age_label }}
+              {% elif row.consecutive_days %}连续 {{ row.consecutive_days }} 天
+              {% else %}—{% endif %}
+            </td>
             <td class="host">
               <span class="name">{{ row.hostname }}</span>
               <span class="sid">{{ row.device_id }}</span>
@@ -227,6 +231,9 @@
               {% else %}
               {{ row.worst_severity }} · {{ row.risk_count }} 项
               {% endif %}
+              {% if row.clock_unreliable %}
+              <span class="sid">时钟不可靠</span>
+              {% endif %}
             </td>
           </tr>
           {% endfor %}
@@ -239,7 +246,10 @@
 
     <section>
       <h2>风险设备</h2>
-      <p class="lead">按 P0→P3 排列。处理顺序：先核心/关键采集失败，再告警与备份，再资源与时钟。</p>
+      <p class="lead">按 P0→P3 排列。处理顺序：先核心/关键采集失败，再告警与备份，再资源与时钟。持续项标「历史未恢复」或「连续 N 天」；新增仍标「新增」。年龄只读日报链。</p>
+      {% if analysis.clock_unreliable_note %}
+      <p class="lead">{{ analysis.clock_unreliable_note }}</p>
+      {% endif %}
       {% if analysis.risks %}
       <table>
         <thead>
@@ -271,11 +281,18 @@
             <td>
               {% if risk.trend_label %}
               <span class="badge badge-trend-{{ risk.trend }}">{{ risk.trend_label }}</span>
-              {% if risk.consecutive_days and risk.trend == "continuing" %}
-              {{ risk.consecutive_days }} 天
+              {% if risk.age_label %}
+              {{ risk.age_label }}
+              {% elif risk.consecutive_days and risk.trend == "continuing" %}
+              连续 {{ risk.consecutive_days }} 天
               {% endif %}
               {% else %}
               —
+              {% endif %}
+              {% if risk.clock_unreliable %}
+              <div class="sid">{{ risk.clock_note or analysis.clock_unreliable_note }}</div>
+              {% elif risk.device_recorded_time %}
+              <div class="sid">设备记录时间 {{ risk.device_recorded_time }}</div>
               {% endif %}
             </td>
             <td>−{{ risk.deduction }}</td>
@@ -368,6 +385,7 @@
             <th>级别</th>
             <th>扣分</th>
             <th>告警内容</th>
+            <th>设备记录时间</th>
           </tr>
         </thead>
         <tbody>
@@ -385,6 +403,15 @@
               <span class="repeat">当日 {{ row.repeat_count }} 次 up/down</span>
               {% endif %}
               {{ row.sample_full or row.sample or row.problem }}
+            </td>
+            <td>
+              {% if row.clock_unreliable %}
+              时钟不可靠
+              {% elif row.device_recorded_time %}
+              {{ row.device_recorded_time }}
+              {% else %}
+              —
+              {% endif %}
             </td>
           </tr>
           {% endfor %}

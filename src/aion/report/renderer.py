@@ -209,6 +209,7 @@ def render_html(analysis: dict[str, Any]) -> str:
     analysis.setdefault("backup_summary", "")
     analysis.setdefault("parse_warnings", [])
     analysis.setdefault("trend", {"available": False, "new": [], "continuing": [], "resolved": [], "counts": {}, "resources": []})
+    analysis.setdefault("clock_unreliable_note", None)
     charts = analysis.get("charts") or {}
     html = _env().get_template("daily_report.html").render(
         analysis=analysis,
@@ -305,13 +306,13 @@ def render_markdown(analysis: dict[str, Any]) -> str:
         counts = trend.get("counts") or {}
         lines.append(
             f"- 对比 {trend.get('previous_date')}：新增 {counts.get('new', 0)}，"
-            f"连续出现 {counts.get('continuing', 0)}，今日消失 {counts.get('resolved', 0)}"
+            f"历史未恢复 {counts.get('continuing', 0)}，今日消失 {counts.get('resolved', 0)}"
         )
-        for label, key in (("新增", "new"), ("连续出现", "continuing"), ("今日消失", "resolved")):
+        for label, key in (("新增", "new"), ("历史未恢复", "continuing"), ("今日消失", "resolved")):
             for row in trend.get(key) or []:
                 port = f" {row.get('port')}" if row.get("port") else ""
                 days = row.get("consecutive_days")
-                days_text = f" {days}天" if days else ""
+                days_text = f" 连续 {days} 天" if days else ""
                 lines.append(
                     f"- {label}{days_text} {row.get('hostname')}{port}：{row.get('problem')}"
                 )
