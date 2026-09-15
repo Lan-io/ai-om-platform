@@ -106,17 +106,27 @@ HTML「巡检设备一览」备份列展示上述中文。登记表「配置备�
 | 昨日文件不存在、损坏或非对象 | `trend.available=false`，不做分类，**不失败**，仍写出正式日报 |
 | 有昨日分析 | 按设备 + risk `code` 分类；端口类（`alarm_port_down` 等）再加口名（`ports` / `port`，口名经 `normalize_ifname`） |
 
-分类写入 `trend.new` / `trend.continuing` / `trend.resolved`（中文标签：新增 / 连续出现 / 今日消失）：
+分类写入 `trend.new` / `trend.continuing` / `trend.resolved`（中文标签：新增 / 历史未恢复 / 今日消失）：
 
-- **新增**：今日有、昨日无同一键
-- **连续出现**：两侧都有；`consecutive_days` = 昨日该行的 `consecutive_days` + 1，昨日无该字段则从 2 起
+- **新增**：今日有、昨日无同一键；风险表标「新增」
+- **历史未恢复**（持续）：两侧都有；标「历史未恢复」或「连续 N 天」。`consecutive_days` = 昨日该行的 `consecutive_days` + 1，昨日无该字段则从 2 起。年龄**只读**该字段与日报日期链，不读设备时钟、不写 `first_seen`
 - **今日消失**：昨日有、今日无
 
 CPU / 内存：当日 `inspected[]` 写 `cpu_percent` / `memory_percent`；昨日同设备有数值则写 `cpu_delta` / `memory_delta`（百分点，保留 1 位）。昨日优先读 `inspected[]`，缺则回退 `top_cpu` / `top_memory`。无昨日数值则 delta 为空，不编造。有 delta 的设备列入 `trend.resources`。
 
 HTML「跨日趋势」节展示三类风险与资源变化；风险表可有「趋势」列。登记表本项不增列。不做多日折线图，不改历史告警消除策略。
 
+## 历史未恢复与设备记录时间
+
+持续风险标「历史未恢复」或「连续 N 天」；新增仍标「新增」。年龄以采集机日报链为准（LAN-38 `consecutive_days`），**不采信**设备 NTP。
+
+告警原文若能解出时间，仅展示为「设备记录时间」，不得用它当 first_seen 或改分类。
+
+当日该设备有 `ntp_unsync`（或 `clock.json` `ntp_synchronized=false`）：不写出 `device_recorded_time`；HTML 注明「时钟不可靠（NTP 未对齐，不采信设备时间）」。未对齐**不影响** `consecutive_days`。
+
+不改 `risk_engine` 扣分数字与等级，不消除历史告警，不改采集命令。
+
 ## HTML 呈现
 
 主列：主机名、管理地址、厂商、角色。`device_id` 仅作主机名下小字，不作表头主列。  
-含：当日成果饼图/柱状图（inline SVG）、全部已巡检设备一览、跨日趋势（无昨日则说明跳过）、风险表、网络健康（告警原文+扣分）。
+含：当日成果饼图/柱状图（inline SVG）、全部已巡检设备一览、跨日趋势（无昨日则说明跳过）、风险表（新增 / 历史未恢复 / 连续 N 天；设备记录时间或时钟不可靠）、网络健康（告警原文+扣分）。

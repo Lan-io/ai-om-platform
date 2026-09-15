@@ -45,6 +45,7 @@ from aion.analysis.backup_continuity import (
     status_label,
 )
 from aion.analysis.day_trends import apply_day_trends
+from aion.analysis.risk_age import apply_risk_age
 from aion.analysis.load_day import DaySnapshot, DeviceRecord, PROFILES
 from aion.thresholds import DEFAULT_THRESHOLDS, Thresholds, get_thresholds
 
@@ -623,4 +624,5 @@ def analyze_day(
         "top_memory": _top_metric(snapshot.devices, "memory_percent"),
     }
     apply_day_trends(analysis, day=snapshot.day, root=snapshot.root)
+    apply_risk_age(analysis, ntp_unsync_ids=ntp_ids)
     return analysis

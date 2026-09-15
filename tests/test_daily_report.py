@@ -15,6 +15,7 @@ if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
 from aion.analysis import analyze_day, load_day, parse_alarm_line  # noqa: E402
+from aion.analysis.risk_age import parse_device_recorded_time  # noqa: E402
 from aion.report import ReportError, generate_daily_report, main  # noqa: E402
 
 
@@ -1236,10 +1237,13 @@ class TestDayTrends(unittest.TestCase):
             cpu_risk = next(r for r in analysis["risks"] if r["code"] == "cpu_critical")
             self.assertEqual(cpu_risk["trend"], "continuing")
             self.assertEqual(cpu_risk["consecutive_days"], 3)
+            self.assertEqual(cpu_risk["trend_label"], "历史未恢复")
+            self.assertEqual(cpu_risk["age_label"], "连续 3 天")
             self.assertEqual(cpu_risk["deduction"], 5)
             self.assertEqual(analysis["health_score"], 92)
             self.assertIn("新增", html)
-            self.assertIn("连续出现", html)
+            self.assertIn("历史未恢复", html)
+            self.assertIn("连续 3 天", html)
             self.assertIn("今日消失", html)
 
     def test_resource_up_and_down(self) -> None:
@@ -1288,6 +1292,168 @@ class TestDayTrends(unittest.TestCase):
             analysis = analyze_day(load_day(date(2026, 7, 2), root=root))
             self.assertEqual(analysis["inspected"][0]["cpu_delta"], -2.0)
             self.assertEqual(analysis["inspected"][0]["memory_delta"], -1.0)
+
+
+_CHASSIS_ALARM_2022 = (
+    "1/Independent/2022-06-01 19:59:25+08:00/-/0xffdc2002/"
+    "hwChassisFail/Critical/Start/ OID 1.3.6.1.4.1.2011.5.25.219.2.1.3 "
+    'The chassis partially failed. (EntPhysicalName="CHASSIS 1")'
+)
+
+
+class TestRiskAge(unittest.TestCase):
+    def _write_core(self, root: Path, day: str, *, ntp_sync: bool | None) -> None:
+        _write_json(
+            root / "docs" / "device-inventory.json",
+            [
+                _inventory_row(
+                    "core-01",
+                    "CORE-SW-1",
+                    "10.0.0.1",
+                    role="core",
+                    tags=["critical"],
+                )
+            ],
+        )
+        day_dir = root / "data" / day / "core-01"
+        _write_json(day_dir / "identity.json", {"hostname": "CORE-SW-1"})
+        _write_json(day_dir / "config_backup.json", {"collected": True})
+        _write_json(
+            day_dir / "alarms.json",
+            {"active_count": 1, "active_sample": [_CHASSIS_ALARM_2022]},
+        )
+        if ntp_sync is not None:
+            _write_json(
+                day_dir / "clock.json",
+                {"ntp_synchronized": ntp_sync, "ntp_detail": "clock status: unsynchronized"},
+            )
+
+    def _yesterday_chassis(self, root: Path, *, consecutive_days: int) -> None:
+        _write_json(
+            root / "reports" / "2026-07-01" / "analysis.json",
+            {
+                "date": "2026-07-01",
+                "risks": [
+                    {
+                        "device_id": "core-01",
+                        "hostname": "CORE-SW-1",
+                        "management_ip": "10.0.0.1",
+                        "code": "alarm_chassis_fail",
+                        "severity": "P1",
+                        "problem": "机框部分故障",
+                        "consecutive_days": consecutive_days,
+                    }
+                ],
+                "inspected": [{"device_id": "core-01", "hostname": "CORE-SW-1"}],
+            },
+        )
+
+    def test_parse_device_recorded_time_formats(self) -> None:
+        self.assertEqual(
+            parse_device_recorded_time(_CHASSIS_ALARM_2022),
+            "2022-06-01 19:59:25+08:00",
+        )
+        self.assertEqual(
+            parse_device_recorded_time("#Aug 14 2023 10:22:33+08:00 chassis fail"),
+            "2023-08-14 10:22:33+08:00",
+        )
+        self.assertEqual(
+            parse_device_recorded_time("%Aug 14 08:43:20:084 2023 hostname MSG"),
+            "2023-08-14 08:43:20+08:00",
+        )
+        self.assertEqual(
+            parse_device_recorded_time("event 2022/03/15 11:22:33 chassis"),
+            "2022-03-15 11:22:33+08:00",
+        )
+        self.assertIsNone(parse_device_recorded_time("no timestamp here"))
+
+    def test_new_alarm_labeled_new(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_core(root, "2026-07-02", ntp_sync=True)
+            _write_json(
+                root / "reports" / "2026-07-01" / "analysis.json",
+                {
+                    "date": "2026-07-01",
+                    "risks": [],
+                    "inspected": [{"device_id": "core-01"}],
+                },
+            )
+            analysis = analyze_day(load_day(date(2026, 7, 2), root=root))
+            html = generate_daily_report(date(2026, 7, 2), root=root).html.read_text(
+                encoding="utf-8"
+            )
+            chassis = next(r for r in analysis["risks"] if r["code"] == "alarm_chassis_fail")
+            self.assertEqual(chassis["trend"], "new")
+            self.assertEqual(chassis["trend_label"], "新增")
+            self.assertEqual(chassis["consecutive_days"], 1)
+            self.assertNotIn("first_seen", chassis)
+            self.assertIn("新增", html)
+            self.assertEqual(chassis["deduction"], 8)
+
+    def test_continuing_n_days_historical_unresolved(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_core(root, "2026-07-02", ntp_sync=True)
+            self._yesterday_chassis(root, consecutive_days=4)
+            analysis = analyze_day(load_day(date(2026, 7, 2), root=root))
+            html = generate_daily_report(date(2026, 7, 2), root=root).html.read_text(
+                encoding="utf-8"
+            )
+            chassis = next(r for r in analysis["risks"] if r["code"] == "alarm_chassis_fail")
+            self.assertEqual(chassis["trend"], "continuing")
+            self.assertEqual(chassis["trend_label"], "历史未恢复")
+            self.assertEqual(chassis["consecutive_days"], 5)
+            self.assertEqual(chassis["age_label"], "连续 5 天")
+            self.assertNotIn("first_seen", chassis)
+            self.assertEqual(chassis["deduction"], 8)
+            self.assertIn("历史未恢复", html)
+            self.assertIn("连续 5 天", html)
+
+    def test_ntp_unsync_does_not_trust_device_time(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_core(root, "2026-07-02", ntp_sync=False)
+            self._yesterday_chassis(root, consecutive_days=2)
+            analysis = analyze_day(load_day(date(2026, 7, 2), root=root))
+            html = generate_daily_report(date(2026, 7, 2), root=root).html.read_text(
+                encoding="utf-8"
+            )
+            chassis = next(r for r in analysis["risks"] if r["code"] == "alarm_chassis_fail")
+            ntp = next(r for r in analysis["risks"] if r["code"] == "ntp_unsync")
+            self.assertEqual(chassis["consecutive_days"], 3)
+            self.assertEqual(chassis["trend"], "continuing")
+            self.assertNotIn("device_recorded_time", chassis)
+            self.assertNotIn("first_seen", chassis)
+            self.assertTrue(chassis["clock_unreliable"])
+            self.assertIn("时钟不可靠", chassis["clock_note"])
+            self.assertTrue(ntp["clock_unreliable"])
+            self.assertEqual(chassis["deduction"], 8)
+            self.assertEqual(ntp["deduction"], 2)
+            self.assertEqual(analysis["health_score"], 90)
+            self.assertIn("时钟不可靠", html)
+            self.assertNotIn("设备记录时间 2022-06-01", html)
+
+    def test_reliable_clock_still_shows_device_time(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_core(root, "2026-07-02", ntp_sync=True)
+            self._yesterday_chassis(root, consecutive_days=1)
+            analysis = analyze_day(load_day(date(2026, 7, 2), root=root))
+            html = generate_daily_report(date(2026, 7, 2), root=root).html.read_text(
+                encoding="utf-8"
+            )
+            chassis = next(r for r in analysis["risks"] if r["code"] == "alarm_chassis_fail")
+            self.assertEqual(chassis["consecutive_days"], 2)
+            self.assertEqual(chassis["device_recorded_time"], "2022-06-01 19:59:25+08:00")
+            self.assertFalse(chassis["clock_unreliable"])
+            self.assertNotIn("first_seen", chassis)
+            line = next(
+                r for r in analysis["alarm_lines"] if r["code"] == "alarm_chassis_fail"
+            )
+            self.assertEqual(line["device_recorded_time"], "2022-06-01 19:59:25+08:00")
+            self.assertIn("设备记录时间 2022-06-01 19:59:25+08:00", html)
+            self.assertNotIn("时钟不可靠（NTP 未对齐，不采信设备时间）", html)
 
 
 if __name__ == "__main__":

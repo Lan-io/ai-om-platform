@@ -1,6 +1,6 @@
 """Compare today's analysis with yesterday's reports/*/analysis.json.
 
-Classifies risks as 新增 / 连续出现 / 今日消失 and records CPU/memory
+Classifies risks as 新增 / 历史未恢复 / 今日消失 and records CPU/memory
 percentage-point deltas. Missing or unreadable yesterday analysis skips
 trends and does not fail. Does not change risk deductions or thresholds.
 Never calls a model.
@@ -23,7 +23,7 @@ STATUS_RESOLVED = "resolved"
 
 STATUS_LABELS = {
     STATUS_NEW: "新增",
-    STATUS_CONTINUING: "连续出现",
+    STATUS_CONTINUING: "历史未恢复",
     STATUS_RESOLVED: "今日消失",
 }
 
