@@ -3,6 +3,9 @@ raw/**
 !raw/.gitkeep
 data/**
 !data/.gitkeep
+# Cockpit derived index (LAN-44); never commit the SQLite file
+data/cockpit.sqlite
+data/cockpit.sqlite-*
 logs/**
 !logs/.gitkeep
 temp/**

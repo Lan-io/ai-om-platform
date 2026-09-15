@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-Phase 5 — **本机驾驶舱**（2026-09-15 架构已锁定为单机 Windows 一体；驾驶舱代码未开工）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration。
+Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地，无 Web**）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration。
 
 ## Decisions（2026-09-15，P5T0 架构锁定）
 
@@ -13,6 +13,12 @@ Phase 5 — **本机驾驶舱**（2026-09-15 架构已锁定为单机 Windows �
 - **阶段表**：5 本机驾驶舱 → 6 硬化与授权 → 7 手册库与模型适配。
 - **运行时零模型**：日检 / 日报 / 登记表不调模型。MSI 推迟。授权钩子属 Phase 6。SQLite 索引是后续票，本票只写规划不实现。
 - 历史「本机与平台解耦（API）/ 后期虚拟机」表述已被本决策取代，见 `PROJECT.md` / `AGENTS.md`。
+
+## Decisions（2026-09-15，P5T1 / LAN-44）
+
+- 驾驶舱索引是派生层：真源仍是 `data/` `reports/` `backups/` `logs/` 按日目录。
+- 库路径 `data/cockpit.sqlite`，gitignored，不提交。只用 stdlib `sqlite3`。
+- 本票不做 HTTP / HTML 看板 / FastAPI / Flask。不改命令表、parser、扣分、日批。
 
 ## Decisions（2026-09-02，Cursor 规范分层）
 
@@ -284,6 +290,12 @@ Phase 5 — **本机驾驶舱**（2026-09-15 架构已锁定为单机 Windows �
   - 仅文档；未改 `src/` / `tests/` / 命令表 / 日批名称与时间；未实现驾驶舱代码 / SQLite / MSI
   - 历史「本机推 API / 后期虚拟机」表述加取代说明后不再作为现行架构
 
+- [x] **P5 T1** 驾驶舱只读索引（LAN-44，2026-09-15）
+  - `src/aion/cockpit/` + `scripts/rebuild_cockpit_index.py [--date|--all-days]`
+  - `data/cockpit.sqlite`：按日 summary 计数、报告文件标记、设备成败与 analysis 风险等级；不含 raw/配置正文
+  - 缺日不崩溃；同日先删后写；库损坏可重建
+  - 单测临时目录；未跑真机 / `--all`；无 Web
+
 - [x] **K3-P2** SSH 会话层残留（2026-09-14）
   - prompt/More 尾部窗口；空闲超时刷新；drain 真丢弃；回显过宽与正文 `--More--`；send 超时重试；Transport 异常关 socket
   - 单测 `tests/test_ssh_client.py`；禁止真机 `--all`
@@ -332,7 +344,8 @@ Phase 5 — **本机驾驶舱**（2026-09-15 架构已锁定为单机 Windows �
 | 21k | ~~P2T4 跨日风险与资源趋势~~ | **完成（LAN-38）**：昨日 analysis 对比；无昨日不失败；不改扣分 |
 | 21l | ~~P2T5 历史未恢复告警可见~~ | **完成（LAN-39）**：日报链年龄；不采信未对齐 NTP；**LAN-14 本轮收口** |
 | 22 | 分析与故障检测 | **LAN-14 本轮已收口**（P2T5）；后续为阶段 2 以外增强 |
-| 23 | ~~P5T0 架构改写单机一体~~ | **LAN-40 完成（仅文档）**：单机 Windows 一体；驾驶舱代码未开工 |
+| 23 | ~~P5T0 架构改写单机一体~~ | **LAN-40 完成（仅文档）**：单机 Windows 一体 |
+| 24 | ~~P5T1 驾驶舱只读索引~~ | **完成（LAN-44）**：`data/cockpit.sqlite`；无 Web |
 
 ## Notes
 
