@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-09-14
+**Last Updated**: 2026-09-15
 
 ## Current Phase
 
@@ -242,6 +242,12 @@
   - 单测 `tests/test_vendor_registry.py`：查表、未知厂商、未知 DPtech 类型拒绝
   - 未新增厂商；未改日批名称/时间、risk 数字、paramiko pin；未跑真机 / `--all`
 
+- [x] **P2 T1** 配置备份连续性与变更可见（LAN-35，2026-09-15）
+  - 对比当日与上一存在非空 `backups/YYYY-MM-DD/<id>.cfg` 的备份日
+  - `analysis.json` 每台：有备份 / 缺当日 / 与上次相同 / 有变更（短摘要，不落全量 diff）
+  - HTML 巡检一览备份列展示；缺当日走既有 `backup_missing`；**不改**扣分数字
+  - 单测有/无备份、相同、变更；未改命令表 / 日批 / 厂商；未跑真机 / `--all`
+
 - [x] **K3-P2** SSH 会话层残留（2026-09-14）
   - prompt/More 尾部窗口；空闲超时刷新；drain 真丢弃；回显过宽与正文 `--More--`；send 超时重试；Transport 异常关 socket
   - 单测 `tests/test_ssh_client.py`；禁止真机 `--all`
@@ -284,6 +290,7 @@
 | 21e | ~~P4T2 登记表 parse_warnings 列~~ | **完成**：xlsx「解析提示」；不改 `risk_engine` |
 | 21f | ~~K3-P2 SSH 会话层残留~~ | **完成**：空闲超时 / prompt 窗 / drain / echo / More / send / socket |
 | 21g | ~~R1 厂商插件注册表~~ | **完成**：`src/aion/vendors/`；命令表未改 |
+| 21h | ~~P2T1 配置备份连续性~~ | **完成（LAN-35）**：有备份/缺当日/相同/变更；不改扣分 |
 | 22 | 分析与故障检测 | 阶段 2 后续主线 |
 
 ## Notes
