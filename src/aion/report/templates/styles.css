@@ -205,6 +205,9 @@ td.host .sid {
 .badge-P1 { background: var(--p1); }
 .badge-P2 { background: var(--p2); }
 .badge-P3 { background: var(--p3); }
+.badge-trend-new { background: var(--accent); }
+.badge-trend-continuing { background: #57534e; }
+.badge-trend-resolved { background: var(--ok); }
 
 .cols-2 {
   display: grid;

@@ -44,6 +44,7 @@ from aion.analysis.backup_continuity import (
     STATUS_UNCHANGED,
     status_label,
 )
+from aion.analysis.day_trends import apply_day_trends
 from aion.analysis.load_day import DaySnapshot, DeviceRecord, PROFILES
 from aion.thresholds import DEFAULT_THRESHOLDS, Thresholds, get_thresholds
 
@@ -151,6 +152,14 @@ def _alarm_risks(record: DeviceRecord) -> tuple[list[dict[str, Any]], list[dict[
     for kind, items in group_findings(findings):
         head = _heaviest_alarm(items)
         problem = brief_problem(items)
+        ports: list[str] = []
+        seen_ports: set[str] = set()
+        for item in items:
+            name = (item.entity or "").strip()
+            if not name or name in seen_ports:
+                continue
+            seen_ports.add(name)
+            ports.append(name)
         extra = {
             "alarm_kind": kind,
             "native_level": head.native_level,
@@ -158,6 +167,8 @@ def _alarm_risks(record: DeviceRecord) -> tuple[list[dict[str, Any]], list[dict[
             "sample_full": head.raw,
             "sample_count": sum(max(1, int(i.repeat_count or 1)) for i in items),
             "repeat_count": max((int(i.repeat_count or 1) for i in items), default=1),
+            "port": ports[0] if ports else None,
+            "ports": ports,
         }
         risks.append(
             _risk(
@@ -449,6 +460,10 @@ def _roster_row(record: DeviceRecord, device_risks: list[dict[str, Any]]) -> dic
         "backup_status_label": status_label(record.backup_status),
         "backup_previous_date": record.backup_previous_date,
         "backup_change_summary": record.backup_change_summary,
+        "cpu_percent": record.cpu_percent,
+        "memory_percent": record.memory_percent,
+        "cpu_delta": None,
+        "memory_delta": None,
         "risk_count": len(device_risks),
         "worst_severity": None if worst is None else worst.get("severity"),
         "outcome": "ok" if not device_risks else "risk",
@@ -577,7 +592,7 @@ def analyze_day(
     elif backup_unchanged_n and backup_missing_n == 0:
         backup_summary += " 与上一备份日对比无配置变更。"
 
-    return {
+    analysis = {
         "date": snapshot.day.isoformat(),
         "generated_at": generated.strftime("%Y-%m-%d %H:%M:%S"),
         "inventory_total": len(snapshot.inventory),
@@ -607,3 +622,5 @@ def analyze_day(
         "top_cpu": _top_metric(snapshot.devices, "cpu_percent"),
         "top_memory": _top_metric(snapshot.devices, "memory_percent"),
     }
+    apply_day_trends(analysis, day=snapshot.day, root=snapshot.root)
+    return analysis
