@@ -9,7 +9,7 @@
 python scripts/generate_registration.py
 ```
 
-默认写今天的 `reports/YYYY-MM-DD/registration.xlsx`。04:15 排在 04:00 日报之后，通常已有 `analysis.json`，风险列与「解析提示」列优先读该文件。  
+默认写今天的 `reports/YYYY-MM-DD/registration.xlsx`。04:15 排在 04:00 日报之后，通常已有 `analysis.json`，风险列、「解析提示」与「配置备份」四态优先读该文件。  
 包装脚本优先用仓库 `.venv\Scripts\python.exe`。  
 **不要**再在 `run_report_daily.ps1` 里调用登记生成（避免与 04:15 双写）。
 
