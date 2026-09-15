@@ -4,6 +4,12 @@
 
 ### Added
 
+- **P5T1 / LAN-44：驾驶舱只读 SQLite 索引（不含 Web）（2026-09-15）**
+  - `src/aion/cockpit/`；CLI `python scripts/rebuild_cockpit_index.py [--date YYYY-MM-DD] [--all-days]`
+  - 索引 `data/cockpit.sqlite`（gitignore）；按日 basic/standard summary、报告文件是否存在、设备成败与 analysis 风险等级
+  - 不入库 raw 全文与备份正文；缺日不崩溃；同日幂等；损坏库可重建
+  - 只用 stdlib `sqlite3`；无 FastAPI / Flask / pandas / SQLAlchemy
+  - 单测临时目录；未改命令表 / parser / 扣分 / 日批；未跑真机 / `--all`
 - **P5T0 / LAN-40：架构改写为单机 Windows 一体（2026-09-15）**
   - 默认部署：采集 + 文件真源 + 本地 Web 驾驶舱，同一台 Windows；不再以平台服务器 / 麒麟 VM 为现行方案
   - 阶段表：5 本机驾驶舱 → 6 硬化与授权 → 7 手册库与模型适配；拓扑移出 Phase 5

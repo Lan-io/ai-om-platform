@@ -84,6 +84,12 @@ def registration_xlsx_file(day: date | None = None, root: Path | None = None) ->
     return reports_day_dir(day, root) / "registration.xlsx"
 
 
+def cockpit_index_file(root: Path | None = None) -> Path:
+    """data/cockpit.sqlite — derived cockpit index, not a source of truth."""
+    base = root or PROJECT_ROOT
+    return base / "data" / "cockpit.sqlite"
+
+
 def command_to_filename(command: str) -> str:
     """Map a CLI command to a safe raw filename stem + .txt."""
     name = command.strip().lower()
