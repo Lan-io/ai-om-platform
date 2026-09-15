@@ -3,11 +3,16 @@
 Statuses: 有备份 / 缺当日 / 与上次相同 / 有变更.
 Short summaries only — never store a full unified diff.
 Does not change backup-missing risk scores.
+
+Comparison ignores dump noise: inline timestamps, standalone ``!`` / blank
+lines, and obvious banner / ciphertext re-encoding. Semantic command
+add/remove still counts as changed.
 """
 
 from __future__ import annotations
 
 import difflib
+import re
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -30,6 +35,77 @@ STATUS_LABELS = {
 
 _SUMMARY_MAX = 80
 _SNIPPET_MAX = 40
+
+_MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*"
+_WEEKDAY = r"(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?![a-zA-Z])"
+
+# Wall-clock tokens only. Do not match MAC-style colon groups (lookahead).
+_TIMESTAMP_RE = re.compile(
+    rf"""
+    (?:
+        \d{{4}}-\d{{2}}-\d{{2}}[ T]\d{{2}}:\d{{2}}:\d{{2}}(?:\.\d+)?(?:Z|[+-]\d{{2}}:?\d{{2}})?
+      | \d{{4}}/\d{{2}}/\d{{2}}[ T]\d{{2}}:\d{{2}}:\d{{2}}(?:\.\d+)?
+      | \d{{4}}-\d{{2}}-\d{{2}}
+      | \d{{4}}/\d{{2}}/\d{{2}}
+      | {_MONTH}\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}}(?:\s+\d{{2}}:\d{{2}}:\d{{2}})?
+      | \d{{1,2}}\s+{_MONTH}\s+\d{{4}}(?:\s+\d{{2}}:\d{{2}}:\d{{2}})?
+      | {_WEEKDAY}
+      | \b(?:CST|UTC|GMT|HKT)\b
+      | (?<![0-9A-Fa-f:])(?:[01]?\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?![0-9A-Fa-f:])
+    )
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
+
+_HUAWEI_CIPHER_RE = re.compile(r"%\^%#.*?%\^%#")
+_DOLLAR_CIPHER_RE = re.compile(r"\$(?:c|h|[0-9])\$\S+")
+_KEYWORD_CIPHER_RE = re.compile(
+    r"(?i)(\b(?:irreversible-)?cipher\b|\bencrypted(?:-password)?\b)(\s+)(\S+)"
+)
+_PASSWORD_TYPE_RE = re.compile(r"(?i)(\bpassword\s+[0-9]\s+)(\S+)")
+_BANNER_CMD_RE = re.compile(
+    r"(?i)^\s*(?:header\s+(?:login|shell|information|motd)\b|banner\s+\S+|motd\s+\S+)"
+)
+_BANG_ONLY_RE = re.compile(r"^!+$")
+_WS_RE = re.compile(r"[ \t]{2,}")
+
+
+def _strip_timestamps(line: str) -> str:
+    lead_m = re.match(r"[ \t]*", line)
+    indent = lead_m.group(0) if lead_m else ""
+    body = _TIMESTAMP_RE.sub(" ", line[len(indent) :])
+    body = _WS_RE.sub(" ", body).strip()
+    if not body:
+        return ""
+    return indent + body
+
+
+def _normalize_cipher(line: str) -> str:
+    line = _HUAWEI_CIPHER_RE.sub("<CIPHER>", line)
+    line = _DOLLAR_CIPHER_RE.sub("<CIPHER>", line)
+    line = _KEYWORD_CIPHER_RE.sub(r"\1\2<CIPHER>", line)
+    line = _PASSWORD_TYPE_RE.sub(r"\1<CIPHER>", line)
+    return line
+
+
+def normalize_backup_text(text: str) -> str:
+    """Canonical form for equality: drop clock/banner/cipher dump noise."""
+    kept: list[str] = []
+    for raw in text.replace("\r\n", "\n").replace("\r", "\n").splitlines():
+        line = raw.rstrip(" \t")
+        if _BANNER_CMD_RE.match(line):
+            continue
+        line = _strip_timestamps(line)
+        if not line:
+            continue
+        line = _normalize_cipher(line)
+        stripped = line.strip()
+        if not stripped or _BANG_ONLY_RE.match(stripped):
+            continue
+        kept.append(line)
+    if not kept:
+        return ""
+    return "\n".join(kept) + "\n"
 
 
 def _parse_day_dir(name: str) -> date | None:
@@ -157,8 +233,15 @@ def assess_device(
     if prev_text == today_text:
         record.backup_status = STATUS_UNCHANGED
         return
+    prev_norm = normalize_backup_text(prev_text)
+    today_norm = normalize_backup_text(today_text)
+    if prev_norm == today_norm:
+        record.backup_status = STATUS_UNCHANGED
+        return
     record.backup_status = STATUS_CHANGED
-    record.backup_change_summary = short_change_summary(prev_text, today_text, prev_day)
+    record.backup_change_summary = short_change_summary(
+        prev_norm, today_norm, prev_day
+    )
 
 
 def apply_backup_continuity(

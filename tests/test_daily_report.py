@@ -889,6 +889,21 @@ def _write_cfg(root: Path, day: str, device_id: str, text: str) -> Path:
     return path
 
 
+def _inspect_backup_pair(prev_cfg: str, today_cfg: str) -> tuple[dict, dict]:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        _write_json(
+            root / "docs" / "device-inventory.json",
+            [_inventory_row("acc-01", "ACC-SW-1", "10.0.0.2")],
+        )
+        day_dir = root / "data" / "2026-04-02"
+        _write_json(day_dir / "acc-01" / "identity.json", {"hostname": "ACC-SW-1"})
+        _write_cfg(root, "2026-03-28", "acc-01", prev_cfg)
+        _write_cfg(root, "2026-04-02", "acc-01", today_cfg)
+        analysis = analyze_day(load_day(date(2026, 4, 2), root=root))
+        return analysis["inspected"][0], analysis
+
+
 class TestBackupContinuity(unittest.TestCase):
     def test_missing_today_backup(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1009,6 +1024,76 @@ class TestBackupContinuity(unittest.TestCase):
             row = analysis["inspected"][0]
             self.assertEqual(row["backup_status"], "unchanged")
             self.assertEqual(row["backup_previous_date"], "2026-04-01")
+
+    def test_timestamp_only_is_unchanged(self) -> None:
+        prev = (
+            "! Last configuration change at 2026-03-28 02:30:11 CST Tue Mar 28 2026\n"
+            "sysname ACC-SW-1\n"
+            "clock datetime 02:30:11 2026-03-28\n"
+            "mac-address 00:11:22:33:44:55\n"
+            "interface GigabitEthernet0/0/1\n"
+        )
+        today = (
+            "! Last configuration change at 2026-04-02 03:30:22 CST Thu Apr 2 2026\n"
+            "sysname ACC-SW-1\n"
+            "clock datetime 03:30:22 2026-04-02\n"
+            "mac-address 00:11:22:33:44:55\n"
+            "interface GigabitEthernet0/0/1\n"
+        )
+        row, analysis = _inspect_backup_pair(prev, today)
+        self.assertEqual(row["backup_status"], "unchanged")
+        self.assertEqual(row["backup_change_summary"], "")
+        self.assertEqual(analysis["counts"]["backup_changed"], 0)
+        self.assertEqual(analysis["health_score"], 100)
+
+    def test_bang_and_blank_only_is_unchanged(self) -> None:
+        prev = "!\n\nsysname ACC-SW-1\n!\ninterface GigabitEthernet0/0/1\n"
+        today = "sysname ACC-SW-1\n\n\n!\n!\ninterface GigabitEthernet0/0/1\n!\n"
+        row, analysis = _inspect_backup_pair(prev, today)
+        self.assertEqual(row["backup_status"], "unchanged")
+        self.assertEqual(row["backup_change_summary"], "")
+        self.assertEqual(analysis["counts"]["backup_changed"], 0)
+
+    def test_adx_cipher_reencode_is_unchanged(self) -> None:
+        prev = (
+            "hostname ADX-01\n"
+            "!\n"
+            "header login information %^%\n"
+            "user admin\n"
+            " password encrypted OldBlobAAA111BBB222CCC333DDD\n"
+            "snmp-server community cipher %^%#oldwrapXYZ%^%#\n"
+            " password 7 abcdef0123456789abcdef\n"
+            "local-user ops password cipher $c$3$OldHashValue000111222\n"
+        )
+        today = (
+            "hostname ADX-01\n"
+            "!\n"
+            "header login information %^%\n"
+            "user admin\n"
+            " password encrypted NewBlobZZZ999YYY888XXX777WWW\n"
+            "snmp-server community cipher %^%#newwrapUVW%^%#\n"
+            " password 7 fedcba9876543210fedcba\n"
+            "local-user ops password cipher $c$3$NewHashValue999888777\n"
+        )
+        row, analysis = _inspect_backup_pair(prev, today)
+        self.assertEqual(row["backup_status"], "unchanged")
+        self.assertEqual(row["backup_change_summary"], "")
+        self.assertEqual(analysis["counts"]["backup_changed"], 0)
+        self.assertEqual(analysis["health_score"], 100)
+
+    def test_real_command_add_remove_is_changed(self) -> None:
+        prev = "sysname ACC-SW-1\ninterface GigabitEthernet0/0/1\nacl 2000\n"
+        today = "sysname ACC-SW-1\ninterface GigabitEthernet0/0/1\nacl 3000\n"
+        row, analysis = _inspect_backup_pair(prev, today)
+        self.assertEqual(row["backup_status"], "changed")
+        summary = row["backup_change_summary"]
+        self.assertIn("+1/-1", summary)
+        self.assertLessEqual(len(summary), 80)
+        self.assertNotIn("@@", summary)
+        dumped = json.dumps(analysis, ensure_ascii=False)
+        self.assertNotIn("diff --git", dumped)
+        self.assertEqual(analysis["counts"]["backup_changed"], 1)
+        self.assertEqual(analysis["health_score"], 100)
 
     def test_html_missing_label(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
