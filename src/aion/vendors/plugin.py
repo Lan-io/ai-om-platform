@@ -19,22 +19,27 @@ class VendorPlugin(Protocol):
 
     def supports(self, profile: str, device_type: str | None = None) -> bool:
         """True when this plugin can collect ``profile`` for ``device_type``."""
+        ...
 
     def commands(
         self, profile: str, device_type: str | None = None
     ) -> list[CollectCommand]:
         """Return the command table for ``profile`` (copy; do not mutate shared lists)."""
+        ...
 
     def parse(self, profile: str, raw_outputs: dict[str, str]) -> dict[str, Any]:
         """Parse collected raw outputs for ``profile``."""
+        ...
 
     def skip_reason(self, profile: str, device_type: str | None = None) -> str | None:
         """Batch skip message when unsupported, else None."""
+        ...
 
     def not_implemented_message(
         self, profile: str, device_type: str | None = None
     ) -> str:
         """ValueError text for single-device collect (CLI exit 2)."""
+        ...
 
 
 class PluginRegistry:
