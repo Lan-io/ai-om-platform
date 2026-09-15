@@ -4,6 +4,10 @@
 
 ### Added
 
+- **P2T1 / LAN-35：配置备份连续性与变更可见（2026-09-15）**
+  - 对比当日与上一存在非空 `.cfg` 的备份日；`analysis.json` `inspected[]` 写出有备份 / 缺当日 / 与上次相同 / 有变更（短摘要，不落全量 diff）
+  - 日报 HTML 备份列展示上述状态；缺当日仍走既有 `backup_missing` 扣分，不改数字；变更不另开风险行
+  - 单测：有/无备份、相同、变更；不改命令表 / 日批 / 厂商 / paramiko
 - **R1：厂商插件注册表（2026-09-14）**
   - `src/aion/vendors/`：`VendorPlugin` 协议 + 注册表；Huawei / H3C / DPtech 三插件
   - `collect._parse_outputs` / `profile_skip_reason` / `get_basic_commands` / `get_standard_commands` 只查表，去掉厂商 if/elif

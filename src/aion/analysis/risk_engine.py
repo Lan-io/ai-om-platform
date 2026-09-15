@@ -39,6 +39,11 @@ from aion.analysis.alarm_text import (
     group_findings,
     parse_alarm_samples,
 )
+from aion.analysis.backup_continuity import (
+    STATUS_CHANGED,
+    STATUS_UNCHANGED,
+    status_label,
+)
 from aion.analysis.load_day import DaySnapshot, DeviceRecord, PROFILES
 from aion.thresholds import DEFAULT_THRESHOLDS, Thresholds, get_thresholds
 
@@ -440,6 +445,10 @@ def _roster_row(record: DeviceRecord, device_risks: list[dict[str, Any]]) -> dic
         "basic_status": _status_label(record, "basic"),
         "standard_status": _status_label(record, "standard"),
         "backup_present": record.backup_present,
+        "backup_status": record.backup_status,
+        "backup_status_label": status_label(record.backup_status),
+        "backup_previous_date": record.backup_previous_date,
+        "backup_change_summary": record.backup_change_summary,
         "risk_count": len(device_risks),
         "worst_severity": None if worst is None else worst.get("severity"),
         "outcome": "ok" if not device_risks else "risk",
@@ -548,6 +557,10 @@ def analyze_day(
     backup_targets = [rec for rec in inspected_recs if rec.backup_applicable]
     backup_ok = sum(1 for rec in backup_targets if rec.backup_present)
     backup_missing_n = len(backup_targets) - backup_ok
+    backup_changed_n = sum(1 for rec in backup_targets if rec.backup_status == STATUS_CHANGED)
+    backup_unchanged_n = sum(
+        1 for rec in backup_targets if rec.backup_status == STATUS_UNCHANGED
+    )
     if not backup_targets:
         backup_summary = "当日无配置备份判定对象。"
     elif backup_missing_n == 0:
@@ -559,6 +572,10 @@ def analyze_day(
             f"参与采集及巡检的 {len(backup_targets)} 台设备中，"
             f"{backup_ok} 台已完成配置备份，{backup_missing_n} 台缺失。"
         )
+    if backup_changed_n:
+        backup_summary += f" 相对上一备份日有 {backup_changed_n} 台配置变更。"
+    elif backup_unchanged_n and backup_missing_n == 0:
+        backup_summary += " 与上一备份日对比无配置变更。"
 
     return {
         "date": snapshot.day.isoformat(),
@@ -577,6 +594,7 @@ def analyze_day(
             "resource_high": len(resource_ids),
             "ntp_unsync": len(ntp_ids),
             "backup_missing": len(backup_ids),
+            "backup_changed": backup_changed_n,
             "inspected": len(inspected),
             "ok_devices": sum(1 for row in inspected if row.get("outcome") == "ok"),
         },

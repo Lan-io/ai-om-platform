@@ -882,6 +882,149 @@ class TestParseWarnings(unittest.TestCase):
             self.assertEqual(analysis["health_score"], 100)
 
 
+def _write_cfg(root: Path, day: str, device_id: str, text: str) -> Path:
+    path = root / "backups" / day / f"{device_id}.cfg"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+class TestBackupContinuity(unittest.TestCase):
+    def test_missing_today_backup(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("acc-01", "ACC-SW-1", "10.0.0.2")],
+            )
+            day_dir = root / "data" / "2026-04-02"
+            _write_json(day_dir / "acc-01" / "identity.json", {"hostname": "ACC-SW-1"})
+            analysis = analyze_day(load_day(date(2026, 4, 2), root=root))
+            row = analysis["inspected"][0]
+            self.assertFalse(row["backup_present"])
+            self.assertEqual(row["backup_status"], "missing_today")
+            self.assertEqual(row["backup_status_label"], "缺当日")
+            self.assertEqual(row["backup_change_summary"], "")
+            self.assertEqual(analysis["counts"]["backup_missing"], 1)
+            self.assertTrue(
+                any(r.get("code") == "backup_missing" for r in analysis["risks"])
+            )
+
+    def test_present_without_previous_day(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("acc-01", "ACC-SW-1", "10.0.0.2")],
+            )
+            day_dir = root / "data" / "2026-04-02"
+            _write_json(day_dir / "acc-01" / "identity.json", {"hostname": "ACC-SW-1"})
+            _write_json(day_dir / "acc-01" / "config_backup.json", {"collected": True})
+            _write_cfg(root, "2026-04-02", "acc-01", "hostname ACC-SW-1\n")
+            analysis = analyze_day(load_day(date(2026, 4, 2), root=root))
+            row = analysis["inspected"][0]
+            self.assertTrue(row["backup_present"])
+            self.assertEqual(row["backup_status"], "present")
+            self.assertEqual(row["backup_status_label"], "有备份")
+            self.assertIsNone(row["backup_previous_date"])
+            self.assertEqual(analysis["counts"]["backup_missing"], 0)
+            self.assertFalse(
+                any(r.get("code") == "backup_missing" for r in analysis["risks"])
+            )
+
+    def test_unchanged_vs_previous_backup_day(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("acc-01", "ACC-SW-1", "10.0.0.2")],
+            )
+            day_dir = root / "data" / "2026-04-02"
+            _write_json(day_dir / "acc-01" / "identity.json", {"hostname": "ACC-SW-1"})
+            body = "hostname ACC-SW-1\ninterface GigabitEthernet0/0/1\n"
+            _write_cfg(root, "2026-03-28", "acc-01", body)
+            _write_cfg(root, "2026-04-02", "acc-01", body)
+            analysis = analyze_day(load_day(date(2026, 4, 2), root=root))
+            row = analysis["inspected"][0]
+            self.assertEqual(row["backup_status"], "unchanged")
+            self.assertEqual(row["backup_status_label"], "与上次相同")
+            self.assertEqual(row["backup_previous_date"], "2026-03-28")
+            self.assertEqual(analysis["counts"]["backup_changed"], 0)
+            self.assertEqual(analysis["health_score"], 100)
+
+    def test_changed_short_summary_not_full_diff(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("acc-01", "ACC-SW-1", "10.0.0.2")],
+            )
+            day_dir = root / "data" / "2026-04-02"
+            _write_json(day_dir / "acc-01" / "identity.json", {"hostname": "ACC-SW-1"})
+            unique = "UNIQUE_TOKEN_" + ("X" * 400)
+            _write_cfg(root, "2026-03-28", "acc-01", "hostname ACC-SW-1\n")
+            _write_cfg(
+                root,
+                "2026-04-02",
+                "acc-01",
+                f"hostname ACC-SW-1\n{unique}\n",
+            )
+            outputs = generate_daily_report(date(2026, 4, 2), root=root)
+            analysis = json.loads(outputs.analysis.read_text(encoding="utf-8"))
+            html = outputs.html.read_text(encoding="utf-8")
+            row = analysis["inspected"][0]
+            self.assertEqual(row["backup_status"], "changed")
+            self.assertEqual(row["backup_status_label"], "有变更")
+            self.assertEqual(row["backup_previous_date"], "2026-03-28")
+            summary = row["backup_change_summary"]
+            self.assertIn("+1/-0", summary)
+            self.assertLessEqual(len(summary), 80)
+            dumped = json.dumps(analysis, ensure_ascii=False)
+            self.assertNotIn(unique, dumped)
+            self.assertNotIn(unique, html)
+            self.assertIn("有变更", html)
+            self.assertEqual(analysis["counts"]["backup_changed"], 1)
+            self.assertEqual(analysis["counts"]["backup_missing"], 0)
+            self.assertFalse(
+                any(r.get("code") == "backup_missing" for r in analysis["risks"])
+            )
+            self.assertEqual(analysis["health_score"], 100)
+            self.assertIn("配置变更", analysis["backup_summary"])
+
+    def test_skips_empty_newer_previous_and_uses_older(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("acc-01", "ACC-SW-1", "10.0.0.2")],
+            )
+            day_dir = root / "data" / "2026-04-05"
+            _write_json(day_dir / "acc-01" / "identity.json", {"hostname": "ACC-SW-1"})
+            _write_cfg(root, "2026-04-01", "acc-01", "hostname ACC-SW-1\n")
+            empty = root / "backups" / "2026-04-03" / "acc-01.cfg"
+            empty.parent.mkdir(parents=True, exist_ok=True)
+            empty.write_text("", encoding="utf-8")
+            _write_cfg(root, "2026-04-05", "acc-01", "hostname ACC-SW-1\n")
+            analysis = analyze_day(load_day(date(2026, 4, 5), root=root))
+            row = analysis["inspected"][0]
+            self.assertEqual(row["backup_status"], "unchanged")
+            self.assertEqual(row["backup_previous_date"], "2026-04-01")
+
+    def test_html_missing_label(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("acc-01", "ACC-SW-1", "10.0.0.2")],
+            )
+            day_dir = root / "data" / "2026-04-02"
+            _write_json(day_dir / "acc-01" / "identity.json", {"hostname": "ACC-SW-1"})
+            html = generate_daily_report(date(2026, 4, 2), root=root).html.read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("缺当日", html)
+
+
 if __name__ == "__main__":
     unittest.main()
 

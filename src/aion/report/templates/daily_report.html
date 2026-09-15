@@ -134,7 +134,12 @@
             <td>{{ row.vendor }} / {{ role_label(row.role) }}</td>
             <td>{{ row.basic_status }}</td>
             <td>{{ row.standard_status }}</td>
-            <td>{% if row.backup_present %}有{% else %}无{% endif %}</td>
+            <td>
+              {{ row.backup_status_label or ("有" if row.backup_present else "无") }}
+              {% if row.backup_change_summary %}
+              <span class="sid">{{ row.backup_change_summary }}</span>
+              {% endif %}
+            </td>
             <td>
               {% if row.outcome == "ok" %}
               正常

@@ -78,6 +78,19 @@ CPU / 内存 / 温度线可在 `config/settings.yaml` 的 `thresholds:` 覆盖�
 
 无 `thresholds` 段时行为不变。非法类型 → `ConfigError`（CLI exit 2）。不改风险 kind 分类与告警过滤白名单。示例见 `config/settings.example.yaml`。
 
+## 配置备份连续性
+
+对比当日与**上一个存在非空 `.cfg` 的备份日**（`backups/YYYY-MM-DD/<device-id>.cfg`），写入 `analysis.json` 的 `inspected[]`：
+
+| `backup_status` | 展示 | 含义 |
+| --- | --- | --- |
+| `present` | 有备份 | 当日已备份（JSON `collected=true` 或当日非空 `.cfg`），无上一备份日可对比，或仅有 JSON 无 cfg |
+| `missing_today` | 缺当日 | 适用判定但当日未备份（与既有备份缺失规则相同） |
+| `unchanged` | 与上次相同 | 当日 `.cfg` 与上一备份日内容一致 |
+| `changed` | 有变更 | 当日 `.cfg` 与上一备份日不同；`backup_change_summary` 为短摘要（行数增减 + 一句摘录），**不落全量 diff** |
+
+HTML「巡检设备一览」备份列展示上述中文。缺当日仍走既有 P1/P3 `backup_missing` 扣分，**不改扣分数字**。配置变更只可见、不另开风险行、不改健康分。空文件与非 `YYYY-MM-DD` 目录不参与「上一备份日」。
+
 ## 计分
 
 - `health_score`：从 100 起，减去各风险行的 `deduction`，限制在 0–100。

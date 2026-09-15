@@ -8,6 +8,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from aion.analysis.backup_continuity import apply_backup_continuity
 from aion.paths import backups_device_file, data_day_dir
 
 PROFILES = ("basic", "standard")
@@ -67,6 +68,10 @@ class DeviceRecord:
     backup_present: bool = False
     # Judge backup only when the device was attempted or has a data dir.
     backup_applicable: bool = False
+    # Continuity vs previous backups/<date>/<id>.cfg. Not a risk score input.
+    backup_status: str = "not_applicable"
+    backup_previous_date: str | None = None
+    backup_change_summary: str = ""
     # Visibility only: JSON damage / unparsed log timestamps. Not a risk row.
     parse_warnings: list[dict[str, Any]] = field(default_factory=list)
 
@@ -469,6 +474,7 @@ def load_day(day: date, *, root: Path) -> DaySnapshot:
         )
         for device_id in _ordered_ids(inventory, profiles, dirs)
     ]
+    apply_backup_continuity(devices, day=day, root=root)
     return DaySnapshot(
         day=day,
         root=root,
