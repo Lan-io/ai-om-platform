@@ -20,3 +20,5 @@ alwaysApply: true
 厂商差异走 `vendor` / `device_type` 与 `src/aion/vendors/` 注册表。禁止按 hostname 或管理 IP 写死特例。禁止在 collect 公共层堆厂商 if/elif。
 
 日常巡检、日报、登记表运行时不得调用模型。模型只用于开发、审查和复杂故障分析，不能成为无人值守链路的依赖。
+
+默认部署见 `PROJECT.md`：单台 Windows 一体，不以独立平台服务器 / 麒麟 VM 为现行方案。不要把驾驶舱范围或 Linear 里程碑写进本 Rule。

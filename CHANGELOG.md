@@ -4,6 +4,12 @@
 
 ### Added
 
+- **P5T0 / LAN-40：架构改写为单机 Windows 一体（2026-09-15）**
+  - 默认部署：采集 + 文件真源 + 本地 Web 驾驶舱，同一台 Windows；不再以平台服务器 / 麒麟 VM 为现行方案
+  - 阶段表：5 本机驾驶舱 → 6 硬化与授权 → 7 手册库与模型适配；拓扑移出 Phase 5
+  - 驾驶舱规划范围：系统运行状态、当日巡检、巡检视角网络概况、历史查询与导出；不做 Zabbix 式实时监控
+  - 日检 / 日报 / 登记运行时仍零模型；MSI 推迟；授权钩子属 Phase 6；SQLite 本票不实现
+  - 仅文档：`PROJECT.md` / `AGENTS.md` / `PROGRESS.md` / `CHANGELOG.md` / `.cursor/rules/02-architecture.mdc`；未改业务代码、命令表、日批
 - **P2T5 / LAN-39：历史未恢复告警可见（不采信未对齐 NTP）（2026-09-15）**
   - 持续风险标「历史未恢复」或「连续 N 天」；新增仍标「新增」
   - 年龄只读 LAN-38 `consecutive_days` / 日报日期链，不写 `first_seen`
