@@ -20,7 +20,7 @@ python scripts/generate_daily_report.py --date YYYY-MM-DD --no-markdown
 
 ## 流水线
 
-`load_day` → `analyze_day` → 写 `analysis.json` → Jinja2 渲染 HTML（及可选 MD）。
+`load_day` → `analyze_day`（含跨日趋势） → 写 `analysis.json` → Jinja2 渲染 HTML（及可选 MD）。
 
 - `src/aion/analysis/load_day.py`
 - `src/aion/analysis/risk_engine.py`
@@ -97,7 +97,26 @@ HTML「巡检设备一览」备份列展示上述中文。登记表「配置备�
 - `risk_level`：有 P0 → `CRITICAL`；否则有 P1 → `HIGH`；否则有 P2 → `MEDIUM`；否则 `LOW`（含仅 P3 或无风险）。
 - `parse_warnings`：JSON 损坏、缺关键文件、或日志时间戳全部解析失败时的提示；**不参与 P0–P2 扣分**，也不进入健康分公式。HTML 以 P3 提示列出。登记表单独一列「解析提示」展示当日 `analysis.json` 中按 `device_id` 的短摘要；有内容标黄，无则空；**不并入风险/异常摘要，不改 `risk_engine`**。
 
+## 跨日风险与资源趋势
+
+对比**昨日** `reports/YYYY-MM-DD/analysis.json`（日历日 −1 天）。写入当日 `analysis.json` 的 `trend`，并给当日 `risks[]` / `inspected[]` 打标。运行时不调用模型。**不改**阈值与扣分公式。
+
+| 情况 | 行为 |
+| --- | --- |
+| 昨日文件不存在、损坏或非对象 | `trend.available=false`，不做分类，**不失败**，仍写出正式日报 |
+| 有昨日分析 | 按设备 + risk `code` 分类；端口类（`alarm_port_down` 等）再加口名（`ports` / `port`，口名经 `normalize_ifname`） |
+
+分类写入 `trend.new` / `trend.continuing` / `trend.resolved`（中文标签：新增 / 连续出现 / 今日消失）：
+
+- **新增**：今日有、昨日无同一键
+- **连续出现**：两侧都有；`consecutive_days` = 昨日该行的 `consecutive_days` + 1，昨日无该字段则从 2 起
+- **今日消失**：昨日有、今日无
+
+CPU / 内存：当日 `inspected[]` 写 `cpu_percent` / `memory_percent`；昨日同设备有数值则写 `cpu_delta` / `memory_delta`（百分点，保留 1 位）。昨日优先读 `inspected[]`，缺则回退 `top_cpu` / `top_memory`。无昨日数值则 delta 为空，不编造。有 delta 的设备列入 `trend.resources`。
+
+HTML「跨日趋势」节展示三类风险与资源变化；风险表可有「趋势」列。登记表本项不增列。不做多日折线图，不改历史告警消除策略。
+
 ## HTML 呈现
 
 主列：主机名、管理地址、厂商、角色。`device_id` 仅作主机名下小字，不作表头主列。  
-含：当日成果饼图/柱状图（inline SVG）、全部已巡检设备一览、风险表、网络健康（告警原文+扣分）。
+含：当日成果饼图/柱状图（inline SVG）、全部已巡检设备一览、跨日趋势（无昨日则说明跳过）、风险表、网络健康（告警原文+扣分）。

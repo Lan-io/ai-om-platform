@@ -1110,6 +1110,186 @@ class TestBackupContinuity(unittest.TestCase):
             self.assertIn("缺当日", html)
 
 
+class TestDayTrends(unittest.TestCase):
+    def _day_with_cpu(
+        self,
+        root: Path,
+        day: str,
+        *,
+        cpu: float,
+        extra_alarm: str | None = None,
+    ) -> None:
+        _write_json(
+            root / "docs" / "device-inventory.json",
+            [_inventory_row("acc-01", "ACC-SW-1", "10.0.0.2")],
+        )
+        day_dir = root / "data" / day
+        _write_json(day_dir / "acc-01" / "identity.json", {"hostname": "ACC-SW-1"})
+        _write_json(
+            day_dir / "acc-01" / "resources.json",
+            {
+                "cpu": {"system_cpu_usage_percent": cpu},
+                "memory": {"memory_using_percent": 40.0},
+            },
+        )
+        _write_json(day_dir / "acc-01" / "config_backup.json", {"collected": True})
+        if extra_alarm:
+            _write_json(
+                day_dir / "acc-01" / "alarms.json",
+                {"active_count": 1, "active_sample": [extra_alarm]},
+            )
+
+    def test_no_yesterday_skips_trend_and_still_writes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._day_with_cpu(root, "2026-07-02", cpu=91.0)
+            outputs = generate_daily_report(date(2026, 7, 2), root=root)
+            analysis = json.loads(outputs.analysis.read_text(encoding="utf-8"))
+            html = outputs.html.read_text(encoding="utf-8")
+            self.assertFalse(analysis["trend"]["available"])
+            self.assertEqual(analysis["trend"]["previous_date"], "2026-07-01")
+            self.assertEqual(analysis["trend"]["counts"]["new"], 0)
+            self.assertNotIn("trend", analysis["risks"][0])
+            self.assertIn("不做趋势对比", html)
+            self.assertEqual(analysis["health_score"], 95)
+            self.assertTrue(outputs.analysis.is_file())
+
+    def test_corrupt_yesterday_does_not_fail(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._day_with_cpu(root, "2026-07-02", cpu=91.0)
+            bad = root / "reports" / "2026-07-01" / "analysis.json"
+            bad.parent.mkdir(parents=True, exist_ok=True)
+            bad.write_text("{not-json", encoding="utf-8")
+            analysis = analyze_day(load_day(date(2026, 7, 2), root=root))
+            self.assertFalse(analysis["trend"]["available"])
+            self.assertEqual(analysis["health_score"], 95)
+
+    def test_new_continuing_resolved_and_port_keys(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._day_with_cpu(
+                root,
+                "2026-07-02",
+                cpu=91.0,
+                extra_alarm="Interface GigabitEthernet0/0/2 has turned into DOWN state.",
+            )
+            _write_json(
+                root / "reports" / "2026-07-01" / "analysis.json",
+                {
+                    "date": "2026-07-01",
+                    "risks": [
+                        {
+                            "device_id": "acc-01",
+                            "hostname": "ACC-SW-1",
+                            "management_ip": "10.0.0.2",
+                            "code": "cpu_critical",
+                            "severity": "P2",
+                            "problem": "CPU 使用率 90%",
+                            "consecutive_days": 2,
+                        },
+                        {
+                            "device_id": "acc-01",
+                            "hostname": "ACC-SW-1",
+                            "management_ip": "10.0.0.2",
+                            "code": "alarm_port_down",
+                            "severity": "P2",
+                            "problem": "端口 Down，GigabitEthernet0/0/1",
+                            "port": "GigabitEthernet0/0/1",
+                            "ports": ["GigabitEthernet0/0/1"],
+                        },
+                        {
+                            "device_id": "acc-01",
+                            "hostname": "ACC-SW-1",
+                            "management_ip": "10.0.0.2",
+                            "code": "ntp_unsync",
+                            "severity": "P3",
+                            "problem": "NTP 未同步",
+                        },
+                    ],
+                    "inspected": [
+                        {
+                            "device_id": "acc-01",
+                            "hostname": "ACC-SW-1",
+                            "cpu_percent": 80.0,
+                            "memory_percent": 42.0,
+                        }
+                    ],
+                },
+            )
+            analysis = analyze_day(load_day(date(2026, 7, 2), root=root))
+            html = generate_daily_report(date(2026, 7, 2), root=root).html.read_text(
+                encoding="utf-8"
+            )
+            self.assertTrue(analysis["trend"]["available"])
+            new_codes = {(r["code"], r.get("port")) for r in analysis["trend"]["new"]}
+            cont_codes = {
+                (r["code"], r.get("port")) for r in analysis["trend"]["continuing"]
+            }
+            gone_codes = {
+                (r["code"], r.get("port")) for r in analysis["trend"]["resolved"]
+            }
+            self.assertIn(("alarm_port_down", "GigabitEthernet0/0/2"), new_codes)
+            self.assertIn(("cpu_critical", None), cont_codes)
+            self.assertIn(("ntp_unsync", None), gone_codes)
+            self.assertIn(("alarm_port_down", "GigabitEthernet0/0/1"), gone_codes)
+            cpu_risk = next(r for r in analysis["risks"] if r["code"] == "cpu_critical")
+            self.assertEqual(cpu_risk["trend"], "continuing")
+            self.assertEqual(cpu_risk["consecutive_days"], 3)
+            self.assertEqual(cpu_risk["deduction"], 5)
+            self.assertEqual(analysis["health_score"], 92)
+            self.assertIn("新增", html)
+            self.assertIn("连续出现", html)
+            self.assertIn("今日消失", html)
+
+    def test_resource_up_and_down(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._day_with_cpu(root, "2026-07-02", cpu=85.0)
+            _write_json(
+                root / "reports" / "2026-07-01" / "analysis.json",
+                {
+                    "date": "2026-07-01",
+                    "risks": [],
+                    "inspected": [
+                        {
+                            "device_id": "acc-01",
+                            "cpu_percent": 80.0,
+                            "memory_percent": 50.0,
+                        }
+                    ],
+                },
+            )
+            analysis = analyze_day(load_day(date(2026, 7, 2), root=root))
+            roster = analysis["inspected"][0]
+            self.assertEqual(roster["cpu_percent"], 85.0)
+            self.assertEqual(roster["cpu_delta"], 5.0)
+            self.assertEqual(roster["memory_percent"], 40.0)
+            self.assertEqual(roster["memory_delta"], -10.0)
+            res = analysis["trend"]["resources"][0]
+            self.assertEqual(res["cpu_delta"], 5.0)
+            self.assertEqual(res["memory_delta"], -10.0)
+            self.assertEqual(analysis["health_score"], 98)
+
+    def test_resource_fallback_top_cpu(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._day_with_cpu(root, "2026-07-02", cpu=70.0)
+            _write_json(
+                root / "reports" / "2026-07-01" / "analysis.json",
+                {
+                    "date": "2026-07-01",
+                    "risks": [],
+                    "inspected": [{"device_id": "acc-01"}],
+                    "top_cpu": [{"device_id": "acc-01", "value": 72.0}],
+                    "top_memory": [{"device_id": "acc-01", "value": 41.0}],
+                },
+            )
+            analysis = analyze_day(load_day(date(2026, 7, 2), root=root))
+            self.assertEqual(analysis["inspected"][0]["cpu_delta"], -2.0)
+            self.assertEqual(analysis["inspected"][0]["memory_delta"], -1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
 

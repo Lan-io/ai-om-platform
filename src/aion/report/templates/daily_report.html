@@ -87,6 +87,87 @@
       <p class="lead backup-note">{{ analysis.backup_summary }}</p>
     </section>
 
+    <section>
+      <h2>跨日趋势</h2>
+      {% if analysis.trend and analysis.trend.available %}
+      <p class="lead">
+        对比昨日 <code>{{ analysis.trend.previous_date }}</code> 的 analysis.json。
+        新增 {{ analysis.trend.counts.new }} ·
+        连续出现 {{ analysis.trend.counts.continuing }} ·
+        今日消失 {{ analysis.trend.counts.resolved }}。
+        不改当日扣分。
+      </p>
+      {% set trend_rows = (analysis.trend.new or []) + (analysis.trend.continuing or []) + (analysis.trend.resolved or []) %}
+      {% if trend_rows %}
+      <table>
+        <thead>
+          <tr>
+            <th>趋势</th>
+            <th>连续天数</th>
+            <th>主机名</th>
+            <th>管理地址</th>
+            <th>问题</th>
+            <th>口</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in trend_rows %}
+          <tr>
+            <td><span class="badge badge-trend-{{ row.status }}">{{ row.status_label }}</span></td>
+            <td>{% if row.consecutive_days %}{{ row.consecutive_days }}{% else %}—{% endif %}</td>
+            <td class="host">
+              <span class="name">{{ row.hostname }}</span>
+              <span class="sid">{{ row.device_id }}</span>
+            </td>
+            <td>{{ row.management_ip }}</td>
+            <td>{{ row.problem }}</td>
+            <td>{{ row.port or "—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty">昨日与今日均无风险项可对比。</p>
+      {% endif %}
+      {% if analysis.trend.resources %}
+      <h3>CPU / 内存变化（百分点）</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>主机名</th>
+            <th>管理地址</th>
+            <th>CPU 今</th>
+            <th>CPU 昨</th>
+            <th>ΔCPU</th>
+            <th>内存 今</th>
+            <th>内存 昨</th>
+            <th>Δ内存</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in analysis.trend.resources %}
+          <tr>
+            <td class="host">
+              <span class="name">{{ row.hostname }}</span>
+              <span class="sid">{{ row.device_id }}</span>
+            </td>
+            <td>{{ row.management_ip }}</td>
+            <td>{% if row.cpu is not none %}{{ row.cpu }}{% else %}—{% endif %}</td>
+            <td>{% if row.cpu_previous is not none %}{{ row.cpu_previous }}{% else %}—{% endif %}</td>
+            <td>{% if row.cpu_delta is not none %}{% if row.cpu_delta > 0 %}+{% endif %}{{ row.cpu_delta }}{% else %}—{% endif %}</td>
+            <td>{% if row.memory is not none %}{{ row.memory }}{% else %}—{% endif %}</td>
+            <td>{% if row.memory_previous is not none %}{{ row.memory_previous }}{% else %}—{% endif %}</td>
+            <td>{% if row.memory_delta is not none %}{% if row.memory_delta > 0 %}+{% endif %}{{ row.memory_delta }}{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+      {% else %}
+      <p class="lead">无昨日 <code>analysis.json</code>，本日不做趋势对比，报告仍正常生成。</p>
+      {% endif %}
+    </section>
+
     {% if analysis.parse_warnings %}
     <section class="parse-warnings">
       <h2>解析提示</h2>
@@ -170,6 +251,7 @@
             <th>问题</th>
             <th>影响</th>
             <th>建议</th>
+            <th>趋势</th>
             <th>扣分</th>
           </tr>
         </thead>
@@ -186,6 +268,16 @@
             <td>{{ risk.problem }}</td>
             <td>{{ risk.impact }}</td>
             <td>{{ risk.recommendation }}</td>
+            <td>
+              {% if risk.trend_label %}
+              <span class="badge badge-trend-{{ risk.trend }}">{{ risk.trend_label }}</span>
+              {% if risk.consecutive_days and risk.trend == "continuing" %}
+              {{ risk.consecutive_days }} 天
+              {% endif %}
+              {% else %}
+              —
+              {% endif %}
+            </td>
             <td>−{{ risk.deduction }}</td>
           </tr>
           {% endfor %}
