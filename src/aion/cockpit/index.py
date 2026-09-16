@@ -180,7 +180,7 @@ def connect_index(path: Path) -> sqlite3.Connection:
 
 
 def _summary_counts(data: dict[str, Any] | None) -> dict[str, int | None]:
-    empty = {
+    empty: dict[str, int | None] = {
         "eligible": None,
         "attempted": None,
         "succeeded": None,
