@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地；P5T2 / LAN-45 本机只读 Web 已落地**）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration。
+Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地；P5T2 / LAN-45 本机只读 Web 已落地；P5T3 / LAN-46 驾驶舱 UI 重构已落地**）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration。
 
 ## Decisions（2026-09-15，P5T0 架构锁定）
 
@@ -13,6 +13,13 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体�
 - **阶段表**：5 本机驾驶舱 → 6 硬化与授权 → 7 手册库与模型适配。
 - **运行时零模型**：日检 / 日报 / 登记表不调模型。MSI 推迟。授权钩子属 Phase 6。SQLite 索引是后续票，本票只写规划不实现。
 - 历史「本机与平台解耦（API）/ 后期虚拟机」表述已被本决策取代，见 `PROJECT.md` / `AGENTS.md`。
+
+## Decisions（2026-09-16，P5T3 / LAN-46）
+
+- 在 LAN-45 同一进程上重构首屏：暗色 NOC 一屏（底 `#0B0F14` / 卡 `#121820`），四块为今日健康环、告警设备、近 14 日趋势、等级分布。历史 HTML/xlsx 放到 `/history`，不铺在首屏。
+- 字体只内嵌阿里巴巴普惠体 Regular + Medium woff2；图表只内嵌一份 Apache ECharts。无 npm / CDN / FastAPI / Flask。
+- `/api/day?date=` 只读索引 + 当日 `analysis.json`。不改索引表结构、命令表、parser、扣分、日批。
+- 本决策覆盖 LAN-45 中「禁止图表库 / 暗色主题 / 复用日报浅色 styles.css」的首屏视觉约束；绑 `127.0.0.1:8765` 与 stdlib `http.server` 不变。
 
 ## Decisions（2026-09-16，P5T2 / LAN-45）
 
@@ -309,6 +316,12 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体�
   - 导出已有 HTML/xlsx 原文件；不重新生成；不返回 raw/备份；缺日「无当日数据」
   - 复用 `src/aion/report/templates/styles.css` 变量；单测临时目录 + HTTP；未跑真机 / `--all`
 
+- [x] **P5 T3** 驾驶舱 UI 重构（LAN-46，2026-09-16）
+  - 首屏改为 NOC 四块：今日健康环（按最重 P0–P3 / 无风险）、告警设备（仅 P0–P2 或采集 fail）、近 14 日趋势、等级分布
+  - 顶栏「AI-OM 驾驶舱」+ 日期 + 一句健康；右上角导出当日日报/登记表；历史下载在 `/history`
+  - 本地普惠体 woff2 + 仓库内 ECharts；`/static/...` + `/api/day`；仍绑 `127.0.0.1`
+  - 单测临时目录；未改命令表 / parser / 扣分 / 索引 schema / 日批；未跑真机 / `--all`
+
 - [x] **K3-P2** SSH 会话层残留（2026-09-14）
   - prompt/More 尾部窗口；空闲超时刷新；drain 真丢弃；回显过宽与正文 `--More--`；send 超时重试；Transport 异常关 socket
   - 单测 `tests/test_ssh_client.py`；禁止真机 `--all`
@@ -360,6 +373,7 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体�
 | 23 | ~~P5T0 架构改写单机一体~~ | **LAN-40 完成（仅文档）**：单机 Windows 一体 |
 | 24 | ~~P5T1 驾驶舱只读索引~~ | **完成（LAN-44）**：`data/cockpit.sqlite`；无 Web |
 | 25 | ~~P5T2 本机驾驶舱 Web~~ | **完成（LAN-45）**：四块页 + 导出；`127.0.0.1:8765` |
+| 26 | ~~P5T3 驾驶舱 UI 重构~~ | **完成（LAN-46）**：NOC 一屏 + 图表；历史在 `/history` |
 
 ## Notes
 

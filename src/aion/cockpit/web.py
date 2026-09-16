@@ -1,7 +1,7 @@
 """Local read-only cockpit HTTP server (stdlib http.server).
 
-Binds 127.0.0.1. Serves a single four-section page plus original
-reports/ HTML and xlsx. Never returns raw/ or backup bodies.
+Binds 127.0.0.1. First screen is a four-block NOC page. History HTML/xlsx
+downloads live on /history. Never returns raw/ or backup bodies.
 Never SSH, never calls a model, never runs collect in a request.
 """
 
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import json
 import mimetypes
 import sqlite3
 import sys
@@ -19,15 +20,9 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 from aion.config import PROJECT_ROOT
+from aion.cockpit.day_payload import build_day_payload
 from aion.cockpit.index import connect_index, parse_iso_date, rebuild_index
-from aion.cockpit.queries import (
-    NetworkOverview,
-    day_has_payload,
-    list_day_rows,
-    load_day,
-    load_devices,
-    load_overview,
-)
+from aion.cockpit.queries import list_day_rows
 from aion.paths import (
     cockpit_index_file,
     daily_inspection_html_file,
@@ -40,38 +35,15 @@ _EXPORT_NAMES = {
     "daily_inspection.html": daily_inspection_html_file,
     "registration.xlsx": registration_xlsx_file,
 }
-_STYLES_CSS = (
-    Path(__file__).resolve().parents[1] / "report" / "templates" / "styles.css"
-)
-_COCKPIT_CSS = """
-.masthead .toolbar {
-  margin-top: 12px;
+_STATIC_ROOT = Path(__file__).resolve().parent / "static"
+_STATIC_MIME = {
+    ".css": "text/css; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".woff2": "font/woff2",
+    ".txt": "text/plain; charset=utf-8",
+    ".md": "text/plain; charset=utf-8",
 }
-.masthead .toolbar label {
-  color: #e7e5e4;
-  margin-right: 8px;
-}
-.masthead .toolbar input[type="date"],
-.masthead .toolbar button {
-  font-family: inherit;
-  font-size: 13px;
-}
-.masthead .toolbar button {
-  background: #f5f5f4;
-  color: var(--header);
-  border: 0;
-  padding: 4px 10px;
-  border-radius: 3px;
-  font-weight: 650;
-  cursor: pointer;
-}
-.status-ok { color: var(--ok); font-weight: 650; }
-.status-fail { color: var(--critical); font-weight: 650; }
-.empty {
-  margin: 0;
-  color: var(--muted);
-}
-"""
+_SECTION_TITLES = ("今日健康环", "告警设备", "近 14 日趋势", "等级分布")
 
 
 def ensure_index(root: Path) -> Path:
@@ -82,209 +54,165 @@ def ensure_index(root: Path) -> Path:
     return path
 
 
-def _fmt_count(value: Any) -> str:
-    if value is None:
-        return "—"
-    return str(value)
+def _json_for_script(payload: dict[str, Any]) -> str:
+    text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    return text.replace("<", "\\u003c")
 
 
-def _fmt_flag(value: Any) -> str:
-    return "有" if value else "无"
+def _lvl_class(level: str) -> str:
+    if level in {"P0", "P1", "P2", "P3"}:
+        return f"lvl lvl-{level}"
+    return "lvl lvl-fail"
 
 
-def _fmt_status(value: Any) -> str:
-    text = "" if value is None else str(value).strip()
-    if text == "ok":
-        return '<span class="status-ok">成功</span>'
-    if text == "fail":
-        return '<span class="status-fail">失败</span>'
-    if not text:
-        return "—"
-    return html.escape(text)
-
-
-def _fmt_risk(value: Any) -> str:
-    text = "" if value is None else str(value).strip().upper()
-    if text in {"P0", "P1", "P2", "P3"}:
-        return f'<span class="badge badge-{text}">{text}</span>'
-    if not text:
-        return "—"
-    return html.escape(text)
-
-
-def render_page(
-    *,
-    day: str,
-    day_row: dict[str, Any] | None,
-    devices: list[dict[str, Any]],
-    overview: NetworkOverview,
-    history_rows: list[dict[str, Any]],
-    html_available: bool,
-) -> str:
-    missing = not day_has_payload(day_row)
+def _export_link(day: str, kind: str, available: bool) -> str:
     day_esc = html.escape(day)
-    empty = '<p class="empty">无当日数据</p>'
-
-    if missing:
-        status_body = empty
-        inspect_body = empty
+    if kind == "html":
+        label = "导出日报"
+        href = f"/export/{day_esc}/daily_inspection.html"
     else:
-        assert day_row is not None
-        status_body = f"""
-      <div class="cards" aria-label="basic 批次">
-        <div class="card"><div class="label">basic eligible</div><div class="value">{html.escape(_fmt_count(day_row.get("basic_eligible")))}</div></div>
-        <div class="card"><div class="label">basic attempted</div><div class="value">{html.escape(_fmt_count(day_row.get("basic_attempted")))}</div></div>
-        <div class="card {'ok' if not day_row.get('basic_failed') else 'warn'}"><div class="label">basic succeeded</div><div class="value">{html.escape(_fmt_count(day_row.get("basic_succeeded")))}</div></div>
-        <div class="card {'ok' if not day_row.get('basic_failed') else 'warn'}"><div class="label">basic failed</div><div class="value">{html.escape(_fmt_count(day_row.get("basic_failed")))}</div></div>
-      </div>
-      <div class="cards" aria-label="standard 批次">
-        <div class="card"><div class="label">standard eligible</div><div class="value">{html.escape(_fmt_count(day_row.get("standard_eligible")))}</div></div>
-        <div class="card"><div class="label">standard attempted</div><div class="value">{html.escape(_fmt_count(day_row.get("standard_attempted")))}</div></div>
-        <div class="card {'ok' if not day_row.get('standard_failed') else 'warn'}"><div class="label">standard succeeded</div><div class="value">{html.escape(_fmt_count(day_row.get("standard_succeeded")))}</div></div>
-        <div class="card {'ok' if not day_row.get('standard_failed') else 'warn'}"><div class="label">standard failed</div><div class="value">{html.escape(_fmt_count(day_row.get("standard_failed")))}</div></div>
-      </div>
-      <table>
-        <thead><tr><th>产物</th><th>是否存在</th></tr></thead>
-        <tbody>
-          <tr><td>analysis.json</td><td>{html.escape(_fmt_flag(day_row.get("has_analysis_json")))}</td></tr>
-          <tr><td>daily_inspection.html</td><td>{html.escape(_fmt_flag(day_row.get("has_daily_inspection_html")))}</td></tr>
-          <tr><td>registration.xlsx</td><td>{html.escape(_fmt_flag(day_row.get("has_registration_xlsx")))}</td></tr>
-        </tbody>
-      </table>
-"""
-        if devices:
-            rows_html = []
-            for item in devices:
-                device_id = html.escape(str(item.get("device_id") or ""))
-                rows_html.append(
-                    "<tr>"
-                    f"<td>{device_id}</td>"
-                    f"<td>{_fmt_status(item.get('basic_status'))}</td>"
-                    f"<td>{_fmt_status(item.get('standard_status'))}</td>"
-                    f"<td>{_fmt_risk(item.get('risk_level'))}</td>"
-                    "</tr>"
-                )
-            device_table = (
-                "<table><thead><tr>"
-                "<th>id</th><th>basic</th><th>standard</th><th>风险</th>"
-                "</tr></thead><tbody>"
-                + "".join(rows_html)
-                + "</tbody></table>"
-            )
-        else:
-            device_table = '<p class="lead">当日无设备索引行。</p>'
-        if html_available:
-            report_link = (
-                f'<p class="lead"><a href="/export/{day_esc}/daily_inspection.html">'
-                "打开当日 daily_inspection.html</a></p>"
-            )
-        else:
-            report_link = '<p class="lead">当日无 daily_inspection.html</p>'
-        inspect_body = report_link + device_table
+        label = "导出登记表"
+        href = f"/export/{day_esc}/registration.xlsx"
+    if available:
+        return f'<a class="btn primary" href="{href}">{label}</a>'
+    return f'<span class="btn muted">{label}</span>'
 
-    ov_days = "、".join(html.escape(d) for d in overview.days) or "无"
-    ov_rows = []
-    for item in overview.day_rows:
-        key = html.escape(str(item.get("day") or ""))
-        fails = int(item.get("basic_failed") or 0) + int(
-            item.get("standard_failed") or 0
-        )
-        ov_rows.append(
-            f"<tr><td>{key}</td>"
-            f"<td>{fails}</td>"
-            f"<td>{html.escape(_fmt_flag(item.get('has_analysis_json')))}</td>"
-            "</tr>"
-        )
-    ov_table = (
-        "<table><thead><tr><th>日期</th><th>失败台次</th><th>analysis</th>"
-        "</tr></thead><tbody>"
-        + ("".join(ov_rows) or "<tr><td colspan='3'>无索引日</td></tr>")
-        + "</tbody></table>"
-    )
-    network_body = f"""
-      <p class="lead">索引近 {len(overview.days)} 日（{ov_days}）。不读 SNMP，不读 Zabbix。</p>
-      <div class="cards" aria-label="近七日概况">
-        <div class="card {'ok' if overview.fail_counts == 0 else 'warn'}"><div class="label">失败台次</div><div class="value">{overview.fail_counts}</div></div>
-        <div class="card"><div class="label">有 analysis 的日数</div><div class="value">{overview.analysis_days}</div></div>
-        <div class="card"><div class="label">P0 / P1</div><div class="value"><span class="badge badge-P0">{overview.p0}</span> <span class="badge badge-P1">{overview.p1}</span></div></div>
-        <div class="card"><div class="label">P2 / P3</div><div class="value"><span class="badge badge-P2">{overview.p2}</span> <span class="badge badge-P3">{overview.p3}</span></div></div>
-      </div>
-      {ov_table}
-"""
 
-    hist_rows = []
-    for item in history_rows:
-        key = html.escape(str(item.get("day") or ""))
-        if item.get("has_daily_inspection_html"):
-            html_cell = (
-                f'<a href="/export/{key}/daily_inspection.html" '
-                'download="daily_inspection.html">下载 HTML</a>'
+def render_page(payload: dict[str, Any]) -> str:
+    day = str(payload.get("day") or "")
+    day_esc = html.escape(day)
+    sentence = html.escape(str(payload.get("health_sentence") or ""))
+    exports = payload.get("exports") or {}
+    alerts = list(payload.get("alerts") or [])
+    if alerts:
+        rows: list[str] = []
+        for item in alerts:
+            host = html.escape(str(item.get("hostname") or item.get("device_id") or ""))
+            level = str(item.get("level") or "")
+            summary = html.escape(str(item.get("summary") or ""))
+            rows.append(
+                "<tr>"
+                f"<td>{host}</td>"
+                f'<td class="{_lvl_class(level)}">{html.escape(level)}</td>'
+                f'<td class="summary">{summary}</td>'
+                "</tr>"
             )
-        else:
-            html_cell = "无"
-        if item.get("has_registration_xlsx"):
-            xlsx_cell = (
-                f'<a href="/export/{key}/registration.xlsx" '
-                'download="registration.xlsx">下载 xlsx</a>'
-            )
-        else:
-            xlsx_cell = "无"
-        hist_rows.append(
-            f"<tr><td>{key}</td><td>{html_cell}</td><td>{xlsx_cell}</td></tr>"
-        )
-    if not hist_rows:
-        history_body = '<p class="lead">尚无索引日期。</p>'
-    else:
-        history_body = (
-            "<table><thead><tr><th>日期</th><th>日报 HTML</th><th>登记表 xlsx</th>"
-            "</tr></thead><tbody>"
-            + "".join(hist_rows)
+        alert_body = (
+            "<table><thead><tr><th>设备</th><th>等级</th><th>摘要</th></tr></thead>"
+            "<tbody>"
+            + "".join(rows)
             + "</tbody></table>"
-            + '<p class="lead">下载已有原文件，不重新生成。</p>'
         )
+    else:
+        alert_body = '<p class="empty">当日无 P0–P2</p>'
 
+    sections = "".join(
+        f"<section class='card'><h2>{title}</h2>"
+        + (
+            f'<div class="alerts">{alert_body}</div>'
+            if title == "告警设备"
+            else f'<div class="chart" id="{_chart_id(title)}"></div>'
+        )
+        + "</section>"
+        for title in _SECTION_TITLES
+    )
+    data_json = _json_for_script(payload)
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI-OM 本机驾驶舱 {day_esc}</title>
-  <link rel="stylesheet" href="/styles.css">
-  <style>{_COCKPIT_CSS}</style>
+  <title>AI-OM 驾驶舱 {day_esc}</title>
+  <link rel="stylesheet" href="/static/css/cockpit.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-row">
+          <span class="mark" aria-hidden="true"></span>
+          <h1>AI-OM 驾驶舱</h1>
+        </div>
+        <div class="meta">
+          <form class="toolbar" method="get" action="/">
+            <label>日期
+              <input type="date" name="date" value="{day_esc}" required>
+            </label>
+            <button type="submit">查看</button>
+          </form>
+          <span class="health">{sentence}</span>
+        </div>
+      </div>
+      <div class="exports">
+        {_export_link(day, "html", bool(exports.get("html")))}
+        {_export_link(day, "xlsx", bool(exports.get("xlsx")))}
+        <a class="btn ghost" href="/history">历史导出</a>
+      </div>
+    </header>
+    <div class="grid">
+      {sections}
+    </div>
+  </div>
+  <script type="application/json" id="day-data">{data_json}</script>
+  <script src="/static/js/echarts.min.js"></script>
+  <script src="/static/js/cockpit.js"></script>
+</body>
+</html>
+"""
+
+
+def _chart_id(title: str) -> str:
+    return {
+        "今日健康环": "chart-ring",
+        "近 14 日趋势": "chart-trend",
+        "等级分布": "chart-levels",
+    }.get(title, "chart")
+
+
+def render_history(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        body = '<p class="empty">尚无索引日期。</p>'
+    else:
+        lines: list[str] = []
+        for item in rows:
+            key = html.escape(str(item.get("day") or ""))
+            if item.get("has_daily_inspection_html"):
+                html_cell = (
+                    f'<a href="/export/{key}/daily_inspection.html">'
+                    "下载 HTML</a>"
+                )
+            else:
+                html_cell = "无"
+            if item.get("has_registration_xlsx"):
+                xlsx_cell = (
+                    f'<a href="/export/{key}/registration.xlsx" '
+                    'download="registration.xlsx">下载 xlsx</a>'
+                )
+            else:
+                xlsx_cell = "无"
+            lines.append(
+                f"<tr><td>{key}</td><td>{html_cell}</td><td>{xlsx_cell}</td></tr>"
+            )
+        body = (
+            "<table><thead><tr><th>日期</th><th>日报 HTML</th><th>登记表 xlsx</th>"
+            "</tr></thead><tbody>"
+            + "".join(lines)
+            + "</tbody></table>"
+            + '<p class="empty">下载已有原文件，不重新生成。</p>'
+        )
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>历史导出 · AI-OM 驾驶舱</title>
+  <link rel="stylesheet" href="/static/css/cockpit.css">
 </head>
 <body>
   <div class="page">
-    <header class="masthead">
-      <p class="eyebrow">AI-OM-Platform · 只读 · 未调用模型</p>
-      <h1>AI-OM 本机驾驶舱</h1>
-      <p class="sub">日期 {day_esc} · 文件与 data/cockpit.sqlite 为真源/索引 · 本页只展示与导出</p>
-      <form class="toolbar" method="get" action="/">
-        <label>日期
-          <input type="date" name="date" value="{day_esc}" required>
-        </label>
-        <button type="submit">查看</button>
-      </form>
-    </header>
-
-    <section>
-      <h2>系统运行状态</h2>
-      {status_body}
-    </section>
-
-    <section>
-      <h2>当日巡检</h2>
-      {inspect_body}
-    </section>
-
-    <section>
-      <h2>网络概况</h2>
-      {network_body}
-    </section>
-
-    <section>
-      <h2>历史与导出</h2>
-      {history_body}
-    </section>
+    <p><a href="/">返回驾驶舱</a></p>
+    <h1>历史导出</h1>
+    {body}
   </div>
 </body>
 </html>
@@ -360,8 +288,14 @@ class CockpitHandler(BaseHTTPRequestHandler):
             if path in ("/", "/index.html"):
                 self._serve_page(parse_qs(parsed.query))
                 return
-            if path == "/styles.css":
-                self._serve_styles()
+            if path == "/api/day":
+                self._serve_api_day(parse_qs(parsed.query))
+                return
+            if path == "/history":
+                self._serve_history()
+                return
+            if path.startswith("/static/"):
+                self._serve_static(path)
                 return
             if path.startswith("/export/"):
                 self._serve_export(path)
@@ -373,42 +307,66 @@ class CockpitHandler(BaseHTTPRequestHandler):
     def _root(self) -> Path:
         return self.server.root
 
-    def _serve_styles(self) -> None:
-        if not _STYLES_CSS.is_file():
-            self._send_error_page(404, "未找到")
-            return
-        data = _STYLES_CSS.read_bytes()
-        self._send_bytes(200, "text/css; charset=utf-8", data)
-
-    def _serve_page(self, query: dict[str, list[str]]) -> None:
+    def _selected_day(self, query: dict[str, list[str]]) -> date | None:
         raw_date = (query.get("date") or [""])[0].strip()
         if raw_date:
             try:
-                selected = parse_iso_date(raw_date)
+                return parse_iso_date(raw_date)
             except ValueError:
-                self._send_error_page(400, "日期须为 YYYY-MM-DD")
-                return
-        else:
-            selected = date.today()
-        day = selected.isoformat()
+                return None
+        return date.today()
+
+    def _payload_for(self, selected: date) -> dict[str, Any]:
         conn = connect_index(cockpit_index_file(self._root()))
         try:
-            day_row = load_day(conn, day)
-            devices = load_devices(conn, day) if day_has_payload(day_row) else []
-            overview = load_overview(conn, limit=7)
-            history_rows = list_day_rows(conn)
+            return build_day_payload(conn, self._root(), selected.isoformat())
         finally:
             conn.close()
-        html_path = daily_inspection_html_file(selected, self._root())
-        body = render_page(
-            day=day,
-            day_row=day_row,
-            devices=devices,
-            overview=overview,
-            history_rows=history_rows,
-            html_available=html_path.is_file(),
-        )
+
+    def _serve_page(self, query: dict[str, list[str]]) -> None:
+        selected = self._selected_day(query)
+        if selected is None:
+            self._send_error_page(400, "日期须为 YYYY-MM-DD")
+            return
+        body = render_page(self._payload_for(selected))
         self._send_bytes(200, "text/html; charset=utf-8", body.encode("utf-8"))
+
+    def _serve_api_day(self, query: dict[str, list[str]]) -> None:
+        selected = self._selected_day(query)
+        if selected is None:
+            self._send_error_page(400, "日期须为 YYYY-MM-DD")
+            return
+        payload = self._payload_for(selected)
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self._send_bytes(200, "application/json; charset=utf-8", data)
+
+    def _serve_history(self) -> None:
+        conn = connect_index(cockpit_index_file(self._root()))
+        try:
+            rows = list_day_rows(conn)
+        finally:
+            conn.close()
+        body = render_history(rows)
+        self._send_bytes(200, "text/html; charset=utf-8", body.encode("utf-8"))
+
+    def _serve_static(self, path: str) -> None:
+        rel = path[len("/static/") :]
+        target = _safe_static_file(rel)
+        if target is None:
+            self._send_error_page(404, "未找到")
+            return
+        data = target.read_bytes()
+        suffix = target.suffix.lower()
+        ctype = _STATIC_MIME.get(suffix)
+        if ctype is None:
+            guessed, _ = mimetypes.guess_type(target.name)
+            ctype = guessed or "application/octet-stream"
+        if target.name in {"LICENSE", "NOTICE"}:
+            ctype = "text/plain; charset=utf-8"
+        extra = None
+        if suffix == ".woff2":
+            extra = {"Cache-Control": "public, max-age=86400"}
+        self._send_bytes(200, ctype, data, extra=extra)
 
     def _serve_export(self, path: str) -> None:
         parts = path.strip("/").split("/")
@@ -467,7 +425,8 @@ class CockpitHandler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        if extra is None or "Cache-Control" not in extra:
+            self.send_header("Cache-Control", "no-store")
         if extra:
             for key, value in extra.items():
                 self.send_header(key, value)
@@ -480,6 +439,23 @@ class CockpitHandler(BaseHTTPRequestHandler):
             f"<title>{code}</title><p>{html.escape(message)}</p></html>"
         ).encode("utf-8")
         self._send_bytes(code, "text/html; charset=utf-8", body)
+
+
+def _safe_static_file(rel: str) -> Path | None:
+    if not rel or rel.startswith("/") or "\\" in rel:
+        return None
+    parts = rel.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        return None
+    root = _STATIC_ROOT.resolve()
+    target = root.joinpath(*parts).resolve()
+    try:
+        target.relative_to(root)
+    except ValueError:
+        return None
+    if not target.is_file():
+        return None
+    return target
 
 
 def make_server(root: Path, *, host: str = DEFAULT_HOST, port: int = DEFAULT_PORT) -> CockpitHTTPServer:
