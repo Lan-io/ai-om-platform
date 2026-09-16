@@ -1,10 +1,10 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-09-15
+**Last Updated**: 2026-09-16
 
 ## Current Phase
 
-Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地，无 Web**）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration。
+Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地；P5T2 / LAN-45 本机只读 Web 已落地**）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration。
 
 ## Decisions（2026-09-15，P5T0 架构锁定）
 
@@ -13,6 +13,13 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体�
 - **阶段表**：5 本机驾驶舱 → 6 硬化与授权 → 7 手册库与模型适配。
 - **运行时零模型**：日检 / 日报 / 登记表不调模型。MSI 推迟。授权钩子属 Phase 6。SQLite 索引是后续票，本票只写规划不实现。
 - 历史「本机与平台解耦（API）/ 后期虚拟机」表述已被本决策取代，见 `PROJECT.md` / `AGENTS.md`。
+
+## Decisions（2026-09-16，P5T2 / LAN-45）
+
+- 本机只读 Web 绑 `127.0.0.1`，默认端口 8765，可 `--port`。CLI：`python scripts/run_cockpit.py [--port N] [--root PATH]`。
+- 一页四块（系统运行状态 / 当日巡检 / 网络概况 / 历史与导出）；顶栏日期选择。缺日写「无当日数据」，不崩。
+- 只展示与导出已有 HTML/xlsx，不重新生成；不把 raw/备份正文返回浏览器。启动时索引缺失可调用 LAN-44 `rebuild_index`。
+- stdlib `http.server` + 服务端 HTML；复用日报 `styles.css` 变量。禁止 FastAPI / Flask / pandas / Tailwind / 图表库 / 暗色主题 / 登录盒。不改命令表、parser、扣分、日批。
 
 ## Decisions（2026-09-15，P5T1 / LAN-44）
 
@@ -296,6 +303,12 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体�
   - 缺日不崩溃；同日先删后写；库损坏可重建
   - 单测临时目录；未跑真机 / `--all`；无 Web
 
+- [x] **P5 T2** 本机驾驶舱 Web（LAN-45，2026-09-16）
+  - `scripts/run_cockpit.py [--port N] [--root PATH]`；绑 `127.0.0.1:8765`；stdlib `http.server`
+  - 一页四块：系统运行状态、当日巡检、网络概况（索引近 7 日）、历史与导出
+  - 导出已有 HTML/xlsx 原文件；不重新生成；不返回 raw/备份；缺日「无当日数据」
+  - 复用 `src/aion/report/templates/styles.css` 变量；单测临时目录 + HTTP；未跑真机 / `--all`
+
 - [x] **K3-P2** SSH 会话层残留（2026-09-14）
   - prompt/More 尾部窗口；空闲超时刷新；drain 真丢弃；回显过宽与正文 `--More--`；send 超时重试；Transport 异常关 socket
   - 单测 `tests/test_ssh_client.py`；禁止真机 `--all`
@@ -346,6 +359,7 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体�
 | 22 | 分析与故障检测 | **LAN-14 本轮已收口**（P2T5）；后续为阶段 2 以外增强 |
 | 23 | ~~P5T0 架构改写单机一体~~ | **LAN-40 完成（仅文档）**：单机 Windows 一体 |
 | 24 | ~~P5T1 驾驶舱只读索引~~ | **完成（LAN-44）**：`data/cockpit.sqlite`；无 Web |
+| 25 | ~~P5T2 本机驾驶舱 Web~~ | **完成（LAN-45）**：四块页 + 导出；`127.0.0.1:8765` |
 
 ## Notes
 

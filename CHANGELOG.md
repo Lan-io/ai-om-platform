@@ -4,6 +4,13 @@
 
 ### Added
 
+- **P5T2 / LAN-45：本机驾驶舱 Web（四块页 + 导出）（2026-09-16）**
+  - CLI `python scripts/run_cockpit.py [--port N] [--root PATH]`；绑 `127.0.0.1`，默认 8765
+  - 一页四块：系统运行状态、当日巡检、网络概况（索引近 7 日）、历史与导出；顶栏日期选择
+  - 缺日「无当日数据」；导出已有 HTML/xlsx 原文件，不重新生成
+  - stdlib `http.server`；复用日报 `styles.css` 变量；不返回 raw/备份正文
+  - 启动时索引缺失可调用 LAN-44 `rebuild_index`；不 SSH、不调模型、不在请求里采集
+  - 单测临时目录 + HTTP 四块标题与下载；未改命令表 / parser / 扣分 / 日批；未跑真机 / `--all`
 - **P5T1 / LAN-44：驾驶舱只读 SQLite 索引（不含 Web）（2026-09-15）**
   - `src/aion/cockpit/`；CLI `python scripts/rebuild_cockpit_index.py [--date YYYY-MM-DD] [--all-days]`
   - 索引 `data/cockpit.sqlite`（gitignore）；按日 basic/standard summary、报告文件是否存在、设备成败与 analysis 风险等级
