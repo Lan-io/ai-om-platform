@@ -49,6 +49,22 @@ def load_devices(conn: sqlite3.Connection, day: str) -> list[dict[str, Any]]:
     return [_row_to_dict(row) or {} for row in rows]
 
 
+def load_devices_between(
+    conn: sqlite3.Connection, start_day: str, end_day: str
+) -> list[dict[str, Any]]:
+    """Inclusive day range. Does not change the index schema."""
+    rows = conn.execute(
+        """
+        SELECT day, device_id, basic_status, standard_status, risk_level
+        FROM device_index
+        WHERE day >= ? AND day <= ?
+        ORDER BY day, device_id
+        """,
+        (start_day, end_day),
+    ).fetchall()
+    return [_row_to_dict(row) or {} for row in rows]
+
+
 def day_has_payload(row: dict[str, Any] | None) -> bool:
     if row is None:
         return False

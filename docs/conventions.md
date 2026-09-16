@@ -97,7 +97,7 @@ python scripts/run_cockpit.py --port 8765
 - Windows 日批包装：`scripts/run_basic_all.ps1`（`AI-OM-basic-daily` 02:30）、`scripts/run_standard_all.ps1`（`AI-OM-standard-daily` 03:30）、`scripts/run_report_daily.ps1`（`AI-OM-report-daily` 04:00，`--no-markdown`）、`scripts/run_registration_daily.ps1`（`AI-OM-registration-daily` 04:15）。可选周清理：`scripts/run_cleanup.ps1`（`AI-OM-cleanup-weekly`）。说明见 `docs/ops-windows-*-schedule.md`。
 - 清理：`python scripts/cleanup_old_data.py [--dry-run] [--date-ref YYYY-MM-DD]`，按 `config/settings.yaml` 的 `retention`（缺省见 `settings.example.yaml`）删除超龄 `YYYY-MM-DD` 目录或 `logs/` 带日期文件名；不动 `.gitkeep`，不删 date-ref 当天。退出码：`0` 成功（含 dry-run）/ `2` 参数或配置错误。
 - 驾驶舱索引：`python scripts/rebuild_cockpit_index.py [--date YYYY-MM-DD] [--all-days]`，只读已有 `data/` 与 `reports/`，写出 `data/cockpit.sqlite`（gitignored）。无参数按本机「今天」（与日报相同）。`--date` 只重建该日；`--all-days` 扫描已有日期目录。库损坏可重建；同一天先删后写。不调用模型、不采集、不启动 HTTP。缺日不崩溃。退出码：`0` 已写出 / `2` 参数错误。
-- 驾驶舱 Web：`python scripts/run_cockpit.py [--port N] [--root PATH]`，绑 `127.0.0.1`（默认端口 8765），只读展示索引并导出已有 `daily_inspection.html` / `registration.xlsx`；不重新生成、不返回 raw/备份正文。启动时若索引文件不存在可重建。退出码：`0` 服务结束 / `2` 参数或绑定失败。
+- 驾驶舱 Web：`python scripts/run_cockpit.py [--port N] [--root PATH]`，绑 `127.0.0.1`（默认端口 8765）。首屏为 NOC 四块（今日健康环 / 告警设备 / 近 14 日趋势 / 等级分布），静态资源走 `/static/...`（仅 `src/aion/cockpit/static`）；`/api/day?date=` 只读索引 + 当日 `analysis.json`。历史 HTML/xlsx 在 `/history`。导出已有 `daily_inspection.html` / `registration.xlsx`，不重新生成、不返回 raw/备份正文。启动时若索引文件不存在可重建。退出码：`0` 服务结束 / `2` 参数或绑定失败。
 
 ### 采集 Profile
 
