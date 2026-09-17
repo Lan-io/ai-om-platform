@@ -1,10 +1,10 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-09-16
+**Last Updated**: 2026-09-17
 
 ## Current Phase
 
-Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地；P5T2 / LAN-45 本机只读 Web 已落地；P5T3 / LAN-46 驾驶舱 UI 重构已落地**）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration。
+Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地；本机 Web 已按 LAN-47 撤回，等待 V2 规划票**）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration。
 
 ## Decisions（2026-09-15，P5T0 架构锁定）
 
@@ -14,14 +14,21 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体�
 - **运行时零模型**：日检 / 日报 / 登记表不调模型。MSI 推迟。授权钩子属 Phase 6。SQLite 索引是后续票，本票只写规划不实现。
 - 历史「本机与平台解耦（API）/ 后期虚拟机」表述已被本决策取代，见 `PROJECT.md` / `AGENTS.md`。
 
-## Decisions（2026-09-16，P5T3 / LAN-46）
+## Decisions（2026-09-17，LAN-47）
+
+- **撤回 LAN-45 / LAN-46 已合并的本机驾驶舱 Web**（含四块页、NOC 一屏、`run_cockpit.py` / `127.0.0.1:8765`）。代码回到 LAN-44 索引层之后、Web 之前。
+- **保留**：`index.py` / 索引查询 / `cli.py` / `rebuild_cockpit_index.py` / `tests/test_cockpit_index.py` / `data/cockpit.sqlite` 路径与 gitignore；LAN-40 单机 Windows 一体定位不回退。
+- 不推倒采集 / 分析 / 日报 / 登记表 / SSH / 日批。本票不实现前端 V2。
+- 此后不以「本机 Web 已上线」为现行能力；V2 另开规划票。
+
+## Decisions（2026-09-16，P5T3 / LAN-46，已由 LAN-47 撤回）
 
 - 在 LAN-45 同一进程上重构首屏：暗色 NOC 一屏（底 `#0B0F14` / 卡 `#121820`），四块为今日健康环、告警设备、近 14 日趋势、等级分布。历史 HTML/xlsx 放到 `/history`，不铺在首屏。
 - 字体只内嵌阿里巴巴普惠体 Regular + Medium woff2；图表只内嵌一份 Apache ECharts。无 npm / CDN / FastAPI / Flask。
 - `/api/day?date=` 只读索引 + 当日 `analysis.json`。不改索引表结构、命令表、parser、扣分、日批。
 - 本决策覆盖 LAN-45 中「禁止图表库 / 暗色主题 / 复用日报浅色 styles.css」的首屏视觉约束；绑 `127.0.0.1:8765` 与 stdlib `http.server` 不变。
 
-## Decisions（2026-09-16，P5T2 / LAN-45）
+## Decisions（2026-09-16，P5T2 / LAN-45，已由 LAN-47 撤回）
 
 - 本机只读 Web 绑 `127.0.0.1`，默认端口 8765，可 `--port`。CLI：`python scripts/run_cockpit.py [--port N] [--root PATH]`。
 - 一页四块（系统运行状态 / 当日巡检 / 网络概况 / 历史与导出）；顶栏日期选择。缺日写「无当日数据」，不崩。
@@ -310,17 +317,16 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体�
   - 缺日不崩溃；同日先删后写；库损坏可重建
   - 单测临时目录；未跑真机 / `--all`；无 Web
 
-- [x] **P5 T2** 本机驾驶舱 Web（LAN-45，2026-09-16）
-  - `scripts/run_cockpit.py [--port N] [--root PATH]`；绑 `127.0.0.1:8765`；stdlib `http.server`
-  - 一页四块：系统运行状态、当日巡检、网络概况（索引近 7 日）、历史与导出
-  - 导出已有 HTML/xlsx 原文件；不重新生成；不返回 raw/备份；缺日「无当日数据」
-  - 复用 `src/aion/report/templates/styles.css` 变量；单测临时目录 + HTTP；未跑真机 / `--all`
+- [x] **P5 T2** 本机驾驶舱 Web（LAN-45，2026-09-16）→ **已由 LAN-47 撤回**（2026-09-17）
+  - 曾落地 `run_cockpit.py` 与四块页；不再作为现行能力
 
-- [x] **P5 T3** 驾驶舱 UI 重构（LAN-46，2026-09-16）
-  - 首屏改为 NOC 四块：今日健康环（按最重 P0–P3 / 无风险）、告警设备（仅 P0–P2 或采集 fail）、近 14 日趋势、等级分布
-  - 顶栏「AI-OM 驾驶舱」+ 日期 + 一句健康；右上角导出当日日报/登记表；历史下载在 `/history`
-  - 本地普惠体 woff2 + 仓库内 ECharts；`/static/...` + `/api/day`；仍绑 `127.0.0.1`
-  - 单测临时目录；未改命令表 / parser / 扣分 / 索引 schema / 日批；未跑真机 / `--all`
+- [x] **P5 T3** 驾驶舱 UI 重构（LAN-46，2026-09-16）→ **已由 LAN-47 撤回**（2026-09-17）
+  - 曾落地 NOC 一屏与图表；不再作为现行能力
+
+- [x] **LAN-47** 回退驾驶舱 Web、保留 LAN-44 索引（2026-09-17）
+  - 删除 Web 入口、`web.py`、`day_payload.py`、cockpit `static/`、`test_cockpit_web.py`
+  - `__init__.py` 不再导出 Web server；索引 CLI / 单测保留
+  - 未改命令表 / parser / 扣分 / 日报模板 / 登记表 / SSH / 日批；未跑真机 / `--all`
 
 - [x] **K3-P2** SSH 会话层残留（2026-09-14）
   - prompt/More 尾部窗口；空闲超时刷新；drain 真丢弃；回显过宽与正文 `--More--`；send 超时重试；Transport 异常关 socket
@@ -372,8 +378,9 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体�
 | 22 | 分析与故障检测 | **LAN-14 本轮已收口**（P2T5）；后续为阶段 2 以外增强 |
 | 23 | ~~P5T0 架构改写单机一体~~ | **LAN-40 完成（仅文档）**：单机 Windows 一体 |
 | 24 | ~~P5T1 驾驶舱只读索引~~ | **完成（LAN-44）**：`data/cockpit.sqlite`；无 Web |
-| 25 | ~~P5T2 本机驾驶舱 Web~~ | **完成（LAN-45）**：四块页 + 导出；`127.0.0.1:8765` |
-| 26 | ~~P5T3 驾驶舱 UI 重构~~ | **完成（LAN-46）**：NOC 一屏 + 图表；历史在 `/history` |
+| 25 | ~~P5T2 本机驾驶舱 Web~~ | **已撤回（LAN-47）**；不再作为现行能力 |
+| 26 | ~~P5T3 驾驶舱 UI 重构~~ | **已撤回（LAN-47）**；不再作为现行能力 |
+| 27 | 本机驾驶舱 Web V2 | **等待规划票**（本票不实现） |
 
 ## Notes
 
