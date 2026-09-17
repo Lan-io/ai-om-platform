@@ -1,0 +1,80 @@
+"""CLI: serve the read-only cockpit API on 127.0.0.1. No pages, no collect."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from aion.config import PROJECT_ROOT
+from aion.cockpit.api import BIND_HOST, DEFAULT_PORT, serve
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="serve_cockpit_api.py",
+        description=(
+            "Serve the read-only cockpit JSON API on 127.0.0.1. "
+            "Does not collect, does not call a model, does not serve pages. "
+            "Does not bind 0.0.0.0."
+        ),
+        epilog=(
+            "Exit codes: 0 = server stopped; 2 = invalid arguments. "
+            f"Default bind {BIND_HOST}:{DEFAULT_PORT}."
+        ),
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=DEFAULT_PORT,
+        help=f"TCP port (default {DEFAULT_PORT}); host is always {BIND_HOST}",
+    )
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=None,
+        help="Project root containing data/ reports/ docs/ (default: inferred)",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as exc:
+        code = exc.code
+        if code in (0, 2):
+            return int(code or 0)
+        return 2
+
+    if args.port < 1 or args.port > 65535:
+        print(f"[error] --port out of range: {args.port}", file=sys.stderr)
+        return 2
+
+    root = args.root.resolve() if args.root is not None else PROJECT_ROOT
+    if args.root is not None and not root.is_dir():
+        print(f"[error] --root is not a directory: {root}", file=sys.stderr)
+        return 2
+
+    try:
+        httpd = serve(root, port=args.port)
+    except OSError as exc:
+        print(f"[error] {exc}", file=sys.stderr)
+        return 2
+
+    bind_host, bind_port = httpd.server_address[:2]
+    print(f"[ok] cockpit-api http://{bind_host}:{bind_port}")
+    print("[ok] GET /api/overview /api/day /api/device/{id} /api/history")
+    print("[ok] GET /export/daily_inspection.html /export/registration.xlsx")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\n[ok] stopped")
+    finally:
+        httpd.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
