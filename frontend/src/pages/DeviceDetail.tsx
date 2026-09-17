@@ -1,19 +1,176 @@
-import { useParams } from "react-router-dom";
-import { ApiHealth } from "../components/ApiHealth";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { ApiError, apiQuery, getJson } from "../api/client";
+import type { DeviceDayPayload, DeviceHistoryPayload } from "../api/types";
+import { DeviceDayStatus } from "../components/DeviceDayStatus";
+import { DeviceIdentity } from "../components/DeviceIdentity";
+import { DeviceResources } from "../components/DeviceResources";
+import { DeviceRiskList } from "../components/DeviceRiskList";
+import { DeviceSignals } from "../components/DeviceSignals";
+import { DeviceTrendChart } from "../components/DeviceTrendChart";
+import { isClockUntrusted } from "../device/clock";
+import { NO_DEVICE_ID_COPY, UNKNOWN_DEVICE_COPY } from "../device/format";
+import { alignHistoryPoints, anyClockUntrusted } from "../device/history";
+
+const HISTORY_DAYS = "14";
+
+type DeviceState =
+  | { kind: "no_id" }
+  | { kind: "loading" }
+  | { kind: "unknown" }
+  | { kind: "error"; detail: string }
+  | { kind: "ok"; device: DeviceDayPayload };
+
+type HistoryState =
+  | { kind: "idle" }
+  | { kind: "loading" }
+  | { kind: "error"; detail: string }
+  | { kind: "ok"; payload: DeviceHistoryPayload };
+
+function dashboardHref(date: string | null): string {
+  return date ? `/${apiQuery(date)}` : "/";
+}
 
 export function DeviceDetailPage() {
   const { deviceId } = useParams();
-  const extra = deviceId
-    ? `当前 id：${deviceId}。`
-    : "路径 /device/<id> 留给后续票。";
+  const [params] = useSearchParams();
+  const date = params.get("date");
+  const [deviceState, setDeviceState] = useState<DeviceState>(
+    deviceId ? { kind: "loading" } : { kind: "no_id" },
+  );
+  const [historyState, setHistoryState] = useState<HistoryState>({ kind: "idle" });
+
+  const devicePath = useMemo(() => {
+    if (!deviceId) {
+      return null;
+    }
+    return `/api/device/${encodeURIComponent(deviceId)}${apiQuery(date)}`;
+  }, [deviceId, date]);
+
+  const historyPath = useMemo(() => {
+    if (!deviceId) {
+      return null;
+    }
+    return `/api/device/${encodeURIComponent(deviceId)}/history${apiQuery(date, { days: HISTORY_DAYS })}`;
+  }, [deviceId, date]);
+
+  useEffect(() => {
+    if (!devicePath) {
+      setDeviceState({ kind: "no_id" });
+      setHistoryState({ kind: "idle" });
+      return;
+    }
+    let cancelled = false;
+    setDeviceState({ kind: "loading" });
+    setHistoryState({ kind: "idle" });
+
+    async function loadDevice() {
+      try {
+        const device = await getJson<DeviceDayPayload>(devicePath as string);
+        if (!cancelled) {
+          setDeviceState({ kind: "ok", device });
+        }
+      } catch (err) {
+        if (cancelled) {
+          return;
+        }
+        if (err instanceof ApiError && err.code === "unknown_device") {
+          setDeviceState({ kind: "unknown" });
+          return;
+        }
+        const detail = err instanceof Error ? err.message : "load failed";
+        setDeviceState({ kind: "error", detail });
+      }
+    }
+
+    void loadDevice();
+    return () => {
+      cancelled = true;
+    };
+  }, [devicePath]);
+
+  useEffect(() => {
+    if (deviceState.kind !== "ok" || !historyPath) {
+      return;
+    }
+    let cancelled = false;
+    setHistoryState({ kind: "loading" });
+
+    async function loadHistory() {
+      try {
+        const payload = await getJson<DeviceHistoryPayload>(historyPath as string);
+        if (!cancelled) {
+          setHistoryState({ kind: "ok", payload });
+        }
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : "load failed";
+        if (!cancelled) {
+          setHistoryState({ kind: "error", detail });
+        }
+      }
+    }
+
+    void loadHistory();
+    return () => {
+      cancelled = true;
+    };
+  }, [deviceState.kind, historyPath]);
+
+  const shownDate =
+    deviceState.kind === "ok"
+      ? deviceState.device.date
+      : date;
+  const points =
+    historyState.kind === "ok"
+      ? alignHistoryPoints(historyState.payload.days, historyState.payload.history)
+      : [];
+  const clockUntrusted =
+    (deviceState.kind === "ok" && isClockUntrusted(deviceState.device)) ||
+    anyClockUntrusted(points);
 
   return (
-    <section>
-      <h1 className="page-title">设备详情</h1>
-      <p className="page-note">
-        待 P5T7。本页不做 CPU/内存趋势，不读单命令 JSON。{extra}
-      </p>
-      <ApiHealth />
+    <section className="page-device">
+      <header className="device-toolbar">
+        <h1 className="page-title">设备详情</h1>
+        <p className="device-toolbar-meta">
+          <span>{shownDate || "今天"}</span>
+          {" · "}
+          <Link to={dashboardHref(date || shownDate)}>返回态势</Link>
+        </p>
+      </header>
+
+      {deviceState.kind === "no_id" ? (
+        <p className="page-note">{NO_DEVICE_ID_COPY}</p>
+      ) : null}
+      {deviceState.kind === "loading" ? <p className="page-note">加载中…</p> : null}
+      {deviceState.kind === "unknown" ? (
+        <p className="page-note overview-missing">{UNKNOWN_DEVICE_COPY}</p>
+      ) : null}
+      {deviceState.kind === "error" ? (
+        <p className="page-note overview-missing">无法读取设备：{deviceState.detail}</p>
+      ) : null}
+
+      {deviceState.kind === "ok" ? (
+        <div className="dashboard-stack">
+          <DeviceIdentity device={deviceState.device} />
+          <DeviceDayStatus device={deviceState.device} />
+          <DeviceResources device={deviceState.device} />
+          <DeviceSignals
+            device={deviceState.device}
+            clockUntrusted={clockUntrusted}
+          />
+          <DeviceRiskList device={deviceState.device} />
+          {historyState.kind === "loading" ? (
+            <p className="page-note">趋势加载中…</p>
+          ) : null}
+          {historyState.kind === "error" ? (
+            <p className="page-note overview-missing">无法读取趋势：{historyState.detail}</p>
+          ) : null}
+          {historyState.kind === "ok" ? (
+            <DeviceTrendChart points={points} clockUntrusted={clockUntrusted} />
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

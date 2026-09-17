@@ -4,6 +4,13 @@
 
 ### Added
 
+- **LAN-51 / P5T7：Device Detail（2026-09-17）**
+  - `/device/:id?date=` 单设备钻取：身份、当日状态、CPU/内存、14 日趋势、风险要点、NTP/备份/未恢复
+  - 只调 LAN-48 `GET /api/device/{id}` 与 `GET /api/device/{id}/history?days=14`；404 `unknown_device` 写「清单或索引中无此设备」
+  - `cpu_percent` / `memory_percent` / 风险计数为 `null` 画「—」；缺日 ≠ 健康；时钟不可信时横轴只用采集日
+  - 单测 `tests/test_cockpit_device.py`（无运行时 Node）；`/day` 仍占位
+  - 留给后续票：P5T8 当日巡检筛选与导出；LAN-48 未暴露的 `ntp_ok` / `clock_trusted` / `alert_count` / `risk_score` / `points` 等字段按 — 降级，不改 Read Model
+
 - **LAN-50 / P5T6：Dashboard V2（2026-09-17）**
   - `/` 态势首页：今日概览、健康分布、需关注、14 日矩阵、备份摘要计数
   - 只调 LAN-48 `GET /api/overview|history|day`；缺日「该日无巡检数据」；`counts.*` 为 `null` 画「—」
@@ -15,7 +22,7 @@
   - `serve_cockpit_api.py` 同进程托管 `frontend/dist`，仍只绑 `127.0.0.1`（默认 8766）；无 dist 时 API 仍 200
   - 安全头补 `Referrer-Policy` 与 CSP `default-src 'self'`；静态路径不托管 raw/data/backups/reports
   - 单测 `tests/test_cockpit_frontend.py`；运行时不调 Node
-  - 留给后续票：P5T6 态势（LAN-50）/ P5T7 设备详情 / P5T8 当日巡检
+  - 留给后续票：P5T7 设备详情 / P5T8 当日巡检
 
 - **LAN-48 / P5T4：Cockpit Data Contract / API（2026-09-17）**
   - 在 LAN-44 只读索引之上加 Read Model：`DaySummary` / `DeviceDay` / `RiskEvent` + 状态枚举（不引 Pydantic）

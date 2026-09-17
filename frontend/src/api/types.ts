@@ -60,3 +60,42 @@ export type DayPayload = {
   has_analysis: boolean;
   devices: DayDevice[];
 };
+
+export type RiskEventPayload = {
+  device_id: string;
+  severity?: string | null;
+  code?: string | null;
+  problem?: string | null;
+  consecutive_days?: number | null;
+  clock_unreliable?: boolean | null;
+};
+
+export type DeviceDayPayload = {
+  device_id: string;
+  date: string;
+  status: string;
+  parse_warning: boolean;
+  hostname?: string | null;
+  management_ip?: string | null;
+  vendor?: string | null;
+  role?: string | null;
+  site?: string | null;
+  basic_status?: string | null;
+  standard_status?: string | null;
+  risk_level?: string | null;
+  backup_status?: string | null;
+  backup_status_label?: string | null;
+  cpu_percent?: number | null;
+  memory_percent?: number | null;
+  risks?: RiskEventPayload[];
+  clock_trusted?: boolean | null;
+  ntp_ok?: boolean | null;
+};
+
+export type DeviceHistoryPayload = {
+  device_id: string;
+  hostname?: string | null;
+  end: string;
+  days: string[];
+  history: DeviceDayPayload[];
+};

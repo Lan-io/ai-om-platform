@@ -1,17 +1,28 @@
 export class ApiError extends Error {
   readonly status: number;
+  readonly code: string | null;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code: string | null = null) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.code = code;
   }
 }
 
 export async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(path);
   if (!response.ok) {
-    throw new ApiError(`HTTP ${response.status}`, response.status);
+    let code: string | null = null;
+    try {
+      const body = (await response.json()) as { error?: unknown };
+      if (typeof body.error === "string") {
+        code = body.error;
+      }
+    } catch {
+      code = null;
+    }
+    throw new ApiError(`HTTP ${response.status}`, response.status, code);
   }
   return (await response.json()) as T;
 }
