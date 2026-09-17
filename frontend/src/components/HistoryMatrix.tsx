@@ -5,10 +5,12 @@ import {
   deviceHref,
   statusLabel,
 } from "../dashboard/status";
-import type { HistoryCell, HistoryPayload } from "../api/types";
+import { matrixDayLabel, matrixHeaderTitle } from "../dashboard/matrixLabels";
+import type { HistoryCell, HistoryDevice, HistoryPayload } from "../api/types";
 
 type Props = {
   history: HistoryPayload;
+  devices: HistoryDevice[];
 };
 
 function cellByDate(cells: HistoryCell[], date: string): HistoryCell | undefined {
@@ -27,20 +29,12 @@ function cellTitle(date: string, cell: HistoryCell | undefined): string {
   return parts.join(" · ");
 }
 
-function shortDate(iso: string): string {
-  const parts = iso.split("-");
-  if (parts.length === 3) {
-    return `${parts[1]}-${parts[2]}`;
-  }
-  return iso;
-}
-
-export function HistoryMatrix({ history }: Props) {
+export function HistoryMatrix({ history, devices }: Props) {
   return (
     <section className="panel matrix-panel">
       <h2>近 14 日</h2>
-      {history.devices.length === 0 ? (
-        <p className="muted-copy">无设备行</p>
+      {devices.length === 0 ? (
+        <p className="muted-copy">{history.devices.length === 0 ? "无设备行" : "无匹配设备"}</p>
       ) : (
         <div className="matrix-body">
           <div className="matrix-scroll">
@@ -48,15 +42,15 @@ export function HistoryMatrix({ history }: Props) {
               <thead>
                 <tr>
                   <th scope="col">设备</th>
-                  {history.days.map((day) => (
-                    <th key={day} scope="col" title={day}>
-                      {shortDate(day)}
+                  {history.days.map((day, index) => (
+                    <th key={day} scope="col" title={matrixHeaderTitle(day)}>
+                      {matrixDayLabel(history.days, index)}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {history.devices.map((device) => (
+                {devices.map((device) => (
                   <tr key={device.device_id}>
                     <th scope="row">
                       <Link to={deviceHref(device.device_id, history.end)}>

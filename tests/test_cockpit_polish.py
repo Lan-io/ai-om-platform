@@ -83,7 +83,7 @@ class TestFirstScreenLayout(unittest.TestCase):
         self.assertIn("min-height: 0", css)
         self.assertIn(".dashboard-top", css)
         self.assertIn("dashboard-top", dashboard)
-        self.assertIn("BackupSummary", dashboard)
+        self.assertIn("DensityStrip", dashboard)
         self.assertIn("HistoryMatrix", dashboard)
 
     def test_matrix_has_eight_state_legend(self) -> None:

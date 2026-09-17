@@ -39,6 +39,9 @@ export type HistoryCell = {
 export type HistoryDevice = {
   device_id: string;
   hostname?: string | null;
+  vendor?: string | null;
+  role?: string | null;
+  site?: string | null;
   cells: HistoryCell[];
 };
 
@@ -69,6 +72,7 @@ export type DayDevice = {
   risk_level?: string | null;
   cpu_percent?: number | null;
   memory_percent?: number | null;
+  clock_unreliable?: boolean | null;
   risks?: RiskEventPayload[];
 };
 

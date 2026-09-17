@@ -1,6 +1,8 @@
 import { type ChangeEvent } from "react";
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { isIsoDate, withDate } from "../nav/date";
+import { NavDayMeta } from "./NavDayMeta";
+import { NavMatrixFilters } from "./NavMatrixFilters";
 
 export function Shell() {
   const [params] = useSearchParams();
@@ -35,6 +37,8 @@ export function Shell() {
             aria-label="查看日期"
           />
         </label>
+        <NavDayMeta />
+        <NavMatrixFilters />
         <ul className="app-nav-list">
           <li>
             <NavLink to={withDate("/", date)} end>
