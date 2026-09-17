@@ -108,10 +108,11 @@ class TestDashboardNullAndMissingDay(unittest.TestCase):
 class TestDashboardUsesLan48Only(unittest.TestCase):
     def test_dashboard_fetches_contract_endpoints(self) -> None:
         dashboard = (_FRONTEND / "pages" / "Dashboard.tsx").read_text(encoding="utf-8")
-        self.assertIn("/api/overview", dashboard)
-        self.assertIn("/api/history", dashboard)
+        cockpit = (_FRONTEND / "nav" / "cockpit.tsx").read_text(encoding="utf-8")
+        self.assertIn("/api/overview", cockpit)
+        self.assertIn("/api/history", cockpit)
         self.assertIn("/api/day", dashboard)
-        self.assertIn('HISTORY_DAYS = "14"', dashboard)
+        self.assertIn('HISTORY_DAYS = "14"', cockpit)
         frontend_text = ""
         for path in _FRONTEND.rglob("*"):
             if path.suffix in {".ts", ".tsx"}:

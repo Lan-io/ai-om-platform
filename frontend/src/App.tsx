@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { Shell } from "./components/Shell";
+import { CockpitProvider } from "./nav/cockpit";
 import { dashboardHref } from "./nav/date";
 import { DashboardPage } from "./pages/Dashboard";
 import { DayInspectionPage } from "./pages/DayInspection";
@@ -10,9 +11,9 @@ function RedirectHome() {
   return <Navigate to={dashboardHref(params.get("date"))} replace />;
 }
 
-export function App() {
+function AppRoutes() {
   return (
-    <BrowserRouter>
+    <CockpitProvider>
       <Routes>
         <Route element={<Shell />}>
           <Route path="/" element={<DashboardPage />} />
@@ -22,6 +23,14 @@ export function App() {
           <Route path="*" element={<RedirectHome />} />
         </Route>
       </Routes>
+    </CockpitProvider>
+  );
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
     </BrowserRouter>
   );
 }
