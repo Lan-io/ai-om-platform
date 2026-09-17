@@ -1,0 +1,62 @@
+export type OverviewCounts = {
+  inventory_total: number;
+  attempted: number | null;
+  inspected: number | null;
+  failed: number | null;
+  not_run: number | null;
+  high_risk: number | null;
+  info: number | null;
+  risk_total: number | null;
+};
+
+export type AttentionItem = {
+  device_id: string;
+  date: string;
+  status: string;
+  parse_warning: boolean;
+  hostname?: string | null;
+  risk_level?: string | null;
+};
+
+export type OverviewPayload = {
+  date: string;
+  day_status: string;
+  data_present: boolean;
+  reports_present: boolean;
+  has_analysis: boolean;
+  counts: OverviewCounts;
+  status_counts: Record<string, number>;
+  attention: AttentionItem[];
+};
+
+export type HistoryCell = {
+  date: string;
+  status: string;
+  parse_warning: boolean;
+  risk_level?: string | null;
+};
+
+export type HistoryDevice = {
+  device_id: string;
+  hostname?: string | null;
+  cells: HistoryCell[];
+};
+
+export type HistoryPayload = {
+  end: string;
+  days: string[];
+  devices: HistoryDevice[];
+};
+
+export type DayDevice = {
+  device_id: string;
+  hostname?: string | null;
+  backup_status?: string | null;
+  backup_status_label?: string | null;
+};
+
+export type DayPayload = {
+  date: string;
+  has_analysis: boolean;
+  devices: DayDevice[];
+};

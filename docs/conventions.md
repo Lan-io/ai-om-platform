@@ -117,7 +117,7 @@ npm run build
 python scripts/serve_cockpit_api.py
 ```
 
-浏览器打开 `http://127.0.0.1:8766/`。运行时无 Node、无 CDN。P5T6–T8 再填态势 / 设备详情 / 当日巡检业务页。
+浏览器打开 `http://127.0.0.1:8766/`。运行时无 Node、无 CDN。P5T6 态势首页已填；P5T7 设备详情与 P5T8 当日巡检仍为占位。
 
 ### 采集 Profile
 

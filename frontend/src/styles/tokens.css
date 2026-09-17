@@ -8,6 +8,14 @@
   --color-accent: #6b8fad;
   --color-ok: #7a9e7e;
   --color-warn: #b0895a;
+  --status-healthy: #7a9e7e;
+  --status-info: #8a9bb0;
+  --status-parse_warning: #9aa070;
+  --status-warning: #b0895a;
+  --status-critical: #b06060;
+  --status-collect_failed: #8a6a8a;
+  --status-not_run: #5a6168;
+  --status-no_data: #3a3f46;
   --font-sans: "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
   --font-size-title: 1.125rem;
   --font-size-body: 0.875rem;

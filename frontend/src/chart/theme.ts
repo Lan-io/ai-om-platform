@@ -4,7 +4,7 @@ function readToken(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-/** Register a local ECharts theme from CSS tokens. P5T6/T7 will draw charts; this ticket does not. */
+/** Register a local ECharts theme from CSS tokens. Dashboard uses CSS; T7 may draw charts. */
 export function registerCockpitTheme(): void {
   echarts.registerTheme("cockpit", {
     backgroundColor: readToken("--color-bg"),
