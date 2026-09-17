@@ -4,12 +4,19 @@
 
 ### Added
 
+- **LAN-68：P5 离线运行时交付（2026-09-17）**
+  - 新文档 `docs/ops-windows-cockpit.md`：开发机 `npm ci` + `npm run build` 产出 `frontend/dist`（不入库）；采集机 `rebuild_cockpit_index.py` 后 `serve_cockpit_api.py`；浏览器只开 `http://127.0.0.1:8766/`
+  - 包装脚本 `scripts/run_cockpit_api.ps1`：重建索引后启动，对齐现有 `run_*.ps1`；**不注册**任务计划（索引进日批归 LAN-70）
+  - 无 dist 时 API 仍 200，页面写清「前端未构建」；禁止 `--host 0.0.0.0`、禁止暴露 raw/backups、运行时不调 Node / 不采集 / 不调模型
+  - 单测 `tests/test_cockpit_offline_runtime.py`（包装脚本路径断言 + 文档约束；无运行时 Node）
+  - 本 PR
+
 - **LAN-54 / P5T10：态势密度（2026-09-17）**
   - 矩阵列头改为日号（换月列 `9/4`）；侧栏补当日状态 / 清单台数 / 站点·角色多选（只滤首页矩阵）/ 最近有数据日
   - 首页三卡下、矩阵上固定 6 个小模块：采集完整度、时钟不可信、解析提示、备份四态、站点分布、CPU≥80 或内存≥90（展示阈值，不改 risk_engine）
   - 只消费 LAN-48 已有字段；缺日 / null 画「—」；不改索引 schema / 不新增 API
   - 单测 `tests/test_cockpit_density.py`（无运行时 Node）
-  - 本 PR
+  - 已落地
 
 - **LAN-53 / P5T9：工作台前端修正（2026-09-17）**
   - 侧栏共用一个 `<input type="date">`；态势 / 当日巡检链接带当前 `?date=`；无 id 的「设备详情」改为「从矩阵或当日表点入」
@@ -54,6 +61,10 @@
   - 单测 `tests/test_cockpit_api.py`（临时目录 + `rebuild_index`）；未做页面 / 未改采集端
 
 ### Changed
+
+- **LAN-55：read_model `_device_ids`（2026-09-17，`d460eaa`）**
+  - `_device_ids` 用 `_as_text` + set 收集 index 中的设备 id
+  - 已落地
 
 - **LAN-47：回退驾驶舱 Web（保留 LAN-44 索引）（2026-09-17）**
   - 撤回已合并的 LAN-45 / LAN-46 本机 Web（四块页、NOC 一屏、`scripts/run_cockpit.py`、`127.0.0.1:8765`）
