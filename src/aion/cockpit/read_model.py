@@ -226,12 +226,12 @@ def _device_ids(
         if device_id not in seen:
             ordered.append(device_id)
             seen.add(device_id)
-    extras = sorted(
-        set(row.get("device_id") for row in index_rows if row.get("device_id"))
-        | set(inspected)
-        | set(risks)
-        | set(warnings)
-    )
+    index_extras: set[str] = set()
+    for row in index_rows:
+        device_id = _as_text(row.get("device_id"))
+        if device_id:
+            index_extras.add(device_id)
+    extras = sorted(index_extras | set(inspected) | set(risks) | set(warnings))
     for device_id in extras:
         text = str(device_id)
         if text not in seen:
