@@ -16,7 +16,10 @@ function eventTitle(problem: string | null | undefined, code: string | null | un
 }
 
 export function DeviceRiskList({ device }: Props) {
-  const events = device.status === "no_data" ? null : (device.risks ?? null);
+  const events =
+    device.status === "no_data" || device.status === "not_run"
+      ? null
+      : (device.risks ?? null);
   const count = events === null ? null : events.length;
 
   return (

@@ -54,7 +54,7 @@ export function collectStateLabel(device: DeviceDayPayload): string {
 }
 
 export function riskEventCount(device: DeviceDayPayload): number | null {
-  if (device.status === "no_data") {
+  if (device.status === "no_data" || device.status === "not_run") {
     return null;
   }
   if (!device.risks) {
@@ -64,7 +64,7 @@ export function riskEventCount(device: DeviceDayPayload): number | null {
 }
 
 export function unresolvedDays(device: DeviceDayPayload): number | null {
-  if (device.status === "no_data") {
+  if (device.status === "no_data" || device.status === "not_run") {
     return null;
   }
   const values: number[] = [];
@@ -77,6 +77,14 @@ export function unresolvedDays(device: DeviceDayPayload): number | null {
     return null;
   }
   return Math.max(...values);
+}
+
+export function unresolvedDaysLabel(device: DeviceDayPayload): string {
+  const days = unresolvedDays(device);
+  if (days === null) {
+    return NULL_COUNT_DISPLAY;
+  }
+  return `${days} 天`;
 }
 
 export function ntpLabel(device: DeviceDayPayload): string {

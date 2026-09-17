@@ -138,6 +138,8 @@ class TestDevicePageContract(unittest.TestCase):
         self.assertEqual(format_nullable_percent(0), "0%")
         self.assertIsNone(numeric_or_null(None))
         self.assertEqual(numeric_or_null(0), 0)
+        self.assertIn('device.status === "no_data" || device.status === "not_run"', fmt)
+        self.assertIn("unresolvedDaysLabel", fmt)
 
     def test_clock_uses_collection_date_not_device_time(self) -> None:
         device_text = _device_frontend_text()

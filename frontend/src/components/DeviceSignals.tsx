@@ -1,9 +1,8 @@
 import {
   backupLabel,
   CLOCK_UNTRUSTED_COPY,
-  formatNullableCount,
   ntpLabel,
-  unresolvedDays,
+  unresolvedDaysLabel,
 } from "../device/format";
 import type { DeviceDayPayload } from "../api/types";
 
@@ -21,7 +20,7 @@ export function DeviceSignals({ device, clockUntrusted }: Props) {
         {" / "}
         备份 {backupLabel(device)}
         {" / "}
-        连续未恢复 {formatNullableCount(unresolvedDays(device))} 天
+        连续未恢复 {unresolvedDaysLabel(device)}
       </p>
       {clockUntrusted ? (
         <p className="overview-missing">{CLOCK_UNTRUSTED_COPY}：趋势横轴只用采集日，不采信设备报时。</p>
