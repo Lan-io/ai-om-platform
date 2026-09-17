@@ -48,19 +48,6 @@ export type HistoryPayload = {
   devices: HistoryDevice[];
 };
 
-export type DayDevice = {
-  device_id: string;
-  hostname?: string | null;
-  backup_status?: string | null;
-  backup_status_label?: string | null;
-};
-
-export type DayPayload = {
-  date: string;
-  has_analysis: boolean;
-  devices: DayDevice[];
-};
-
 export type RiskEventPayload = {
   device_id: string;
   severity?: string | null;
@@ -68,6 +55,36 @@ export type RiskEventPayload = {
   problem?: string | null;
   consecutive_days?: number | null;
   clock_unreliable?: boolean | null;
+};
+
+export type DayDevice = {
+  device_id: string;
+  hostname?: string | null;
+  backup_status?: string | null;
+  backup_status_label?: string | null;
+  date?: string;
+  status?: string;
+  parse_warning?: boolean;
+  management_ip?: string | null;
+  risk_level?: string | null;
+  cpu_percent?: number | null;
+  memory_percent?: number | null;
+  risks?: RiskEventPayload[];
+};
+
+export type DayExports = {
+  daily_inspection_html?: boolean;
+  registration_xlsx?: boolean;
+};
+
+export type DayPayload = {
+  date: string;
+  has_analysis: boolean;
+  day_status?: string;
+  data_present?: boolean;
+  reports_present?: boolean;
+  exports?: DayExports;
+  devices: DayDevice[];
 };
 
 export type DeviceDayPayload = {

@@ -391,3 +391,80 @@ button.health-btn:hover {
 .risk-sev {
   color: var(--color-muted);
 }
+
+.day-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+button.day-filter {
+  background: var(--color-bg);
+  color: var(--color-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  cursor: pointer;
+}
+
+button.day-filter:hover,
+button.day-filter.active {
+  color: var(--color-text);
+  border-color: var(--color-accent);
+}
+
+.day-filter-count {
+  margin: 0;
+}
+
+.day-table-wrap {
+  overflow: auto;
+}
+
+.day-table-head,
+.day-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1.4fr) 7rem 4rem minmax(7rem, 1fr) minmax(6rem, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.day-table-head {
+  color: var(--color-muted);
+  font-size: var(--font-size-small);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.day-table {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.day-row {
+  padding: var(--space-2) 0;
+  color: var(--color-text);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.day-row:hover {
+  text-decoration: none;
+  color: var(--color-accent);
+}
+
+.day-exports {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.day-export-item {
+  margin: 0;
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  flex-wrap: wrap;
+}

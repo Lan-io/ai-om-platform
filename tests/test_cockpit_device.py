@@ -105,9 +105,13 @@ class TestDevicePageContract(unittest.TestCase):
         self.assertIsNone(re.search(r"fetch\(\s*[\"']/data/", frontend_text))
         self.assertIsNone(re.search(r"fetch\(\s*[\"']/raw/", frontend_text))
 
-    def test_day_inspection_remains_placeholder(self) -> None:
+    def test_day_inspection_no_longer_placeholder(self) -> None:
         day = (_FRONTEND / "pages" / "DayInspection.tsx").read_text(encoding="utf-8")
-        self.assertIn("待 P5T8", day)
+        device = (_FRONTEND / "pages" / "DeviceDetail.tsx").read_text(encoding="utf-8")
+        self.assertNotIn("待 P5T8", day)
+        self.assertNotIn("待 P5T7", device)
+        self.assertIn("/api/day", day)
+        self.assertIn("/api/device/", device)
 
     def test_unknown_device_copy(self) -> None:
         page = (_FRONTEND / "pages" / "DeviceDetail.tsx").read_text(encoding="utf-8")
