@@ -120,11 +120,13 @@ class TestDashboardUsesLan48Only(unittest.TestCase):
         self.assertNotIn("device_index", frontend_text)
         self.assertIsNone(re.search(r"fetch\(\s*[\"']/data/", frontend_text))
 
-    def test_day_page_remains_placeholder(self) -> None:
+    def test_day_page_is_filled(self) -> None:
         device = (_FRONTEND / "pages" / "DeviceDetail.tsx").read_text(encoding="utf-8")
         day = (_FRONTEND / "pages" / "DayInspection.tsx").read_text(encoding="utf-8")
         self.assertNotIn("待 P5T7", device)
-        self.assertIn("待 P5T8", day)
+        self.assertNotIn("待 P5T8", day)
+        self.assertIn("/api/day", day)
+        self.assertIn("DayFilterBar", day)
 
 
 class TestDashboardApiContractUnchanged(unittest.TestCase):

@@ -14,11 +14,11 @@
 
 ## 架构
 
-**默认部署**：单台 Windows 一体——采集、文件真源（`raw/` `data/` `reports/` `backups/`）、驾驶舱只读 SQLite 索引在同一台机器上。不以独立平台服务器或麒麟 VM 为现行方案。本机页面 Web 属 Phase 5 V2：LAN-48 Read Model / API 已落地；LAN-49 前端壳已落地；LAN-50 态势首页已落地；LAN-51 设备详情（本 PR）。
+**默认部署**：单台 Windows 一体——采集、文件真源（`raw/` `data/` `reports/` `backups/`）、驾驶舱只读 SQLite 索引在同一台机器上。不以独立平台服务器或麒麟 VM 为现行方案。本机页面 Web 属 Phase 5 V2：LAN-48 Read Model / API 已落地；LAN-49 前端壳已落地；LAN-50 态势首页已落地；LAN-51 设备详情已落地；LAN-52 当日巡检（本 PR）。
 
 - **采集与文件真源**：SSH 只读登录、采集、本地解析、定时任务、落盘。日检 / 日报 / 登记表运行时不调用模型。
 - **本机驾驶舱**（Phase 5）
-  - **现状（LAN-48 / LAN-49 / LAN-50 已落地；LAN-51 设备详情）**：只读 SQLite 索引已落地（LAN-44，`data/cockpit.sqlite`，派生、不提交）。LAN-45/46 本机 Web（四块页 / NOC 一屏 / `run_cockpit.py` / 8765）已撤回。Read Model / API：`scripts/serve_cockpit_api.py` 绑 `127.0.0.1`（默认 8766），同进程托管 `frontend/dist`。`/` 为今日态势 + 14 日矩阵。`/device/:id` 为单设备钻取。当日巡检业务页仍留给 P5T8。
+  - **现状（LAN-48 / LAN-49 / LAN-50 / LAN-51 已落地；LAN-52 当日巡检）**：只读 SQLite 索引已落地（LAN-44，`data/cockpit.sqlite`，派生、不提交）。LAN-45/46 本机 Web（四块页 / NOC 一屏 / `run_cockpit.py` / 8765）已撤回。Read Model / API：`scripts/serve_cockpit_api.py` 绑 `127.0.0.1`（默认 8766），同进程托管 `frontend/dist`。`/` 为今日态势 + 14 日矩阵。`/device/:id` 为单设备钻取。`/day` 为当日筛选 + 已有归档导出。
   - **V2 产品定位**（已锁定；第一票 LAN-48）：离线、只读、桌面优先的运维数据工作台。首页=态势；设备×日期健康矩阵=趋势；当日巡检=明细；设备详情=钻取；正式日报 HTML / 登记表 xlsx=归档导出。不做 Zabbix 实时监控，不含拓扑。
   - **V2 技术边界**：开发可用 React + TypeScript + Vite + ECharts；生产只跑 Python stdlib HTTP + 构建好的 `frontend/dist`。运行时无 Node、无外网、无 SSH 采集、无模型、无业务写入。前端不直接读 `analysis.json` 字段，走 Cockpit Read Model / API。
 - **索引与安装包**：SQLite 索引已落地。MSI 推迟。授权钩子属 Phase 6。
@@ -34,7 +34,7 @@
 2. 分析、故障检测、配置备份（日报：分析引擎 + 管理级 HTML）
 3. 报告与登记自动化
 4. 调度与工作流
-5. 本机驾驶舱（索引已落地；LAN-48 API 已落地；LAN-49 前端壳已落地；LAN-50 态势首页已落地；LAN-51 设备详情；P5T8 未做）
+5. 本机驾驶舱（索引已落地；LAN-48 API 已落地；LAN-49 前端壳已落地；LAN-50 态势首页已落地；LAN-51 设备详情已落地；LAN-52 当日巡检本 PR）
 6. 硬化与授权
 7. 手册库与模型适配
 
