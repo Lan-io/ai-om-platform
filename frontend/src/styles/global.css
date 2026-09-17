@@ -78,7 +78,8 @@ a:hover {
 .app-main {
   flex: 1;
   padding: var(--space-6);
-  max-width: 48rem;
+  min-width: 0;
+  max-width: 80rem;
 }
 
 .page-title {
@@ -136,4 +137,189 @@ button.health-btn:hover {
 
 .health-idle {
   color: var(--color-muted);
+}
+
+.dashboard-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.muted-copy {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.overview-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin: 0 0 var(--space-2);
+}
+
+.overview-counts,
+.backup-counts {
+  margin: 0;
+}
+
+.overview-missing {
+  margin: 0 0 var(--space-2);
+  color: var(--color-warn);
+}
+
+.status-chip {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+
+.status-code {
+  color: var(--color-muted);
+  font-size: var(--font-size-small);
+}
+
+.status-bar {
+  display: flex;
+  height: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--color-bg);
+  margin-bottom: var(--space-3);
+}
+
+.status-bar-seg {
+  min-width: 0;
+  height: 100%;
+}
+
+.status-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--font-size-small);
+  color: var(--color-muted);
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: var(--space-1);
+  vertical-align: -0.1rem;
+  border-radius: 2px;
+}
+
+.attention-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.attention-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) 7rem 4rem;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  color: var(--color-text);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.attention-row:hover {
+  text-decoration: none;
+  color: var(--color-accent);
+}
+
+.matrix-scroll {
+  overflow: auto;
+  max-height: 28rem;
+}
+
+.history-matrix {
+  border-collapse: separate;
+  border-spacing: var(--space-1);
+  font-size: var(--font-size-small);
+}
+
+.history-matrix th,
+.history-matrix td {
+  padding: 0;
+  text-align: center;
+  font-weight: 500;
+}
+
+.history-matrix thead th {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.history-matrix tbody th {
+  text-align: left;
+  padding-right: var(--space-3);
+  white-space: nowrap;
+  position: sticky;
+  left: 0;
+  background: var(--color-surface);
+  z-index: 1;
+}
+
+.matrix-cell {
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 2px;
+  position: relative;
+}
+
+.matrix-cell:hover {
+  outline: 1px solid var(--color-text);
+}
+
+.cell-parse-dot::after {
+  content: "";
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--color-text);
+}
+
+.cell-status-healthy {
+  background: var(--status-healthy);
+}
+
+.cell-status-info {
+  background: var(--status-info);
+}
+
+.cell-status-parse_warning {
+  background: var(--status-parse_warning);
+}
+
+.cell-status-warning {
+  background: var(--status-warning);
+}
+
+.cell-status-critical {
+  background: var(--status-critical);
+}
+
+.cell-status-collect_failed {
+  background: var(--status-collect_failed);
+}
+
+.cell-status-not_run {
+  background: var(--status-not_run);
+}
+
+.cell-status-no_data {
+  background: var(--status-no_data);
 }
