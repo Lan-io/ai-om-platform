@@ -4,6 +4,13 @@
 
 ### Added
 
+- **LAN-53 / P5T9：工作台前端修正（2026-09-17）**
+  - 侧栏共用一个 `<input type="date">`；态势 / 当日巡检链接带当前 `?date=`；无 id 的「设备详情」改为「从矩阵或当日表点入」
+  - 态势首屏：概览 / 分布 / 需关注三列 + 14 日矩阵占满剩余高度 + 8 态图例；备份摘要收成一行；主区去掉 `max-width: 80rem`
+  - `/day` 筛选与导出同行、表头 sticky；`/device/:id` 身份+状态+资源上半屏，趋势 16rem，风险可滚
+  - 单测 `tests/test_cockpit_polish.py`（无运行时 Node）；不改 LAN-48 路径语义 / 索引 schema
+  - 本 PR；合入后停止自动接票
+
 - **LAN-52 / P5T8：Daily Inspection（2026-09-17）**
   - `/day?date=` 当日明细：顶栏日期 + `day_status`、六档筛选、设备表、钻取已有 `/device/:id`、导出已落盘 html/xlsx
   - 只调 LAN-48 `GET /api/day`、`GET /api/overview`、`GET /export/daily_inspection.html`、`GET /export/registration.xlsx`；不 fetch `analysis.json`
@@ -17,7 +24,7 @@
   - 只调 LAN-48 `GET /api/device/{id}` 与 `GET /api/device/{id}/history?days=14`；404 `unknown_device` 写「清单或索引中无此设备」
   - `cpu_percent` / `memory_percent` / 风险计数为 `null` 画「—」；缺日 ≠ 健康；时钟不可信时横轴只用采集日
   - 单测 `tests/test_cockpit_device.py`（无运行时 Node）
-  - 留给后续票：P5T8 当日巡检筛选与导出（见 LAN-52）
+  - 留给后续票：当日巡检见 LAN-52
 
 - **LAN-50 / P5T6：Dashboard V2（2026-09-17）**
   - `/` 态势首页：今日概览、健康分布、需关注、14 日矩阵、备份摘要计数

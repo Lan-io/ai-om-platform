@@ -1,13 +1,9 @@
-import { apiQuery } from "../api/client";
 import { MISSING_DAY_COPY, NULL_COUNT_DISPLAY, isMissingDay } from "../dashboard/format";
 import { formatNullablePercent } from "../device/format";
+import { dashboardHref } from "../nav/date";
 import type { DayDevice, DayPayload, OverviewPayload } from "../api/types";
 
-export { MISSING_DAY_COPY, NULL_COUNT_DISPLAY, isMissingDay };
-
-export function dashboardHref(date: string | null): string {
-  return date ? `/${apiQuery(date)}` : "/";
-}
+export { MISSING_DAY_COPY, NULL_COUNT_DISPLAY, isMissingDay, dashboardHref };
 
 export function deviceName(device: DayDevice): string {
   if (device.hostname) {

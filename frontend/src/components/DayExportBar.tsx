@@ -43,9 +43,8 @@ export function DayExportBar({ date, exports }: Props) {
   }
 
   return (
-    <section className="panel">
+    <section className="panel day-export-panel">
       <h2>归档导出</h2>
-      <p className="muted-copy">只下载已落盘的日报 HTML / 登记表 xlsx，不在页面生成。</p>
       <div className="day-exports">
         {KINDS.map((kind) => {
           const missing = knownMissing(kind, exports) || notes[kind] === EXPORT_MISSING_COPY;

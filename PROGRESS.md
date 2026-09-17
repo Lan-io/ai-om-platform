@@ -4,7 +4,13 @@
 
 ## Current Phase
 
-Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单台 Windows 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地；LAN-45/46 本机 Web 已按 LAN-47 撤回。V2 规划已锁定于 Linear 文档《Phase 5 规划（工作台 V2，2026-09-17）》；P5T4 / LAN-48 Read Model / API 已落地；P5T5 / LAN-49 前端壳已落地；P5T6 / LAN-50 态势首页已落地；P5T7 / LAN-51 设备详情已落地；P5T8 / LAN-52 当日巡检本 PR**）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration。
+Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单台 Windows 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地；LAN-45/46 本机 Web 已按 LAN-47 撤回。V2 规划已锁定于 Linear 文档《Phase 5 规划（工作台 V2，2026-09-17）》；P5T4 / LAN-48 Read Model / API 已落地；P5T5 / LAN-49 前端壳已落地；P5T6 / LAN-50 态势首页已落地；P5T7 / LAN-51 设备详情已落地；P5T8 / LAN-52 当日巡检已落地；P5T9 / LAN-53 前端修正本 PR**）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration。
+
+## Decisions（2026-09-17，LAN-53）
+
+- 工作台前端修正：日期贯穿三页、首屏矩阵占主体、当日/详情比例。日期框只改 URL `?date=`。
+- 侧栏「设备详情」无 id 时不再当一级入口。矩阵 8 态图例用已有 tokens。不做巨型 KPI / 发光 / 玻璃 / 健康环 / NOC。
+- 不改索引 schema、不改采集 / parser / 扣分 / 日批 / LAN-48 路径语义。无 `run_cockpit.py` / 无 8765。本票合入后停止自动接票。
 
 ## Decisions（2026-09-17，LAN-52）
 
@@ -38,8 +44,8 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单台 Windows 一体�
 
 ## Decisions（2026-09-17，进度对齐）
 
-- V2 第一张实现票是 Linear **LAN-48**（P5T4 Data Contract / API），已落地。LAN-49 为 P5T5 Frontend Foundation，已落地。LAN-50 为 P5T6 Dashboard，已落地。LAN-51 为 P5T7 Device Detail，已落地。LAN-52 为 P5T8 Daily Inspection。
-- 本票合入前 T8 为当前实现；不自动开 Phase 6/7 实现票。
+- V2 第一张实现票是 Linear **LAN-48**（P5T4 Data Contract / API），已落地。LAN-49 为 P5T5 Frontend Foundation，已落地。LAN-50 为 P5T6 Dashboard，已落地。LAN-51 为 P5T7 Device Detail，已落地。LAN-52 为 P5T8 Daily Inspection，已落地。LAN-53 为 P5T9 前端修正。
+- T4–T8 功能页已合入。LAN-53 为本 PR；合入后停止自动接票。不开 Phase 6/7 实现票。
 - **一个** Cursor Project 跑完 T4→T8；一张 Linear 票 = 一个 PR。不要一票新开 Project，不要把票正文抄进 Project 说明。
 - 任务源 = Linear；代码源 = GitHub `Lan-io/ai-om-platform`。Notion 只是旧文档备份。
 - LAN-45/46 的 Done 是历史合入，不是现行 Web。
@@ -98,7 +104,8 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单台 Windows 一体�
 - [x] **P5T5 / LAN-49** Frontend Foundation（Vite dist + 静态托管，不做首页；已落地）
 - [x] **P5T6 / LAN-50** Dashboard V2（今日态势 + 14 日矩阵；已落地）
 - [x] **P5T7 / LAN-51** Device Detail（单设备钻取 + 登记补齐；已落地）
-- [ ] **P5T8 / LAN-52** Daily Inspection（当日筛选 + 已有归档导出；本 PR）
+- [x] **P5T8 / LAN-52** Daily Inspection（当日筛选 + 已有归档导出；已落地）
+- [ ] **P5T9 / LAN-53** 工作台前端修正（日期贯穿 + 首屏比例 + 导航；本 PR）
 
 ## Next（执行顺序）
 
@@ -113,9 +120,10 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单台 Windows 一体�
 | 28 | ~~P5T5 Frontend Foundation~~ | **LAN-49 已落地**：`frontend/` + 同进程托管 dist |
 | 29 | ~~P5T6 Dashboard~~ | **LAN-50 已落地**：`/` 今日态势 + 14 日矩阵 |
 | 30 | ~~P5T7 Device~~ | **LAN-51 已落地**：`/device/:id` 单设备钻取 |
-| 31 | P5T8 DayInspection | **LAN-52 本 PR**：`/day` 当日筛选 + 已有归档导出 |
+| 31 | ~~P5T8 DayInspection~~ | **LAN-52 已落地**：`/day` 当日筛选 + 已有归档导出 |
+| 32 | P5T9 前端修正 | **LAN-53 本 PR**：日期贯穿 + 首屏比例 + 导航 |
 
 ## Notes
 
 - 命令表以 `docs/profiles.md` 为准。日批：basic 02:30 → standard 03:30 → report 04:00 → registration 04:15。
-- 运行时数据不入库。本机无 `run_cockpit.py` / 无 8765。LAN-48 只读 API 已落地。LAN-49 前端壳已落地。LAN-50 态势首页已落地。LAN-51 设备详情已落地。LAN-52 当日巡检本 PR。
+- 运行时数据不入库。本机无 `run_cockpit.py` / 无 8765。LAN-48 只读 API 已落地。LAN-49 前端壳已落地。LAN-50 态势首页已落地。LAN-51 设备详情已落地。LAN-52 当日巡检已落地。LAN-53 前端修正本 PR。

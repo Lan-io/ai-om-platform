@@ -99,20 +99,22 @@ export function DayInspectionPage() {
       ) : null}
 
       {state.kind === "ok" ? (
-        <div className="dashboard-stack">
+        <>
           {missing ? <p className="overview-missing">{MISSING_DAY_COPY}</p> : null}
-          <DayFilterBar
-            filter={filter}
-            count={rows.length}
-            total={total}
-            onChange={setFilter}
-          />
-          <section className="panel">
+          <div className="day-toolbar">
+            <DayFilterBar
+              filter={filter}
+              count={rows.length}
+              total={total}
+              onChange={setFilter}
+            />
+            <DayExportBar date={date || shownDate} exports={state.day.exports} />
+          </div>
+          <section className="panel day-table-panel">
             <h2>设备列表</h2>
             <DayDeviceTable devices={rows} date={shownDate} emptyCopy={emptyCopy} />
           </section>
-          <DayExportBar date={date || shownDate} exports={state.day.exports} />
-        </div>
+        </>
       ) : null}
     </section>
   );

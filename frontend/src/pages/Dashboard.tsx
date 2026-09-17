@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { apiQuery, getJson } from "../api/client";
 import type { DayPayload, HistoryPayload, OverviewPayload } from "../api/types";
 import { AttentionList } from "../components/AttentionList";
@@ -8,6 +8,7 @@ import { HealthDistribution } from "../components/HealthDistribution";
 import { HistoryMatrix } from "../components/HistoryMatrix";
 import { TodayOverview } from "../components/TodayOverview";
 import { isMissingDay } from "../dashboard/format";
+import { dayHref } from "../nav/date";
 
 const HISTORY_DAYS = "14";
 
@@ -71,25 +72,30 @@ export function DashboardPage() {
 
   return (
     <section className="page-dashboard">
-      <h1 className="page-title">态势</h1>
+      <header className="page-head">
+        <h1 className="page-title">态势</h1>
+        <Link to={dayHref(date)}>当日巡检</Link>
+      </header>
       {state.kind === "loading" ? <p className="page-note">加载中…</p> : null}
       {state.kind === "error" ? (
         <p className="page-note overview-missing">无法读取态势：{state.detail}</p>
       ) : null}
       {state.kind === "ok" ? (
-        <div className="dashboard-stack">
-          <TodayOverview overview={state.overview} />
-          <HealthDistribution statusCounts={state.overview.status_counts} />
-          <AttentionList
-            items={state.overview.attention}
-            missingDay={isMissingDay(
-              state.overview.day_status,
-              state.overview.data_present,
-            )}
-          />
-          <HistoryMatrix history={state.history} />
+        <>
+          <div className="dashboard-top">
+            <TodayOverview overview={state.overview} />
+            <HealthDistribution statusCounts={state.overview.status_counts} />
+            <AttentionList
+              items={state.overview.attention}
+              missingDay={isMissingDay(
+                state.overview.day_status,
+                state.overview.data_present,
+              )}
+            />
+          </div>
           <BackupSummary day={state.day} />
-        </div>
+          <HistoryMatrix history={state.history} />
+        </>
       ) : null}
     </section>
   );
