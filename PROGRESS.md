@@ -4,18 +4,24 @@
 
 ## Current Phase
 
-Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单台 Windows 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地；LAN-45/46 本机 Web 已按 LAN-47 撤回。V2 规划已锁定于 Linear 文档《Phase 5 规划（工作台 V2，2026-09-17）》；P5T4 / LAN-48 Read Model / API 已实现、待审**）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration。
+Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单台 Windows 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地；LAN-45/46 本机 Web 已按 LAN-47 撤回。V2 规划已锁定于 Linear 文档《Phase 5 规划（工作台 V2，2026-09-17）》；P5T4 / LAN-48 Read Model / API 已落地；P5T5 / LAN-49 前端壳待审**）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration。
+
+## Decisions（2026-09-17，LAN-49）
+
+- 驾驶舱前端工程落地：`frontend/`（React + TypeScript + Vite + ECharts），运行时只托管已构建的 `frontend/dist`。
+- 与 LAN-48 同进程、只绑 `127.0.0.1:8766`。无 dist 时 API 仍可用。不做 Dashboard / Device / DayInspection 业务页（P5T6–T8）。
+- 不改索引 schema、不改采集 / parser / 扣分 / 日批。无 `run_cockpit.py` / 无 8765。
 
 ## Decisions（2026-09-17，LAN-48）
 
 - 驾驶舱消费侧 Read Model / API 落地：`DaySummary` / `DeviceDay` / `RiskEvent`；stdlib HTTP 只绑 `127.0.0.1`。
-- 不改索引 schema、不改采集 / parser / 扣分 / 日批。无页面（P5T5）。无 `run_cockpit.py` / 无 8765。
+- 不改索引 schema、不改采集 / parser / 扣分 / 日批。页面由 LAN-49 起。无 `run_cockpit.py` / 无 8765。
 - 状态枚举：`healthy | info | warning | critical | collect_failed | not_run | no_data | parse_warning`。采集失败 ≠ 设备风险；缺数据 ≠ 健康；missing ≠ 0。
 
 ## Decisions（2026-09-17，进度对齐）
 
-- V2 第一张实现票是 Linear **LAN-48**（P5T4 Data Contract / API）。规格在票面。
-- T5–T8 只在 Linear V2 文档占位，未出票；本票合入前不写 T5–T8。
+- V2 第一张实现票是 Linear **LAN-48**（P5T4 Data Contract / API），已落地。LAN-49 为 P5T5 Frontend Foundation。
+- T6–T8 业务页不进本票。
 - **一个** Cursor Project 跑完 T4→T8；一张 Linear 票 = 一个 PR。不要一票新开 Project，不要把票正文抄进 Project 说明。
 - 任务源 = Linear；代码源 = GitHub `Lan-io/ai-om-platform`。Notion 只是旧文档备份。
 - LAN-45/46 的 Done 是历史合入，不是现行 Web。
@@ -70,7 +76,8 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单台 Windows 一体�
 - [x] **P5T2 / LAN-45** 本机 Web → **已由 LAN-47 撤回**
 - [x] **P5T3 / LAN-46** NOC 一屏 → **已由 LAN-47 撤回**
 - [x] **LAN-47** 回退驾驶舱 Web、保留 LAN-44 索引（2026-09-17）
-- [x] **P5T4 / LAN-48** Cockpit Data Contract / API（只读，不含页面；待审）
+- [x] **P5T4 / LAN-48** Cockpit Data Contract / API（只读；已落地）
+- [ ] **P5T5 / LAN-49** Frontend Foundation（Vite dist + 静态托管，不做首页；本 PR）
 
 ## Next（执行顺序）
 
@@ -81,10 +88,11 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单台 Windows 一体�
 | 24 | ~~P5T1 驾驶舱只读索引~~ | **完成（LAN-44）**：`data/cockpit.sqlite`；无 Web |
 | 25 | ~~P5T2 本机驾驶舱 Web~~ | **已撤回（LAN-47）**；不再作为现行能力 |
 | 26 | ~~P5T3 驾驶舱 UI 重构~~ | **已撤回（LAN-47）**；不再作为现行能力 |
-| 27 | ~~P5T4 Data Contract / API~~ | **LAN-48 已实现 / 待审**：读侧契约 + `127.0.0.1` API，不含页面，不触采集端 |
-| 28 | P5T5 Frontend Foundation | **未出票**；合入 LAN-48 后再做 |
+| 27 | ~~P5T4 Data Contract / API~~ | **LAN-48 已落地**：读侧契约 + `127.0.0.1` API，不含业务页面，不触采集端 |
+| 28 | P5T5 Frontend Foundation | **LAN-49 本 PR**：`frontend/` + 同进程托管 dist；不做 T6–T8 业务页 |
+| 29 | P5T6 Dashboard | 留给后续票 |
 
 ## Notes
 
 - 命令表以 `docs/profiles.md` 为准。日批：basic 02:30 → standard 03:30 → report 04:00 → registration 04:15。
-- 运行时数据不入库。本机无 `run_cockpit.py` / 无 8765。LAN-48 只读 API 待审；下一张实现（未出票）：P5T5。
+- 运行时数据不入库。本机无 `run_cockpit.py` / 无 8765。LAN-48 只读 API 已落地。LAN-49 前端壳待审；业务页留给 P5T6–T8。

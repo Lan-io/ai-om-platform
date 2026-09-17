@@ -4,6 +4,13 @@
 
 ### Added
 
+- **LAN-49 / P5T5：Frontend Foundation（2026-09-17）**
+  - `frontend/`：React + TypeScript + Vite + ECharts；色板只在 CSS tokens；路由占位 Dashboard / DayInspection / DeviceDetail（不做业务页）
+  - `serve_cockpit_api.py` 同进程托管 `frontend/dist`，仍只绑 `127.0.0.1`（默认 8766）；无 dist 时 API 仍 200
+  - 安全头补 `Referrer-Policy` 与 CSP `default-src 'self'`；静态路径不托管 raw/data/backups/reports
+  - 单测 `tests/test_cockpit_frontend.py`；运行时不调 Node
+  - 留给后续票：P5T6 态势 / P5T7 设备详情 / P5T8 当日巡检
+
 - **LAN-48 / P5T4：Cockpit Data Contract / API（2026-09-17）**
   - 在 LAN-44 只读索引之上加 Read Model：`DaySummary` / `DeviceDay` / `RiskEvent` + 状态枚举（不引 Pydantic）
   - 只读 API：`scripts/serve_cockpit_api.py`，绑 `127.0.0.1`（默认 8766，无 `--host`）

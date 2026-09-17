@@ -1,4 +1,4 @@
-"""CLI: serve the read-only cockpit API on 127.0.0.1. No pages, no collect."""
+"""CLI: serve the read-only cockpit API and frontend/dist on 127.0.0.1. No collect."""
 
 from __future__ import annotations
 
@@ -14,9 +14,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="serve_cockpit_api.py",
         description=(
-            "Serve the read-only cockpit JSON API on 127.0.0.1. "
-            "Does not collect, does not call a model, does not serve pages. "
-            "Does not bind 0.0.0.0."
+            "Serve the read-only cockpit JSON API and frontend/dist on 127.0.0.1. "
+            "Does not collect, does not call a model, does not bind 0.0.0.0. "
+            "Runtime does not invoke npm or Node."
         ),
         epilog=(
             "Exit codes: 0 = server stopped; 2 = invalid arguments. "
@@ -64,9 +64,14 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     bind_host, bind_port = httpd.server_address[:2]
-    print(f"[ok] cockpit-api http://{bind_host}:{bind_port}")
+    dist = root / "frontend" / "dist"
+    print(f"[ok] cockpit http://{bind_host}:{bind_port}")
     print("[ok] GET /api/overview /api/day /api/device/{id} /api/history")
     print("[ok] GET /export/daily_inspection.html /export/registration.xlsx")
+    if dist.is_dir():
+        print(f"[ok] GET /  <- {dist}")
+    else:
+        print("[ok] frontend/dist missing; JSON API still available, GET / explains build")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

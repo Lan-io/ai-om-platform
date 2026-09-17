@@ -1,0 +1,24 @@
+/* Single design-token source. JS/ECharts read these CSS variables; do not duplicate hex/size here. */
+:root {
+  --color-bg: #121417;
+  --color-surface: #1a1d21;
+  --color-border: #2a2e34;
+  --color-text: #e6e8eb;
+  --color-muted: #9aa0a6;
+  --color-accent: #6b8fad;
+  --color-ok: #7a9e7e;
+  --color-warn: #b0895a;
+  --font-sans: "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+  --font-size-title: 1.125rem;
+  --font-size-body: 0.875rem;
+  --font-size-small: 0.75rem;
+  --line-height: 1.5;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --radius: 4px;
+  --nav-width: 12rem;
+}

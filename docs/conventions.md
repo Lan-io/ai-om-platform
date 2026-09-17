@@ -80,6 +80,8 @@ python scripts/rebuild_cockpit_index.py --date YYYY-MM-DD
 python scripts/rebuild_cockpit_index.py --all-days
 python scripts/serve_cockpit_api.py
 python scripts/serve_cockpit_api.py --port 8766
+# 页面：先在有 Node 的开发机构一次 frontend/dist，运行时不再调 npm/Node
+# cd frontend && npm install && npm run build
 ```
 
 - `--profile`：`basic` 或 `standard`；其它值退出码 2
@@ -97,7 +99,25 @@ python scripts/serve_cockpit_api.py --port 8766
 - Windows 日批包装：`scripts/run_basic_all.ps1`（`AI-OM-basic-daily` 02:30）、`scripts/run_standard_all.ps1`（`AI-OM-standard-daily` 03:30）、`scripts/run_report_daily.ps1`（`AI-OM-report-daily` 04:00，`--no-markdown`）、`scripts/run_registration_daily.ps1`（`AI-OM-registration-daily` 04:15）。可选周清理：`scripts/run_cleanup.ps1`（`AI-OM-cleanup-weekly`）。说明见 `docs/ops-windows-*-schedule.md`。
 - 清理：`python scripts/cleanup_old_data.py [--dry-run] [--date-ref YYYY-MM-DD]`，按 `config/settings.yaml` 的 `retention`（缺省见 `settings.example.yaml`）删除超龄 `YYYY-MM-DD` 目录或 `logs/` 带日期文件名；不动 `.gitkeep`，不删 date-ref 当天。退出码：`0` 成功（含 dry-run）/ `2` 参数或配置错误。
 - 驾驶舱索引：`python scripts/rebuild_cockpit_index.py [--date YYYY-MM-DD] [--all-days]`，只读已有 `data/` 与 `reports/`，写出 `data/cockpit.sqlite`（gitignored）。无参数按本机「今天」（与日报相同）。`--date` 只重建该日；`--all-days` 扫描已有日期目录。库损坏可重建；同一天先删后写。不调用模型、不采集、不启动 HTTP。缺日不崩溃。退出码：`0` 已写出 / `2` 参数错误。本机页面 Web 已撤回（LAN-47），无 `run_cockpit.py` / 无 8765。
-- 驾驶舱只读 API（LAN-48）：`python scripts/serve_cockpit_api.py [--port PORT] [--root PATH]`，stdlib `http.server`，**只绑** `127.0.0.1`（默认端口 8766，无 `--host`，`0.0.0.0` 不可用）。不采集、不调模型、不读 `raw/` 与 `backups/*.cfg`、不读 `data/YYYY-MM-DD/<id>/` 单命令 JSON。JSON：`GET /api/overview|day|history`、`GET /api/device/{id}`、`GET /api/device/{id}/history`；导出仅已有 `GET /export/daily_inspection.html` 与 `GET /export/registration.xlsx`。缺日 / 空库返回结构化 JSON，不 500。退出码：`0` 进程结束 / `2` 参数错误。不做页面（P5T5）。
+- 驾驶舱只读 API + 静态页（LAN-48 / LAN-49）：`python scripts/serve_cockpit_api.py [--port PORT] [--root PATH]`，stdlib `http.server`，**只绑** `127.0.0.1`（默认端口 8766，无 `--host`，`0.0.0.0` 不可用）。同一进程提供 JSON API 与 `frontend/dist`。不采集、不调模型、运行时不调 Node、不读 `raw/` 与 `backups/*.cfg`、不读 `data/YYYY-MM-DD/<id>/` 单命令 JSON。JSON：`GET /api/overview|day|history`、`GET /api/device/{id}`、`GET /api/device/{id}/history`；导出仅已有 `GET /export/daily_inspection.html` 与 `GET /export/registration.xlsx`。缺日 / 空库返回结构化 JSON，不 500。无 `frontend/dist` 时 API 仍可用，`GET /` 返回 `frontend_missing` 说明（不 500）。静态路径不托管 `raw/` `data/` `backups/` `reports/`。退出码：`0` 进程结束 / `2` 参数错误。无 `run_cockpit.py` / 无 8765。
+
+### 驾驶舱前端（LAN-49）
+
+开发机（有 Node）在仓库根：
+
+```text
+cd frontend
+npm install
+npm run build
+```
+
+构建产物是 `frontend/dist/`（被根目录 `.gitignore` 的 `dist/` 忽略，不入库）。本机之后只跑 Python：
+
+```text
+python scripts/serve_cockpit_api.py
+```
+
+浏览器打开 `http://127.0.0.1:8766/`。运行时无 Node、无 CDN。P5T6–T8 再填态势 / 设备详情 / 当日巡检业务页。
 
 ### 采集 Profile
 
