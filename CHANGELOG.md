@@ -12,3 +12,7 @@
   - 未改命令表 / parser / 扣分 / 日报模板 / 登记表 / SSH / 日批；未跑真机 / `--all`
 
 - **进度对齐（2026-09-17）**：去掉「等待 V2 规划票」。与 `PROGRESS.md` / `PROJECT.md` / Linear 一致：V2 规划已锁定；第一张实现票 LAN-48 Todo；T5–T8 仅占位未出票。
+
+### Added
+
+SEE_LOCAL_TMP
