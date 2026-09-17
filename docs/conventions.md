@@ -78,8 +78,6 @@ python scripts/generate_registration.py --date YYYY-MM-DD
 python scripts/rebuild_cockpit_index.py
 python scripts/rebuild_cockpit_index.py --date YYYY-MM-DD
 python scripts/rebuild_cockpit_index.py --all-days
-python scripts/run_cockpit.py
-python scripts/run_cockpit.py --port 8765
 ```
 
 - `--profile`：`basic` 或 `standard`；其它值退出码 2
@@ -96,8 +94,7 @@ python scripts/run_cockpit.py --port 8765
 - 登记表：`python scripts/generate_registration.py [--date YYYY-MM-DD] [--inventory PATH] [--config PATH]`，以 `docs/device-inventory.json` 数组顺序输出全量行到 `reports/YYYY-MM-DD/registration.xlsx`。当日 `data/` 与 `backups/` 可选叠加（basic/standard 状态、配置备份、CPU/内存/温度/电源）；风险列优先读当日 `analysis.json`，没有则轻量调用现有 `risk_engine`。「配置备份」列优先读当日 `analysis.json` 的 `inspected[].backup_status`（有备份 / 缺当日 / 与上次相同 / 有变更，中文与日报一致；`changed` 可附短摘要，不落全量 diff），无 analysis 时才回退旧有/无；缺当日仍标红，变更不改 `risk_engine` 扣分。「解析提示」列读当日 `analysis.json` 的 `parse_warnings`（按设备短摘要，无则空），不并入异常摘要、不改扣分。无当日 data 时巡检/健康列填「无」或「—」，仍写出全部清单行。主机名/型号：当日 `identity.json` 非空则覆盖清单。不调用模型、不采集。退出码：`0` 已写出 / `2` 清单或配置错误 / `1` 其它失败。Windows 日批：`scripts/run_registration_daily.ps1`（`AI-OM-registration-daily` 04:15，在 report 04:00 之后）。
 - Windows 日批包装：`scripts/run_basic_all.ps1`（`AI-OM-basic-daily` 02:30）、`scripts/run_standard_all.ps1`（`AI-OM-standard-daily` 03:30）、`scripts/run_report_daily.ps1`（`AI-OM-report-daily` 04:00，`--no-markdown`）、`scripts/run_registration_daily.ps1`（`AI-OM-registration-daily` 04:15）。可选周清理：`scripts/run_cleanup.ps1`（`AI-OM-cleanup-weekly`）。说明见 `docs/ops-windows-*-schedule.md`。
 - 清理：`python scripts/cleanup_old_data.py [--dry-run] [--date-ref YYYY-MM-DD]`，按 `config/settings.yaml` 的 `retention`（缺省见 `settings.example.yaml`）删除超龄 `YYYY-MM-DD` 目录或 `logs/` 带日期文件名；不动 `.gitkeep`，不删 date-ref 当天。退出码：`0` 成功（含 dry-run）/ `2` 参数或配置错误。
-- 驾驶舱索引：`python scripts/rebuild_cockpit_index.py [--date YYYY-MM-DD] [--all-days]`，只读已有 `data/` 与 `reports/`，写出 `data/cockpit.sqlite`（gitignored）。无参数按本机「今天」（与日报相同）。`--date` 只重建该日；`--all-days` 扫描已有日期目录。库损坏可重建；同一天先删后写。不调用模型、不采集、不启动 HTTP。缺日不崩溃。退出码：`0` 已写出 / `2` 参数错误。
-- 驾驶舱 Web：`python scripts/run_cockpit.py [--port N] [--root PATH]`，绑 `127.0.0.1`（默认端口 8765）。首屏为 NOC 四块（今日健康环 / 告警设备 / 近 14 日趋势 / 等级分布），静态资源走 `/static/...`（仅 `src/aion/cockpit/static`）；`/api/day?date=` 只读索引 + 当日 `analysis.json`。历史 HTML/xlsx 在 `/history`。导出已有 `daily_inspection.html` / `registration.xlsx`，不重新生成、不返回 raw/备份正文。启动时若索引文件不存在可重建。退出码：`0` 服务结束 / `2` 参数或绑定失败。
+- 驾驶舱索引：`python scripts/rebuild_cockpit_index.py [--date YYYY-MM-DD] [--all-days]`，只读已有 `data/` 与 `reports/`，写出 `data/cockpit.sqlite`（gitignored）。无参数按本机「今天」（与日报相同）。`--date` 只重建该日；`--all-days` 扫描已有日期目录。库损坏可重建；同一天先删后写。不调用模型、不采集、不启动 HTTP。缺日不崩溃。退出码：`0` 已写出 / `2` 参数错误。本机 Web 已撤回（LAN-47），无 `run_cockpit.py`。
 
 ### 采集 Profile
 
