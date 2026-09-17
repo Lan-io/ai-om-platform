@@ -6,14 +6,6 @@
 
 Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地；LAN-45/46 本机 Web 已按 LAN-47 撤回。V2 工作台规划已锁定于 Linear 文档《Phase 5 规划（工作台 V2，2026-09-17）》，实现票暂缓、本轮不出票**）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration。
 
-## Decisions（2026-09-15，P5T0 架构锁定）
-
-- **默认部署 = 单台 Windows 一体**：采集 + 文件真源 + 本地 Web 驾驶舱。不再以「必须再有一台平台服务器 / 麒麟 VM」为现行方案。
-- **驾驶舱范围**：系统运行状态、当日巡检、巡检视角的网络概况、历史查询与导出。不做设备实时监控（Zabbix）。不含拓扑（已移出 Phase 5）。
-- **阶段表**：5 本机驾驶舱 → 6 硬化与授权 → 7 手册库与模型适配。
-- **运行时零模型**：日检 / 日报 / 登记表不调模型。MSI 推迟。授权钩子属 Phase 6。SQLite 索引是后续票，本票只写规划不实现。
-- 历史「本机与平台解耦（API）/ 后期虚拟机」表述已被本决策取代，见 `PROJECT.md` / `AGENTS.md`。
-
 ## Decisions（2026-09-17，LAN-47）
 
 - **撤回 LAN-45 / LAN-46 已合并的本机驾驶舱 Web**（含四块页、NOC 一屏、`run_cockpit.py` / `127.0.0.1:8765`）。代码回到 LAN-44 索引层之后、Web 之前。
@@ -21,3 +13,62 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单机 Windows 一体�
 - 不推倒采集 / 分析 / 日报 / 登记表 / SSH / 日批。本票不实现前端 V2。
 - 此后不以「本机 Web 已上线」为现行能力。
 - **V2 规划已锁定**（Linear 文档《Phase 5 规划（工作台 V2，2026-09-17）》）：离线只读工作台；开发可用 React+TS+Vite+ECharts；生产仅 Python stdlib HTTP + `frontend/dist`；运行时无 Node / 无外网 / 无采集 / 无模型。实现顺序预定 P5T4 Data Contract → T5 Foundation → T6 Dashboard → T7 Device → T8 DayInspection。**LAN-47 合并后暂停出票**，不把预定顺序写成已开实现票。
+
+## Decisions（2026-09-15，P5T0 架构锁定）
+
+- **默认部署 = 单台 Windows 一体**：采集 + 文件真源 + 本地 Web 驾驶舱。不再以「必须再有一台平台服务器 / 麒麟 VM」为现行方案。
+- **驾驶舱范围**：系统运行状态、当日巡检、巡检视角的网络概况、历史查询与导出。不做设备实时监控（Zabbix）。不含拓扑（已移出 Phase 5）。
+- **阶段表**：5 本机驾驶舱 → 6 硬化与授权 → 7 手册库与模型适配。
+- **运行时零模型**：日检 / 日报 / 登记表不调模型。MSI 推迟。授权钩子属 Phase 6。（SQLite 索引已由 LAN-44 落地；本机 Web 已由 LAN-47 撤回。）
+- 历史「本机与平台解耦（API）/ 后期虚拟机」表述已被本决策取代，见 `PROJECT.md` / `AGENTS.md`。
+
+## Decisions（2026-09-16，P5T3 / LAN-46，已由 LAN-47 撤回）
+
+- 曾在 LAN-45 同一进程上重构首屏为暗色 NOC 一屏。已撤回，不再作为现行能力。
+
+## Decisions（2026-09-16，P5T2 / LAN-45，已由 LAN-47 撤回）
+
+- 曾落地 `scripts/run_cockpit.py`、`127.0.0.1:8765`、stdlib `http.server` 四块页。已撤回，不再作为现行能力。
+
+## Decisions（2026-09-15，P5T1 / LAN-44）
+
+- 驾驶舱索引是派生层：真源仍是 `data/` `reports/` `backups/` `logs/` 按日目录。
+- 库路径 `data/cockpit.sqlite`，gitignored，不提交。只用 stdlib `sqlite3`。
+- 本票不做 HTTP / HTML 看板 / FastAPI / Flask。不改命令表、parser、扣分、日批。
+
+## Decisions（2026-09-02，Cursor 规范分层）
+
+- **Rule vs 事实源**：`.cursor/rules/*.mdc` 只约束 AI 怎么工作；命令表/目录/日报规则仍以 `docs/profiles.md`、`docs/conventions.md`、`docs/reporting.md` 为准。禁止把 docs 全文搬进 Rule，禁止把 `PROGRESS.md` 写进 Rule。
+- **Session Start 按需读文档**。`08-planning-audit.mdc` 常驻。
+
+## Decisions（2026-08-14 — 2026-08-19）
+
+- **basic 冻结**；Profile 单一事实源 `docs/profiles.md`。
+- **ntc-templates 不引入**；paramiko 钉 `>=3.5,<4`。
+- 日报正式交付：`analysis.json` + `daily_inspection.html`。运行时零模型。
+- 主机密钥：TOFU / 不匹配拒绝；legacy 按连接。
+
+## Done（摘要；细节见 CHANGELOG）
+
+- [x] 阶段 0–4：采集/解析/日报/登记表/日批/厂商注册表/规范分层/解析可见性/备份连续与跨日趋势（LAN-14 本轮收口）
+- [x] **P5T0 / LAN-40** 单机 Windows 一体文档
+- [x] **P5T1 / LAN-44** 只读 SQLite 索引 `data/cockpit.sqlite`；无 Web
+- [x] **P5T2 / LAN-45** 本机 Web → **已由 LAN-47 撤回**
+- [x] **P5T3 / LAN-46** NOC 一屏 → **已由 LAN-47 撤回**
+- [x] **LAN-47** 回退驾驶舱 Web、保留 LAN-44 索引（2026-09-17）
+
+## Next（执行顺序）
+
+| # | Task | 说明 |
+| --- | --- | --- |
+| 22 | 分析与故障检测 | **LAN-14 本轮已收口**（P2T5）；后续为阶段 2 以外增强 |
+| 23 | ~~P5T0 架构改写单机一体~~ | **LAN-40 完成（仅文档）** |
+| 24 | ~~P5T1 驾驶舱只读索引~~ | **完成（LAN-44）**：`data/cockpit.sqlite`；无 Web |
+| 25 | ~~P5T2 本机驾驶舱 Web~~ | **已撤回（LAN-47）**；不再作为现行能力 |
+| 26 | ~~P5T3 驾驶舱 UI 重构~~ | **已撤回（LAN-47）**；不再作为现行能力 |
+| 27 | 本机驾驶舱 Web V2 | **规划已锁定**（Linear 文档）；**实现票暂缓** |
+
+## Notes
+
+- 命令表以 `docs/profiles.md` 为准。日批：basic 02:30 → standard 03:30 → report 04:00 → registration 04:15。
+- 运行时数据不入库。本机无 `run_cockpit.py`。V2 实现票暂缓。
