@@ -13,7 +13,7 @@ type Props = {
 
 export function DayFilterBar({ filter, count, total, onChange }: Props) {
   return (
-    <section className="panel">
+    <section className="panel day-filter-panel">
       <h2>筛选</h2>
       <div className="day-filters">
         {DAY_FILTERS.map((key) => (

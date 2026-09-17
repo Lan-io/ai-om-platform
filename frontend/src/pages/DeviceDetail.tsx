@@ -11,6 +11,7 @@ import { DeviceTrendChart } from "../components/DeviceTrendChart";
 import { isClockUntrusted } from "../device/clock";
 import { NO_DEVICE_ID_COPY, UNKNOWN_DEVICE_COPY } from "../device/format";
 import { alignHistoryPoints, anyClockUntrusted } from "../device/history";
+import { dashboardHref, dayHref } from "../nav/date";
 
 const HISTORY_DAYS = "14";
 
@@ -26,10 +27,6 @@ type HistoryState =
   | { kind: "loading" }
   | { kind: "error"; detail: string }
   | { kind: "ok"; payload: DeviceHistoryPayload };
-
-function dashboardHref(date: string | null): string {
-  return date ? `/${apiQuery(date)}` : "/";
-}
 
 export function DeviceDetailPage() {
   const { deviceId } = useParams();
@@ -136,6 +133,8 @@ export function DeviceDetailPage() {
           <span>{shownDate || "今天"}</span>
           {" · "}
           <Link to={dashboardHref(date || shownDate)}>返回态势</Link>
+          {" · "}
+          <Link to={dayHref(date || shownDate)}>当日巡检</Link>
         </p>
       </header>
 
@@ -151,15 +150,16 @@ export function DeviceDetailPage() {
       ) : null}
 
       {deviceState.kind === "ok" ? (
-        <div className="dashboard-stack">
-          <DeviceIdentity device={deviceState.device} />
-          <DeviceDayStatus device={deviceState.device} />
-          <DeviceResources device={deviceState.device} />
+        <>
+          <div className="device-upper">
+            <DeviceIdentity device={deviceState.device} />
+            <DeviceDayStatus device={deviceState.device} />
+            <DeviceResources device={deviceState.device} />
+          </div>
           <DeviceSignals
             device={deviceState.device}
             clockUntrusted={clockUntrusted}
           />
-          <DeviceRiskList device={deviceState.device} />
           {historyState.kind === "loading" ? (
             <p className="page-note">趋势加载中…</p>
           ) : null}
@@ -169,7 +169,10 @@ export function DeviceDetailPage() {
           {historyState.kind === "ok" ? (
             <DeviceTrendChart points={points} clockUntrusted={clockUntrusted} />
           ) : null}
-        </div>
+          <div className="device-risk-scroll">
+            <DeviceRiskList device={deviceState.device} />
+          </div>
+        </>
       ) : null}
     </section>
   );

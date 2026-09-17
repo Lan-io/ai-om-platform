@@ -2,7 +2,7 @@ import { MISSING_DAY_COPY, NULL_COUNT_DISPLAY } from "../dashboard/format";
 import type { DeviceDayPayload } from "../api/types";
 
 export const UNKNOWN_DEVICE_COPY = "清单或索引中无此设备";
-export const NO_DEVICE_ID_COPY = "从态势矩阵点入一台设备，或打开 /device/<id>。";
+export const NO_DEVICE_ID_COPY = "从矩阵或当日表点入一台设备。";
 export const CLOCK_UNTRUSTED_COPY = "时钟不可信";
 export const NTP_MISSING_COPY = NULL_COUNT_DISPLAY;
 

@@ -1,5 +1,10 @@
 import { Link } from "react-router-dom";
-import { cellStatusClass, deviceHref, statusLabel } from "../dashboard/status";
+import {
+  DISPLAY_STATUSES,
+  cellStatusClass,
+  deviceHref,
+  statusLabel,
+} from "../dashboard/status";
 import type { HistoryCell, HistoryPayload } from "../api/types";
 
 type Props = {
@@ -37,45 +42,55 @@ export function HistoryMatrix({ history }: Props) {
       {history.devices.length === 0 ? (
         <p className="muted-copy">无设备行</p>
       ) : (
-        <div className="matrix-scroll">
-          <table className="history-matrix">
-            <thead>
-              <tr>
-                <th scope="col">设备</th>
-                {history.days.map((day) => (
-                  <th key={day} scope="col" title={day}>
-                    {shortDate(day)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {history.devices.map((device) => (
-                <tr key={device.device_id}>
-                  <th scope="row">
-                    <Link to={deviceHref(device.device_id, history.end)}>
-                      {device.hostname || device.device_id}
-                    </Link>
-                  </th>
-                  {history.days.map((day) => {
-                    const cell = cellByDate(device.cells, day);
-                    const status = cell?.status ?? "no_data";
-                    const parseDot = cell?.parse_warning ? " cell-parse-dot" : "";
-                    return (
-                      <td key={day}>
-                        <Link
-                          className={`matrix-cell ${cellStatusClass(status)}${parseDot}`}
-                          to={deviceHref(device.device_id, day)}
-                          title={cellTitle(day, cell)}
-                          aria-label={cellTitle(day, cell)}
-                        />
-                      </td>
-                    );
-                  })}
+        <div className="matrix-body">
+          <div className="matrix-scroll">
+            <table className="history-matrix">
+              <thead>
+                <tr>
+                  <th scope="col">设备</th>
+                  {history.days.map((day) => (
+                    <th key={day} scope="col" title={day}>
+                      {shortDate(day)}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {history.devices.map((device) => (
+                  <tr key={device.device_id}>
+                    <th scope="row">
+                      <Link to={deviceHref(device.device_id, history.end)}>
+                        {device.hostname || device.device_id}
+                      </Link>
+                    </th>
+                    {history.days.map((day) => {
+                      const cell = cellByDate(device.cells, day);
+                      const status = cell?.status ?? "no_data";
+                      const parseDot = cell?.parse_warning ? " cell-parse-dot" : "";
+                      return (
+                        <td key={day}>
+                          <Link
+                            className={`matrix-cell ${cellStatusClass(status)}${parseDot}`}
+                            to={deviceHref(device.device_id, day)}
+                            title={cellTitle(day, cell)}
+                            aria-label={cellTitle(day, cell)}
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className="matrix-legend" aria-label="状态图例">
+            {DISPLAY_STATUSES.map((status) => (
+              <li key={status}>
+                <span className={`legend-swatch ${cellStatusClass(status)}`} />
+                {statusLabel(status)}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>

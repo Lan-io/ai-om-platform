@@ -17,7 +17,7 @@ export function AttentionList({ items, missingDay }: Props) {
           {missingDay ? MISSING_DAY_COPY : "无 P0–P2 或采集失败设备"}
         </p>
       ) : (
-        <ul className="attention-list">
+        <ul className="attention-list attention-scroll">
           {items.map((item) => (
             <li key={`${item.device_id}-${item.date}`}>
               <Link className="attention-row" to={deviceHref(item.device_id, item.date)}>

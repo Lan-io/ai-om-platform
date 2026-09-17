@@ -10,7 +10,7 @@ html,
 body,
 #root {
   margin: 0;
-  min-height: 100%;
+  height: 100%;
 }
 
 body {
@@ -32,20 +32,42 @@ a:hover {
 
 .app-shell {
   display: flex;
-  min-height: 100vh;
+  height: 100%;
+  min-height: 100%;
 }
 
 .app-nav {
   width: var(--nav-width);
+  flex-shrink: 0;
   padding: var(--space-5) var(--space-4);
   border-right: 1px solid var(--color-border);
   background: var(--color-surface);
+  overflow-y: auto;
 }
 
 .app-brand {
-  margin: 0 0 var(--space-5);
+  margin: 0 0 var(--space-4);
   font-size: var(--font-size-title);
   font-weight: 600;
+}
+
+.date-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-5);
+  color: var(--color-muted);
+  font-size: var(--font-size-small);
+}
+
+.date-field input {
+  width: 100%;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-1) var(--space-2);
 }
 
 .app-nav-list {
@@ -57,7 +79,9 @@ a:hover {
   gap: var(--space-2);
 }
 
-.app-nav-list a {
+.app-nav-list a,
+.nav-disabled,
+.nav-current {
   display: block;
   color: var(--color-muted);
   padding: var(--space-2) var(--space-3);
@@ -70,26 +94,43 @@ a:hover {
   background: var(--color-bg);
 }
 
-.app-nav-list a.active {
+.app-nav-list a.active,
+.nav-current {
   color: var(--color-text);
   background: var(--color-bg);
 }
 
+.nav-disabled {
+  font-size: var(--font-size-small);
+  cursor: default;
+}
+
 .app-main {
   flex: 1;
-  padding: var(--space-6);
   min-width: 0;
-  max-width: 80rem;
+  min-height: 0;
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
 }
 
 .page-title {
-  margin: 0 0 var(--space-2);
+  margin: 0;
   font-size: var(--font-size-title);
   font-weight: 600;
 }
 
+.page-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-shrink: 0;
+}
+
 .page-note {
-  margin: 0 0 var(--space-5);
+  margin: 0;
   color: var(--color-muted);
 }
 
@@ -139,10 +180,41 @@ button.health-btn:hover {
   color: var(--color-muted);
 }
 
-.dashboard-stack {
+.page-dashboard,
+.page-day,
+.page-device {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
+}
+
+.dashboard-top {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1.1fr) minmax(16rem, 1fr) minmax(14rem, 0.9fr);
+  gap: var(--space-3);
+  flex-shrink: 0;
+}
+
+.dashboard-top .panel {
+  min-width: 0;
+}
+
+.attention-scroll {
+  max-height: 8.5rem;
+  overflow: auto;
+}
+
+.backup-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-small);
+  flex-shrink: 0;
 }
 
 .muted-copy {
@@ -164,7 +236,7 @@ button.health-btn:hover {
 }
 
 .overview-missing {
-  margin: 0 0 var(--space-2);
+  margin: 0;
   color: var(--color-warn);
 }
 
@@ -236,9 +308,35 @@ button.health-btn:hover {
   color: var(--color-accent);
 }
 
+.matrix-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.matrix-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9.5rem;
+  gap: var(--space-4);
+}
+
 .matrix-scroll {
+  min-height: 0;
   overflow: auto;
-  max-height: 28rem;
+}
+
+.matrix-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--font-size-small);
+  color: var(--color-muted);
 }
 
 .history-matrix {
@@ -255,8 +353,17 @@ button.health-btn:hover {
 }
 
 .history-matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--color-surface);
   color: var(--color-muted);
   font-weight: 400;
+}
+
+.history-matrix thead th:first-child {
+  left: 0;
+  z-index: 3;
 }
 
 .history-matrix tbody th {
@@ -330,7 +437,7 @@ button.health-btn:hover {
   justify-content: space-between;
   gap: var(--space-4);
   flex-wrap: wrap;
-  margin-bottom: var(--space-4);
+  flex-shrink: 0;
 }
 
 .device-toolbar .page-title {
@@ -369,9 +476,26 @@ button.health-btn:hover {
   margin: 0;
 }
 
+.device-upper {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1.3fr) minmax(16rem, 1.1fr) minmax(8rem, 0.7fr);
+  gap: var(--space-3);
+  flex-shrink: 0;
+}
+
+.device-upper .panel {
+  min-width: 0;
+}
+
 .trend-chart {
   width: 100%;
   height: 16rem;
+}
+
+.device-risk-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 .risk-list {
@@ -390,6 +514,24 @@ button.health-btn:hover {
 
 .risk-sev {
   color: var(--color-muted);
+}
+
+.day-toolbar {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.day-filter-panel {
+  flex: 1;
+  min-width: 18rem;
+}
+
+.day-export-panel {
+  flex: 0 0 auto;
 }
 
 .day-filters {
@@ -419,7 +561,16 @@ button.day-filter.active {
   margin: 0;
 }
 
+.day-table-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .day-table-wrap {
+  flex: 1;
+  min-height: 0;
   overflow: auto;
 }
 
@@ -432,9 +583,13 @@ button.day-filter.active {
 }
 
 .day-table-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface);
   color: var(--color-muted);
   font-size: var(--font-size-small);
-  padding-bottom: var(--space-2);
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -467,4 +622,15 @@ button.day-filter.active {
   gap: var(--space-3);
   align-items: baseline;
   flex-wrap: wrap;
+}
+
+@media (max-width: 1100px) {
+  .app-main {
+    overflow: auto;
+  }
+
+  .day-table-head,
+  .day-row {
+    min-width: 46rem;
+  }
 }
