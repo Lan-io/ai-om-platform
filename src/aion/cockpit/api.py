@@ -1,12 +1,14 @@
-"""Read-only cockpit HTTP API. stdlib only; bind 127.0.0.1.
+"""Read-only cockpit HTTP API + static frontend/dist. stdlib only; bind 127.0.0.1.
 
-Does not serve HTML pages, does not start collect, does not call a model.
+Does not start collect, does not call a model, does not bind 0.0.0.0.
 Export is limited to already-written daily_inspection.html / registration.xlsx.
+Does not host raw/ / data/ / backups/ / reports/ as static files.
 """
 
 from __future__ import annotations
 
 import json
+import mimetypes
 import re
 from dataclasses import dataclass
 from datetime import date
@@ -41,7 +43,32 @@ _EXPORT_TYPES = {
 _SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": "default-src 'self'",
 }
+FRONTEND_DIST_REL = Path("frontend") / "dist"
+_FORBIDDEN_STATIC_ROOTS = frozenset(
+    {"raw", "data", "backups", "reports", "logs", "temp"}
+)
+_ASSET_SUFFIXES = frozenset(
+    {
+        ".js",
+        ".css",
+        ".map",
+        ".json",
+        ".svg",
+        ".ico",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".webp",
+        ".woff",
+        ".woff2",
+        ".ttf",
+        ".txt",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -108,6 +135,92 @@ def resolve_export_file(root: Path, day: date, name: str) -> Path | None:
     if not target.is_file():
         return None
     return target
+
+
+def frontend_dist(root: Path) -> Path:
+    return (root / FRONTEND_DIST_REL).resolve()
+
+
+def _frontend_missing() -> ApiResponse:
+    return _json_body(
+        {
+            "error": "frontend_missing",
+            "message": (
+                "frontend/dist 不存在。在 frontend/ 执行一次 "
+                "npm install && npm run build 后，本进程即可托管页面。"
+                "JSON API 仍可用。"
+            ),
+            "hint": "cd frontend && npm install && npm run build",
+            "api": "/api/overview",
+        }
+    )
+
+
+def _content_type_for(path: Path) -> str:
+    suffix = path.suffix.lower()
+    mapping = {
+        ".html": "text/html; charset=utf-8",
+        ".js": "text/javascript; charset=utf-8",
+        ".css": "text/css; charset=utf-8",
+        ".json": "application/json; charset=utf-8",
+        ".svg": "image/svg+xml",
+        ".ico": "image/x-icon",
+        ".png": "image/png",
+        ".woff": "font/woff",
+        ".woff2": "font/woff2",
+        ".map": "application/json",
+    }
+    if suffix in mapping:
+        return mapping[suffix]
+    guessed, _ = mimetypes.guess_type(str(path))
+    return guessed or "application/octet-stream"
+
+
+def _file_response(path: Path) -> ApiResponse:
+    try:
+        body = path.read_bytes()
+    except OSError:
+        return _error(404, "not_found", "path not found")
+    return ApiResponse(status=200, body=body, content_type=_content_type_for(path))
+
+
+def serve_frontend(root: Path, path: str) -> ApiResponse:
+    """Serve frontend/dist. Missing dist is a structured 200, never 500.
+
+    URL prefixes raw/ data/ backups/ reports/ logs/ temp/ are never hosted.
+    """
+    parts = [p for p in path.split("/") if p]
+    if parts and parts[0] in _FORBIDDEN_STATIC_ROOTS:
+        return _error(404, "not_found", "path not found", path=path)
+
+    dist = frontend_dist(root)
+    if not dist.is_dir():
+        return _frontend_missing()
+
+    rel = "/".join(parts)
+    if rel == "":
+        index = dist / "index.html"
+        if index.is_file():
+            return _file_response(index)
+        return _frontend_missing()
+
+    candidate = (dist / rel).resolve()
+    try:
+        candidate.relative_to(dist)
+    except ValueError:
+        return _error(404, "not_found", "path not found", path=path)
+
+    if candidate.is_file():
+        return _file_response(candidate)
+
+    suffix = Path(rel).suffix.lower()
+    if suffix in _ASSET_SUFFIXES:
+        return _error(404, "not_found", "path not found", path=path)
+
+    index = dist / "index.html"
+    if index.is_file():
+        return _file_response(index)
+    return _frontend_missing()
 
 
 def dispatch(
@@ -181,6 +294,9 @@ def dispatch(
             )
         return _json_body(item.to_dict())
 
+    if path == "/api" or path.startswith("/api/"):
+        return _error(404, "not_found", "path not found", path=path)
+
     if path.startswith("/export/"):
         name = path[len("/export/") :]
         day = _parse_date(_first(query, "date"), today=today)
@@ -211,7 +327,7 @@ def dispatch(
             ),
         )
 
-    return _error(404, "not_found", "path not found", path=path)
+    return serve_frontend(root, path)
 
 
 def make_handler(root: Path) -> type[BaseHTTPRequestHandler]:
