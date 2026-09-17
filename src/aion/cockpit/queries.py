@@ -3,7 +3,24 @@
 from __future__ import annotations
 
 import sqlite3
+from pathlib import Path
 from typing import Any
+
+
+def open_index_readonly(path: Path) -> sqlite3.Connection | None:
+    """Open an existing index for SELECT only. Missing/unreadable → None.
+
+    Does not create or repair the file (rebuild_cockpit_index.py does that).
+    """
+    if not path.is_file():
+        return None
+    try:
+        conn = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+        conn.row_factory = sqlite3.Row
+        conn.execute("SELECT 1 FROM day_index LIMIT 1")
+        return conn
+    except sqlite3.Error:
+        return None
 
 
 def _row_to_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:
