@@ -6,7 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from aion.config import PROJECT_ROOT
+from aion.config import PROJECT_ROOT, ConfigError, resolve_data_root
 from aion.cockpit.api import BIND_HOST, DEFAULT_PORT, serve
 
 
@@ -33,7 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--root",
         type=Path,
         default=None,
-        help="Project root containing data/ reports/ docs/ (default: inferred)",
+        help="Data-tree root containing data/ reports/ (default: resolved data root)",
     )
     return parser
 
@@ -52,19 +52,28 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[error] --port out of range: {args.port}", file=sys.stderr)
         return 2
 
-    root = args.root.resolve() if args.root is not None else PROJECT_ROOT
-    if args.root is not None and not root.is_dir():
-        print(f"[error] --root is not a directory: {root}", file=sys.stderr)
-        return 2
+    if args.root is not None:
+        data_root = args.root.resolve()
+        if not data_root.is_dir():
+            print(f"[error] --root is not a directory: {data_root}", file=sys.stderr)
+            return 2
+        program_root = data_root
+    else:
+        program_root = PROJECT_ROOT
+        try:
+            data_root = resolve_data_root()
+        except ConfigError as exc:
+            print(f"[error] {exc}", file=sys.stderr)
+            return 2
 
     try:
-        httpd = serve(root, port=args.port)
+        httpd = serve(data_root, port=args.port, program_root=program_root)
     except OSError as exc:
         print(f"[error] {exc}", file=sys.stderr)
         return 2
 
     bind_host, bind_port = httpd.server_address[:2]
-    dist = root / "frontend" / "dist"
+    dist = program_root / "frontend" / "dist"
     print(f"[ok] cockpit http://{bind_host}:{bind_port}")
     print("[ok] GET /api/overview /api/day /api/device/{id} /api/history")
     print("[ok] GET /export/daily_inspection.html /export/registration.xlsx")

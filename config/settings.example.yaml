@@ -47,8 +47,14 @@ ssh:
   max_more_pages: 5000
 
 paths:
-  # Project root is inferred from script location; override only if needed.
+  # Program root (repo) is inferred from this package. Inventory stays here.
   inventory: "docs/device-inventory.json"
+  # Runtime data root: raw/ data/ reports/ backups/ logs/ and data/cockpit.sqlite.
+  # Empty / omitted = program root (same as today). Absolute path, or relative
+  # to the program root. Do not put a drive letter in this file as an example.
+  # To split: copy the data tree by hand, then set this or AION_DATA_ROOT.
+  # This ticket does not move live data.
+  data_root: ""
 
 # Day-count retention for scripts/cleanup_old_data.py.
 # A day is expired when (date-ref − day) >= N. The date-ref day is never deleted

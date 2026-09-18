@@ -46,7 +46,7 @@ python scripts/rebuild_cockpit_index.py
 
 ## 前提
 
-- 工作目录：仓库根
+- 工作目录：程序根 / 仓库根。`reports/`、`data/cockpit.sqlite` 与日志在数据根（未配置时即仓库根）
 - Python 3.11+，依赖已装在仓库 `.venv`（含 openpyxl）
 - **不需要** SSH 私钥；本任务不采集
 - 运行账户与三份日批相同。注册时**优先复用已有任务的 Principal**，避免 WORKGROUP 下 `USERDOMAIN\USERNAME` 映射失败

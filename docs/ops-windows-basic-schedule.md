@@ -22,9 +22,10 @@ python scripts/collect.py --profile basic --all
 
 ## 前提
 
-- 工作目录：仓库根
+- 工作目录：程序根 / 仓库根
 - Python 3.11+，依赖已装在仓库 `.venv`（含 paramiko 3.x）
 - 只读账号 `nmclaw` 的私钥在当前用户 `~/.ssh/`，文件名写在 `docs/device-inventory.json` 的 `ssh_key`
+- 产物与日志在数据根（`data/`、`logs/`）；未配置时数据根就是仓库根。不要把盘符写进脚本
 - **禁止**把私钥写进脚本或任务参数
 - 任务以**当前登录用户**运行（Interactive），以便读到该用户的 `~/.ssh`。若需“不论是否登录都跑”，须改 LogonType 并在本文件改写账户原则（本机未启用）
 
@@ -39,7 +40,7 @@ python scripts/collect.py --profile basic --all
 | 运行账户 | 当前采集用户 Interactive / Limited（须能读 `~/.ssh`） |
 | 超时 | 3 小时 |
 | 失败策略 | 采集默认 continue（不用 `--fail-fast`） |
-| 日志 | `logs/basic-all-YYYY-MM-DD.log`（按日 append；`logs/` 已 gitignore） |
+| 日志 | 数据根 `logs/basic-all-YYYY-MM-DD.log`（未配置时即仓库根 `logs/`；已 gitignore） |
 
 ## 注册（管理员 PowerShell 通常不需要）
 

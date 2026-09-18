@@ -17,7 +17,9 @@ if (Test-Path -LiteralPath $VenvPython) {
     $Python = "python"
 }
 
-$LogDir = Join-Path $RepoRoot "logs"
+. (Join-Path $PSScriptRoot "_data_root.ps1")
+$DataRoot = Get-AionDataRoot -RepoRoot $RepoRoot -Python $Python
+$LogDir = Join-Path $DataRoot "logs"
 if (-not (Test-Path -LiteralPath $LogDir)) {
     New-Item -ItemType Directory -Path $LogDir | Out-Null
 }

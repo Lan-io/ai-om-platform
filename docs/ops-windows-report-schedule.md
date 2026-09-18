@@ -37,7 +37,7 @@ python scripts/generate_daily_report.py --no-markdown
 
 ## 前提
 
-- 工作目录：仓库根
+- 工作目录：程序根 / 仓库根。`reports/` 与日志在数据根（未配置时即仓库根）。不要把盘符写进脚本
 - Python 3.11+，依赖已装在仓库 `.venv`（含 jinja2；日报不另装依赖）
 - 当日 `data/YYYY-MM-DD/` 已存在（通常由 02:30 basic、03:30 standard 写出）
 - **不需要** SSH 私钥；本任务不采集

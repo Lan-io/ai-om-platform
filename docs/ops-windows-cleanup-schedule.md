@@ -53,7 +53,7 @@ python scripts/cleanup_old_data.py --date-ref YYYY-MM-DD --dry-run
 
 ## 前提
 
-- 工作目录：仓库根（由 `$PSScriptRoot` / `Resolve-Path` 推导，禁止把盘符写进脚本）
+- 工作目录：程序根 / 仓库根（由 `$PSScriptRoot` / `Resolve-Path` 推导，禁止把盘符写进脚本）。无 `--root` 时清数据根，未配置时即仓库根
 - Python 3.11+，依赖已装在仓库 `.venv`（不另装依赖）
 - **不需要** SSH 私钥；本任务不登录设备
 - 运行账户与三份日批相同即可。注册时优先复用已有任务的 Principal，避免 WORKGROUP 下 `USERDOMAIN\USERNAME` 映射失败

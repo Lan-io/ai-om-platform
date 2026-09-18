@@ -43,7 +43,8 @@ CLI 与绑定规则见 `docs/conventions.md`。本文件给采集机逐步操作
 
 ## 前提
 
-- 工作目录：仓库根（由 `$PSScriptRoot` 定位；不要把盘符当规范。若要举例，写「例如本机仓库根」）
+- 工作目录：程序根 / 仓库根（由 `$PSScriptRoot` 定位；不要把盘符当规范。若要举例，写「例如本机仓库根」）。运行时 `data/`
+  `reports/` `logs/` 在数据根；未配置时数据根就是仓库根，见 `docs/conventions.md`「程序根与数据根」
 - 采集机：Python 3.11+，依赖已装在仓库 `.venv`（驾驶舱不另装依赖，**没有 Node**，不跑 npm）
 - 页面文件：`frontend/dist/index.html` **已在仓库里**（LAN-79）。`git pull` 即可；不要从开发机拷 dist，不要在采集机 `npm install`
 - 索引：启动前重建一次 `data/cockpit.sqlite`。没有当日巡检时页面会写「该日无巡检数据」，服务仍可打开
@@ -68,7 +69,7 @@ git pull
 python scripts/rebuild_cockpit_index.py
 ```
 
-成功会写出 `data/cockpit.sqlite`（不入库）。缺某一天不会崩溃。
+成功会写出 `data/cockpit.sqlite`（不入库；写在数据根，未配置时即仓库根）。缺某一天不会崩溃。
 
 若 `data/` 里已有多日（例如换机刚拷过来的历史），先：
 
@@ -153,7 +154,8 @@ npm run build
 
 重建索引退出码：`0` 已写出 / `2` 参数错误。  
 服务退出码：`0` 进程结束 / `2` 参数错误。  
-包装脚本若拿不到 `$LASTEXITCODE` 则按 `1` 退出。运行日志：`logs/cockpit-api-YYYY-MM-DD.log`（不入库）。
+包装脚本若拿不到 `$LASTEXITCODE` 则按 `1` 退出。运行日志：数据根 `logs/cockpit-api-YYYY-MM-DD.log`（未配置时即仓库根
+`logs/`；不入库）。
 
 ## 禁止
 

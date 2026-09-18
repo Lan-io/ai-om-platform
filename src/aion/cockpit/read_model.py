@@ -96,8 +96,14 @@ def _load_json_object(path: Path) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
-def load_inventory_meta(root: Path) -> list[dict[str, Any]]:
+def load_inventory_meta(
+    root: Path, program_root: Path | None = None
+) -> list[dict[str, Any]]:
     path = root / "docs" / "device-inventory.json"
+    if not path.is_file() and program_root is not None:
+        alt = Path(program_root) / "docs" / "device-inventory.json"
+        if alt.is_file():
+            path = alt
     try:
         rows = load_inventory(path)
     except InventoryError:
@@ -383,6 +389,7 @@ def assemble_day(
     *,
     conn: sqlite3.Connection | None = None,
     inventory: list[dict[str, Any]] | None = None,
+    program_root: Path | None = None,
 ) -> DaySummary:
     day_key = day.isoformat()
     data_present = data_day_dir(day, root).is_dir()
@@ -391,7 +398,11 @@ def assemble_day(
     xlsx_present = registration_xlsx_file(day, root).is_file()
     analysis = load_analysis(root, day)
     has_analysis = analysis is not None
-    inv = inventory if inventory is not None else load_inventory_meta(root)
+    inv = (
+        inventory
+        if inventory is not None
+        else load_inventory_meta(root, program_root=program_root)
+    )
     inv_by_id = {row["id"]: row for row in inv}
 
     index_devices: list[dict[str, Any]] = []
@@ -513,8 +524,10 @@ def assemble_day(
     )
 
 
-def assemble_overview(root: Path, day: date) -> dict[str, Any]:
-    summary = assemble_day(root, day)
+def assemble_overview(
+    root: Path, day: date, *, program_root: Path | None = None
+) -> dict[str, Any]:
+    summary = assemble_day(root, day, program_root=program_root)
     payload = summary.to_dict(include_devices=False)
     payload["attention"] = [
         item.to_dict(compact=True)
@@ -524,8 +537,14 @@ def assemble_overview(root: Path, day: date) -> dict[str, Any]:
     return payload
 
 
-def assemble_device(root: Path, day: date, device_id: str) -> DeviceDay | None:
-    summary = assemble_day(root, day)
+def assemble_device(
+    root: Path,
+    day: date,
+    device_id: str,
+    *,
+    program_root: Path | None = None,
+) -> DeviceDay | None:
+    summary = assemble_day(root, day, program_root=program_root)
     for item in summary.devices:
         if item.device_id == device_id:
             return item
@@ -554,11 +573,18 @@ def clamp_history_days(raw: int | None) -> int:
 
 
 def assemble_history(
-    root: Path, end: date, days: int
+    root: Path,
+    end: date,
+    days: int,
+    *,
+    program_root: Path | None = None,
 ) -> dict[str, Any]:
     span = _history_span(end, clamp_history_days(days))
-    inventory = load_inventory_meta(root)
-    summaries = [assemble_day(root, item, inventory=inventory) for item in span]
+    inventory = load_inventory_meta(root, program_root=program_root)
+    summaries = [
+        assemble_day(root, item, inventory=inventory, program_root=program_root)
+        for item in span
+    ]
     by_id: dict[str, dict[str, Any]] = {}
     for row in inventory:
         by_id[row["id"]] = {
@@ -607,14 +633,19 @@ def assemble_history(
 
 
 def assemble_device_history(
-    root: Path, device_id: str, end: date, days: int
+    root: Path,
+    device_id: str,
+    end: date,
+    days: int,
+    *,
+    program_root: Path | None = None,
 ) -> dict[str, Any] | None:
-    inventory = load_inventory_meta(root)
+    inventory = load_inventory_meta(root, program_root=program_root)
     known = any(row["id"] == device_id for row in inventory)
     span = _history_span(end, clamp_history_days(days))
     items: list[DeviceDay] = []
     for day in span:
-        found = assemble_device(root, day, device_id)
+        found = assemble_device(root, day, device_id, program_root=program_root)
         if found is not None:
             items.append(found)
             known = True

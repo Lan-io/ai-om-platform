@@ -46,6 +46,32 @@ temp/
 
 禁止使用管理 IP 或 hostname 作为目录名，禁止自行发明其他组织方式。
 
+## 程序根与数据根（LAN-72）
+
+**程序根** = 仓库根：源码、`frontend/dist`、`docs/device-inventory.json`、`config/`（含 gitignore 的
+`settings.yaml`）、`.venv`、包装脚本。
+
+**数据根** = `raw/` `data/` `reports/` `backups/` `logs/` 以及 `data/cockpit.sqlite` 的父级。上面的「日期优先 + 设备
+id」不变。
+
+默认不配环境变量、不配 `paths.data_root` 时，数据根 = 程序根（与现网采集机现在的路径完全一样）。
+
+只准走 `aion.config.resolve_data_root()`（包装脚本经 `scripts/_print_data_root.py` 调同一函数）：
+
+1. 环境变量 `AION_DATA_ROOT`（非空）
+2. `config/settings.yaml` 的 `paths.data_root`（非空）
+3. 否则 = 程序根
+
+相对路径相对**程序根**展开。绝对路径可以。仓库和文档不要写死盘符。空字符串 / 缺键 = 未配置。类型非法 → `ConfigError`，CLI
+exit 2。
+
+不自动搬迁、不靠符号链接当主路径。要拆时人拷数据根整棵，再填 `paths.data_root` 或设 `AION_DATA_ROOT`。inventory 仍在程序根
+`docs/`；settings 仍在程序根 `config/`；私钥仍 `~/.ssh/`。
+
+包装脚本工作目录仍是程序根（`$PSScriptRoot` 的上一级）；日志写在数据根 `logs/`。未配置时就是程序根 `logs/`。
+
+换机两套布局见 `docs/ops-windows-migrate.md`。
+
 ## 采集
 
 - 只使用只读账号（nmclaw）
@@ -94,7 +120,7 @@ python scripts/serve_cockpit_api.py --port 8766
 - 批量只采集：`enabled: true` + 非空文件名 `ssh_key` + 已实现该 profile 的 vendor
 - 可选 `--fail-fast`：遇首台失败即停
 - 退出码：`0` 全部应采成功 / `1` 至少一台采集失败 / `2` 参数、清单或配置错误（含 JSON 非法、id 重复/非法、`--config` 指定但不存在、settings 语法或
-  `ssh`/`retention` 关键类型非法）
+  `ssh`/`retention`/`paths.data_root` 关键类型非法）
 - 批量结束写入 `data/YYYY-MM-DD/summary_<profile>.json`（真源），并同步一份 `summary.json`（最后一次 batch）
 - 单设备 meta 写入 `data/YYYY-MM-DD/<id>/meta_<profile>.json`（真源），并同步一份 `meta.json`（最后一次采集）
 - 兼容入口：`scripts/collect_basic.py` 转调统一入口（自动补 `--profile basic`）
@@ -117,21 +143,22 @@ python scripts/serve_cockpit_api.py --port 8766
   03:30）、`scripts/run_report_daily.ps1`（`AI-OM-report-daily`
   04:00，`--no-markdown`）、`scripts/run_registration_daily.ps1`（`AI-OM-registration-daily` 04:15，末尾
   rebuild 索引）。可选周清理：`scripts/run_cleanup.ps1`（`AI-OM-cleanup-weekly`）。说明见
-  `docs/ops-windows-*-schedule.md`。不另开第五个任务。
+  `docs/ops-windows-*-schedule.md`。工作目录仍是程序根；日志在数据根 `logs/`（未配置时即仓库根 `logs/`）。不另开第五个任务。
 - 驾驶舱离线启动（LAN-68 已落地）：`scripts/run_cockpit_api.ps1` 只做索引重建 + 启动 `serve_cockpit_api.py`（只绑
   `127.0.0.1:8766`）。**不注册**任务计划。索引进日批已由 LAN-70 挂在登记表 04:15 之后；手动 `run_cockpit_api.ps1` 仍不注册。说明见
-  `docs/ops-windows-cockpit.md`。换机见 `docs/ops-windows-migrate.md`（LAN-73 本 PR）。
-- 换机（LAN-73 本 PR）：现行布局仍是仓库根 = 程序 + 数据（**不做** LAN-72 目录分离）。必移 Git 仓库（含已提交的
-  `frontend/dist`）、`.venv` 或按 `requirements.txt` 重装、`docs/device-inventory.json`，以及运行时 `data/` `reports/`
-  `raw/` `backups/` `logs/`（若要历史）。不移 / 不交付：`config/settings.yaml`、`~/.ssh` 私钥、`node_modules`、资料库
-  PDF、`data/cockpit.sqlite`。新机四个日批按 `docs/ops-windows-*-schedule.md` 注册，**不**注册驾驶舱；先
-  `rebuild_cockpit_index.py --all-days` 再 `run_cockpit_api.ps1`。入口仍是 `http://127.0.0.1:8766/`。不写死盘符。逐步说明见
-  `docs/ops-windows-migrate.md`。
-- 清理：`python scripts/cleanup_old_data.py [--dry-run] [--date-ref YYYY-MM-DD]`，按
+  `docs/ops-windows-cockpit.md`。换机见 `docs/ops-windows-migrate.md`（LAN-73 已落地；LAN-72 本 PR 可拆数据根）。
+- 换机（LAN-73 已落地；LAN-72 本 PR 可拆数据根）：默认仍是仓库根 = 程序 + 数据。拆开后程序走 Git，数据根整棵拷（仍不拷
+  `cockpit.sqlite`，新机 `--all-days`）。必移 Git 仓库（含已提交的 `frontend/dist`）、`.venv` 或按
+  `requirements.txt` 重装、`docs/device-inventory.json`，以及运行时 `data/` `reports/` `raw/` `backups/`
+  `logs/`（若要历史）。不移 / 不交付：`config/settings.yaml`（新机按 example 现写；已拆则填 `paths.data_root` 或任务环境
+  `AION_DATA_ROOT`）、`~/.ssh` 私钥、`node_modules`、资料库 PDF、`data/cockpit.sqlite`。新机四个日批按
+  `docs/ops-windows-*-schedule.md` 注册，**不**注册驾驶舱；先 `rebuild_cockpit_index.py --all-days` 再
+  `run_cockpit_api.ps1`。入口仍是 `http://127.0.0.1:8766/`。不写死盘符。逐步说明见 `docs/ops-windows-migrate.md`。
+- 清理：`python scripts/cleanup_old_data.py [--dry-run] [--date-ref YYYY-MM-DD]`，无 `--root` 时清**数据根**（不是想当然的程序根）。按
   `config/settings.yaml` 的 `retention`（缺省见 `settings.example.yaml`）删除超龄 `YYYY-MM-DD` 目录或 `logs/`
-  带日期文件名；不动 `.gitkeep`，不删 date-ref 当天。退出码：`0` 成功（含 dry-run）/ `2` 参数或配置错误。
-- 驾驶舱索引：`python scripts/rebuild_cockpit_index.py [--date YYYY-MM-DD] [--all-days]`，只读已有 `data/` 与
-  `reports/`，写出 `data/cockpit.sqlite`（gitignored）。无参数按本机「今天」（与日报相同）。`--date` 只重建该日；`--all-days`
+  带日期文件名；不动 `.gitkeep`，不删 date-ref 当天。`--root` 仍是「这块数据树的根」。退出码：`0` 成功（含 dry-run）/ `2` 参数或配置错误。
+- 驾驶舱索引：`python scripts/rebuild_cockpit_index.py [--date YYYY-MM-DD] [--all-days]`，只读数据根已有 `data/` 与
+  `reports/`，写出数据根 `data/cockpit.sqlite`（gitignored）。无参数按本机「今天」（与日报相同）。`--date` 只重建该日；`--all-days`
   扫描已有日期目录。手动启动若 `data/` 已有多日，先 `--all-days`（无参只写今天，矩阵会缺旧日）；换机见
   `docs/ops-windows-migrate.md`。库损坏可重建；同一天先删后写。不调用模型、不采集、不启动 HTTP。缺日不崩溃。退出码：`0` 已写出 /
   `2` 参数错误。日批由 LAN-70 在 `run_registration_daily.ps1` 末尾无参数调用（登记表之后 rebuild）。本机页面 Web 已撤回（LAN-47），无
