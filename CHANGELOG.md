@@ -4,6 +4,14 @@
 
 ### Added
 
+#### LAN-67：P5 采集机真机验收（verify-cockpit 六项 PASS）（2026-09-18）
+
+- 采集机入口 `http://127.0.0.1:8766/`，按 LAN-67 六项跑全表：首页四计数、14 日矩阵缺日色与点格日期、需关注对日报/登记表、详情时钟不可信与采集日横轴、当日六档筛选与仅
+  html/xlsx 导出、四个日批且 8766 非常驻
+- 六项 `PASS`。清单台数跟启用 inventory / `inventory_total`（本次 22）。`parse_warning` 抽查无命中、04:15 自动写入「今天」标次日观察
+- 不改 collect / parser / 扣分 / 索引 schema / 页面实现。证据在 `temp/verify-cockpit/`（不入库）
+- 本 PR；Phase 5 本轮收口
+
 #### LAN-79：P5 工作台页面打进交付物（`frontend/dist` 随仓库走）（2026-09-18）
 
 - Cloud Agent 构建 `frontend/`，提交 `frontend/dist/`（含 `index.html` 与 assets）
