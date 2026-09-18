@@ -33,7 +33,7 @@ python scripts/collect.py --profile standard --all
 
 ## 前提
 
-- 工作目录：仓库根（`D:\ai-om-platform`）
+- 工作目录：仓库根
 - `.venv` 已装 paramiko 3.x
 - 私钥在当前用户 `~/.ssh/`，文件名见 inventory `ssh_key`
 - 与 basic 同一采集账户（Interactive）
@@ -44,8 +44,8 @@ python scripts/collect.py --profile standard --all
 | --- | --- |
 | 名称 | `AI-OM-standard-daily` |
 | 触发 | 每天 03:30；错过则开机后补跑（StartWhenAvailable） |
-| 完整命令行 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\ai-om-platform\scripts\run_standard_all.ps1` |
-| 起始于 | `D:\ai-om-platform` |
+| 完整命令行 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <仓库根>\scripts\run_standard_all.ps1` |
+| 起始于 | 仓库根 |
 | 运行账户 | 当前采集用户 Interactive / Limited |
 | 超时 | 4 小时 |
 | 失败策略 | 不用 `--fail-fast` |

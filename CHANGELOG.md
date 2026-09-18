@@ -4,12 +4,20 @@
 
 ### Added
 
+- **LAN-70：P5 索引进日批（派生层自动刷新）（2026-09-18）**
+  - `scripts/run_registration_daily.ps1` 在 `generate_registration.py` 之后调用 `rebuild_cockpit_index.py`（无参数=今天）
+  - 登记失败仍 rebuild；只有 exit 2 且还没跑生成才跳过；退出码取较重；同一 `logs/registration-YYYY-MM-DD.log`
+  - 不新增第五个日批任务，不改 04:15，不 `Register-ScheduledTask`；手动 `run_cockpit_api.ps1` 仍不注册
+  - 文档：`docs/ops-windows-registration-schedule.md`、`docs/ops-windows-cockpit.md`、`docs/conventions.md` 写清登记表之后 rebuild；操作说明以仓库根为准（顺手去掉 basic/standard/report 计划文档里的盘符示例）
+  - 单测 `tests/test_cockpit_index_daily.py`（包装脚本顺序 + 不注册任务计划；无 `--all`）
+  - 本 PR
+
 - **LAN-68：P5 离线运行时交付（2026-09-17）**
   - 新文档 `docs/ops-windows-cockpit.md`：开发机 `npm ci` + `npm run build` 产出 `frontend/dist`（不入库）；采集机 `rebuild_cockpit_index.py` 后 `serve_cockpit_api.py`；浏览器只开 `http://127.0.0.1:8766/`
-  - 包装脚本 `scripts/run_cockpit_api.ps1`：重建索引后启动，对齐现有 `run_*.ps1`；**不注册**任务计划（索引进日批归 LAN-70）
+  - 包装脚本 `scripts/run_cockpit_api.ps1`：重建索引后启动，对齐现有 `run_*.ps1`；**不注册**任务计划（索引进日批已由 LAN-70 挂在登记表 04:15）
   - 无 dist 时 API 仍 200，页面写清「前端未构建」；禁止 `--host 0.0.0.0`、禁止暴露 raw/backups、运行时不调 Node / 不采集 / 不调模型
   - 单测 `tests/test_cockpit_offline_runtime.py`（包装脚本路径断言 + 文档约束；无运行时 Node）
-  - 本 PR
+  - 已落地
 
 - **LAN-54 / P5T10：态势密度（2026-09-17）**
   - 矩阵列头改为日号（换月列 `9/4`）；侧栏补当日状态 / 清单台数 / 站点·角色多选（只滤首页矩阵）/ 最近有数据日

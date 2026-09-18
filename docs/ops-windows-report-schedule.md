@@ -36,7 +36,7 @@ python scripts/generate_daily_report.py --no-markdown
 
 ## 前提
 
-- 工作目录：仓库根（当前为 `D:\ai-om-platform`）
+- 工作目录：仓库根
 - Python 3.11+，依赖已装在仓库 `.venv`（含 jinja2；日报不另装依赖）
 - 当日 `data/YYYY-MM-DD/` 已存在（通常由 02:30 basic、03:30 standard 写出）
 - **不需要** SSH 私钥；本任务不采集
@@ -48,8 +48,8 @@ python scripts/generate_daily_report.py --no-markdown
 | --- | --- |
 | 名称 | `AI-OM-report-daily` |
 | 触发 | 每天 04:00；错过则开机后补跑（StartWhenAvailable） |
-| 完整命令行 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\ai-om-platform\scripts\run_report_daily.ps1` |
-| 起始于 | `D:\ai-om-platform`（仓库根） |
+| 完整命令行 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <仓库根>\scripts\run_report_daily.ps1` |
+| 起始于 | 仓库根 |
 | 运行账户 | 当前采集用户 Interactive / Limited |
 | 超时 | 30 分钟 |
 | 失败策略 | 当日 `data/` 不存在则日报 exit 2（见下） |
