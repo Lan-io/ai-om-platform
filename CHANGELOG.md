@@ -4,13 +4,21 @@
 
 ### Added
 
+- **LAN-71：P5 数据质量字段进契约（NTP / parse / inspected）（2026-09-18）**
+  - `DeviceDay` 补设备级 `clock_unreliable` / `device_recorded_time`（只读转义当日 `analysis.json` 的 `inspected[]` / 风险行；已有 `clock_note` / `ntp_status` / `clock_status` / `ntp_synchronized` 原样透出，不新造采集侧字段）
+  - `GET /api/device/{id}` 与 `GET /api/day` 的 device 对象带上述字段；缺 NTP / 无 parse 提示 / 缺日不 500（缺则省略或空数组）
+  - `/device/:id` 显示时钟/时钟不可信、parse 提示条数与摘要、当日 basic/standard；`clock_unreliable=true` 时不把 `device_recorded_time` 当趋势横轴
+  - 态势 / 当日页把 `counts.attempted` 与 `counts.inspected` 分开写；缺日 counts 仍为 null
+  - 单测 `tests/test_cockpit_quality.py`（固定 fixture；无 `--all` / 无 Playwright / 不改扣分）
+  - 本 PR
+
 - **LAN-70：P5 索引进日批（派生层自动刷新）（2026-09-18）**
   - `scripts/run_registration_daily.ps1` 在 `generate_registration.py` 之后调用 `rebuild_cockpit_index.py`（无参数=今天）
   - 登记失败仍 rebuild；只有 exit 2 且还没跑生成才跳过；退出码取较重；同一 `logs/registration-YYYY-MM-DD.log`
   - 不新增第五个日批任务，不改 04:15，不 `Register-ScheduledTask`；手动 `run_cockpit_api.ps1` 仍不注册
   - 文档：`docs/ops-windows-registration-schedule.md`、`docs/ops-windows-cockpit.md`、`docs/conventions.md` 写清登记表之后 rebuild；操作说明以仓库根为准（顺手去掉 basic/standard/report 计划文档里的盘符示例）
   - 单测 `tests/test_cockpit_index_daily.py`（包装脚本顺序 + 不注册任务计划；无 `--all`）
-  - 本 PR
+  - 已落地
 
 - **LAN-68：P5 离线运行时交付（2026-09-17）**
   - 新文档 `docs/ops-windows-cockpit.md`：开发机 `npm ci` + `npm run build` 产出 `frontend/dist`（不入库）；采集机 `rebuild_cockpit_index.py` 后 `serve_cockpit_api.py`；浏览器只开 `http://127.0.0.1:8766/`

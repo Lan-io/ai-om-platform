@@ -12,6 +12,7 @@ import {
   dashboardHref,
   dayIsMissing,
 } from "../day/format";
+import { formatNullableCount } from "../dashboard/format";
 
 type LoadState =
   | { kind: "loading" }
@@ -68,6 +69,10 @@ export function DayInspectionPage() {
     state.kind === "ok" ? filterDayDevices(state.day.devices, filter) : [];
   const total = state.kind === "ok" ? state.day.devices.length : 0;
   const emptyCopy = missing ? MISSING_DAY_COPY : "当前筛选无设备";
+  const counts =
+    state.kind === "ok"
+      ? state.day.counts ?? state.overview?.counts
+      : undefined;
 
   return (
     <section className="page-day">
@@ -101,6 +106,17 @@ export function DayInspectionPage() {
       {state.kind === "ok" ? (
         <>
           {missing ? <p className="overview-missing">{MISSING_DAY_COPY}</p> : null}
+          {counts ? (
+            <p className="overview-counts">
+              已采 {formatNullableCount(counts.attempted)}
+              {" / "}
+              已巡检 {formatNullableCount(counts.inspected)}
+              {" / "}
+              失败 {formatNullableCount(counts.failed)}
+              {" / "}
+              未跑 {formatNullableCount(counts.not_run)}
+            </p>
+          ) : null}
           <div className="day-toolbar">
             <DayFilterBar
               filter={filter}

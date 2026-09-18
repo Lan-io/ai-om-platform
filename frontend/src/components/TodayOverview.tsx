@@ -27,6 +27,8 @@ export function TodayOverview({ overview }: Props) {
       <p className="overview-counts">
         已采 {formatNullableCount(counts.attempted)}
         {" / "}
+        已巡检 {formatNullableCount(counts.inspected)}
+        {" / "}
         失败 {formatNullableCount(counts.failed)}
         {" / "}
         未跑 {formatNullableCount(counts.not_run)}

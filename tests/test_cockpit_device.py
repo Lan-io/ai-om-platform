@@ -47,6 +47,8 @@ def numeric_or_null(value: float | None) -> float | None:
 def is_clock_untrusted(device: dict | None) -> bool:
     if not device:
         return False
+    if device.get("clock_unreliable") is True:
+        return True
     if device.get("clock_trusted") is False:
         return True
     return any(
@@ -152,19 +154,24 @@ class TestDevicePageContract(unittest.TestCase):
         chart = (_FRONTEND / "components" / "DeviceTrendChart.tsx").read_text(
             encoding="utf-8"
         )
-        self.assertNotIn("device_recorded_time", device_text)
-        self.assertIn("clock_trusted === false", clock)
+        signals = (_FRONTEND / "components" / "DeviceSignals.tsx").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("device_recorded_time", hist)
+        self.assertNotIn("device_recorded_time", chart)
+        self.assertIn("deviceRecordedTimeLabel", signals)
         self.assertIn("clock_unreliable === true", clock)
         self.assertIn("item.date", hist)
         self.assertIn("point.date", chart)
         self.assertIn(CLOCK_UNTRUSTED_COPY, device_text)
         untrusted = {
             "date": "2026-09-15",
-            "clock_trusted": False,
+            "clock_unreliable": True,
             "risks": [{"clock_unreliable": True}],
         }
         self.assertTrue(is_clock_untrusted(untrusted))
         self.assertFalse(is_clock_untrusted({"date": "2026-09-15", "risks": []}))
+        self.assertTrue(is_clock_untrusted({"clock_trusted": False}))
 
     def test_history_gaps_are_null_not_zero(self) -> None:
         days = ["2026-09-13", "2026-09-14", "2026-09-15"]
@@ -244,6 +251,7 @@ class TestDeviceApiContractUnchanged(unittest.TestCase):
             assert device is not None
             payload = device.to_dict()
             self.assertTrue(is_clock_untrusted(payload))
+            self.assertTrue(payload.get("clock_unreliable"))
             self.assertNotIn("device_recorded_time", payload)
             ok = assemble_device(root, date(2026, 9, 15), "dev-ok")
             assert ok is not None
