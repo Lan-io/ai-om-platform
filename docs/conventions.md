@@ -120,15 +120,22 @@ python scripts/serve_cockpit_api.py --port 8766
   `docs/ops-windows-*-schedule.md`。不另开第五个任务。
 - 驾驶舱离线启动（LAN-68 已落地）：`scripts/run_cockpit_api.ps1` 只做索引重建 + 启动 `serve_cockpit_api.py`（只绑
   `127.0.0.1:8766`）。**不注册**任务计划。索引进日批已由 LAN-70 挂在登记表 04:15 之后；手动 `run_cockpit_api.ps1` 仍不注册。说明见
-  `docs/ops-windows-cockpit.md`。
+  `docs/ops-windows-cockpit.md`。换机见 `docs/ops-windows-migrate.md`（LAN-73 本 PR）。
+- 换机（LAN-73 本 PR）：现行布局仍是仓库根 = 程序 + 数据（**不做** LAN-72 目录分离）。必移 Git 仓库（含已提交的
+  `frontend/dist`）、`.venv` 或按 `requirements.txt` 重装、`docs/device-inventory.json`，以及运行时 `data/` `reports/`
+  `raw/` `backups/` `logs/`（若要历史）。不移 / 不交付：`config/settings.yaml`、`~/.ssh` 私钥、`node_modules`、资料库
+  PDF、`data/cockpit.sqlite`。新机四个日批按 `docs/ops-windows-*-schedule.md` 注册，**不**注册驾驶舱；先
+  `rebuild_cockpit_index.py --all-days` 再 `run_cockpit_api.ps1`。入口仍是 `http://127.0.0.1:8766/`。不写死盘符。逐步说明见
+  `docs/ops-windows-migrate.md`。
 - 清理：`python scripts/cleanup_old_data.py [--dry-run] [--date-ref YYYY-MM-DD]`，按
   `config/settings.yaml` 的 `retention`（缺省见 `settings.example.yaml`）删除超龄 `YYYY-MM-DD` 目录或 `logs/`
   带日期文件名；不动 `.gitkeep`，不删 date-ref 当天。退出码：`0` 成功（含 dry-run）/ `2` 参数或配置错误。
 - 驾驶舱索引：`python scripts/rebuild_cockpit_index.py [--date YYYY-MM-DD] [--all-days]`，只读已有 `data/` 与
   `reports/`，写出 `data/cockpit.sqlite`（gitignored）。无参数按本机「今天」（与日报相同）。`--date` 只重建该日；`--all-days`
-  扫描已有日期目录。库损坏可重建；同一天先删后写。不调用模型、不采集、不启动 HTTP。缺日不崩溃。退出码：`0` 已写出 / `2` 参数错误。日批由 LAN-70 在
-  `run_registration_daily.ps1` 末尾无参数调用（登记表之后 rebuild）。本机页面 Web 已撤回（LAN-47），无 `run_cockpit.py` / 无
-  8765。
+  扫描已有日期目录。手动启动若 `data/` 已有多日，先 `--all-days`（无参只写今天，矩阵会缺旧日）；换机见
+  `docs/ops-windows-migrate.md`。库损坏可重建；同一天先删后写。不调用模型、不采集、不启动 HTTP。缺日不崩溃。退出码：`0` 已写出 /
+  `2` 参数错误。日批由 LAN-70 在 `run_registration_daily.ps1` 末尾无参数调用（登记表之后 rebuild）。本机页面 Web 已撤回（LAN-47），无
+  `run_cockpit.py` / 无 8765。
 - 驾驶舱只读 API + 静态页（LAN-48 / LAN-49 / LAN-71 / LAN-79）：`python scripts/serve_cockpit_api.py [--port PORT]
   [--root PATH]`，stdlib `http.server`，**只绑** `127.0.0.1`（默认端口 8766，无 `--host`，`0.0.0.0` 不可用）。同一进程提供
   JSON API 与已入库的 `frontend/dist`。不采集、不调模型、运行时不调 Node、不读 `raw/` 与 `backups/*.cfg`、不读
@@ -139,13 +146,13 @@ python scripts/serve_cockpit_api.py --port 8766
   `not_run`；缺日 counts 为 null，不填 0。缺日 / 空库返回结构化 JSON，不 500。异常缺 `frontend/dist` 时 API 仍可用，`GET /` 返回
   `frontend_missing`（提示 `git pull`，不写采集机 `npm install`；不 500）。静态路径不托管 `raw/` `data/` `backups/`
   `reports/`。退出码：`0` 进程结束 / `2` 参数错误。无 `run_cockpit.py` / 无 8765。采集机启动 = 拉代码 + `.venv` +
-  `run_cockpit_api.ps1`，见 `docs/ops-windows-cockpit.md`。工作台行为由 `tests/test_cockpit_behavior.py` 锁住（LAN-69；无
-  Playwright）。
+  `run_cockpit_api.ps1`，见 `docs/ops-windows-cockpit.md`。换机见 `docs/ops-windows-migrate.md`。工作台行为由
+  `tests/test_cockpit_behavior.py` 锁住（LAN-69；无 Playwright）。
 
 ### 驾驶舱前端（LAN-49 / LAN-79）
 
 `frontend/dist/` **随仓库提交**（LAN-79）。采集机日常启动不装 Node、不跑 npm：拉代码 + `.venv` + `run_cockpit_api.ps1`。逐步操作见
-`docs/ops-windows-cockpit.md`。
+`docs/ops-windows-cockpit.md`。换到另一台 Windows 见 `docs/ops-windows-migrate.md`。
 
 开发机改页面源码后重建并把新 dist 一并提交：
 

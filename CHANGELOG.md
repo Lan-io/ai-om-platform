@@ -4,13 +4,25 @@
 
 ### Added
 
+#### LAN-73：P6 换机迁移说明（2026-09-18）
+
+- 新文档 `docs/ops-windows-migrate.md`：换 Windows 采集机只拉仓库 + 拷运行时数据 + Python，不装 Node、不手改代码
+- 现行布局仍是仓库根 = 程序 + 数据（**不做** LAN-72 目录分离）。必移仓库（含 `frontend/dist`）、`.venv` 或按
+  `requirements.txt` 重装、清单，以及 `data/` `reports/` `raw/` `backups/` `logs/`（若要历史）
+- 不移 / 不交付：`config/settings.yaml`、`~/.ssh` 私钥、`node_modules`、资料库 PDF、`data/cockpit.sqlite`（新机
+  `--all-days` 重建）
+- 新机四个日批仍按已有 `docs/ops-windows-*-schedule.md` 注册，**不**注册驾驶舱；先 `--all-days` 再 `run_cockpit_api.ps1`
+- `docs/ops-windows-cockpit.md` / `docs/conventions.md` 链到换机文档；无参 rebuild 只写今天，多日须先 `--all-days`
+- 不写死盘符。不改 collect / parser / 扣分 / 索引 schema / API 路径。无 `run_cockpit.py` / 无 8765
+- 本 PR
+
 #### LAN-67：P5 采集机真机验收（verify-cockpit 六项 PASS）（2026-09-18）
 
 - 采集机入口 `http://127.0.0.1:8766/`，按 LAN-67 六项跑全表：首页四计数、14 日矩阵缺日色与点格日期、需关注对日报/登记表、详情时钟不可信与采集日横轴、当日六档筛选与仅
   html/xlsx 导出、四个日批且 8766 非常驻
 - 六项 `PASS`。清单台数跟启用 inventory / `inventory_total`（本次 22）。`parse_warning` 抽查无命中、04:15 自动写入「今天」标次日观察
 - 不改 collect / parser / 扣分 / 索引 schema / 页面实现。证据在 `temp/verify-cockpit/`（不入库）
-- 本 PR；Phase 5 本轮收口
+- 已落地；Phase 5 本轮收口
 
 #### LAN-79：P5 工作台页面打进交付物（`frontend/dist` 随仓库走）（2026-09-18）
 
@@ -19,7 +31,7 @@
 - 采集机启动 = 拉代码 + `.venv` + `run_cockpit_api.ps1`；删掉「从开发机拷 dist」日常前提
 - 缺 dist 提示改为 `git pull`，不写采集机 `npm install`；开发机改源码后 `npm ci` + `npm run build` 并把新 dist 一并提交
 - 文档：`docs/ops-windows-cockpit.md`、`docs/conventions.md`、PROGRESS / AGENTS / PROJECT
-- 本 PR
+- 已落地
 
 #### LAN-69：P5 工作台行为与契约测试（2026-09-18）
 
@@ -55,8 +67,9 @@
 
 #### LAN-68：P5 离线运行时交付（2026-09-17）
 
-- 新文档 `docs/ops-windows-cockpit.md`：开发机 `npm ci` + `npm run build` 产出 `frontend/dist`（不入库）；采集机
-  `rebuild_cockpit_index.py` 后 `serve_cockpit_api.py`；浏览器只开 `http://127.0.0.1:8766/`
+- 新文档 `docs/ops-windows-cockpit.md`：开发机 `npm ci` + `npm run build` 产出 `frontend/dist`（当时约定不入库；**LAN-79 起
+  dist 随仓库提交**）；采集机 `rebuild_cockpit_index.py` 后 `serve_cockpit_api.py`；浏览器只开
+  `http://127.0.0.1:8766/`
 包装脚本 `scripts/run_cockpit_api.ps1`：重建索引后启动，对齐现有 `run_*.ps1`；**不注册**任务计划（索引进日批已由 LAN-70 挂在登记表 04:15）
 - 无 dist 时 API 仍 200，页面写清「前端未构建」；禁止 `--host 0.0.0.0`、禁止暴露 raw/backups、运行时不调 Node / 不采集 / 不调模型
 - 单测 `tests/test_cockpit_offline_runtime.py`（包装脚本路径断言 + 文档约束；无运行时 Node）
