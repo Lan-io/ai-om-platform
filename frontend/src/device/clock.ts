@@ -3,7 +3,7 @@ import type { DeviceDayPayload } from "../api/types";
 /**
  * Clock is untrusted only when the contract says so.
  * Prefer device-level `clock_unreliable` (LAN-71). Risk-row fallback remains.
- * Axis/order always use the API collection date, never device_recorded_time.
+ * Axis/order always use the API collection date, never a device-reported clock.
  */
 export function isClockUntrusted(device: DeviceDayPayload | null | undefined): boolean {
   if (!device) {

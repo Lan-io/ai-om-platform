@@ -276,7 +276,7 @@ class TestQualityFrontend(unittest.TestCase):
         self.assertIn("clockLabel", signals)
         self.assertIn("CLOCK_UNTRUSTED_COPY", signals)
         self.assertIn("clock_unreliable === true", clock)
-        self.assertIn("Never use device_recorded_time", hist)
+        self.assertIn("Never use a device-reported clock", hist)
         self.assertNotIn("device_recorded_time", chart)
         self.assertIn("counts.inspected", overview)
         self.assertIn("已巡检", overview)
