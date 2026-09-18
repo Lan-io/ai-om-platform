@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from aion.cli_reject import cli_rejected_message as _cli_rejected_message
-from aion.config import PROJECT_ROOT, ConfigError, known_hosts_path, load_settings
+from aion.config import ConfigError, known_hosts_path, load_settings, resolve_data_root
 from aion.inventory import InventoryError, get_device, load_inventory, resolve_device_ssh_key
 from aion.paths import (
     backups_device_file,
@@ -270,8 +270,8 @@ def collect_batch(
     Standard batch skips vendors that do not implement the profile.
     """
     require_profile(profile)
-    root = project_root or PROJECT_ROOT
     settings = settings if settings is not None else load_settings()
+    root = project_root if project_root is not None else resolve_data_root(settings)
     collect_day = day or date.today()
     devices = load_inventory(inventory_path)
 
@@ -510,8 +510,8 @@ def _collect_profile(
     """
     name = require_profile(profile)
     spec = _PROFILE_SPECS[name]
-    root = project_root or PROJECT_ROOT
     settings = settings if settings is not None else load_settings()
+    root = project_root if project_root is not None else resolve_data_root(settings)
     ssh_cfg = settings.get("ssh", {})
 
     device = get_device(inventory_path, device_id)

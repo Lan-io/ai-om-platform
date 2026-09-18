@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from aion.config import PROJECT_ROOT
+from aion.config import resolve_data_root
 
 
 def collection_date(day: date | None = None) -> str:
@@ -14,16 +14,19 @@ def collection_date(day: date | None = None) -> str:
     return d.isoformat()
 
 
+def _data_base(root: Path | None) -> Path:
+    """Default root is the resolved data root, not the program root."""
+    return root if root is not None else resolve_data_root()
+
+
 def raw_device_dir(device_id: str, day: date | None = None, root: Path | None = None) -> Path:
     """raw/YYYY-MM-DD/<device-id>/"""
-    base = root or PROJECT_ROOT
-    return base / "raw" / collection_date(day) / device_id
+    return _data_base(root) / "raw" / collection_date(day) / device_id
 
 
 def data_day_dir(day: date | None = None, root: Path | None = None) -> Path:
     """data/YYYY-MM-DD/ (holds optional summary.json)."""
-    base = root or PROJECT_ROOT
-    return base / "data" / collection_date(day)
+    return _data_base(root) / "data" / collection_date(day)
 
 
 def data_device_dir(device_id: str, day: date | None = None, root: Path | None = None) -> Path:
@@ -54,14 +57,12 @@ def backups_device_file(
     device_id: str, day: date | None = None, root: Path | None = None
 ) -> Path:
     """backups/YYYY-MM-DD/<device-id>.cfg"""
-    base = root or PROJECT_ROOT
-    return base / "backups" / collection_date(day) / f"{device_id}.cfg"
+    return _data_base(root) / "backups" / collection_date(day) / f"{device_id}.cfg"
 
 
 def reports_day_dir(day: date | None = None, root: Path | None = None) -> Path:
     """reports/YYYY-MM-DD/"""
-    base = root or PROJECT_ROOT
-    return base / "reports" / collection_date(day)
+    return _data_base(root) / "reports" / collection_date(day)
 
 
 def daily_inspection_file(day: date | None = None, root: Path | None = None) -> Path:
@@ -86,8 +87,7 @@ def registration_xlsx_file(day: date | None = None, root: Path | None = None) ->
 
 def cockpit_index_file(root: Path | None = None) -> Path:
     """data/cockpit.sqlite — derived cockpit index, not a source of truth."""
-    base = root or PROJECT_ROOT
-    return base / "data" / "cockpit.sqlite"
+    return _data_base(root) / "data" / "cockpit.sqlite"
 
 
 def command_to_filename(command: str) -> str:

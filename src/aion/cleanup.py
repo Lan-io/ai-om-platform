@@ -18,7 +18,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Iterable
 
-from aion.config import PROJECT_ROOT, ConfigError, load_settings
+from aion.config import ConfigError, load_settings, resolve_data_root
 
 # Default keep window in days (inclusive of date-ref via age >= retain).
 DEFAULT_RETENTION_DAYS: dict[str, int] = {
@@ -281,13 +281,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--root",
         type=Path,
         default=None,
-        help="Project root containing raw/ data/ backups/ logs/ reports/",
+        help="Data-tree root containing raw/ data/ backups/ logs/ reports/",
     )
     parser.add_argument(
         "--config",
         type=Path,
         default=None,
-        help="settings.yaml path (default: <root>/config/settings.yaml if present)",
+        help="settings.yaml path (default: program-root config/settings.yaml)",
     )
     return parser
 
@@ -302,11 +302,38 @@ def main(argv: list[str] | None = None) -> int:
             return int(code or 0)
         return 2
 
-    root = args.root if args.root is not None else PROJECT_ROOT
-    root = root.resolve()
-    if args.root is not None and not root.is_dir():
-        print(f"[error] --root is not a directory: {root}", file=sys.stderr)
-        return 2
+    if args.root is not None:
+        root = args.root.resolve()
+        if not root.is_dir():
+            print(f"[error] --root is not a directory: {root}", file=sys.stderr)
+            return 2
+        config_path = args.config
+        if config_path is not None:
+            config_path = config_path.resolve()
+            if not config_path.is_file():
+                print(f"[error] --config not found: {config_path}", file=sys.stderr)
+                return 2
+        else:
+            candidate = root / "config" / "settings.yaml"
+            config_path = candidate if candidate.is_file() else None
+        try:
+            settings = load_settings(config_path) if config_path is not None else {}
+            # load_settings(None) would read the live project file; empty dict → defaults.
+            if config_path is None:
+                retention = dict(DEFAULT_RETENTION_DAYS)
+            else:
+                retention = resolve_retention(settings)
+            date_ref = args.date_ref or date.today()
+            run_cleanup(
+                root=root,
+                date_ref=date_ref,
+                retention=retention,
+                dry_run=bool(args.dry_run),
+            )
+        except (CleanupError, ConfigError) as exc:
+            print(f"[error] {exc}", file=sys.stderr)
+            return 2
+        return 0
 
     config_path = args.config
     if config_path is not None:
@@ -314,17 +341,10 @@ def main(argv: list[str] | None = None) -> int:
         if not config_path.is_file():
             print(f"[error] --config not found: {config_path}", file=sys.stderr)
             return 2
-    else:
-        candidate = root / "config" / "settings.yaml"
-        config_path = candidate if candidate.is_file() else None
-
     try:
-        settings = load_settings(config_path) if config_path is not None else {}
-        # load_settings(None) would read the live project file; empty dict → defaults.
-        if config_path is None:
-            retention = dict(DEFAULT_RETENTION_DAYS)
-        else:
-            retention = resolve_retention(settings)
+        settings = load_settings(config_path)
+        root = resolve_data_root(settings)
+        retention = resolve_retention(settings)
         date_ref = args.date_ref or date.today()
         run_cleanup(
             root=root,

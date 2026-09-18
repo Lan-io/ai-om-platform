@@ -8,7 +8,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from aion.config import PROJECT_ROOT, ConfigError, load_settings
+from aion.config import PROJECT_ROOT, ConfigError, load_settings, resolve_data_root
 from aion.inventory import InventoryError
 from aion.paths import registration_xlsx_file
 from aion.registration.assemble import assemble_rows
@@ -79,7 +79,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--root",
         type=Path,
         default=None,
-        help="Project root containing data/ backups/ reports/ (default: inferred)",
+        help="Data-tree root containing data/ backups/ reports/ (default: resolved data root)",
     )
     return parser
 
@@ -93,11 +93,12 @@ def generate_registration(
     generated_at: datetime | None = None,
 ) -> Path:
     """Assemble rows and write registration.xlsx. Raises InventoryError on bad list."""
-    project_root = root or PROJECT_ROOT
     cfg = settings if settings is not None else load_settings()
-    inv = _inventory_path(cfg, inventory_path, project_root)
-    rows = assemble_rows(inv, day=day, root=project_root, settings=cfg)
-    out = registration_xlsx_file(day, project_root)
+    data_root = root if root is not None else resolve_data_root(cfg)
+    inv_base = root if root is not None else PROJECT_ROOT
+    inv = _inventory_path(cfg, inventory_path, inv_base)
+    rows = assemble_rows(inv, day=day, root=data_root, settings=cfg)
+    out = registration_xlsx_file(day, data_root)
     return write_registration_xlsx(out, rows, day=day, generated_at=generated_at)
 
 
@@ -105,13 +106,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     day = args.date or date.today()
-    root = args.root.resolve() if args.root is not None else PROJECT_ROOT
+    root = args.root.resolve() if args.root is not None else None
     try:
         if args.config is not None:
             config_path = _resolve_config_path(args.config)
             settings = load_settings(config_path)
         else:
-            settings = load_settings() if args.root is None else {}
+            settings = load_settings() if root is None else {}
         path = generate_registration(
             day,
             root=root,

@@ -11,7 +11,7 @@ from typing import Any
 
 from aion.analysis import DayLoadError, analyze_day, load_day
 from aion.analysis.load_day import collect_parse_warnings
-from aion.config import PROJECT_ROOT, ConfigError, load_settings
+from aion.config import PROJECT_ROOT, ConfigError, load_settings, resolve_data_root
 from aion.thresholds import Thresholds, get_thresholds
 from aion.paths import (
     daily_analysis_file,
@@ -65,7 +65,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--root",
         type=Path,
         default=None,
-        help="Project root containing data/ and reports/ (default: inferred)",
+        help="Data-tree root containing data/ and reports/ (default: resolved data root)",
     )
     parser.add_argument(
         "--no-markdown",
@@ -85,26 +85,33 @@ def generate_daily_report(
     thresholds: Thresholds | None = None,
 ) -> ReportOutputs:
     """Write analysis.json + HTML (and optional MD). Raises ReportError if no data dir."""
-    project_root = root or PROJECT_ROOT
+    cfg = settings
+    data_root = root
+    if data_root is None:
+        if cfg is None:
+            cfg = load_settings()
+        data_root = resolve_data_root(cfg)
+    program_root = root if root is not None else PROJECT_ROOT
     try:
-        snapshot = load_day(day, root=project_root)
+        snapshot = load_day(day, root=data_root, program_root=program_root)
     except DayLoadError as exc:
         raise ReportError(str(exc)) from exc
     if thresholds is None:
-        cfg = settings if settings is not None else load_settings()
+        if cfg is None:
+            cfg = load_settings()
         thresholds = get_thresholds(cfg)
     analysis = analyze_day(
         snapshot, generated_at=generated_at, thresholds=thresholds
     )
     analysis["parse_warnings"] = collect_parse_warnings(snapshot)
-    analysis_path = daily_analysis_file(day, project_root)
-    html_path = daily_inspection_html_file(day, project_root)
+    analysis_path = daily_analysis_file(day, data_root)
+    html_path = daily_inspection_html_file(day, data_root)
     write_json(analysis_path, analysis)
     html_path.parent.mkdir(parents=True, exist_ok=True)
     html_path.write_text(render_html(analysis), encoding="utf-8", newline="\n")
     md_path: Path | None = None
     if write_markdown:
-        md_path = daily_inspection_file(day, project_root)
+        md_path = daily_inspection_file(day, data_root)
         md_path.write_text(render_markdown(analysis), encoding="utf-8", newline="\n")
     return ReportOutputs(analysis=analysis_path, html=html_path, markdown=md_path)
 
@@ -113,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     day = args.date or date.today()
-    root = args.root.resolve() if args.root is not None else PROJECT_ROOT
+    root = args.root.resolve() if args.root is not None else None
     try:
         outputs = generate_daily_report(
             day,

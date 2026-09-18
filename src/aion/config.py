@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import os
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-# Project root: src/aion/config.py -> src/aion -> src -> project
+# Program root (repo): src/aion/config.py -> src/aion -> src -> project
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATA_ROOT_ENV = "AION_DATA_ROOT"
 
 _SSH_NUMBER_KEYS = (
     "connect_timeout",
@@ -110,6 +113,15 @@ def _validate_settings(settings: dict[str, Any], path: Path) -> None:
             raise ConfigError(
                 f"settings paths.inventory must be a non-empty string: {path}"
             )
+    if isinstance(paths, dict) and "data_root" in paths:
+        raw_root = paths["data_root"]
+        if raw_root is None:
+            paths["data_root"] = ""
+        elif not isinstance(raw_root, str):
+            raise ConfigError(
+                "settings paths.data_root must be a string, "
+                f"got {raw_root!r}: {path}"
+            )
 
     from aion.thresholds import get_thresholds
 
@@ -135,6 +147,8 @@ def _default_settings() -> dict[str, Any]:
         },
         "paths": {
             "inventory": "docs/device-inventory.json",
+            # Empty = program root (repo). Non-empty = data root (LAN-72).
+            "data_root": "",
         },
         # Day-count retention for cleanup_old_data.py (no GFS snapshots).
         "retention": {
@@ -159,8 +173,8 @@ def load_settings(config_path: Path | None = None) -> dict[str, Any]:
     """Load settings from YAML file; missing default file yields defaults.
 
     An explicit ``config_path`` that does not exist, YAML syntax errors, and
-    illegal ``ssh`` / ``retention`` / ``thresholds`` types raise ``ConfigError``
-    (CLI exit 2).
+    illegal ``ssh`` / ``retention`` / ``thresholds`` / ``paths.data_root`` types
+    raise ``ConfigError`` (CLI exit 2).
 
     SSH private keys are NOT configured here. Each device must declare
     ``ssh_key`` (filename under ``~/.ssh/``) in ``docs/device-inventory.json``.
@@ -201,6 +215,53 @@ def load_settings(config_path: Path | None = None) -> dict[str, Any]:
 
     _validate_settings(defaults, path)
     return defaults
+
+
+def _expand_data_root(value: str, program_root: Path) -> Path:
+    """Absolute as-is; relative paths expand against the program root."""
+    path = Path(value).expanduser()
+    if not path.is_absolute():
+        path = program_root / path
+    return path
+
+
+def resolve_data_root(
+    settings: dict[str, Any] | None = None,
+    *,
+    environ: Mapping[str, str] | None = None,
+    program_root: Path | None = None,
+) -> Path:
+    """Single data-root resolver (LAN-72).
+
+    Order: non-empty ``AION_DATA_ROOT`` → non-empty ``paths.data_root`` →
+    program root. Empty string / missing key = unconfigured. Illegal types
+    raise ``ConfigError`` (CLI exit 2). Relative paths are relative to the
+    program root. Do not hard-code drive letters.
+    """
+    base = (program_root or PROJECT_ROOT).resolve()
+    envmap: Mapping[str, str] = os.environ if environ is None else environ
+    raw_env = envmap.get(DATA_ROOT_ENV, "")
+    if isinstance(raw_env, str) and raw_env.strip():
+        return _expand_data_root(raw_env.strip(), base)
+
+    cfg = settings if settings is not None else load_settings()
+    paths = cfg.get("paths")
+    if paths is None:
+        return base
+    if not isinstance(paths, dict):
+        raise ConfigError("settings paths must be a mapping")
+    if "data_root" not in paths:
+        return base
+    raw = paths["data_root"]
+    if raw is None:
+        return base
+    if not isinstance(raw, str):
+        raise ConfigError(
+            f"settings paths.data_root must be a string, got {raw!r}"
+        )
+    if not raw.strip():
+        return base
+    return _expand_data_root(raw.strip(), base)
 
 
 def known_hosts_path(settings: dict[str, Any]) -> Path:

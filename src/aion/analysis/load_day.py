@@ -227,8 +227,14 @@ def _as_tags(value: Any) -> list[str]:
     return out
 
 
-def _load_inventory(root: Path) -> list[dict[str, Any]]:
+def _load_inventory(
+    root: Path, program_root: Path | None = None
+) -> list[dict[str, Any]]:
     path = root / "docs" / "device-inventory.json"
+    if not path.is_file() and program_root is not None:
+        alt = Path(program_root) / "docs" / "device-inventory.json"
+        if alt.is_file():
+            path = alt
     data = _load_json(path)
     if not isinstance(data, list):
         return []
@@ -454,12 +460,14 @@ def _build_device(
     return rec
 
 
-def load_day(day: date, *, root: Path) -> DaySnapshot:
+def load_day(
+    day: date, *, root: Path, program_root: Path | None = None
+) -> DaySnapshot:
     """Read inventory + data/YYYY-MM-DD. Raises DayLoadError if the day dir is missing."""
     day_dir = data_day_dir(day, root)
     if not day_dir.is_dir():
         raise DayLoadError(f"data directory does not exist: {day_dir}")
-    inventory = _load_inventory(root)
+    inventory = _load_inventory(root, program_root=program_root)
     inventory_by_id = {str(row["id"]): row for row in inventory}
     profiles = {profile: _load_profile_batch(day_dir, profile) for profile in PROFILES}
     dirs = _device_dirs(day_dir)

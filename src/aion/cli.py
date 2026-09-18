@@ -16,7 +16,7 @@ from aion.collect import (
     collect_one,
     require_profile,
 )
-from aion.config import PROJECT_ROOT, ConfigError, inventory_path, load_settings
+from aion.config import PROJECT_ROOT, ConfigError, inventory_path, load_settings, resolve_data_root
 from aion.inventory import InventoryError
 
 
@@ -172,7 +172,7 @@ def run_single(
         inventory_path=inv_path,
         settings=settings,
         day=day,
-        project_root=PROJECT_ROOT,
+        project_root=resolve_data_root(settings),
     )
     _print_single_result(result)
     return int(result.exit_hint or (0 if result.success else 1))
@@ -205,7 +205,7 @@ def run_all(
         inventory_path=inv_path,
         settings=settings,
         day=day,
-        project_root=PROJECT_ROOT,
+        project_root=resolve_data_root(settings),
         fail_fast=fail_fast,
         on_start=on_start,
         on_done=on_done,

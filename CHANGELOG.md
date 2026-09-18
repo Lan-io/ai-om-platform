@@ -4,6 +4,18 @@
 
 ### Added
 
+#### LAN-72：P6 程序与数据目录分离（2026-09-18）
+
+- 单一解析 `aion.config.resolve_data_root()`：非空 `AION_DATA_ROOT` → 非空 `paths.data_root` → 程序根（仓库根）
+- 默认不配 env / 不配 `data_root` 时，路径与 LAN-73 合入时相同。不搬现网数据，不写自动迁移，不写死盘符
+- `raw/` `data/` `reports/` `backups/` `logs/` 与 `data/cockpit.sqlite` 默认写数据根；inventory / settings /
+  `frontend/dist` 仍在程序根
+- `config/settings.example.yaml` 增加 `paths.data_root`（空=仓库根）。非法类型 → `ConfigError` / CLI exit 2
+- cleanup 无 `--root` 时清数据根。六个 `run_*.ps1` 经 `scripts/_data_root.ps1` 写数据根 `logs/`
+- `docs/ops-windows-migrate.md` 分「未拆（默认）」和「已拆」；conventions / cockpit / 日批文档点到数据根
+- 单测 `tests/test_data_root.py`。不改 collect 命令表 / parser / 扣分 / 索引 schema / LAN-48 HTTP 路径
+- 本 PR
+
 #### LAN-73：P6 换机迁移说明（2026-09-18）
 
 - 新文档 `docs/ops-windows-migrate.md`：换 Windows 采集机只拉仓库 + 拷运行时数据 + Python，不装 Node、不手改代码
@@ -14,7 +26,7 @@
 - 新机四个日批仍按已有 `docs/ops-windows-*-schedule.md` 注册，**不**注册驾驶舱；先 `--all-days` 再 `run_cockpit_api.ps1`
 - `docs/ops-windows-cockpit.md` / `docs/conventions.md` 链到换机文档；无参 rebuild 只写今天，多日须先 `--all-days`
 - 不写死盘符。不改 collect / parser / 扣分 / 索引 schema / API 路径。无 `run_cockpit.py` / 无 8765
-- 本 PR
+- 已落地
 
 #### LAN-67：P5 采集机真机验收（verify-cockpit 六项 PASS）（2026-09-18）
 

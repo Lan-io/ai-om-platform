@@ -8,7 +8,7 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
-from aion.config import PROJECT_ROOT
+from aion.config import ConfigError, resolve_data_root
 from aion.cockpit.index import parse_iso_date, rebuild_index
 
 
@@ -51,7 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--root",
         type=Path,
         default=None,
-        help="Project root containing data/ and reports/ (default: inferred)",
+        help="Data-tree root containing data/ and reports/ (default: resolved data root)",
     )
     return parser
 
@@ -66,10 +66,17 @@ def main(argv: list[str] | None = None) -> int:
             return int(code or 0)
         return 2
 
-    root = args.root.resolve() if args.root is not None else PROJECT_ROOT
-    if args.root is not None and not root.is_dir():
-        print(f"[error] --root is not a directory: {root}", file=sys.stderr)
-        return 2
+    if args.root is not None:
+        root = args.root.resolve()
+        if not root.is_dir():
+            print(f"[error] --root is not a directory: {root}", file=sys.stderr)
+            return 2
+    else:
+        try:
+            root = resolve_data_root()
+        except ConfigError as exc:
+            print(f"[error] {exc}", file=sys.stderr)
+            return 2
 
     try:
         result = rebuild_index(

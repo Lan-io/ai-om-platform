@@ -234,8 +234,10 @@ def dispatch(
     raw_path: str,
     *,
     today: date | None = None,
+    program_root: Path | None = None,
 ) -> ApiResponse:
     today = today or date.today()
+    program_root = program_root or root
     parsed = urlparse(raw_path)
     path = unquote(parsed.path or "/")
     if ".." in path.split("/"):
@@ -249,13 +251,13 @@ def dispatch(
         day = _parse_date(_first(query, "date"), today=today)
         if isinstance(day, ApiResponse):
             return day
-        return _json_body(assemble_overview(root, day))
+        return _json_body(assemble_overview(root, day, program_root=program_root))
 
     if path == "/api/day":
         day = _parse_date(_first(query, "date"), today=today)
         if isinstance(day, ApiResponse):
             return day
-        return _json_body(assemble_day(root, day).to_dict())
+        return _json_body(assemble_day(root, day, program_root=program_root).to_dict())
 
     if path == "/api/history":
         day = _parse_date(_first(query, "date"), today=today)
@@ -264,7 +266,7 @@ def dispatch(
         days = _parse_days(_first(query, "days"))
         if isinstance(days, ApiResponse):
             return days
-        return _json_body(assemble_history(root, day, days))
+        return _json_body(assemble_history(root, day, days, program_root=program_root))
 
     device_match = _DEVICE_PATH_RE.fullmatch(path)
     if device_match:
@@ -278,7 +280,9 @@ def dispatch(
             days = _parse_days(_first(query, "days"))
             if isinstance(days, ApiResponse):
                 return days
-            payload = assemble_device_history(root, device_id, day, days)
+            payload = assemble_device_history(
+                root, device_id, day, days, program_root=program_root
+            )
             if payload is None:
                 return _error(
                     404,
@@ -288,7 +292,7 @@ def dispatch(
                     date=day.isoformat(),
                 )
             return _json_body(payload)
-        item = assemble_device(root, day, device_id)
+        item = assemble_device(root, day, device_id, program_root=program_root)
         if item is None:
             return _error(
                 404,
@@ -332,11 +336,14 @@ def dispatch(
             ),
         )
 
-    return serve_frontend(root, path)
+    return serve_frontend(program_root, path)
 
 
-def make_handler(root: Path) -> type[BaseHTTPRequestHandler]:
+def make_handler(
+    root: Path, program_root: Path | None = None
+) -> type[BaseHTTPRequestHandler]:
     resolved_root = root.resolve()
+    resolved_program = (program_root or root).resolve()
 
     class CockpitAPIHandler(BaseHTTPRequestHandler):
         def log_message(self, fmt: str, *args: Any) -> None:
@@ -354,10 +361,24 @@ def make_handler(root: Path) -> type[BaseHTTPRequestHandler]:
             self.wfile.write(response.body)
 
         def do_GET(self) -> None:  # noqa: N802 — stdlib handler name
-            self._write(dispatch(resolved_root, "GET", self.path))
+            self._write(
+                dispatch(
+                    resolved_root,
+                    "GET",
+                    self.path,
+                    program_root=resolved_program,
+                )
+            )
 
         def do_POST(self) -> None:  # noqa: N802
-            self._write(dispatch(resolved_root, "POST", self.path))
+            self._write(
+                dispatch(
+                    resolved_root,
+                    "POST",
+                    self.path,
+                    program_root=resolved_program,
+                )
+            )
 
     return CockpitAPIHandler
 
@@ -367,8 +388,9 @@ def serve(
     *,
     host: str = BIND_HOST,
     port: int = DEFAULT_PORT,
+    program_root: Path | None = None,
 ) -> ThreadingHTTPServer:
     if host != BIND_HOST:
         raise ValueError(f"cockpit API binds {BIND_HOST} only, not {host}")
-    handler = make_handler(root)
+    handler = make_handler(root, program_root=program_root)
     return ThreadingHTTPServer((BIND_HOST, port), handler)

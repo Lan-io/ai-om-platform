@@ -33,7 +33,7 @@ python scripts/collect.py --profile standard --all
 
 ## 前提
 
-- 工作目录：仓库根
+- 工作目录：程序根 / 仓库根。产物与日志在数据根（未配置时即仓库根）。不要把盘符写进脚本
 - `.venv` 已装 paramiko 3.x
 - 私钥在当前用户 `~/.ssh/`，文件名见 inventory `ssh_key`
 - 与 basic 同一采集账户（Interactive）
