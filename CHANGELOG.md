@@ -4,6 +4,15 @@
 
 ### Added
 
+#### LAN-79：P5 工作台页面打进交付物（`frontend/dist` 随仓库走）（2026-09-18）
+
+- Cloud Agent 构建 `frontend/`，提交 `frontend/dist/`（含 `index.html` 与 assets）
+- `.gitignore` 改为 `/dist/`，不再忽略 `frontend/dist`；`node_modules/` 仍不入库
+- 采集机启动 = 拉代码 + `.venv` + `run_cockpit_api.ps1`；删掉「从开发机拷 dist」日常前提
+- 缺 dist 提示改为 `git pull`，不写采集机 `npm install`；开发机改源码后 `npm ci` + `npm run build` 并把新 dist 一并提交
+- 文档：`docs/ops-windows-cockpit.md`、`docs/conventions.md`、PROGRESS / AGENTS / PROJECT
+- 本 PR
+
 #### LAN-69：P5 工作台行为与契约测试（2026-09-18）
 
 - 用纯 Python unittest 锁住已落地工作台行为：日期缺省=今天、非法日期结构化错误不 500、缺日 `day_status=no_data` 且 counts 为 null、未知设备
@@ -11,7 +20,7 @@
 - 前端源码 + 纯函数：三页读同一 `?date=`、矩阵格点进 `/device/:id?date=`、当日六档筛选（全部 / P0–P3 / 采集失败；`parse_warning`
   是状态不是第七档）、站点·角色只滤首页矩阵、`clock_unreliable=true` 不采信 `device_recorded_time` 作横轴
 - 单测 `tests/test_cockpit_behavior.py`（`dispatch` + 源码断言；无 Playwright / 无 `--all` / 不改 API 路径）
-- 本 PR
+- 已落地
 
 #### LAN-71：P5 数据质量字段进契约（NTP / parse / inspected）（2026-09-18）
 

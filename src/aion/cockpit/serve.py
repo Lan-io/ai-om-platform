@@ -71,7 +71,10 @@ def main(argv: list[str] | None = None) -> int:
     if dist.is_dir():
         print(f"[ok] GET /  <- {dist}")
     else:
-        print("[ok] frontend/dist missing; JSON API still available, GET / explains build")
+        print(
+            "[ok] frontend/dist missing; JSON API still available; "
+            "GET / explains git pull (collector does not npm install)"
+        )
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

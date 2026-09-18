@@ -1,9 +1,13 @@
-"""LAN-68 offline runtime delivery: wrapper + ops doc assertions. No SSH, no --all."""
+"""LAN-68 / LAN-79 offline runtime delivery: wrapper + ops doc + committed dist.
+
+No SSH, no --all.
+"""
 
 from __future__ import annotations
 
-from pathlib import Path
+import subprocess
 import unittest
+from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[1]
 _PS1 = _ROOT / "scripts" / "run_cockpit_api.ps1"
@@ -55,6 +59,35 @@ class TestCockpitOpsDoc(unittest.TestCase):
         self.assertNotIn("Register-ScheduledTask", text)
         self.assertNotIn("npm run dev", text)
         self.assertNotIn("npm start", text)
+        self.assertIn("随仓库", text)
+        self.assertIn("git pull", text)
+        self.assertIn("不要从开发机拷", text)
+        self.assertNotIn("`frontend/dist` **不提交 Git**", text)
+
+
+class TestFrontendDistCommitted(unittest.TestCase):
+    def test_index_html_exists(self) -> None:
+        index = _ROOT / "frontend" / "dist" / "index.html"
+        self.assertTrue(index.is_file())
+        html = index.read_text(encoding="utf-8")
+        self.assertIn("AI-OM", html)
+
+    def test_gitignore_tracks_frontend_dist_not_node_modules(self) -> None:
+        gitignore = (_ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("node_modules/", gitignore)
+        self.assertNotRegex(gitignore, r"(?m)^dist/$")
+        dist_ignored = subprocess.run(
+            ["git", "check-ignore", "-q", "frontend/dist/index.html"],
+            cwd=_ROOT,
+            check=False,
+        )
+        self.assertEqual(dist_ignored.returncode, 1, "frontend/dist must not be gitignored")
+        nm_ignored = subprocess.run(
+            ["git", "check-ignore", "-q", "frontend/node_modules"],
+            cwd=_ROOT,
+            check=False,
+        )
+        self.assertEqual(nm_ignored.returncode, 0, "node_modules must stay gitignored")
 
 
 if __name__ == "__main__":

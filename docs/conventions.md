@@ -129,21 +129,25 @@ python scripts/serve_cockpit_api.py --port 8766
   扫描已有日期目录。库损坏可重建；同一天先删后写。不调用模型、不采集、不启动 HTTP。缺日不崩溃。退出码：`0` 已写出 / `2` 参数错误。日批由 LAN-70 在
   `run_registration_daily.ps1` 末尾无参数调用（登记表之后 rebuild）。本机页面 Web 已撤回（LAN-47），无 `run_cockpit.py` / 无
   8765。
-- 驾驶舱只读 API + 静态页（LAN-48 / LAN-49 / LAN-71）：`python scripts/serve_cockpit_api.py [--port PORT]
+- 驾驶舱只读 API + 静态页（LAN-48 / LAN-49 / LAN-71 / LAN-79）：`python scripts/serve_cockpit_api.py [--port PORT]
   [--root PATH]`，stdlib `http.server`，**只绑** `127.0.0.1`（默认端口 8766，无 `--host`，`0.0.0.0` 不可用）。同一进程提供
-  JSON API 与 `frontend/dist`。不采集、不调模型、运行时不调 Node、不读 `raw/` 与 `backups/*.cfg`、不读
+  JSON API 与已入库的 `frontend/dist`。不采集、不调模型、运行时不调 Node、不读 `raw/` 与 `backups/*.cfg`、不读
   `data/YYYY-MM-DD/<id>/` 单命令 JSON。JSON：`GET /api/overview|day|history`、`GET /api/device/{id}`、`GET
   /api/device/{id}/history`；导出仅已有 `GET /export/daily_inspection.html` 与 `GET
   /export/registration.xlsx`。`DeviceDay` 含设备级 `clock_unreliable` / `device_recorded_time`（只读转义当日
   `analysis.json` 的 `inspected[]` / 风险行；缺则省略）。`counts.attempted` ≠ `inspected` ≠ `failed` ≠
-  `not_run`；缺日 counts 为 null，不填 0。缺日 / 空库返回结构化 JSON，不 500。无 `frontend/dist` 时 API 仍可用，`GET /` 返回
-  `frontend_missing` 说明（不 500）。静态路径不托管 `raw/` `data/` `backups/` `reports/`。退出码：`0` 进程结束 / `2`
-  参数错误。无 `run_cockpit.py` / 无 8765。采集机逐步启动见 `docs/ops-windows-cockpit.md`。工作台行为由
-  `tests/test_cockpit_behavior.py` 锁住（LAN-69；无 Playwright）。
+  `not_run`；缺日 counts 为 null，不填 0。缺日 / 空库返回结构化 JSON，不 500。异常缺 `frontend/dist` 时 API 仍可用，`GET /` 返回
+  `frontend_missing`（提示 `git pull`，不写采集机 `npm install`；不 500）。静态路径不托管 `raw/` `data/` `backups/`
+  `reports/`。退出码：`0` 进程结束 / `2` 参数错误。无 `run_cockpit.py` / 无 8765。采集机启动 = 拉代码 + `.venv` +
+  `run_cockpit_api.ps1`，见 `docs/ops-windows-cockpit.md`。工作台行为由 `tests/test_cockpit_behavior.py` 锁住（LAN-69；无
+  Playwright）。
 
-### 驾驶舱前端（LAN-49）
+### 驾驶舱前端（LAN-49 / LAN-79）
 
-开发机（有 Node）在仓库根构建一次；采集机只跑 Python。逐步操作见 `docs/ops-windows-cockpit.md`：
+`frontend/dist/` **随仓库提交**（LAN-79）。采集机日常启动不装 Node、不跑 npm：拉代码 + `.venv` + `run_cockpit_api.ps1`。逐步操作见
+`docs/ops-windows-cockpit.md`。
+
+开发机改页面源码后重建并把新 dist 一并提交：
 
 ```text
 cd frontend
@@ -151,7 +155,7 @@ npm ci
 npm run build
 ```
 
-构建产物是 `frontend/dist/`（被根目录 `.gitignore` 的 `dist/` 忽略，不入库）。本机之后只跑 Python：
+根目录 `.gitignore` 用 `/dist/` 只忽略仓库根 Python 打包产物，不误伤 `frontend/dist`。`node_modules/` 仍不入库。本机之后只跑 Python：
 
 ```text
 python scripts/rebuild_cockpit_index.py
@@ -276,7 +280,7 @@ cast(Any, self.transport)._send_message(msg)
 
 | 文件 | 作用 | 放什么 |
 | --- | --- | --- |
-| `.gitignore` | 不进 Git | 运行时数据、`config/settings.yaml`、venv |
+| `.gitignore` | 不进 Git | 运行时数据、`config/settings.yaml`、venv、`node_modules/`（`frontend/dist` 入库，LAN-79） |
 | `.cursorindexingignore` | 默认不进 AI 索引，**仍可 `@` / Read** | `raw/` `data/` `logs/` `temp/` `backups/` `reports/`、资料库 PDF；`资料库/**/*.md` 应保持可索引 |
 | `.cursorignore` | AI 尽量看不见（best-effort，不是密钥管理系统） | venv、`.env`、私钥、`config/settings.yaml` |
 
