@@ -5,6 +5,8 @@
 
 采集机日常启动 = **拉代码** + **`.venv`** + **`run_cockpit_api.ps1`**。不要装 Node，不要跑 npm，不要从开发机拷 `frontend/dist`。
 
+换到另一台 Windows（拷仓库 + 运行时目录）见 `docs/ops-windows-migrate.md`。本页只写**同一台**上怎么打开工作台。
+
 等价命令：
 
 ```text
@@ -23,6 +25,7 @@ python scripts/serve_cockpit_api.py
 | `scripts/run_cockpit_api.ps1` | 包装脚本（禁止 bat）：先重建索引，再启动服务 |
 | `frontend/dist/` | 工作台页面（随仓库提交，LAN-79） |
 | 本文件 | 采集机启动、核验、排查；开发机改页面后重建 dist |
+| `docs/ops-windows-migrate.md` | 换机：必移 / 不移、日批、`--all-days` 后再启动 |
 
 CLI 与绑定规则见 `docs/conventions.md`。本文件给采集机逐步操作。
 
@@ -59,13 +62,23 @@ git pull
 
 ## 第二步：采集机重建索引
 
-在仓库根：
+在仓库根。无参数只重建**今天**：
 
 ```text
 python scripts/rebuild_cockpit_index.py
 ```
 
 成功会写出 `data/cockpit.sqlite`（不入库）。缺某一天不会崩溃。
+
+若 `data/` 里已有多日（例如换机刚拷过来的历史），先：
+
+```text
+python scripts/rebuild_cockpit_index.py --all-days
+```
+
+否则 14 日矩阵会缺旧日。换机逐步说明见 `docs/ops-windows-migrate.md`。
+
+`run_cockpit_api.ps1` 内部仍是无参 rebuild（只刷新今天）。换机首次应先 `--all-days` 再跑包装脚本；无参不会删掉已写入的旧日。
 
 ## 第三步：采集机启动服务
 
@@ -132,6 +145,7 @@ npm run build
 | 浏览器打不开 8766 | 启动窗口是否还在；是否看错端口 | 看窗口里的 `[ok] cockpit http://127.0.0.1:8766`；只访问这个地址 |
 | 首页写「前端未构建」或 JSON 里有 `frontend_missing` | 本机检出没有 `frontend/dist`（过旧提交或未 pull） | `git pull` 检出含 dist 的提交；**不要**在采集机为启动去装 Node，不要 `npm install` |
 | 页面打开但写「该日无巡检数据」 | 当日还没有 `data/YYYY-MM-DD/`，或索引未重建 | 等 04:15 日批（登记表之后 rebuild）跑完；或手动 `python scripts/rebuild_cockpit_index.py` 后重新启动 |
+| 14 日矩阵缺旧日 | 无参 rebuild 只写今天；库里其实有多日 `data/` | 先 `python scripts/rebuild_cockpit_index.py --all-days`，再启动；换机见 `docs/ops-windows-migrate.md` |
 | 有人让绑 `0.0.0.0` 或加 `--host` | 参数被改了 | 停手。本服务只绑 `127.0.0.1`，没有 `--host` |
 | 有人让开 8765 / 跑 `run_cockpit.py` | 旧本机 Web（LAN-45/46） | 已撤回。现行入口是 `serve_cockpit_api.py` / 8766 |
 | 任务计划里多了驾驶舱任务 | 误把本脚本登记成日批 | 删掉该任务。本启动脚本不注册计划；索引进日批走 04:15 `run_registration_daily.ps1`（LAN-70） |
