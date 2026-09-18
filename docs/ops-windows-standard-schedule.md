@@ -89,7 +89,8 @@ Start-ScheduledTask -TaskName "AI-OM-standard-daily"
 Get-ScheduledTaskInfo -TaskName "AI-OM-standard-daily"
 ```
 
-结束后检查 `data/YYYY-MM-DD/summary_standard.json`：`profile=standard`、`mode=all`、eligible / attempted / succeeded / failed / skipped。  
+结束后检查 `data/YYYY-MM-DD/summary_standard.json`：`profile=standard`、`mode=all`、eligible / attempted /
+succeeded / failed / skipped。
 日志：`logs/standard-all-YYYY-MM-DD.log`。
 
 手动同一入口：

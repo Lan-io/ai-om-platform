@@ -1,6 +1,7 @@
 # DPtech LSW6600 standard 命令点名结果（dev-05）
 
-- 设备：`dev-05`（`docs/device-inventory.json`：JYFWZX-9F-Access-LSW6600-stack / LSW6600-24XGS2CQ / DPtech / switch）
+- 设备：`dev-05`（`docs/device-inventory.json`：JYFWZX-9F-Access-LSW6600-stack / LSW6600-24XGS2CQ /
+  DPtech / switch）
 - 探测时间：2026-08-16 20:52
 - 会话层：现有 `src/aion/ssh/`（Paramiko），只读账号 nmclaw，私钥 `nmclaw_rsa`
 - 手册：`资料库/迪普LSW6600交换机/` 命令手册 v6.2.3
@@ -42,7 +43,8 @@
 
 ### alarm
 
-- `show alarm` / `show current-alarm` / `show alarm current` / `show event` / `show warning` → **Unknown command**
+- `show alarm` / `show current-alarm` / `show alarm current` / `show event` / `show warning` →
+  **Unknown command**
 - `show logging system-status` 仅为开关配置（disable），不是活跃告警
 - 近期异常可从 syslog recent 的 Critical/Warnings 行采样
 

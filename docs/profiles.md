@@ -67,7 +67,8 @@
 
 ### 输出文件（实现时）
 
-`stack.json` / `environment.json` / `alarms.json` / `clock.json` / `meta_standard.json`（真源）+ `meta.json`（本次兼容）
+`stack.json` / `environment.json` / `alarms.json` / `clock.json` / `meta_standard.json`（真源）+
+`meta.json`（本次兼容）
 
 ### Huawei（dev-02 S12700E + dev-08 S5720 点名锁定）
 
@@ -168,7 +169,8 @@
 | clock | `show clock` | no | `Sun Aug 16 23:35:20 2026 GMT +8:00` |
 | ntp | `show ntp status` | no | 命令可用；本机 unsynchronized / stratum 16。`show ntp` unknown |
 
-**不纳入**：`show vsm` / `show stack`；独立 `show alarm`（手册无、实机 Unknown command）。近期异常从 syslog recent 的 Critical/Warnings 采样。
+**不纳入**：`show vsm` / `show stack`；独立 `show alarm`（手册无、实机 Unknown command）。近期异常从 syslog recent 的
+Critical/Warnings 采样。
 
 ### 实现顺序
 
@@ -192,7 +194,8 @@
 
 ## 解析策略
 
-**纯自研**解析（`parsers/*_basic.py` / `parsers/*_standard.py`）。**不引入 ntc-templates**：Huawei / H3C / DPtech（含 ADX）输出格式差异大，该库覆盖不了本机机型，引入后仍要做 schema 映射并增加依赖。
+**纯自研**解析（`parsers/*_basic.py` / `parsers/*_standard.py`）。**不引入 ntc-templates**：Huawei / H3C /
+DPtech（含 ADX）输出格式差异大，该库覆盖不了本机机型，引入后仍要做 schema 映射并增加依赖。
 
 ---
 
@@ -205,8 +208,11 @@
 ## 相关路径
 
 - `src/aion/profiles/basic.py` / `src/aion/profiles/standard.py`
-- `src/aion/parsers/huawei_standard.py` / `src/aion/parsers/h3c_standard.py` / `src/aion/parsers/dptech_standard.py`
-- `tests/fixtures/huawei_s12700e_standard/` / `tests/fixtures/huawei_s5720_standard/` / `tests/fixtures/h3c_s10506_standard/` / `tests/fixtures/dptech_lsw6600_standard/` / `tests/fixtures/dptech_adx3000_standard/`
+- `src/aion/parsers/huawei_standard.py` / `src/aion/parsers/h3c_standard.py` /
+  `src/aion/parsers/dptech_standard.py`
+- `tests/fixtures/huawei_s12700e_standard/` / `tests/fixtures/huawei_s5720_standard/` /
+  `tests/fixtures/h3c_s10506_standard/` / `tests/fixtures/dptech_lsw6600_standard/` /
+  `tests/fixtures/dptech_adx3000_standard/`
 - `scripts/probe_dptech_adx_standard.py`（ADX 点名；不改 collect）
 - `scripts/generate_daily_report.py`（日报；只读 data/；正式产物 HTML + analysis.json）
 - `docs/reporting.md`（风险规则与计分）

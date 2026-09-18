@@ -15,7 +15,8 @@ python scripts/cleanup_old_data.py --date-ref YYYY-MM-DD --dry-run
 预览用 `--dry-run`（只打印将删路径）。包装脚本跑正式删除。  
 包装脚本优先用仓库 `.venv\Scripts\python.exe`。
 
-保留策略是**按天计数**，不是 GFS。审计建议的「backups 月度快照」未实现，后续若需要再加。默认天数见 `config/settings.example.yaml` 的 `retention:`；本机 `config/settings.yaml` 可覆盖。缺配置则用代码内默认值。
+保留策略是**按天计数**，不是 GFS。审计建议的「backups 月度快照」未实现，后续若需要再加。默认天数见 `config/settings.example.yaml` 的
+`retention:`；本机 `config/settings.yaml` 可覆盖。缺配置则用代码内默认值。
 
 ## 文件
 
@@ -25,7 +26,8 @@ python scripts/cleanup_old_data.py --date-ref YYYY-MM-DD --dry-run
 | `scripts/run_cleanup.ps1` | 包装脚本（禁止 bat）。按脚本位置切到仓库根，写日志，回传退出码 |
 | 本文件 | 注册 / 立即跑 / 核验 / 卸载 / 排查 |
 
-规则见 `docs/conventions.md`：只删 `YYYY-MM-DD` 目录或 `logs/*YYYY-MM-DD*` 文件；不动 `.gitkeep`；即使保留天数写成 0 也不删 `--date-ref` 当天（默认今天）。
+规则见 `docs/conventions.md`：只删 `YYYY-MM-DD` 目录或 `logs/*YYYY-MM-DD*` 文件；不动 `.gitkeep`；即使保留天数写成 0 也不删
+`--date-ref` 当天（默认今天）。
 
 ## 与日批的差异
 

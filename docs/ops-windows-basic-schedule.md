@@ -86,7 +86,8 @@ Get-ScheduledTaskInfo -TaskName "AI-OM-basic-daily"
 data/YYYY-MM-DD/summary_basic.json
 ```
 
-至少确认：`profile=basic`、`mode=all`、`order=inventory-array`、eligible / attempted / succeeded / failed / skipped。  
+至少确认：`profile=basic`、`mode=all`、`order=inventory-array`、eligible / attempted / succeeded / failed /
+skipped。
 同目录 `summary.json` 仅为最后一次 batch 兼容副本。  
 运行日志：`logs/basic-all-YYYY-MM-DD.log`（不入库）。
 

@@ -19,7 +19,8 @@ python scripts/generate_daily_report.py --no-markdown
 | `scripts/run_report_daily.ps1` | 包装脚本（禁止 bat）。按脚本位置切到仓库根，调用日报入口，追加写日志，回传退出码 |
 | 本文件 | 注册 / 立即跑 / 核验 / 卸载 / 排查 |
 
-正式产物见 `docs/conventions.md` / `docs/reporting.md`：`reports/YYYY-MM-DD/analysis.json` 与 `daily_inspection.html`。
+正式产物见 `docs/conventions.md` / `docs/reporting.md`：`reports/YYYY-MM-DD/analysis.json` 与
+`daily_inspection.html`。
 
 ## 与采集日批的差异
 

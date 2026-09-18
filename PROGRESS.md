@@ -4,34 +4,50 @@
 
 ## Current Phase
 
-Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单台 Windows 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地；LAN-45/46 本机 Web 已按 LAN-47 撤回。V2 规划已锁定于 Linear 文档《Phase 5 规划（工作台 V2，2026-09-17）》；P5T4 / LAN-48 Read Model / API 已落地；P5T5 / LAN-49 前端壳已落地；P5T6 / LAN-50 态势首页已落地；P5T7 / LAN-51 设备详情已落地；P5T8 / LAN-52 当日巡检已落地；P5T9 / LAN-53 前端修正已落地；P5T10 / LAN-54 态势密度已落地；LAN-55 `d460eaa` `_device_ids` 已落地；LAN-68 离线运行时交付已落地；LAN-70 索引进日批已落地；LAN-71 数据质量字段进契约已落地；LAN-69 工作台行为与契约测试本 PR**）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration（末尾 rebuild 索引）。
+Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单台 Windows 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地；LAN-45/46 本机 Web 已按
+LAN-47 撤回。V2 规划已锁定于 Linear 文档《Phase 5 规划（工作台 V2，2026-09-17）》；P5T4 / LAN-48 Read Model / API 已落地；P5T5
+/ LAN-49 前端壳已落地；P5T6 / LAN-50 态势首页已落地；P5T7 / LAN-51 设备详情已落地；P5T8 / LAN-52 当日巡检已落地；P5T9 / LAN-53
+前端修正已落地；P5T10 / LAN-54 态势密度已落地；LAN-55 `d460eaa` `_device_ids` 已落地；LAN-68 离线运行时交付已落地；LAN-70
+索引进日批已落地；LAN-71 数据质量字段进契约已落地；LAN-69 工作台行为与契约测试本 PR**）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向
+docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard →
+04:00 report → 04:15 registration（末尾 rebuild 索引）。
 
 ## Decisions（2026-09-18，LAN-69）
 
-- 工作台已锁定行为用单测固住：日期缺省=今天；非法日期结构化错误（现行 400 `invalid_date`）不 500；缺日 `day_status=no_data`、counts 为 null 不填 0；未知设备 404 `unknown_device`；导出仅已有 html/xlsx，缺档不撒 raw/backups。
-- 前端不跑浏览器：三页读同一 `?date=`；矩阵格 → `/device/:id?date=`；当日筛选与现行 UI 一致（全部 / P0–P3 / 采集失败；`parse_warning` 是 8 态之一，不是第七档筛选）；站点·角色只滤首页矩阵；`clock_unreliable=true` 不把 `device_recorded_time` 当趋势横轴。
-- 不改 collect / parser / 扣分 / 索引 schema / LAN-48 路径。无 Playwright / 无 `run_cockpit.py` / 无 8765。不开 LAN-67 / Phase 6/7。本 PR。
+- 工作台已锁定行为用单测固住：日期缺省=今天；非法日期结构化错误（现行 400 `invalid_date`）不 500；缺日 `day_status=no_data`、counts 为 null
+  不填 0；未知设备 404 `unknown_device`；导出仅已有 html/xlsx，缺档不撒 raw/backups。
+- 前端不跑浏览器：三页读同一 `?date=`；矩阵格 → `/device/:id?date=`；当日筛选与现行 UI 一致（全部 / P0–P3 / 采集失败；`parse_warning` 是
+  8 态之一，不是第七档筛选）；站点·角色只滤首页矩阵；`clock_unreliable=true` 不把 `device_recorded_time` 当趋势横轴。
+- 不改 collect / parser / 扣分 / 索引 schema / LAN-48 路径。无 Playwright / 无 `run_cockpit.py` / 无 8765。不开
+  LAN-67 / Phase 6/7。本 PR。
 
 ## Decisions（2026-09-18，LAN-71）
 
-- 工作台数据质量进契约：`DeviceDay` 设备级 `clock_unreliable` / `device_recorded_time`，只读转义当日 `analysis.json` 的 `inspected[]` / 风险行；已有 NTP 键名原样透出，不新造采集侧字段、不改扣分。
-- `parse_warning` / `parse_warnings` 保持现有语义；缺失 = 空数组 / false，不当 0 风险。`counts.attempted` ≠ `inspected` ≠ `failed` ≠ `not_run`；缺日 counts 仍为 null。
+- 工作台数据质量进契约：`DeviceDay` 设备级 `clock_unreliable` / `device_recorded_time`，只读转义当日 `analysis.json` 的
+  `inspected[]` / 风险行；已有 NTP 键名原样透出，不新造采集侧字段、不改扣分。
+- `parse_warning` / `parse_warnings` 保持现有语义；缺失 = 空数组 / false，不当 0 风险。`counts.attempted` ≠
+  `inspected` ≠ `failed` ≠ `not_run`；缺日 counts 仍为 null。
 - `/device/:id` 显示时钟/时钟不可信、parse 提示条数与摘要、当日 basic/standard；`clock_unreliable=true` 时横轴只用采集日。
-- 不改 collect / parser / 扣分 / 索引 schema / LAN-48 路径。无 `run_cockpit.py` / 无 8765。不开 LAN-67 / LAN-69 / Phase 6/7。已落地。
+- 不改 collect / parser / 扣分 / 索引 schema / LAN-48 路径。无 `run_cockpit.py` / 无 8765。不开 LAN-67 / LAN-69 /
+  Phase 6/7。已落地。
 
 ## Decisions（2026-09-18，LAN-70）
 
-- 索引进日批：`scripts/run_registration_daily.ps1` 在写出登记表后调用 `rebuild_cockpit_index.py`（无参数=今天）。SQLite 仍是派生层。
+- 索引进日批：`scripts/run_registration_daily.ps1` 在写出登记表后调用 `rebuild_cockpit_index.py`（无参数=今天）。SQLite
+  仍是派生层。
 - 登记失败仍 rebuild；只有参数错误（exit 2 且还没跑生成）才跳过。退出码取较重，写进同一 `logs/registration-YYYY-MM-DD.log`。
 - 不新增第五个日批任务，不改 04:15，包装脚本不 `Register-ScheduledTask`。手动 `run_cockpit_api.ps1` 仍不注册任务计划、不启日批 8766。
 - 操作说明以仓库根为准，不把盘符当规范；脚本用 `$PSScriptRoot` 定位。
-- 不改 collect / parser / 扣分 / 索引 schema / LAN-48 路径。无 `run_cockpit.py` / 无 8765。不开 LAN-67 / LAN-69 / LAN-71 / Phase 6/7。已落地。
+- 不改 collect / parser / 扣分 / 索引 schema / LAN-48 路径。无 `run_cockpit.py` / 无 8765。不开 LAN-67 / LAN-69 /
+  LAN-71 / Phase 6/7。已落地。
 
 ## Decisions（2026-09-17，LAN-68）
 
 - 离线运行时交付：新文档 `docs/ops-windows-cockpit.md` + 可选包装 `scripts/run_cockpit_api.ps1`（rebuild 后启动）。
-- Node 只在开发机构建 `frontend/dist`（`npm ci` + `npm run build`，不入库）。采集机只跑 Python；只绑 `127.0.0.1:8766`。无 dist 时 API 仍 200。
-- **不注册**任务计划（索引进日批已由 LAN-70 挂在登记表 04:15）。不改 collect / parser / 扣分 / 索引 schema / LAN-48 路径。无 `run_cockpit.py` / 无 8765。不开 LAN-67 / LAN-69 / Phase 6/7。已落地。
+- Node 只在开发机构建 `frontend/dist`（`npm ci` + `npm run build`，不入库）。采集机只跑 Python；只绑 `127.0.0.1:8766`。无
+  dist 时 API 仍 200。
+- **不注册**任务计划（索引进日批已由 LAN-70 挂在登记表 04:15）。不改 collect / parser / 扣分 / 索引 schema / LAN-48 路径。无
+  `run_cockpit.py` / 无 8765。不开 LAN-67 / LAN-69 / Phase 6/7。已落地。
 
 ## Decisions（2026-09-17，LAN-54）
 
@@ -47,49 +63,67 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单台 Windows 一体�
 
 ## Decisions（2026-09-17，LAN-52）
 
-- `/day?date=` 当日明细落地：筛选（全部 / P0 / P1 / P2 / P3 / 采集失败）+ 设备列表 + 钻取已有 `/device/:id` + 导出已落盘 html/xlsx。
-- 只消费 LAN-48 `GET /api/day`、`GET /api/overview`、`GET /export/daily_inspection.html`、`GET /export/registration.xlsx`。缺日写「该日无巡检数据」；缺档 404 `export_missing` 写「该日无此归档」。CPU/内存 `null` 画「—」。采集失败单独分栏，不塞进 P0。
+`/day?date=` 当日明细落地：筛选（全部 / P0 / P1 / P2 / P3 / 采集失败）+ 设备列表 + 钻取已有 `/device/:id` + 导出已落盘 html/xlsx。
+
+- 只消费 LAN-48 `GET /api/day`、`GET /api/overview`、`GET /export/daily_inspection.html`、`GET
+  /export/registration.xlsx`。缺日写「该日无巡检数据」；缺档 404 `export_missing` 写「该日无此归档」。CPU/内存 `null`
+  画「—」。采集失败单独分栏，不塞进 P0。
 - 不改索引 schema、不改采集 / parser / 扣分 / 日批 / LAN-48 路径语义。无 `run_cockpit.py` / 无 8765。本波 T4–T8 实现票至此。
 
 ## Decisions（2026-09-17，LAN-51）
 
 - `/device/:id` 单设备钻取落地：身份、当日状态、资源、14 日 CPU/内存趋势、风险要点、NTP/备份/未恢复。
-- 只消费 LAN-48 `GET /api/device/{id}` 与 `GET /api/device/{id}/history?days=14`。404 `unknown_device` 写「清单或索引中无此设备」。`cpu_percent` / `memory_percent` 为 `null` 画「—」，不画成 0。缺日写清；时钟不可信时横轴只用采集日。
-- 不改索引 schema、不改采集 / parser / 扣分 / 日批 / LAN-48 路径语义。DayInspection 业务页已由 LAN-52 填。无 `run_cockpit.py` / 无 8765。
+- 只消费 LAN-48 `GET /api/device/{id}` 与 `GET /api/device/{id}/history?days=14`。404 `unknown_device`
+  写「清单或索引中无此设备」。`cpu_percent` / `memory_percent` 为 `null` 画「—」，不画成 0。缺日写清；时钟不可信时横轴只用采集日。
+- 不改索引 schema、不改采集 / parser / 扣分 / 日批 / LAN-48 路径语义。DayInspection 业务页已由 LAN-52 填。无 `run_cockpit.py`
+  / 无 8765。
 
 ## Decisions（2026-09-17，LAN-50）
 
 - `/` 态势首页落地：今日概览 + `status_counts` 堆叠 + `attention[]` + 14 日矩阵 + 备份摘要计数。
-- 只消费 LAN-48 `GET /api/overview|history|day`。缺日写「该日无巡检数据」；`counts.*` 为 `null` 画「—」，不画成 0。矩阵 8 态走 CSS tokens，不自造扣分。
-- 不改索引 schema、不改采集 / parser / 扣分 / 日批。Device 详情已由 LAN-51 填；DayInspection 业务页已由 LAN-52 填。无 `run_cockpit.py` / 无 8765。
+- 只消费 LAN-48 `GET /api/overview|history|day`。缺日写「该日无巡检数据」；`counts.*` 为 `null` 画「—」，不画成 0。矩阵 8 态走 CSS
+  tokens，不自造扣分。
+- 不改索引 schema、不改采集 / parser / 扣分 / 日批。Device 详情已由 LAN-51 填；DayInspection 业务页已由 LAN-52 填。无
+  `run_cockpit.py` / 无 8765。
 
 ## Decisions（2026-09-17，LAN-49）
 
 - 驾驶舱前端工程落地：`frontend/`（React + TypeScript + Vite + ECharts），运行时只托管已构建的 `frontend/dist`。
-- 与 LAN-48 同进程、只绑 `127.0.0.1:8766`。无 dist 时 API 仍可用。当时范围不做 Dashboard 业务页；态势已由 LAN-50 落地。Device / DayInspection 当时不做；已分别由 LAN-51 / LAN-52 填。
+- 与 LAN-48 同进程、只绑 `127.0.0.1:8766`。无 dist 时 API 仍可用。当时范围不做 Dashboard 业务页；态势已由 LAN-50 落地。Device /
+  DayInspection 当时不做；已分别由 LAN-51 / LAN-52 填。
 - 不改索引 schema、不改采集 / parser / 扣分 / 日批。无 `run_cockpit.py` / 无 8765。
 
 ## Decisions（2026-09-17，LAN-48）
 
 - 驾驶舱消费侧 Read Model / API 落地：`DaySummary` / `DeviceDay` / `RiskEvent`；stdlib HTTP 只绑 `127.0.0.1`。
 - 不改索引 schema、不改采集 / parser / 扣分 / 日批。页面由 LAN-49 起。无 `run_cockpit.py` / 无 8765。
-- 状态枚举：`healthy | info | warning | critical | collect_failed | not_run | no_data | parse_warning`。采集失败 ≠ 设备风险；缺数据 ≠ 健康；missing ≠ 0。
+- 状态枚举：`healthy | info | warning | critical | collect_failed | not_run | no_data |
+  parse_warning`。采集失败 ≠ 设备风险；缺数据 ≠ 健康；missing ≠ 0。
 
 ## Decisions（2026-09-17，进度对齐）
 
-- V2 第一张实现票是 Linear **LAN-48**（P5T4 Data Contract / API），已落地。LAN-49 为 P5T5 Frontend Foundation，已落地。LAN-50 为 P5T6 Dashboard，已落地。LAN-51 为 P5T7 Device Detail，已落地。LAN-52 为 P5T8 Daily Inspection，已落地。LAN-53 为 P5T9 前端修正，已落地。LAN-54 为 P5T10 态势密度，已落地。LAN-55 为 read_model `_device_ids`（`d460eaa`），已落地。LAN-68 为离线运行时交付，已落地。LAN-70 为索引进日批，已落地。LAN-71 为数据质量字段进契约，已落地。LAN-69 为工作台行为与契约测试，本 PR。
+- V2 第一张实现票是 Linear **LAN-48**（P5T4 Data Contract / API），已落地。LAN-49 为 P5T5 Frontend
+  Foundation，已落地。LAN-50 为 P5T6 Dashboard，已落地。LAN-51 为 P5T7 Device Detail，已落地。LAN-52 为 P5T8 Daily
+  Inspection，已落地。LAN-53 为 P5T9 前端修正，已落地。LAN-54 为 P5T10 态势密度，已落地。LAN-55 为 read_model
+  `_device_ids`（`d460eaa`），已落地。LAN-68 为离线运行时交付，已落地。LAN-70 为索引进日批，已落地。LAN-71 为数据质量字段进契约，已落地。LAN-69
+  为工作台行为与契约测试，本 PR。
 - T4–T10 功能页与壳修正已合入。LAN-68 / LAN-70 / LAN-71 已落地。LAN-69 为本 PR。不开 Phase 6/7 实现票。不开 LAN-67。
-- V2 页面波 LAN-48–54 已结。P5 收口是**另一个** Cursor Project，顺序 LAN-68→70→71→69；LAN-67 不进 Cloud Agent。一张 Linear 票 = 一个 PR。不要一票新开 Project，不要把票正文抄进 Project 说明。
+- V2 页面波 LAN-48–54 已结。P5 收口是**另一个** Cursor Project，顺序 LAN-68→70→71→69；LAN-67 不进 Cloud Agent。一张
+  Linear 票 = 一个 PR。不要一票新开 Project，不要把票正文抄进 Project 说明。
 - 任务源 = Linear；代码源 = GitHub `Lan-io/ai-om-platform`。Notion 只是旧文档备份。
 - LAN-45/46 的 Done 是历史合入，不是现行 Web。
 
 ## Decisions（2026-09-17，LAN-47）
 
-- **撤回 LAN-45 / LAN-46 已合并的本机驾驶舱 Web**（含四块页、NOC 一屏、`run_cockpit.py` / `127.0.0.1:8765`）。代码回到 LAN-44 索引层之后、Web 之前。
-- **保留**：`index.py` / 索引查询 / `cli.py` / `rebuild_cockpit_index.py` / `tests/test_cockpit_index.py` / `data/cockpit.sqlite` 路径与 gitignore；LAN-40 单机 Windows 一体定位不回退。
+- **撤回 LAN-45 / LAN-46 已合并的本机驾驶舱 Web**（含四块页、NOC 一屏、`run_cockpit.py` / `127.0.0.1:8765`）。代码回到 LAN-44
+  索引层之后、Web 之前。
+- **保留**：`index.py` / 索引查询 / `cli.py` / `rebuild_cockpit_index.py` / `tests/test_cockpit_index.py` /
+  `data/cockpit.sqlite` 路径与 gitignore；LAN-40 单机 Windows 一体定位不回退。
 - 不推倒采集 / 分析 / 日报 / 登记表 / SSH / 日批。
 - 此后不以「本机 Web 已上线」为现行能力。
-- **V2 规划已锁定**：离线只读工作台；开发可用 React+TS+Vite+ECharts；生产仅 Python stdlib HTTP + `frontend/dist`；运行时无 Node / 无外网 / 无采集 / 无模型。顺序 P5T4 Data Contract → T5 Foundation → T6 Dashboard → T7 Device → T8 DayInspection。
+- **V2 规划已锁定**：离线只读工作台；开发可用 React+TS+Vite+ECharts；生产仅 Python stdlib HTTP + `frontend/dist`；运行时无 Node
+  / 无外网 / 无采集 / 无模型。顺序 P5T4 Data Contract → T5 Foundation → T6 Dashboard → T7 Device → T8
+  DayInspection。
 
 ## Decisions（2026-09-15，P5T0 架构锁定）
 
@@ -115,7 +149,9 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单台 Windows 一体�
 
 ## Decisions（2026-09-02，Cursor 规范分层）
 
-- **Rule vs 事实源**：`.cursor/rules/*.mdc` 只约束 AI 怎么工作；命令表/目录/日报规则仍以 `docs/profiles.md`、`docs/conventions.md`、`docs/reporting.md` 为准。禁止把 docs 全文搬进 Rule，禁止把 `PROGRESS.md` 写进 Rule。
+- **Rule vs 事实源**：`.cursor/rules/*.mdc` 只约束 AI 怎么工作；命令表/目录/日报规则仍以
+  `docs/profiles.md`、`docs/conventions.md`、`docs/reporting.md` 为准。禁止把 docs 全文搬进 Rule，禁止把
+  `PROGRESS.md` 写进 Rule。
 - **Session Start 按需读文档**。`08-planning-audit.mdc` 常驻。
 
 ## Decisions（2026-08-14 — 2026-08-19）
@@ -169,5 +205,8 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单台 Windows 一体�
 
 ## Notes
 
-- 命令表以 `docs/profiles.md` 为准。日批：basic 02:30 → standard 03:30 → report 04:00 → registration 04:15（末尾 rebuild 索引）。
-- 运行时数据不入库。本机无 `run_cockpit.py` / 无 8765。LAN-48 只读 API 已落地。LAN-49 前端壳已落地。LAN-50 态势首页已落地。LAN-51 设备详情已落地。LAN-52 当日巡检已落地。LAN-53 前端修正已落地。LAN-54 态势密度已落地。LAN-55 `_device_ids`（`d460eaa`）已落地。LAN-68 离线运行时交付已落地。LAN-70 索引进日批已落地。LAN-71 数据质量字段进契约已落地。LAN-69 工作台行为与契约测试本 PR。
+- 命令表以 `docs/profiles.md` 为准。日批：basic 02:30 → standard 03:30 → report 04:00 → registration 04:15（末尾
+  rebuild 索引）。
+- 运行时数据不入库。本机无 `run_cockpit.py` / 无 8765。LAN-48 只读 API 已落地。LAN-49 前端壳已落地。LAN-50 态势首页已落地。LAN-51
+  设备详情已落地。LAN-52 当日巡检已落地。LAN-53 前端修正已落地。LAN-54 态势密度已落地。LAN-55 `_device_ids`（`d460eaa`）已落地。LAN-68
+  离线运行时交付已落地。LAN-70 索引进日批已落地。LAN-71 数据质量字段进契约已落地。LAN-69 工作台行为与契约测试本 PR。

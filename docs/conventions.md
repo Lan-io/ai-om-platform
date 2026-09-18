@@ -55,9 +55,12 @@ temp/
 - 禁止把私钥路径硬编码进代码；`config/settings.yaml` 的 `private_key_path` 已弃用，仅保留超时/重试/算法等会话参数
 - 同时保存原始文本 + 结构化 JSON
 - 必须处理分页、超时、重试
-- 厂商差异通过 `src/aion/vendors/` 插件注册表分发（`supports` / `commands` / `parse`）。collect 与 `get_*_commands` 只查表，禁止按 hostname/IP 写死，也禁止在 collect 里堆厂商 if/elif。命令表仍以 `docs/profiles.md` 与 `src/aion/profiles/` 为准。
+- 厂商差异通过 `src/aion/vendors/` 插件注册表分发（`supports` / `commands` / `parse`）。collect 与 `get_*_commands`
+  只查表，禁止按 hostname/IP 写死，也禁止在 collect 里堆厂商 if/elif。命令表仍以 `docs/profiles.md` 与 `src/aion/profiles/`
+  为准。
 - 脚本必须可独立命令行运行，并返回明确成功/失败状态
-- **会话层**：自研 Paramiko 客户端（`src/aion/ssh/`）。**不引入 Netmiko。** 主机密钥默认校验 `~/.ssh/known_hosts`（匹配继续 / 不匹配拒绝 / 未知 TOFU 追加）。legacy 算法按连接启用，不改 Transport 类首选列表。见 `docs/ops-ssh-hostkeys.md`。
+- **会话层**：自研 Paramiko 客户端（`src/aion/ssh/`）。**不引入 Netmiko。** 主机密钥默认校验 `~/.ssh/known_hosts`（匹配继续 /
+  不匹配拒绝 / 未知 TOFU 追加）。legacy 算法按连接启用，不改 Transport 类首选列表。见 `docs/ops-ssh-hostkeys.md`。
 - **解析**：自研 parser。**不引入 ntc-templates**（三厂商输出差异大，该库覆盖不了本机机型）。
 
 ### CLI
@@ -90,17 +93,53 @@ python scripts/serve_cockpit_api.py --port 8766
 - 批量按 `docs/device-inventory.json` **数组顺序**、单进程顺序执行；单台失败默认继续
 - 批量只采集：`enabled: true` + 非空文件名 `ssh_key` + 已实现该 profile 的 vendor
 - 可选 `--fail-fast`：遇首台失败即停
-- 退出码：`0` 全部应采成功 / `1` 至少一台采集失败 / `2` 参数、清单或配置错误（含 JSON 非法、id 重复/非法、`--config` 指定但不存在、settings 语法或 `ssh`/`retention` 关键类型非法）
+- 退出码：`0` 全部应采成功 / `1` 至少一台采集失败 / `2` 参数、清单或配置错误（含 JSON 非法、id 重复/非法、`--config` 指定但不存在、settings 语法或
+  `ssh`/`retention` 关键类型非法）
 - 批量结束写入 `data/YYYY-MM-DD/summary_<profile>.json`（真源），并同步一份 `summary.json`（最后一次 batch）
 - 单设备 meta 写入 `data/YYYY-MM-DD/<id>/meta_<profile>.json`（真源），并同步一份 `meta.json`（最后一次采集）
 - 兼容入口：`scripts/collect_basic.py` 转调统一入口（自动补 `--profile basic`）
-- 日报：`python scripts/generate_daily_report.py [--date YYYY-MM-DD]`，只读 `data/YYYY-MM-DD/`，写出 `reports/YYYY-MM-DD/analysis.json` 与 `daily_inspection.html`（正式）；默认另写 `daily_inspection.md`（调试，可用 `--no-markdown` 关闭）。不调用模型、不采集。规则见 `docs/reporting.md`。退出码：`0` 已写出正式文件（缺摘要/单机 JSON 则该段降级）/ `2` 参数错误或该日 `data/` 目录不存在
-- 登记表：`python scripts/generate_registration.py [--date YYYY-MM-DD] [--inventory PATH] [--config PATH]`，以 `docs/device-inventory.json` 数组顺序输出全量行到 `reports/YYYY-MM-DD/registration.xlsx`。当日 `data/` 与 `backups/` 可选叠加（basic/standard 状态、配置备份、CPU/内存/温度/电源）；风险列优先读当日 `analysis.json`，没有则轻量调用现有 `risk_engine`。「配置备份」列优先读当日 `analysis.json` 的 `inspected[].backup_status`（有备份 / 缺当日 / 与上次相同 / 有变更，中文与日报一致；`changed` 可附短摘要，不落全量 diff），无 analysis 时才回退旧有/无；缺当日仍标红，变更不改 `risk_engine` 扣分。「解析提示」列读当日 `analysis.json` 的 `parse_warnings`（按设备短摘要，无则空），不并入异常摘要、不改扣分。无当日 data 时巡检/健康列填「无」或「—」，仍写出全部清单行。主机名/型号：当日 `identity.json` 非空则覆盖清单。不调用模型、不采集。退出码：`0` 已写出 / `2` 清单或配置错误 / `1` 其它失败。Windows 日批：`scripts/run_registration_daily.ps1`（`AI-OM-registration-daily` 04:15，在 report 04:00 之后）。登记表之后 rebuild：包装脚本末尾调 `python scripts/rebuild_cockpit_index.py`（无参数=今天）；登记失败仍 rebuild，exit 2 且还没跑生成则跳过；退出码取较重。不另开第五个任务，不启 8766。
-- Windows 日批包装：`scripts/run_basic_all.ps1`（`AI-OM-basic-daily` 02:30）、`scripts/run_standard_all.ps1`（`AI-OM-standard-daily` 03:30）、`scripts/run_report_daily.ps1`（`AI-OM-report-daily` 04:00，`--no-markdown`）、`scripts/run_registration_daily.ps1`（`AI-OM-registration-daily` 04:15，末尾 rebuild 索引）。可选周清理：`scripts/run_cleanup.ps1`（`AI-OM-cleanup-weekly`）。说明见 `docs/ops-windows-*-schedule.md`。不另开第五个任务。
-- 驾驶舱离线启动（LAN-68 已落地）：`scripts/run_cockpit_api.ps1` 只做索引重建 + 启动 `serve_cockpit_api.py`（只绑 `127.0.0.1:8766`）。**不注册**任务计划。索引进日批已由 LAN-70 挂在登记表 04:15 之后；手动 `run_cockpit_api.ps1` 仍不注册。说明见 `docs/ops-windows-cockpit.md`。
-- 清理：`python scripts/cleanup_old_data.py [--dry-run] [--date-ref YYYY-MM-DD]`，按 `config/settings.yaml` 的 `retention`（缺省见 `settings.example.yaml`）删除超龄 `YYYY-MM-DD` 目录或 `logs/` 带日期文件名；不动 `.gitkeep`，不删 date-ref 当天。退出码：`0` 成功（含 dry-run）/ `2` 参数或配置错误。
-- 驾驶舱索引：`python scripts/rebuild_cockpit_index.py [--date YYYY-MM-DD] [--all-days]`，只读已有 `data/` 与 `reports/`，写出 `data/cockpit.sqlite`（gitignored）。无参数按本机「今天」（与日报相同）。`--date` 只重建该日；`--all-days` 扫描已有日期目录。库损坏可重建；同一天先删后写。不调用模型、不采集、不启动 HTTP。缺日不崩溃。退出码：`0` 已写出 / `2` 参数错误。日批由 LAN-70 在 `run_registration_daily.ps1` 末尾无参数调用（登记表之后 rebuild）。本机页面 Web 已撤回（LAN-47），无 `run_cockpit.py` / 无 8765。
-- 驾驶舱只读 API + 静态页（LAN-48 / LAN-49 / LAN-71）：`python scripts/serve_cockpit_api.py [--port PORT] [--root PATH]`，stdlib `http.server`，**只绑** `127.0.0.1`（默认端口 8766，无 `--host`，`0.0.0.0` 不可用）。同一进程提供 JSON API 与 `frontend/dist`。不采集、不调模型、运行时不调 Node、不读 `raw/` 与 `backups/*.cfg`、不读 `data/YYYY-MM-DD/<id>/` 单命令 JSON。JSON：`GET /api/overview|day|history`、`GET /api/device/{id}`、`GET /api/device/{id}/history`；导出仅已有 `GET /export/daily_inspection.html` 与 `GET /export/registration.xlsx`。`DeviceDay` 含设备级 `clock_unreliable` / `device_recorded_time`（只读转义当日 `analysis.json` 的 `inspected[]` / 风险行；缺则省略）。`counts.attempted` ≠ `inspected` ≠ `failed` ≠ `not_run`；缺日 counts 为 null，不填 0。缺日 / 空库返回结构化 JSON，不 500。无 `frontend/dist` 时 API 仍可用，`GET /` 返回 `frontend_missing` 说明（不 500）。静态路径不托管 `raw/` `data/` `backups/` `reports/`。退出码：`0` 进程结束 / `2` 参数错误。无 `run_cockpit.py` / 无 8765。采集机逐步启动见 `docs/ops-windows-cockpit.md`。工作台行为由 `tests/test_cockpit_behavior.py` 锁住（LAN-69；无 Playwright）。
+- 日报：`python scripts/generate_daily_report.py [--date YYYY-MM-DD]`，只读 `data/YYYY-MM-DD/`，写出
+  `reports/YYYY-MM-DD/analysis.json` 与 `daily_inspection.html`（正式）；默认另写 `daily_inspection.md`（调试，可用
+  `--no-markdown` 关闭）。不调用模型、不采集。规则见 `docs/reporting.md`。退出码：`0` 已写出正式文件（缺摘要/单机 JSON 则该段降级）/ `2`
+  参数错误或该日 `data/` 目录不存在
+- 登记表：`python scripts/generate_registration.py [--date YYYY-MM-DD] [--inventory PATH] [--config
+  PATH]`，以 `docs/device-inventory.json` 数组顺序输出全量行到 `reports/YYYY-MM-DD/registration.xlsx`。当日 `data/`
+  与 `backups/` 可选叠加（basic/standard 状态、配置备份、CPU/内存/温度/电源）；风险列优先读当日 `analysis.json`，没有则轻量调用现有
+  `risk_engine`。「配置备份」列优先读当日 `analysis.json` 的 `inspected[].backup_status`（有备份 / 缺当日 / 与上次相同 /
+  有变更，中文与日报一致；`changed` 可附短摘要，不落全量 diff），无 analysis 时才回退旧有/无；缺当日仍标红，变更不改 `risk_engine` 扣分。「解析提示」列读当日
+  `analysis.json` 的 `parse_warnings`（按设备短摘要，无则空），不并入异常摘要、不改扣分。无当日 data
+  时巡检/健康列填「无」或「—」，仍写出全部清单行。主机名/型号：当日 `identity.json` 非空则覆盖清单。不调用模型、不采集。退出码：`0` 已写出 / `2` 清单或配置错误 /
+  `1` 其它失败。Windows 日批：`scripts/run_registration_daily.ps1`（`AI-OM-registration-daily` 04:15，在 report
+  04:00 之后）。登记表之后 rebuild：包装脚本末尾调 `python scripts/rebuild_cockpit_index.py`（无参数=今天）；登记失败仍
+  rebuild，exit 2 且还没跑生成则跳过；退出码取较重。不另开第五个任务，不启 8766。
+- Windows 日批包装：`scripts/run_basic_all.ps1`（`AI-OM-basic-daily`
+  02:30）、`scripts/run_standard_all.ps1`（`AI-OM-standard-daily`
+  03:30）、`scripts/run_report_daily.ps1`（`AI-OM-report-daily`
+  04:00，`--no-markdown`）、`scripts/run_registration_daily.ps1`（`AI-OM-registration-daily` 04:15，末尾
+  rebuild 索引）。可选周清理：`scripts/run_cleanup.ps1`（`AI-OM-cleanup-weekly`）。说明见
+  `docs/ops-windows-*-schedule.md`。不另开第五个任务。
+- 驾驶舱离线启动（LAN-68 已落地）：`scripts/run_cockpit_api.ps1` 只做索引重建 + 启动 `serve_cockpit_api.py`（只绑
+  `127.0.0.1:8766`）。**不注册**任务计划。索引进日批已由 LAN-70 挂在登记表 04:15 之后；手动 `run_cockpit_api.ps1` 仍不注册。说明见
+  `docs/ops-windows-cockpit.md`。
+- 清理：`python scripts/cleanup_old_data.py [--dry-run] [--date-ref YYYY-MM-DD]`，按
+  `config/settings.yaml` 的 `retention`（缺省见 `settings.example.yaml`）删除超龄 `YYYY-MM-DD` 目录或 `logs/`
+  带日期文件名；不动 `.gitkeep`，不删 date-ref 当天。退出码：`0` 成功（含 dry-run）/ `2` 参数或配置错误。
+- 驾驶舱索引：`python scripts/rebuild_cockpit_index.py [--date YYYY-MM-DD] [--all-days]`，只读已有 `data/` 与
+  `reports/`，写出 `data/cockpit.sqlite`（gitignored）。无参数按本机「今天」（与日报相同）。`--date` 只重建该日；`--all-days`
+  扫描已有日期目录。库损坏可重建；同一天先删后写。不调用模型、不采集、不启动 HTTP。缺日不崩溃。退出码：`0` 已写出 / `2` 参数错误。日批由 LAN-70 在
+  `run_registration_daily.ps1` 末尾无参数调用（登记表之后 rebuild）。本机页面 Web 已撤回（LAN-47），无 `run_cockpit.py` / 无
+  8765。
+- 驾驶舱只读 API + 静态页（LAN-48 / LAN-49 / LAN-71）：`python scripts/serve_cockpit_api.py [--port PORT]
+  [--root PATH]`，stdlib `http.server`，**只绑** `127.0.0.1`（默认端口 8766，无 `--host`，`0.0.0.0` 不可用）。同一进程提供
+  JSON API 与 `frontend/dist`。不采集、不调模型、运行时不调 Node、不读 `raw/` 与 `backups/*.cfg`、不读
+  `data/YYYY-MM-DD/<id>/` 单命令 JSON。JSON：`GET /api/overview|day|history`、`GET /api/device/{id}`、`GET
+  /api/device/{id}/history`；导出仅已有 `GET /export/daily_inspection.html` 与 `GET
+  /export/registration.xlsx`。`DeviceDay` 含设备级 `clock_unreliable` / `device_recorded_time`（只读转义当日
+  `analysis.json` 的 `inspected[]` / 风险行；缺则省略）。`counts.attempted` ≠ `inspected` ≠ `failed` ≠
+  `not_run`；缺日 counts 为 null，不填 0。缺日 / 空库返回结构化 JSON，不 500。无 `frontend/dist` 时 API 仍可用，`GET /` 返回
+  `frontend_missing` 说明（不 500）。静态路径不托管 `raw/` `data/` `backups/` `reports/`。退出码：`0` 进程结束 / `2`
+  参数错误。无 `run_cockpit.py` / 无 8765。采集机逐步启动见 `docs/ops-windows-cockpit.md`。工作台行为由
+  `tests/test_cockpit_behavior.py` 锁住（LAN-69；无 Playwright）。
 
 ### 驾驶舱前端（LAN-49）
 
@@ -180,7 +219,8 @@ channel.send(b" ")
 
 ### 2. 访问第三方库内部属性（硬规则）
 
-Paramiko 等库的内部接口（以下划线开头）在源码中存在，但类型存根通常不导出。Pylance 会报 `reportAttributeAccessIssue`（「属性未知」）。这是类型噪音，**不是**运行时错误。
+Paramiko 等库的内部接口（以下划线开头）在源码中存在，但类型存根通常不导出。Pylance 会报
+`reportAttributeAccessIssue`（「属性未知」）。这是类型噪音，**不是**运行时错误。
 
 **硬规则**（新增或改动相关代码时必须遵守）：
 
@@ -193,7 +233,8 @@ Paramiko 等库的内部接口（以下划线开头）在源码中存在，但�
 已出现、必须按上面处理的 Paramiko 内部名（不完整，同类一律照此）：
 
 - `Transport._preferred_kex` / `_preferred_keys` / `_send_message`
-- `AuthHandler._client_handler_table` / `_get_key_type_and_bits` / `_finalize_pubkey_algorithm` / `_get_session_blob`
+- `AuthHandler._client_handler_table` / `_get_key_type_and_bits` / `_finalize_pubkey_algorithm` /
+  `_get_session_blob`
 
 示例：
 
@@ -214,15 +255,20 @@ cast(Any, self.transport)._send_message(msg)
 
 - `requirements.txt` 中明确版本范围（当前：`paramiko>=3.5,<4`）
 - 锁定原因：较新的 Paramiko 主版本移除了 SHA-1 KEX，部分接入交换机（如 S5720）无法连接；设备侧 SSH 算法升级前保持 3.x
-- **不引入 netmiko**
-- **不引入 ntc-templates**；解析自研
+- 不引入 netmiko
+- 不引入 ntc-templates；解析自研
 - 日报允许 **jinja2**；登记表允许 **openpyxl**；禁止 pandas / matplotlib / playwright / weasyprint
-- 运行时 CPU/内存/温度阈值以 `config/settings.yaml` 的 `thresholds` 为准（`aion.thresholds.get_thresholds`）；代码内仅为默认值。非法类型 → `ConfigError`
+- 运行时 CPU/内存/温度阈值以 `config/settings.yaml` 的 `thresholds`
+  为准（`aion.thresholds.get_thresholds`）；代码内仅为默认值。非法类型 → `ConfigError`
 
 ### 4. 编辑器与类型检查（建议，非阻断门禁）
 
 - VSCode / Cursor 使用工作区解释器（见 `.vscode/settings.json`），确保能解析已安装的 `paramiko`
-- 类型分析以仓库根 **`pyrightconfig.json`** 为准（`typeCheckingMode` / `extraPaths` 写在此文件，**不要**再写进 `.vscode/settings.json`，否则 Pylance 会报 settingsNotOverridable）
+- Markdown：根目录 `.markdownlint.json`（正文 120 列；代码块/表格不计 MD013）。校验：
+  `powershell -File scripts/lint_markdown.ps1`。Cursor Skill 须 YAML frontmatter；见
+  `.cursor/skills/verify-cockpit/MARKDOWN.md`
+- 类型分析以仓库根 **`pyrightconfig.json`** 为准（`typeCheckingMode` / `extraPaths` 写在此文件，**不要**再写进
+  `.vscode/settings.json`，否则 Pylance 会报 settingsNotOverridable）
 - 假阳性用局部 `cast` / `type: ignore`，不要全局关闭检查
 - CI 接入 pyright 作为后续增强，**当前阶段不强制**
 
@@ -234,7 +280,8 @@ cast(Any, self.transport)._send_message(msg)
 | `.cursorindexingignore` | 默认不进 AI 索引，**仍可 `@` / Read** | `raw/` `data/` `logs/` `temp/` `backups/` `reports/`、资料库 PDF；`资料库/**/*.md` 应保持可索引 |
 | `.cursorignore` | AI 尽量看不见（best-effort，不是密钥管理系统） | venv、`.env`、私钥、`config/settings.yaml` |
 
-不要把 `raw/`、`data/`、`reports/`、`资料库/` 放进 `.cursorignore`（调试日报与对照手册会断掉）。不要把源码模板（如 `src/aion/report/templates/*.html`）用全局 `**/*.html` 排除出索引。
+不要把 `raw/`、`data/`、`reports/`、`资料库/` 放进 `.cursorignore`（调试日报与对照手册会断掉）。不要把源码模板（如
+`src/aion/report/templates/*.html`）用全局 `**/*.html` 排除出索引。
 
 ### 5. 与“生成器”的关系
 

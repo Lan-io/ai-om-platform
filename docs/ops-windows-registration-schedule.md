@@ -1,7 +1,8 @@
 # Windows 每日设备登记表任务计划
 
 采集机在日报 04:00 之后生成当日 `registration.xlsx`，并重建驾驶舱索引。  
-**只调度登记表这一个 04:15 任务**，不采集、不改日报、不启 8766。不新增第五个日批任务，不改 04:15。不改动 `AI-OM-basic-daily` / `AI-OM-standard-daily` / `AI-OM-report-daily` 的名称与触发时间。
+**只调度登记表这一个 04:15 任务**，不采集、不改日报、不启 8766。不新增第五个日批任务，不改 04:15。不改动 `AI-OM-basic-daily` /
+`AI-OM-standard-daily` / `AI-OM-report-daily` 的名称与触发时间。
 
 等价命令（包装脚本按此顺序）：
 
@@ -10,9 +11,11 @@ python scripts/generate_registration.py
 python scripts/rebuild_cockpit_index.py
 ```
 
-`rebuild_cockpit_index.py` 无参数 = 今天。登记表之后 rebuild：登记失败（exit 1）仍 rebuild；只有参数错误（exit 2 且还没跑生成）才跳过。退出码取登记表与 rebuild 中较重者（2 > 1 > 0），写进同一 `logs/registration-YYYY-MM-DD.log`。
+`rebuild_cockpit_index.py` 无参数 = 今天。登记表之后 rebuild：登记失败（exit 1）仍 rebuild；只有参数错误（exit 2
+且还没跑生成）才跳过。退出码取登记表与 rebuild 中较重者（2 > 1 > 0），写进同一 `logs/registration-YYYY-MM-DD.log`。
 
-默认写今天的 `reports/YYYY-MM-DD/registration.xlsx`。04:15 排在 04:00 日报之后，通常已有 `analysis.json`，风险列、「解析提示」与「配置备份」四态优先读该文件。  
+默认写今天的 `reports/YYYY-MM-DD/registration.xlsx`。04:15 排在 04:00 日报之后，通常已有
+`analysis.json`，风险列、「解析提示」与「配置备份」四态优先读该文件。
 包装脚本优先用仓库 `.venv\Scripts\python.exe`，用 `$PSScriptRoot` 定位仓库根。  
 **不要**再在 `run_report_daily.ps1` 里调用登记生成（避免与 04:15 双写）。  
 **不要**把 `run_cockpit_api.ps1` 登记成任务计划（手动启动仍见 `docs/ops-windows-cockpit.md`）。

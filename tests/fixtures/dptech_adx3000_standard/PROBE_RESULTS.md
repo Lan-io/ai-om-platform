@@ -1,6 +1,7 @@
 # DPtech ADX3000 standard 命令点名结果（dev-03）
 
-- 设备：`dev-03`（`docs/device-inventory.json`：JYFWZX-9F-Access-ADX3000-1-M / ADX3000-TS-XI / DPtech / loadbalancer / master）
+- 设备：`dev-03`（`docs/device-inventory.json`：JYFWZX-9F-Access-ADX3000-1-M / ADX3000-TS-XI / DPtech /
+  loadbalancer / master）
 - 探测时间：2026-08-16 23:35
 - 会话层：现有 `src/aion/ssh/`（Paramiko），只读账号 nmclaw，私钥 `nmclaw_rsa`
 - 手册：`资料库/DPtech ADX3000系列应用交付平台运维手册v5.0（适用于C012软件版本）.pdf`（v5.0 / C012）
@@ -44,7 +45,7 @@
   - `hotb type : silence`；sync/heartbeat 口 `bond0`；peer `1.1.1.2`
   - 静默口：tengige0_0/0_1/0_4/0_5/0_6；listen `bond1`/`bond2` priority 10
   - `trackip sync port : hx`
-- 主备用 **hotbackup（静默双机）**，不是 VSM。后续实现应映射独立 HA 产物（或 `stack_type=hotbackup`），**禁止**复用 LSW 的 `show vsm`。
+主备用 **hotbackup（静默双机）**，不是 VSM。后续实现应映射独立 HA 产物（或 `stack_type=hotbackup`），**禁止**复用 LSW 的 `show vsm`。
 
 ### stack
 
@@ -59,7 +60,8 @@
 
 ### alarm
 
-- `show alarm` / `show current-alarm` / `show alarm current` / `show event` / `show warning` → **Unknown command**
+- `show alarm` / `show current-alarm` / `show alarm current` / `show event` / `show warning` →
+  **Unknown command**
 - 手册无 show alarm；告警阈值仅出现在 SNMP Trap 描述（CPU/内存/风扇/电源）
 - 不伪造活跃告警。近期异常从 syslog recent 的 Critical/Warnings 采样
 
@@ -76,7 +78,8 @@
 ### clock / ntp
 
 - `show clock` → `Sun Aug 16 23:35:20 2026 GMT +8:00`
-- `show ntp status` → **命令成功**，但 `Clock is unsynchronized, stratum 16, no reference clock` / `Last update is never updated`
+- `show ntp status` → **命令成功**，但 `Clock is unsynchronized, stratum 16, no reference clock` / `Last
+  update is never updated`
 - `show ntp` → Unknown command。运维手册目录未列 NTP，以实机 `show ntp status` 为准
 
 ## 建议进入 DPtech ADX standard 首版（仍全部 optional，尚未实现）
@@ -91,7 +94,8 @@
 8. `show clock`
 9. `show ntp status`（允许 unsynchronized）
 
-不纳入：`show vsm` / `show stack`；独立 `show alarm`；`show slot information`；`show logging` 统计；全量 / TFTP 导出。
+不纳入：`show vsm` / `show stack`；独立 `show alarm`；`show slot information`；`show logging` 统计；全量 / TFTP
+导出。
 
 ## 与 DPtech LSW / Huawei / H3C 差异要点
 

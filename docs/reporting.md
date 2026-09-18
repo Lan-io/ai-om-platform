@@ -46,7 +46,8 @@ python scripts/generate_daily_report.py --date YYYY-MM-DD --no-markdown
 | **P3** | CPU≥`cpu_p3_percent`（默认 80）或 内存≥`mem_p3_percent`（默认 80）（未达 P2 线）；NTP 未同步 | 2 |
 | **P3** | 非关键设备备份缺失（同样要求当日无 `.cfg`） | 2 |
 
-备份：**`config_backup.collected=true` 或当日非空 `backups/YYYY-MM-DD/<device-id>.cfg` 即为已备份**。standard-only 目录只要盘上有当日 cfg，不算缺失。
+备份：**`config_backup.collected=true` 或当日非空 `backups/YYYY-MM-DD/<device-id>.cfg` 即为已备份**。standard-only
+目录只要盘上有当日 cfg，不算缺失。
 
 告警 `影响`/`建议` 按类型写死。来源仅为 `alarms.active_sample` 与 `recent_log_sample`（近期日志），不用接口表/配置快照判断 Up/Down。
 
@@ -76,11 +77,13 @@ CPU / 内存 / 温度线可在 `config/settings.yaml` 的 `thresholds:` 覆盖�
 | `mem_p2_percent` | 90 | 内存红 / P2 |
 | `temp_abnormal_c` | 70 | 与 DPtech 解析异常线对齐；登记表 max_c≥该值标红 |
 
-无 `thresholds` 段时行为不变。非法类型 → `ConfigError`（CLI exit 2）。不改风险 kind 分类与告警过滤白名单。示例见 `config/settings.example.yaml`。
+无 `thresholds` 段时行为不变。非法类型 → `ConfigError`（CLI exit 2）。不改风险 kind 分类与告警过滤白名单。示例见
+`config/settings.example.yaml`。
 
 ## 配置备份连续性
 
-对比当日与**上一个存在非空 `.cfg` 的备份日**（`backups/YYYY-MM-DD/<device-id>.cfg`），写入 `analysis.json` 的 `inspected[]`：
+对比当日与**上一个存在非空 `.cfg` 的备份日**（`backups/YYYY-MM-DD/<device-id>.cfg`），写入 `analysis.json` 的
+`inspected[]`：
 
 | `backup_status` | 展示 | 含义 |
 | --- | --- | --- |
@@ -89,17 +92,22 @@ CPU / 内存 / 温度线可在 `config/settings.yaml` 的 `thresholds:` 覆盖�
 | `unchanged` | 与上次相同 | 当日 `.cfg` 与上一备份日**业务语义**一致（对比前会丢掉行内时间戳、单独 `!`/空白行、显然 banner/密文重编码行） |
 | `changed` | 有变更 | 归一化后仍有真变更（命令增删等）；`backup_change_summary` 为短摘要（行数增减 + 一句摘录），**不落全量 diff** |
 
-HTML「巡检设备一览」备份列展示上述中文。登记表「配置备份」列读同一 `inspected[]` 字段（无 `analysis.json` 时才回退旧有/无）；缺当日仍标红，变更不改扣分。缺当日仍走既有 P1/P3 `backup_missing` 扣分，**不改扣分数字**。配置变更只可见、不另开风险行、不改健康分。空文件与非 `YYYY-MM-DD` 目录不参与「上一备份日」。对比在 `backup_continuity` 内归一化，**不改** `risk_engine` 扣分与登记表列映射。
+HTML「巡检设备一览」备份列展示上述中文。登记表「配置备份」列读同一 `inspected[]` 字段（无 `analysis.json`
+时才回退旧有/无）；缺当日仍标红，变更不改扣分。缺当日仍走既有 P1/P3 `backup_missing` 扣分，**不改扣分数字**。配置变更只可见、不另开风险行、不改健康分。空文件与非
+`YYYY-MM-DD` 目录不参与「上一备份日」。对比在 `backup_continuity` 内归一化，**不改** `risk_engine` 扣分与登记表列映射。
 
 ## 计分
 
 - `health_score`：从 100 起，减去各风险行的 `deduction`，限制在 0–100。
 - `risk_level`：有 P0 → `CRITICAL`；否则有 P1 → `HIGH`；否则有 P2 → `MEDIUM`；否则 `LOW`（含仅 P3 或无风险）。
-- `parse_warnings`：JSON 损坏、缺关键文件、或日志时间戳全部解析失败时的提示；**不参与 P0–P2 扣分**，也不进入健康分公式。HTML 以 P3 提示列出。登记表单独一列「解析提示」展示当日 `analysis.json` 中按 `device_id` 的短摘要；有内容标黄，无则空；**不并入风险/异常摘要，不改 `risk_engine`**。
+- `parse_warnings`：JSON 损坏、缺关键文件、或日志时间戳全部解析失败时的提示；**不参与 P0–P2 扣分**，也不进入健康分公式。HTML 以 P3
+  提示列出。登记表单独一列「解析提示」展示当日 `analysis.json` 中按 `device_id` 的短摘要；有内容标黄，无则空；**不并入风险/异常摘要，不改
+  `risk_engine`**。
 
 ## 跨日风险与资源趋势
 
-对比**昨日** `reports/YYYY-MM-DD/analysis.json`（日历日 −1 天）。写入当日 `analysis.json` 的 `trend`，并给当日 `risks[]` / `inspected[]` 打标。运行时不调用模型。**不改**阈值与扣分公式。
+对比**昨日** `reports/YYYY-MM-DD/analysis.json`（日历日 −1 天）。写入当日 `analysis.json` 的 `trend`，并给当日 `risks[]`
+/ `inspected[]` 打标。运行时不调用模型。**不改**阈值与扣分公式。
 
 | 情况 | 行为 |
 | --- | --- |
@@ -109,10 +117,13 @@ HTML「巡检设备一览」备份列展示上述中文。登记表「配置备�
 分类写入 `trend.new` / `trend.continuing` / `trend.resolved`（中文标签：新增 / 历史未恢复 / 今日消失）：
 
 - **新增**：今日有、昨日无同一键；风险表标「新增」
-- **历史未恢复**（持续）：两侧都有；标「历史未恢复」或「连续 N 天」。`consecutive_days` = 昨日该行的 `consecutive_days` + 1，昨日无该字段则从 2 起。年龄**只读**该字段与日报日期链，不读设备时钟、不写 `first_seen`
+- **历史未恢复**（持续）：两侧都有；标「历史未恢复」或「连续 N 天」。`consecutive_days` = 昨日该行的 `consecutive_days` + 1，昨日无该字段则从 2
+  起。年龄**只读**该字段与日报日期链，不读设备时钟、不写 `first_seen`
 - **今日消失**：昨日有、今日无
 
-CPU / 内存：当日 `inspected[]` 写 `cpu_percent` / `memory_percent`；昨日同设备有数值则写 `cpu_delta` / `memory_delta`（百分点，保留 1 位）。昨日优先读 `inspected[]`，缺则回退 `top_cpu` / `top_memory`。无昨日数值则 delta 为空，不编造。有 delta 的设备列入 `trend.resources`。
+CPU / 内存：当日 `inspected[]` 写 `cpu_percent` / `memory_percent`；昨日同设备有数值则写 `cpu_delta` /
+`memory_delta`（百分点，保留 1 位）。昨日优先读 `inspected[]`，缺则回退 `top_cpu` / `top_memory`。无昨日数值则 delta 为空，不编造。有
+delta 的设备列入 `trend.resources`。
 
 HTML「跨日趋势」节展示三类风险与资源变化；风险表可有「趋势」列。登记表本项不增列。不做多日折线图，不改历史告警消除策略。
 
@@ -122,11 +133,13 @@ HTML「跨日趋势」节展示三类风险与资源变化；风险表可有「�
 
 告警原文若能解出时间，仅展示为「设备记录时间」，不得用它当 first_seen 或改分类。
 
-当日该设备有 `ntp_unsync`（或 `clock.json` `ntp_synchronized=false`）：不写出 `device_recorded_time`；HTML 注明「时钟不可靠（NTP 未对齐，不采信设备时间）」。未对齐**不影响** `consecutive_days`。
+当日该设备有 `ntp_unsync`（或 `clock.json` `ntp_synchronized=false`）：不写出 `device_recorded_time`；HTML
+注明「时钟不可靠（NTP 未对齐，不采信设备时间）」。未对齐**不影响** `consecutive_days`。
 
 不改 `risk_engine` 扣分数字与等级，不消除历史告警，不改采集命令。
 
 ## HTML 呈现
 
 主列：主机名、管理地址、厂商、角色。`device_id` 仅作主机名下小字，不作表头主列。  
-含：当日成果饼图/柱状图（inline SVG）、全部已巡检设备一览、跨日趋势（无昨日则说明跳过）、风险表（新增 / 历史未恢复 / 连续 N 天；设备记录时间或时钟不可靠）、网络健康（告警原文+扣分）。
+含：当日成果饼图/柱状图（inline SVG）、全部已巡检设备一览、跨日趋势（无昨日则说明跳过）、风险表（新增 / 历史未恢复 / 连续 N
+天；设备记录时间或时钟不可靠）、网络健康（告警原文+扣分）。

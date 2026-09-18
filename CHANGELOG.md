@@ -4,95 +4,121 @@
 
 ### Added
 
-- **LAN-69：P5 工作台行为与契约测试（2026-09-18）**
-  - 用纯 Python unittest 锁住已落地工作台行为：日期缺省=今天、非法日期结构化错误不 500、缺日 `day_status=no_data` 且 counts 为 null、未知设备 404、导出仅 html/xlsx 且缺档不撒 raw/backups
-  - 前端源码 + 纯函数：三页读同一 `?date=`、矩阵格点进 `/device/:id?date=`、当日六档筛选（全部 / P0–P3 / 采集失败；`parse_warning` 是状态不是第七档）、站点·角色只滤首页矩阵、`clock_unreliable=true` 不采信 `device_recorded_time` 作横轴
-  - 单测 `tests/test_cockpit_behavior.py`（`dispatch` + 源码断言；无 Playwright / 无 `--all` / 不改 API 路径）
-  - 本 PR
+#### LAN-69：P5 工作台行为与契约测试（2026-09-18）
 
-- **LAN-71：P5 数据质量字段进契约（NTP / parse / inspected）（2026-09-18）**
-  - `DeviceDay` 补设备级 `clock_unreliable` / `device_recorded_time`（只读转义当日 `analysis.json` 的 `inspected[]` / 风险行；已有 `clock_note` / `ntp_status` / `clock_status` / `ntp_synchronized` 原样透出，不新造采集侧字段）
-  - `GET /api/device/{id}` 与 `GET /api/day` 的 device 对象带上述字段；缺 NTP / 无 parse 提示 / 缺日不 500（缺则省略或空数组）
-  - `/device/:id` 显示时钟/时钟不可信、parse 提示条数与摘要、当日 basic/standard；`clock_unreliable=true` 时不把 `device_recorded_time` 当趋势横轴
-  - 态势 / 当日页把 `counts.attempted` 与 `counts.inspected` 分开写；缺日 counts 仍为 null
-  - 单测 `tests/test_cockpit_quality.py`（固定 fixture；无 `--all` / 无 Playwright / 不改扣分）
-  - 已落地
+- 用纯 Python unittest 锁住已落地工作台行为：日期缺省=今天、非法日期结构化错误不 500、缺日 `day_status=no_data` 且 counts 为 null、未知设备
+  404、导出仅 html/xlsx 且缺档不撒 raw/backups
+- 前端源码 + 纯函数：三页读同一 `?date=`、矩阵格点进 `/device/:id?date=`、当日六档筛选（全部 / P0–P3 / 采集失败；`parse_warning`
+  是状态不是第七档）、站点·角色只滤首页矩阵、`clock_unreliable=true` 不采信 `device_recorded_time` 作横轴
+- 单测 `tests/test_cockpit_behavior.py`（`dispatch` + 源码断言；无 Playwright / 无 `--all` / 不改 API 路径）
+- 本 PR
 
-- **LAN-70：P5 索引进日批（派生层自动刷新）（2026-09-18）**
-  - `scripts/run_registration_daily.ps1` 在 `generate_registration.py` 之后调用 `rebuild_cockpit_index.py`（无参数=今天）
-  - 登记失败仍 rebuild；只有 exit 2 且还没跑生成才跳过；退出码取较重；同一 `logs/registration-YYYY-MM-DD.log`
-  - 不新增第五个日批任务，不改 04:15，不 `Register-ScheduledTask`；手动 `run_cockpit_api.ps1` 仍不注册
-  - 文档：`docs/ops-windows-registration-schedule.md`、`docs/ops-windows-cockpit.md`、`docs/conventions.md` 写清登记表之后 rebuild；操作说明以仓库根为准（顺手去掉 basic/standard/report 计划文档里的盘符示例）
-  - 单测 `tests/test_cockpit_index_daily.py`（包装脚本顺序 + 不注册任务计划；无 `--all`）
-  - 已落地
+#### LAN-71：P5 数据质量字段进契约（NTP / parse / inspected）（2026-09-18）
 
-- **LAN-68：P5 离线运行时交付（2026-09-17）**
-  - 新文档 `docs/ops-windows-cockpit.md`：开发机 `npm ci` + `npm run build` 产出 `frontend/dist`（不入库）；采集机 `rebuild_cockpit_index.py` 后 `serve_cockpit_api.py`；浏览器只开 `http://127.0.0.1:8766/`
-  - 包装脚本 `scripts/run_cockpit_api.ps1`：重建索引后启动，对齐现有 `run_*.ps1`；**不注册**任务计划（索引进日批已由 LAN-70 挂在登记表 04:15）
-  - 无 dist 时 API 仍 200，页面写清「前端未构建」；禁止 `--host 0.0.0.0`、禁止暴露 raw/backups、运行时不调 Node / 不采集 / 不调模型
-  - 单测 `tests/test_cockpit_offline_runtime.py`（包装脚本路径断言 + 文档约束；无运行时 Node）
-  - 已落地
+- `DeviceDay` 补设备级 `clock_unreliable` / `device_recorded_time`（只读转义当日 `analysis.json` 的
+  `inspected[]` / 风险行；已有 `clock_note` / `ntp_status` / `clock_status` / `ntp_synchronized`
+  原样透出，不新造采集侧字段）
+- `GET /api/device/{id}` 与 `GET /api/day` 的 device 对象带上述字段；缺 NTP / 无 parse 提示 / 缺日不 500（缺则省略或空数组）
+- `/device/:id` 显示时钟/时钟不可信、parse 提示条数与摘要、当日 basic/standard；`clock_unreliable=true` 时不把
+  `device_recorded_time` 当趋势横轴
+- 态势 / 当日页把 `counts.attempted` 与 `counts.inspected` 分开写；缺日 counts 仍为 null
+- 单测 `tests/test_cockpit_quality.py`（固定 fixture；无 `--all` / 无 Playwright / 不改扣分）
+- 已落地
 
-- **LAN-54 / P5T10：态势密度（2026-09-17）**
-  - 矩阵列头改为日号（换月列 `9/4`）；侧栏补当日状态 / 清单台数 / 站点·角色多选（只滤首页矩阵）/ 最近有数据日
-  - 首页三卡下、矩阵上固定 6 个小模块：采集完整度、时钟不可信、解析提示、备份四态、站点分布、CPU≥80 或内存≥90（展示阈值，不改 risk_engine）
-  - 只消费 LAN-48 已有字段；缺日 / null 画「—」；不改索引 schema / 不新增 API
-  - 单测 `tests/test_cockpit_density.py`（无运行时 Node）
-  - 已落地
+#### LAN-70：P5 索引进日批（派生层自动刷新）（2026-09-18）
 
-- **LAN-53 / P5T9：工作台前端修正（2026-09-17）**
-  - 侧栏共用一个 `<input type="date">`；态势 / 当日巡检链接带当前 `?date=`；无 id 的「设备详情」改为「从矩阵或当日表点入」
-  - 态势首屏：概览 / 分布 / 需关注三列 + 14 日矩阵占满剩余高度 + 8 态图例；备份摘要收成一行；主区去掉 `max-width: 80rem`
-  - `/day` 筛选与导出同行、表头 sticky；`/device/:id` 身份+状态+资源上半屏，趋势 16rem，风险可滚
-  - 单测 `tests/test_cockpit_polish.py`（无运行时 Node）；不改 LAN-48 路径语义 / 索引 schema
-  - 已落地
+- `scripts/run_registration_daily.ps1` 在 `generate_registration.py` 之后调用
+  `rebuild_cockpit_index.py`（无参数=今天）
+- 登记失败仍 rebuild；只有 exit 2 且还没跑生成才跳过；退出码取较重；同一 `logs/registration-YYYY-MM-DD.log`
+- 不新增第五个日批任务，不改 04:15，不 `Register-ScheduledTask`；手动 `run_cockpit_api.ps1` 仍不注册
+- 文档：`docs/ops-windows-registration-schedule.md`、`docs/ops-windows-cockpit.md`、`docs/conventions.md`
+  写清登记表之后 rebuild；操作说明以仓库根为准（顺手去掉 basic/standard/report 计划文档里的盘符示例）
+- 单测 `tests/test_cockpit_index_daily.py`（包装脚本顺序 + 不注册任务计划；无 `--all`）
+- 已落地
 
-- **LAN-52 / P5T8：Daily Inspection（2026-09-17）**
-  - `/day?date=` 当日明细：顶栏日期 + `day_status`、六档筛选、设备表、钻取已有 `/device/:id`、导出已落盘 html/xlsx
-  - 只调 LAN-48 `GET /api/day`、`GET /api/overview`、`GET /export/daily_inspection.html`、`GET /export/registration.xlsx`；不 fetch `analysis.json`
-  - 筛选在 `devices[]` 上客户端完成：全部 / P0 / P1 / P2 / P3 / 采集失败；fail 不塞进 P0；`not_run` / `no_data` 只在全部
-  - 缺日「该日无巡检数据」；缺档 404 `export_missing` 写「该日无此归档」；CPU/内存 `null` 画「—」
-  - 单测 `tests/test_cockpit_day.py`（无运行时 Node）；DeviceDetail 不回退
-  - 留给后续票：LAN-48 未暴露字段（如独立 `ntp_ok` / 评分）按 — 降级，不改 Read Model / 不改索引 schema
+#### LAN-68：P5 离线运行时交付（2026-09-17）
 
-- **LAN-51 / P5T7：Device Detail（2026-09-17）**
-  - `/device/:id?date=` 单设备钻取：身份、当日状态、CPU/内存、14 日趋势、风险要点、NTP/备份/未恢复
-  - 只调 LAN-48 `GET /api/device/{id}` 与 `GET /api/device/{id}/history?days=14`；404 `unknown_device` 写「清单或索引中无此设备」
-  - `cpu_percent` / `memory_percent` / 风险计数为 `null` 画「—」；缺日 ≠ 健康；时钟不可信时横轴只用采集日
-  - 单测 `tests/test_cockpit_device.py`（无运行时 Node）
-  - 留给后续票：当日巡检见 LAN-52
+- 新文档 `docs/ops-windows-cockpit.md`：开发机 `npm ci` + `npm run build` 产出 `frontend/dist`（不入库）；采集机
+  `rebuild_cockpit_index.py` 后 `serve_cockpit_api.py`；浏览器只开 `http://127.0.0.1:8766/`
+包装脚本 `scripts/run_cockpit_api.ps1`：重建索引后启动，对齐现有 `run_*.ps1`；**不注册**任务计划（索引进日批已由 LAN-70 挂在登记表 04:15）
+- 无 dist 时 API 仍 200，页面写清「前端未构建」；禁止 `--host 0.0.0.0`、禁止暴露 raw/backups、运行时不调 Node / 不采集 / 不调模型
+- 单测 `tests/test_cockpit_offline_runtime.py`（包装脚本路径断言 + 文档约束；无运行时 Node）
+- 已落地
 
-- **LAN-50 / P5T6：Dashboard V2（2026-09-17）**
-  - `/` 态势首页：今日概览、健康分布、需关注、14 日矩阵、备份摘要计数
-  - 只调 LAN-48 `GET /api/overview|history|day`；缺日「该日无巡检数据」；`counts.*` 为 `null` 画「—」
-  - 矩阵 8 态色值只在 CSS tokens；单测 `tests/test_cockpit_dashboard.py`（无运行时 Node）
-  - 留给后续票：当日巡检见 LAN-52
+#### LAN-54 / P5T10：态势密度（2026-09-17）
 
-- **LAN-49 / P5T5：Frontend Foundation（2026-09-17）**
-  - `frontend/`：React + TypeScript + Vite + ECharts；色板只在 CSS tokens；路由占位 Dashboard / DayInspection / DeviceDetail（不做业务页）
-  - `serve_cockpit_api.py` 同进程托管 `frontend/dist`，仍只绑 `127.0.0.1`（默认 8766）；无 dist 时 API 仍 200
-  - 安全头补 `Referrer-Policy` 与 CSP `default-src 'self'`；静态路径不托管 raw/data/backups/reports
-  - 单测 `tests/test_cockpit_frontend.py`；运行时不调 Node
-  - 留给后续票：当日巡检见 LAN-52
+- 矩阵列头改为日号（换月列 `9/4`）；侧栏补当日状态 / 清单台数 / 站点·角色多选（只滤首页矩阵）/ 最近有数据日
+- 首页三卡下、矩阵上固定 6 个小模块：采集完整度、时钟不可信、解析提示、备份四态、站点分布、CPU≥80 或内存≥90（展示阈值，不改 risk_engine）
+- 只消费 LAN-48 已有字段；缺日 / null 画「—」；不改索引 schema / 不新增 API
+- 单测 `tests/test_cockpit_density.py`（无运行时 Node）
+- 已落地
 
-- **LAN-48 / P5T4：Cockpit Data Contract / API（2026-09-17）**
-  - 在 LAN-44 只读索引之上加 Read Model：`DaySummary` / `DeviceDay` / `RiskEvent` + 状态枚举（不引 Pydantic）
-  - 只读 API：`scripts/serve_cockpit_api.py`，绑 `127.0.0.1`（默认 8766，无 `--host`）
-  - `GET /api/overview|day|history`、`GET /api/device/{id}`、`GET /api/device/{id}/history`；export 仅已有 html/xlsx
-  - 采集失败 ≠ 设备风险；无 analysis 时风险计数为 `null`；缺日 `no_data`；不改索引 schema
-  - 单测 `tests/test_cockpit_api.py`（临时目录 + `rebuild_index`）；未做页面 / 未改采集端
+#### LAN-53 / P5T9：工作台前端修正（2026-09-17）
+
+- 侧栏共用一个 `<input type="date">`；态势 / 当日巡检链接带当前 `?date=`；无 id 的「设备详情」改为「从矩阵或当日表点入」
+- 态势首屏：概览 / 分布 / 需关注三列 + 14 日矩阵占满剩余高度 + 8 态图例；备份摘要收成一行；主区去掉 `max-width: 80rem`
+- `/day` 筛选与导出同行、表头 sticky；`/device/:id` 身份+状态+资源上半屏，趋势 16rem，风险可滚
+- 单测 `tests/test_cockpit_polish.py`（无运行时 Node）；不改 LAN-48 路径语义 / 索引 schema
+- 已落地
+
+#### LAN-52 / P5T8：Daily Inspection（2026-09-17）
+
+- `/day?date=` 当日明细：顶栏日期 + `day_status`、六档筛选、设备表、钻取已有 `/device/:id`、导出已落盘 html/xlsx
+- 只调 LAN-48 `GET /api/day`、`GET /api/overview`、`GET /export/daily_inspection.html`、`GET
+  /export/registration.xlsx`；不 fetch `analysis.json`
+- 筛选在 `devices[]` 上客户端完成：全部 / P0 / P1 / P2 / P3 / 采集失败；fail 不塞进 P0；`not_run` / `no_data` 只在全部
+- 缺日「该日无巡检数据」；缺档 404 `export_missing` 写「该日无此归档」；CPU/内存 `null` 画「—」
+- 单测 `tests/test_cockpit_day.py`（无运行时 Node）；DeviceDetail 不回退
+- 留给后续票：LAN-48 未暴露字段（如独立 `ntp_ok` / 评分）按 — 降级，不改 Read Model / 不改索引 schema
+
+#### LAN-51 / P5T7：Device Detail（2026-09-17）
+
+- `/device/:id?date=` 单设备钻取：身份、当日状态、CPU/内存、14 日趋势、风险要点、NTP/备份/未恢复
+- 只调 LAN-48 `GET /api/device/{id}` 与 `GET /api/device/{id}/history?days=14`；404 `unknown_device`
+  写「清单或索引中无此设备」
+- `cpu_percent` / `memory_percent` / 风险计数为 `null` 画「—」；缺日 ≠ 健康；时钟不可信时横轴只用采集日
+- 单测 `tests/test_cockpit_device.py`（无运行时 Node）
+- 留给后续票：当日巡检见 LAN-52
+
+#### LAN-50 / P5T6：Dashboard V2（2026-09-17）
+
+- `/` 态势首页：今日概览、健康分布、需关注、14 日矩阵、备份摘要计数
+- 只调 LAN-48 `GET /api/overview|history|day`；缺日「该日无巡检数据」；`counts.*` 为 `null` 画「—」
+- 矩阵 8 态色值只在 CSS tokens；单测 `tests/test_cockpit_dashboard.py`（无运行时 Node）
+- 留给后续票：当日巡检见 LAN-52
+
+#### LAN-49 / P5T5：Frontend Foundation（2026-09-17）
+
+- `frontend/`：React + TypeScript + Vite + ECharts；色板只在 CSS tokens；路由占位 Dashboard / DayInspection /
+  DeviceDetail（不做业务页）
+- `serve_cockpit_api.py` 同进程托管 `frontend/dist`，仍只绑 `127.0.0.1`（默认 8766）；无 dist 时 API 仍 200
+- 安全头补 `Referrer-Policy` 与 CSP `default-src 'self'`；静态路径不托管 raw/data/backups/reports
+- 单测 `tests/test_cockpit_frontend.py`；运行时不调 Node
+- 留给后续票：当日巡检见 LAN-52
+
+#### LAN-48 / P5T4：Cockpit Data Contract / API（2026-09-17）
+
+- 在 LAN-44 只读索引之上加 Read Model：`DaySummary` / `DeviceDay` / `RiskEvent` + 状态枚举（不引 Pydantic）
+- 只读 API：`scripts/serve_cockpit_api.py`，绑 `127.0.0.1`（默认 8766，无 `--host`）
+- `GET /api/overview|day|history`、`GET /api/device/{id}`、`GET /api/device/{id}/history`；export 仅已有
+  html/xlsx
+- 采集失败 ≠ 设备风险；无 analysis 时风险计数为 `null`；缺日 `no_data`；不改索引 schema
+- 单测 `tests/test_cockpit_api.py`（临时目录 + `rebuild_index`）；未做页面 / 未改采集端
 
 ### Changed
 
-- **LAN-55：read_model `_device_ids`（2026-09-17，`d460eaa`）**
-  - `_device_ids` 用 `_as_text` + set 收集 index 中的设备 id
-  - 已落地
+#### LAN-55：read_model `_device_ids`（2026-09-17，`d460eaa`）
 
-- **LAN-47：回退驾驶舱 Web（保留 LAN-44 索引）（2026-09-17）**
-  - 撤回已合并的 LAN-45 / LAN-46 本机 Web（四块页、NOC 一屏、`scripts/run_cockpit.py`、`127.0.0.1:8765`）
-  - 保留只读 SQLite 索引：`index.py` / 查询 / `cli.py` / `rebuild_cockpit_index.py` / `tests/test_cockpit_index.py` / `data/cockpit.sqlite`
-  - 本机页面 Web 已撤回；V2 规划已锁定于 Linear《Phase 5 规划（工作台 V2，2026-09-17）》
-  - 本票不实现前端 V2；未改采集 / parser / 扣分 / 日报 / 登记 / SSH / 日批
+- `_device_ids` 用 `_as_text` + set 收集 index 中的设备 id
+- 已落地
+
+#### LAN-47：回退驾驶舱 Web（保留 LAN-44 索引）（2026-09-17）
+
+- 撤回已合并的 LAN-45 / LAN-46 本机 Web（四块页、NOC 一屏、`scripts/run_cockpit.py`、`127.0.0.1:8765`）
+- 保留只读 SQLite 索引：`index.py` / 查询 / `cli.py` / `rebuild_cockpit_index.py` /
+  `tests/test_cockpit_index.py` / `data/cockpit.sqlite`
+- 本机页面 Web 已撤回；V2 规划已锁定于 Linear《Phase 5 规划（工作台 V2，2026-09-17）》
+- 本票不实现前端 V2；未改采集 / parser / 扣分 / 日报 / 登记 / SSH / 日批
 
 ### Added（近期摘要）
 
