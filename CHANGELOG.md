@@ -4,13 +4,19 @@
 
 ### Added
 
+- **LAN-69：P5 工作台行为与契约测试（2026-09-18）**
+  - 用纯 Python unittest 锁住已落地工作台行为：日期缺省=今天、非法日期结构化错误不 500、缺日 `day_status=no_data` 且 counts 为 null、未知设备 404、导出仅 html/xlsx 且缺档不撒 raw/backups
+  - 前端源码 + 纯函数：三页读同一 `?date=`、矩阵格点进 `/device/:id?date=`、当日六档筛选（全部 / P0–P3 / 采集失败；`parse_warning` 是状态不是第七档）、站点·角色只滤首页矩阵、`clock_unreliable=true` 不采信 `device_recorded_time` 作横轴
+  - 单测 `tests/test_cockpit_behavior.py`（`dispatch` + 源码断言；无 Playwright / 无 `--all` / 不改 API 路径）
+  - 本 PR
+
 - **LAN-71：P5 数据质量字段进契约（NTP / parse / inspected）（2026-09-18）**
   - `DeviceDay` 补设备级 `clock_unreliable` / `device_recorded_time`（只读转义当日 `analysis.json` 的 `inspected[]` / 风险行；已有 `clock_note` / `ntp_status` / `clock_status` / `ntp_synchronized` 原样透出，不新造采集侧字段）
   - `GET /api/device/{id}` 与 `GET /api/day` 的 device 对象带上述字段；缺 NTP / 无 parse 提示 / 缺日不 500（缺则省略或空数组）
   - `/device/:id` 显示时钟/时钟不可信、parse 提示条数与摘要、当日 basic/standard；`clock_unreliable=true` 时不把 `device_recorded_time` 当趋势横轴
   - 态势 / 当日页把 `counts.attempted` 与 `counts.inspected` 分开写；缺日 counts 仍为 null
   - 单测 `tests/test_cockpit_quality.py`（固定 fixture；无 `--all` / 无 Playwright / 不改扣分）
-  - 本 PR
+  - 已落地
 
 - **LAN-70：P5 索引进日批（派生层自动刷新）（2026-09-18）**
   - `scripts/run_registration_daily.ps1` 在 `generate_registration.py` 之后调用 `rebuild_cockpit_index.py`（无参数=今天）
