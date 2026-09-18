@@ -18,6 +18,7 @@ from aion.collect import (
 )
 from aion.config import PROJECT_ROOT, ConfigError, inventory_path, load_settings, resolve_data_root
 from aion.inventory import InventoryError
+from aion.license import enforce_license
 
 
 def _parse_date(value: str) -> date:
@@ -243,6 +244,7 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"[info] config={default_cfg if default_cfg.is_file() else '(defaults)'}"
             )
+        enforce_license(settings)
         inv_path = inventory_path(settings, args.inventory)
         if args.collect_all:
             return run_all(

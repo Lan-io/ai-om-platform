@@ -12,6 +12,7 @@ from typing import Any
 from aion.analysis import DayLoadError, analyze_day, load_day
 from aion.analysis.load_day import collect_parse_warnings
 from aion.config import PROJECT_ROOT, ConfigError, load_settings, resolve_data_root
+from aion.license import enforce_license
 from aion.thresholds import Thresholds, get_thresholds
 from aion.paths import (
     daily_analysis_file,
@@ -122,6 +123,8 @@ def main(argv: list[str] | None = None) -> int:
     day = args.date or date.today()
     root = args.root.resolve() if args.root is not None else None
     try:
+        settings = load_settings()
+        enforce_license(settings)
         outputs = generate_daily_report(
             day,
             root=root,

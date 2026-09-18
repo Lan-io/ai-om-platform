@@ -7,6 +7,9 @@
 **已拆**：代码在程序根（仓库根），运行时目录在数据根。两种都不要写死盘符。工作目录仍是程序根（包装脚本用 `$PSScriptRoot`
 定位）。若要举例，写「例如本机仓库根」或「例如本机数据根」。
 
+许可文件跟程序走，不跟数据根（LAN-74）：程序根 `config/license.json`，示例 `config/license.example.json`。默认
+`license.required=false`，现网可不放。不要把许可文件拷进数据根。
+
 换机过程不要手跑 `collect.py --all`。日检仍靠四个已有日批。不要注册驾驶舱，不要第五个任务。不要自动搬迁脚本。
 
 ## 布局：未拆（默认）
@@ -61,6 +64,7 @@
 | 项 | 原因 | 新机怎么做 |
 | --- | --- | --- |
 | `config/settings.yaml` | gitignore；可能带旧机路径 | 在新机按 `config/settings.example.yaml` **现写**一份。不要把旧文件里的盘符路径抄过来。已拆则填 `paths.data_root` 或任务环境 `AION_DATA_ROOT` |
+| `config/license.json` | gitignore；跟程序走，不跟数据根 | 默认 `license.required=false`，现网可不放。若新机要强制许可：从 `config/license.example.json` 在程序根现写一份，不要拷进数据根 |
 | `~/.ssh` 私钥 | 不随仓库走，不是本说明的交付物 | 新机当前用户把 inventory `ssh_key` 文件名对应的私钥放到该用户 `~/.ssh/`。禁止写进脚本或任务参数 |
 | `node_modules/` | 运行时无 Node | 不要拷，不要 `npm install` |
 | 资料库 PDF | 不参与日检 / 工作台 | 不要当换机必带 |
@@ -76,7 +80,8 @@
 
 仓库放到新机（clone 或拷）。Python 3.11+。恢复 `.venv` 或按 `requirements.txt` 重装。  
 写出 `config/settings.yaml`（从 example 来，不写死盘符）。私钥放到当前用户 `~/.ssh/`。  
-已拆：在这份 settings 填 `paths.data_root`，或给四个日批任务环境设 `AION_DATA_ROOT`。不要两套各写一套互相打架的路径。
+已拆：在这份 settings 填 `paths.data_root`，或给四个日批任务环境设 `AION_DATA_ROOT`。不要两套各写一套互相打架的路径。  
+许可文件跟程序走：需要强制时把 `config/license.json` 放在程序根（从 `config/license.example.json` 现写），不要放进数据根。默认不强制，现网可以不放。
 
 ### 2. 运行时目录就位
 
@@ -150,6 +155,7 @@ http://127.0.0.1:8766/
 | 页面「该日无巡检数据」 | 当天目录没拷过来，或索引未建 | 拷 `data/YYYY-MM-DD/` 后 `--all-days` |
 | 日批跑不起来 | 没注册；或私钥 / settings 没在新机 | 按四份 schedule 文档注册；私钥在当前用户 `~/.ssh/`；settings 从 example 现写 |
 | 已拆后日检仍写进仓库根 | 没配 `paths.data_root` 也没设 `AION_DATA_ROOT` | 空配置就是未拆。填一项即可，不要写死盘符 |
+| 日检 / 日报 / 登记 / 工作台一启动就 exit 2，日志有 `[error]` 和 license | `license.required=true` 却没放文件，或 `config/license.json` 坏了 / 过期 | 许可文件跟程序走。按 `config/license.example.json` 在程序根现写；看数据根 `logs/` 那条 `[error]`。cleanup 不检查许可 |
 | 有人让绑 `0.0.0.0` | 范围外 | 停手。本服务只绑 `127.0.0.1` |
 
 ## 禁止
@@ -160,6 +166,6 @@ http://127.0.0.1:8766/
 - 禁止绑定 `0.0.0.0`、复活 `run_cockpit.py` / 8765
 - 禁止写死盘符
 - 禁止自动搬迁脚本；禁止用符号链接当主路径
-- 禁止 LAN-74 许可钩子
-- 禁止提交 `raw/` `data/` `logs/` `backups/` `reports/`；禁止把 `config/settings.yaml` 和私钥入库
+- 禁止把 `config/license.json` 放到数据根；许可文件跟程序走
+- 禁止提交 `raw/` `data/` `logs/` `backups/` `reports/`；禁止把 `config/settings.yaml`、`config/license.json` 和私钥入库
 - 禁止手改 collect / parser / 扣分 / 索引 schema / API 路径

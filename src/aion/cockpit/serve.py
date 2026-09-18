@@ -6,8 +6,9 @@ import argparse
 import sys
 from pathlib import Path
 
-from aion.config import PROJECT_ROOT, ConfigError, resolve_data_root
+from aion.config import PROJECT_ROOT, ConfigError, load_settings, resolve_data_root
 from aion.cockpit.api import BIND_HOST, DEFAULT_PORT, serve
+from aion.license import enforce_license
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -50,6 +51,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.port < 1 or args.port > 65535:
         print(f"[error] --port out of range: {args.port}", file=sys.stderr)
+        return 2
+
+    try:
+        settings = load_settings()
+        enforce_license(settings)
+    except ConfigError as exc:
+        print(f"[error] {exc}", file=sys.stderr)
         return 2
 
     if args.root is not None:

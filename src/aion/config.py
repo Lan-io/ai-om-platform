@@ -123,6 +123,19 @@ def _validate_settings(settings: dict[str, Any], path: Path) -> None:
                 f"got {raw_root!r}: {path}"
             )
 
+    license_cfg = settings.get("license")
+    if license_cfg is None:
+        settings["license"] = {"required": False}
+    elif not isinstance(license_cfg, dict):
+        raise ConfigError(f"settings license must be a mapping: {path}")
+    elif "required" not in license_cfg:
+        license_cfg["required"] = False
+    elif not isinstance(license_cfg["required"], bool):
+        raise ConfigError(
+            "settings license.required must be a boolean, "
+            f"got {license_cfg['required']!r}: {path}"
+        )
+
     from aion.thresholds import get_thresholds
 
     settings["thresholds"] = get_thresholds(settings, source=path).as_settings_map()
@@ -166,6 +179,10 @@ def _default_settings() -> dict[str, Any]:
             "mem_p2_percent": 90,
             "temp_abnormal_c": 70,
         },
+        # Offline license hook (LAN-74). false = current live-collector behaviour.
+        "license": {
+            "required": False,
+        },
     }
 
 
@@ -173,8 +190,8 @@ def load_settings(config_path: Path | None = None) -> dict[str, Any]:
     """Load settings from YAML file; missing default file yields defaults.
 
     An explicit ``config_path`` that does not exist, YAML syntax errors, and
-    illegal ``ssh`` / ``retention`` / ``thresholds`` / ``paths.data_root`` types
-    raise ``ConfigError`` (CLI exit 2).
+    illegal ``ssh`` / ``retention`` / ``thresholds`` / ``paths.data_root`` /
+    ``license.required`` types raise ``ConfigError`` (CLI exit 2).
 
     SSH private keys are NOT configured here. Each device must declare
     ``ssh_key`` (filename under ``~/.ssh/``) in ``docs/device-inventory.json``.

@@ -49,6 +49,8 @@ CLI 与绑定规则见 `docs/conventions.md`。本文件给采集机逐步操作
 - 页面文件：`frontend/dist/index.html` **已在仓库里**（LAN-79）。`git pull` 即可；不要从开发机拷 dist，不要在采集机 `npm install`
 - 索引：启动前重建一次 `data/cockpit.sqlite`。没有当日巡检时页面会写「该日无巡检数据」，服务仍可打开
 - **不需要** SSH 私钥；本流程不采集、不改配置、不调用模型
+- 离线许可默认不强制。现网不放 `config/license.json` 也能启动。若 `settings.yaml` 里 `license.required` 为 true，缺文件或过期则
+  `serve_cockpit_api.py` exit 2、不听 8766；看数据根 `logs/cockpit-api-YYYY-MM-DD.log` 里的 `[error]`。许可文件跟程序走，不跟数据根
 - 浏览器在**同一台采集机**上打开。不要从别的电脑访问，也不要改成监听 `0.0.0.0`
 
 ## 第一步：采集机拉代码
@@ -143,6 +145,7 @@ npm run build
 | --- | --- | --- |
 | 窗口一闪就关 / 找不到脚本 | 是否在仓库根执行；路径是否为 `scripts\run_cockpit_api.ps1` | 先 `cd` 到仓库根（例如本机仓库根）；命令带 `-ExecutionPolicy Bypass` |
 | `[error] unexpected` / 找不到 python | `.venv` 被删或未装依赖 | 恢复 `.venv` 并 `pip install -r requirements.txt`；包装脚本回退的 `python` 须在该账户 PATH 上 |
+| 窗口一闪 / `[error]` 里有 license / not found / expired | `license.required=true` 或程序根 `config/license.json` 坏了、过期 | 许可跟程序走。按 `config/license.example.json` 现写；看 `logs/cockpit-api-YYYY-MM-DD.log`。默认不强制则不要改 `required` |
 | 浏览器打不开 8766 | 启动窗口是否还在；是否看错端口 | 看窗口里的 `[ok] cockpit http://127.0.0.1:8766`；只访问这个地址 |
 | 首页写「前端未构建」或 JSON 里有 `frontend_missing` | 本机检出没有 `frontend/dist`（过旧提交或未 pull） | `git pull` 检出含 dist 的提交；**不要**在采集机为启动去装 Node，不要 `npm install` |
 | 页面打开但写「该日无巡检数据」 | 当日还没有 `data/YYYY-MM-DD/`，或索引未重建 | 等 04:15 日批（登记表之后 rebuild）跑完；或手动 `python scripts/rebuild_cockpit_index.py` 后重新启动 |
@@ -153,7 +156,7 @@ npm run build
 | 日志在但窗口显示别的盘符 | 从别的目录复制了一份脚本 | 包装脚本用 `$PSScriptRoot` 定位仓库根；不要复制到桌面单独跑 |
 
 重建索引退出码：`0` 已写出 / `2` 参数错误。  
-服务退出码：`0` 进程结束 / `2` 参数错误。  
+服务退出码：`0` 进程结束 / `2` 参数错误或离线许可校验失败。  
 包装脚本若拿不到 `$LASTEXITCODE` 则按 `1` 退出。运行日志：数据根 `logs/cockpit-api-YYYY-MM-DD.log`（未配置时即仓库根
 `logs/`；不入库）。
 

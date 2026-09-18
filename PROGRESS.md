@@ -4,15 +4,27 @@
 
 ## Current Phase
 
-Phase 6 — **硬化与授权**（当前实现票 **LAN-72 程序与数据目录分离，本 PR**）。Phase 5 本机驾驶舱本轮已收口（P5T0 架构已锁定为单台 Windows
+Phase 6 — **硬化与授权**（当前实现票 **LAN-74 离线许可校验钩子，本 PR**）。Phase 5 本机驾驶舱本轮已收口（P5T0 架构已锁定为单台 Windows
 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地；LAN-45/46 本机 Web 已按 LAN-47 撤回。V2 规划已锁定于 Linear 文档《Phase 5
 规划（工作台 V2，2026-09-17）》；P5T4 / LAN-48 Read Model / API 已落地；P5T5 / LAN-49 前端壳已落地；P5T6 / LAN-50
 态势首页已落地；P5T7 / LAN-51 设备详情已落地；P5T8 / LAN-52 当日巡检已落地；P5T9 / LAN-53 前端修正已落地；P5T10 / LAN-54
 态势密度已落地；LAN-55 `d460eaa` `_device_ids` 已落地；LAN-68 离线运行时交付已落地；LAN-70 索引进日批已落地；LAN-71
 数据质量字段进契约已落地；LAN-69 工作台行为与契约测试已落地；LAN-79 工作台页面打进交付物已落地；LAN-67 采集机验收六项 PASS，Phase 5
-本轮收口（已落地）**；LAN-73 换机迁移说明已落地）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14
+本轮收口（已落地）**；LAN-73 换机迁移说明已落地；LAN-72 程序与数据目录分离已落地）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules
+指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14
 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration（末尾
 rebuild 索引）。
+
+## Decisions（2026-09-18，LAN-74）
+
+- 离线许可钩子：程序根 `config/license.json`（gitignore）+ `config/license.example.json`。不放数据根。不上网、不绑硬件、不验签、不做
+  MSI。
+- `license.required` 缺省 `false`。现网不放文件、不改 settings，行为与 `dc33bd6` 相同。非 bool → `ConfigError` / CLI exit 2。
+- 判定：`required=false` 且无文件 → 放行；文件存在则仍校验结构与截止日。`required=true` 且无文件 / 非法 / 过期 → exit 2。`expires >=`
+  本机今天（与日检同一套）有效。
+- 插入点：collect / 日报 / 登记 / `serve_cockpit_api.py`。cleanup **不**插。包装脚本不解析许可文件。不改四个日批，不注册驾驶舱。
+- 不改 collect 命令表 / parser / 扣分 / 索引 schema / LAN-48 HTTP 路径 / LAN-72 数据根解析。无 `run_cockpit.py` / 无 8765。不开
+  Phase 7。本 PR。
 
 ## Decisions（2026-09-18，LAN-72）
 
@@ -25,7 +37,7 @@ rebuild 索引）。
 - 包装脚本工作目录仍是程序根；日志跟数据根 `logs/`。六个 `run_*.ps1` 共用 `scripts/_data_root.ps1` →
   `_print_data_root.py`，不在 PowerShell 里解析 YAML。
 - `docs/ops-windows-migrate.md` 分「未拆（默认）」和「已拆」。已拆必移数据根整棵（仍不拷 `cockpit.sqlite`）。
-- 不改 collect 命令表 / parser / 扣分 / 索引 schema / LAN-48 HTTP 路径。无 `run_cockpit.py` / 无 8765。不做 LAN-74。本 PR。
+- 不改 collect 命令表 / parser / 扣分 / 索引 schema / LAN-48 HTTP 路径。无 `run_cockpit.py` / 无 8765。不做 LAN-74。已落地。
 
 ## Decisions（2026-09-18，LAN-73）
 
@@ -152,9 +164,9 @@ rebuild 索引）。
   Inspection，已落地。LAN-53 为 P5T9 前端修正，已落地。LAN-54 为 P5T10 态势密度，已落地。LAN-55 为 read_model
   `_device_ids`（`d460eaa`），已落地。LAN-68 为离线运行时交付，已落地。LAN-70 为索引进日批，已落地。LAN-71 为数据质量字段进契约，已落地。LAN-69
   为工作台行为与契约测试，已落地。LAN-79 为工作台页面打进交付物，已落地。LAN-67 为采集机真机验收，已落地。LAN-73 为 P6 换机迁移说明，已落地。LAN-72
-  为 P6 程序与数据目录分离，本 PR。
-- T4–T10 功能页与壳修正已合入。LAN-68 / LAN-70 / LAN-71 / LAN-69 / LAN-79 / LAN-67 / LAN-73 已落地。LAN-72 为本 PR。本票不做
-  LAN-74 许可钩子。
+  为 P6 程序与数据目录分离，已落地。LAN-74 为 P6 离线许可校验钩子，本 PR。
+- T4–T10 功能页与壳修正已合入。LAN-68 / LAN-70 / LAN-71 / LAN-69 / LAN-79 / LAN-67 / LAN-73 / LAN-72 已落地。LAN-74 为本 PR。本票不做
+  Phase 7 / MSI / 在线激活。
 - V2 页面波 LAN-48–54 已结。P5 收口顺序 LAN-68→70→71→69→79→67 已合入。一张 Linear 票 = 一个 PR。不要一票新开 Project，不要把票正文抄进
   Project 说明。
 - 任务源 = Linear；代码源 = GitHub `Lan-io/ai-om-platform`。Notion 只是旧文档备份。
@@ -231,7 +243,8 @@ rebuild 索引）。
 - [x] **LAN-79** P5 工作台页面打进交付物（`frontend/dist` 随仓库走；已落地）
 - [x] **LAN-67** P5 采集机真机验收（verify-cockpit 六项 PASS；已落地）
 - [x] **LAN-73** P6 换机迁移说明（`docs/ops-windows-migrate.md`；已落地）
-- [ ] **LAN-72** P6 程序与数据目录分离（`resolve_data_root`；本 PR）
+- [x] **LAN-72** P6 程序与数据目录分离（`resolve_data_root`；已落地）
+- [ ] **LAN-74** P6 离线许可校验钩子（`aion.license`；本 PR）
 
 ## Next（执行顺序）
 
@@ -256,7 +269,8 @@ rebuild 索引）。
 | 38 | ~~P5 工作台页面打进交付物~~ | **LAN-79 已落地**：`frontend/dist` 随仓库提交；采集机不装 Node |
 | 39 | ~~P5 采集机真机验收~~ | **LAN-67 已落地**：verify-cockpit 六项 PASS；Phase 5 本轮收口 |
 | 40 | ~~P6 换机迁移说明~~ | **LAN-73 已落地**：`docs/ops-windows-migrate.md` |
-| 41 | P6 程序与数据目录分离 | **LAN-72 本 PR**：默认仍合一；可配 `AION_DATA_ROOT` / `paths.data_root` |
+| 41 | ~~P6 程序与数据目录分离~~ | **LAN-72 已落地**：默认仍合一；可配 `AION_DATA_ROOT` / `paths.data_root` |
+| 42 | P6 离线许可校验钩子 | **LAN-74 本 PR**：默认 `license.required=false`；程序根 `config/license.json` |
 
 ## Notes
 
@@ -265,4 +279,5 @@ rebuild 索引）。
 - 运行时数据不入库。`frontend/dist` 随仓库走（LAN-79 已落地）。本机无 `run_cockpit.py` / 无 8765。LAN-48 只读 API 已落地。LAN-49
   前端壳已落地。LAN-50 态势首页已落地。LAN-51 设备详情已落地。LAN-52 当日巡检已落地。LAN-53 前端修正已落地。LAN-54 态势密度已落地。LAN-55
   `_device_ids`（`d460eaa`）已落地。LAN-68 离线运行时交付已落地。LAN-70 索引进日批已落地。LAN-71 数据质量字段进契约已落地。LAN-69
-  工作台行为与契约测试已落地。LAN-67 采集机验收已落地。LAN-73 换机迁移说明已落地。LAN-72 程序与数据目录分离为本 PR。
+  工作台行为与契约测试已落地。LAN-67 采集机验收已落地。LAN-73 换机迁移说明已落地。LAN-72 程序与数据目录分离已落地。LAN-74
+  离线许可校验钩子为本 PR。

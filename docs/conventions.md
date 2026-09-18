@@ -72,6 +72,28 @@ exit 2。
 
 换机两套布局见 `docs/ops-windows-migrate.md`。
 
+## 离线许可（LAN-74）
+
+日检、日报、登记、工作台启动在读完 settings 之后会做一次**本机离线**许可校验。不是产品：不上网激活、不绑机器、不验签。
+cleanup 不检查。
+
+**默认不强制。** `config/settings.yaml` 的 `license.required` 缺省 `false`。现网不放许可文件、不改这项，行为和现在完全一样。
+
+文件在**程序根** `config/license.json`（gitignore，与 `settings.yaml` 一起不入库），不要放到数据根。示例
+`config/license.example.json`。
+
+运维怎么做（不改 Python，不写死盘符）：
+
+1. 把 `config/license.example.json` 复制成程序根 `config/license.json`
+2. 填 `issued_to`（谁在用，例如站点名，非空字符串）和 `expires`（`YYYY-MM-DD`）。`note` 可选，只记录、不参与判定
+3. 若这台机器必须有许可：在 `config/settings.yaml` 把 `license.required` 改成 `true`（必须是 bool，不能写成字符串）
+4. 失败时 collect / 日报 / 登记 / `serve_cockpit_api.py` 都是 exit 2，窗口或日批日志里有 `[error]` 和原因。不采集、不写当天产物、不听
+   8766。看数据根 `logs/` 里对应那条（未配置时就是程序根 `logs/`）
+5. 截止日按本机日历日期，与日检「今天」同一套；`expires >= 今天` 仍有效
+
+已经放了 `license.json` 时，即使 `required` 仍是 false，也会校验结构和截止日；文件坏了或过期同样 exit 2。
+包装脚本不解析许可文件。四个日批名字和时间不变，不注册驾驶舱，不新增第五个任务。
+
 ## 采集
 
 - 只使用只读账号（nmclaw）
@@ -120,7 +142,7 @@ python scripts/serve_cockpit_api.py --port 8766
 - 批量只采集：`enabled: true` + 非空文件名 `ssh_key` + 已实现该 profile 的 vendor
 - 可选 `--fail-fast`：遇首台失败即停
 - 退出码：`0` 全部应采成功 / `1` 至少一台采集失败 / `2` 参数、清单或配置错误（含 JSON 非法、id 重复/非法、`--config` 指定但不存在、settings 语法或
-  `ssh`/`retention`/`paths.data_root` 关键类型非法）
+  `ssh`/`retention`/`paths.data_root`/`license.required` 关键类型非法，以及离线许可校验失败）
 - 批量结束写入 `data/YYYY-MM-DD/summary_<profile>.json`（真源），并同步一份 `summary.json`（最后一次 batch）
 - 单设备 meta 写入 `data/YYYY-MM-DD/<id>/meta_<profile>.json`（真源），并同步一份 `meta.json`（最后一次采集）
 - 兼容入口：`scripts/collect_basic.py` 转调统一入口（自动补 `--profile basic`）
@@ -146,12 +168,13 @@ python scripts/serve_cockpit_api.py --port 8766
   `docs/ops-windows-*-schedule.md`。工作目录仍是程序根；日志在数据根 `logs/`（未配置时即仓库根 `logs/`）。不另开第五个任务。
 - 驾驶舱离线启动（LAN-68 已落地）：`scripts/run_cockpit_api.ps1` 只做索引重建 + 启动 `serve_cockpit_api.py`（只绑
   `127.0.0.1:8766`）。**不注册**任务计划。索引进日批已由 LAN-70 挂在登记表 04:15 之后；手动 `run_cockpit_api.ps1` 仍不注册。说明见
-  `docs/ops-windows-cockpit.md`。换机见 `docs/ops-windows-migrate.md`（LAN-73 已落地；LAN-72 本 PR 可拆数据根）。
-- 换机（LAN-73 已落地；LAN-72 本 PR 可拆数据根）：默认仍是仓库根 = 程序 + 数据。拆开后程序走 Git，数据根整棵拷（仍不拷
+  `docs/ops-windows-cockpit.md`。换机见 `docs/ops-windows-migrate.md`（LAN-73 已落地；LAN-72 已落地可拆数据根）。
+- 换机（LAN-73 已落地；LAN-72 已落地可拆数据根）：默认仍是仓库根 = 程序 + 数据。拆开后程序走 Git，数据根整棵拷（仍不拷
   `cockpit.sqlite`，新机 `--all-days`）。必移 Git 仓库（含已提交的 `frontend/dist`）、`.venv` 或按
   `requirements.txt` 重装、`docs/device-inventory.json`，以及运行时 `data/` `reports/` `raw/` `backups/`
   `logs/`（若要历史）。不移 / 不交付：`config/settings.yaml`（新机按 example 现写；已拆则填 `paths.data_root` 或任务环境
-  `AION_DATA_ROOT`）、`~/.ssh` 私钥、`node_modules`、资料库 PDF、`data/cockpit.sqlite`。新机四个日批按
+  `AION_DATA_ROOT`）、`config/license.json`（gitignore；许可文件跟程序走，不跟数据根；默认不强制，现网可不放）、`~/.ssh`
+  私钥、`node_modules`、资料库 PDF、`data/cockpit.sqlite`。新机四个日批按
   `docs/ops-windows-*-schedule.md` 注册，**不**注册驾驶舱；先 `rebuild_cockpit_index.py --all-days` 再
   `run_cockpit_api.ps1`。入口仍是 `http://127.0.0.1:8766/`。不写死盘符。逐步说明见 `docs/ops-windows-migrate.md`。
 - 清理：`python scripts/cleanup_old_data.py [--dry-run] [--date-ref YYYY-MM-DD]`，无 `--root` 时清**数据根**（不是想当然的程序根）。按
@@ -173,8 +196,8 @@ python scripts/serve_cockpit_api.py --port 8766
   `not_run`；缺日 counts 为 null，不填 0。缺日 / 空库返回结构化 JSON，不 500。异常缺 `frontend/dist` 时 API 仍可用，`GET /` 返回
   `frontend_missing`（提示 `git pull`，不写采集机 `npm install`；不 500）。静态路径不托管 `raw/` `data/` `backups/`
   `reports/`。退出码：`0` 进程结束 / `2` 参数错误。无 `run_cockpit.py` / 无 8765。采集机启动 = 拉代码 + `.venv` +
-  `run_cockpit_api.ps1`，见 `docs/ops-windows-cockpit.md`。换机见 `docs/ops-windows-migrate.md`。工作台行为由
-  `tests/test_cockpit_behavior.py` 锁住（LAN-69；无 Playwright）。
+  `run_cockpit_api.ps1`，见 `docs/ops-windows-cockpit.md`。换机见 `docs/ops-windows-migrate.md`。离线许可见上文「离线许可」；默认不强制，失败则不听端口。
+  工作台行为由 `tests/test_cockpit_behavior.py` 锁住（LAN-69；无 Playwright）。
 
 ### 驾驶舱前端（LAN-49 / LAN-79）
 
@@ -314,7 +337,7 @@ cast(Any, self.transport)._send_message(msg)
 
 | 文件 | 作用 | 放什么 |
 | --- | --- | --- |
-| `.gitignore` | 不进 Git | 运行时数据、`config/settings.yaml`、venv、`node_modules/`（`frontend/dist` 入库，LAN-79） |
+| `.gitignore` | 不进 Git | 运行时数据、`config/settings.yaml`、`config/license.json`、venv、`node_modules/`（`frontend/dist` 入库，LAN-79） |
 | `.cursorindexingignore` | 默认不进 AI 索引，**仍可 `@` / Read** | `raw/` `data/` `logs/` `temp/` `backups/` `reports/`、资料库 PDF；`资料库/**/*.md` 应保持可索引 |
 | `.cursorignore` | AI 尽量看不见（best-effort，不是密钥管理系统） | venv、`.env`、私钥、`config/settings.yaml` |
 
