@@ -43,6 +43,13 @@ _PASS_INSPECTED = (
     "cpu_delta",
     "memory_delta",
 )
+# Existing analysis.json keys only. Do not invent collect-side names.
+_PASS_NTP = (
+    "clock_note",
+    "ntp_status",
+    "clock_status",
+    "ntp_synchronized",
+)
 _HISTORY_DEFAULT_DAYS = 14
 _HISTORY_MAX_DAYS = 90
 
@@ -176,6 +183,41 @@ def _collect_ok(basic_status: str | None, standard_status: str | None) -> bool:
     return basic_status == "ok" or standard_status == "ok"
 
 
+def _device_clock_unreliable(
+    inspected_row: dict[str, Any] | None,
+    risk_rows: list[dict[str, Any]],
+) -> bool | None:
+    """Read-only: inspected[] first, then risk rows. Missing stays None."""
+    if inspected_row is not None and "clock_unreliable" in inspected_row:
+        flag = _as_bool(inspected_row.get("clock_unreliable"))
+        if flag is not None:
+            return flag
+    seen_false = False
+    for row in risk_rows:
+        flag = _as_bool(row.get("clock_unreliable"))
+        if flag is True:
+            return True
+        if flag is False:
+            seen_false = True
+    if seen_false:
+        return False
+    return None
+
+
+def _device_recorded_time(
+    inspected_row: dict[str, Any] | None,
+    risk_rows: list[dict[str, Any]],
+) -> str | None:
+    text = _as_text((inspected_row or {}).get("device_recorded_time"))
+    if text:
+        return text
+    for row in risk_rows:
+        text = _as_text(row.get("device_recorded_time"))
+        if text:
+            return text
+    return None
+
+
 def display_status(
     *,
     data_present: bool,
@@ -293,6 +335,15 @@ def assemble_device_day(
             if raw is None or raw == "":
                 continue
             passed[key] = raw
+    ntp_pass: dict[str, Any] = {}
+    source = inspected_row or {}
+    for key in _PASS_NTP:
+        if key not in source:
+            continue
+        raw = source.get(key)
+        if raw is None or raw == "":
+            continue
+        ntp_pass[key] = raw
     return DeviceDay(
         device_id=device_id,
         date=day.isoformat(),
@@ -317,6 +368,12 @@ def assemble_device_day(
         memory_percent=_as_float(passed.get("memory_percent")),
         cpu_delta=_as_float(passed.get("cpu_delta")),
         memory_delta=_as_float(passed.get("memory_delta")),
+        clock_unreliable=_device_clock_unreliable(inspected_row, risk_rows),
+        device_recorded_time=_device_recorded_time(inspected_row, risk_rows),
+        clock_note=_as_text(ntp_pass.get("clock_note")),
+        ntp_status=_as_text(ntp_pass.get("ntp_status")),
+        clock_status=_as_text(ntp_pass.get("clock_status")),
+        ntp_synchronized=_as_bool(ntp_pass.get("ntp_synchronized")),
     )
 
 

@@ -20,6 +20,7 @@ export function numericOrNull(value: number | null | undefined): number | null {
 /**
  * Align LAN-48 `history[]` onto `days[]` (collection dates).
  * Missing days and missing cpu/mem stay null so the chart can disconnect.
+ * Never use a device-reported clock as the trend axis.
  */
 export function alignHistoryPoints(
   days: string[],

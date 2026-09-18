@@ -4,6 +4,9 @@ import {
   formatNullableCount,
   isMissingDeviceDay,
   MISSING_DAY_COPY,
+  parseWarningCount,
+  parseWarningSummary,
+  profileStatusLabel,
   riskEventCount,
 } from "../device/format";
 import type { DeviceDayPayload } from "../api/types";
@@ -14,6 +17,8 @@ type Props = {
 
 export function DeviceDayStatus({ device }: Props) {
   const missing = isMissingDeviceDay(device.status);
+  const warningCount = parseWarningCount(device);
+  const warningSummary = parseWarningSummary(device);
 
   return (
     <section className="panel">
@@ -32,10 +37,20 @@ export function DeviceDayStatus({ device }: Props) {
       <p className="overview-counts">
         采集 {collectStateLabel(device)}
         {" / "}
-        解析提示 {device.parse_warning ? "有" : "无"}
+        basic {profileStatusLabel(device.basic_status)}
+        {" / "}
+        standard {profileStatusLabel(device.standard_status)}
+      </p>
+      <p className="overview-counts">
+        解析提示 {warningCount} 条
         {" / "}
         风险级别 {device.risk_level || "—"}
       </p>
+      {warningCount > 0 ? (
+        <p className="muted-copy">解析摘要 {warningSummary}</p>
+      ) : (
+        <p className="muted-copy">无解析提示；解析提示不是 0 风险。</p>
+      )}
       {missing ? (
         <p className="muted-copy">缺日不等于健康；风险计数为 — 不是 0。</p>
       ) : (

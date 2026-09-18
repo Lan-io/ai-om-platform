@@ -126,6 +126,12 @@ class DeviceDay:
     memory_percent: float | None = None
     cpu_delta: float | None = None
     memory_delta: float | None = None
+    clock_unreliable: bool | None = None
+    device_recorded_time: str | None = None
+    clock_note: str | None = None
+    ntp_status: str | None = None
+    clock_status: str | None = None
+    ntp_synchronized: bool | None = None
 
     def to_dict(self, *, compact: bool = False) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -153,6 +159,12 @@ class DeviceDay:
                 "memory_percent": self.memory_percent,
                 "cpu_delta": self.cpu_delta,
                 "memory_delta": self.memory_delta,
+                "clock_unreliable": self.clock_unreliable,
+                "device_recorded_time": self.device_recorded_time,
+                "clock_note": self.clock_note,
+                "ntp_status": self.ntp_status,
+                "clock_status": self.clock_status,
+                "ntp_synchronized": self.ntp_synchronized,
             }
         )
         payload.update(optional)

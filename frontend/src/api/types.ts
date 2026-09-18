@@ -58,6 +58,14 @@ export type RiskEventPayload = {
   problem?: string | null;
   consecutive_days?: number | null;
   clock_unreliable?: boolean | null;
+  device_recorded_time?: string | null;
+};
+
+export type ParseWarningPayload = {
+  device_id?: string | null;
+  code?: string | null;
+  file?: string | null;
+  message?: string | null;
 };
 
 export type DayDevice = {
@@ -73,7 +81,11 @@ export type DayDevice = {
   cpu_percent?: number | null;
   memory_percent?: number | null;
   clock_unreliable?: boolean | null;
+  device_recorded_time?: string | null;
+  basic_status?: string | null;
+  standard_status?: string | null;
   risks?: RiskEventPayload[];
+  parse_warnings?: ParseWarningPayload[];
 };
 
 export type DayExports = {
@@ -88,6 +100,7 @@ export type DayPayload = {
   data_present?: boolean;
   reports_present?: boolean;
   exports?: DayExports;
+  counts?: OverviewCounts;
   devices: DayDevice[];
 };
 
@@ -109,6 +122,13 @@ export type DeviceDayPayload = {
   cpu_percent?: number | null;
   memory_percent?: number | null;
   risks?: RiskEventPayload[];
+  parse_warnings?: ParseWarningPayload[];
+  clock_unreliable?: boolean | null;
+  device_recorded_time?: string | null;
+  clock_note?: string | null;
+  ntp_status?: string | null;
+  clock_status?: string | null;
+  ntp_synchronized?: boolean | null;
   clock_trusted?: boolean | null;
   ntp_ok?: boolean | null;
 };
