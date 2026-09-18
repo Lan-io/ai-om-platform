@@ -8,7 +8,9 @@ Examples:
 
 Does not collect. Does not call a model. Does not bind 0.0.0.0.
 There is no --host flag. Runtime does not invoke npm or Node.
-Build the UI once with: cd frontend && npm install && npm run build
+frontend/dist ships in the repo (LAN-79). Collector: git pull, then this script.
+Dev machine after UI source change: cd frontend && npm ci && npm run build,
+then commit frontend/dist. Do not npm install on the collector.
 
 Exit codes:
   0 — server stopped

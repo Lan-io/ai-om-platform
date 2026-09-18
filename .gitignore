@@ -24,8 +24,9 @@ __pycache__/
 *$py.class
 *.egg-info/
 .eggs/
-dist/
-build/
+# Python sdist/wheel at repo root only. A bare `dist/` would ignore frontend/dist (LAN-79).
+/dist/
+/build/
 .venv/
 venv/
 .env

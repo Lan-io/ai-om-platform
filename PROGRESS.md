@@ -8,9 +8,19 @@ Phase 5 — **本机驾驶舱**（P5T0 架构已锁定为单台 Windows 一体�
 LAN-47 撤回。V2 规划已锁定于 Linear 文档《Phase 5 规划（工作台 V2，2026-09-17）》；P5T4 / LAN-48 Read Model / API 已落地；P5T5
 / LAN-49 前端壳已落地；P5T6 / LAN-50 态势首页已落地；P5T7 / LAN-51 设备详情已落地；P5T8 / LAN-52 当日巡检已落地；P5T9 / LAN-53
 前端修正已落地；P5T10 / LAN-54 态势密度已落地；LAN-55 `d460eaa` `_device_ids` 已落地；LAN-68 离线运行时交付已落地；LAN-70
-索引进日批已落地；LAN-71 数据质量字段进契约已落地；LAN-69 工作台行为与契约测试本 PR**）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules 指向
-docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard →
-04:00 report → 04:15 registration（末尾 rebuild 索引）。
+索引进日批已落地；LAN-71 数据质量字段进契约已落地；LAN-69 工作台行为与契约测试已落地；LAN-79 工作台页面打进交付物本 PR**）。阶段 3 报告与登记日批已收口。Cursor
+规范分层已落地（Rules 指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic →
+03:30 standard → 04:00 report → 04:15 registration（末尾 rebuild 索引）。
+
+## Decisions（2026-09-18，LAN-79）
+
+- 工作台页面随仓库走：提交 `frontend/dist/`（含 `index.html`）。采集机只拉代码 + `.venv` + `run_cockpit_api.ps1`，不装
+  Node、不跑 npm、不从开发机拷 dist。
+- `.gitignore` 用 `/dist/` 只忽略仓库根 Python 打包产物，不误伤 `frontend/dist`。`node_modules/` 仍不入库。
+- 缺 dist 时 API 仍 200；提示 `git pull`，不写采集机 `npm install`。开发机改源码后 `npm ci` + `npm run build` 并把新 dist
+  一并提交。
+- 不改 collect / parser / 扣分 / 索引 schema / LAN-48 路径。无 `run_cockpit.py` / 无 8765。不开 LAN-67 / Phase 6/7。本
+  PR。
 
 ## Decisions（2026-09-18，LAN-69）
 
@@ -19,7 +29,7 @@ docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN
 - 前端不跑浏览器：三页读同一 `?date=`；矩阵格 → `/device/:id?date=`；当日筛选与现行 UI 一致（全部 / P0–P3 / 采集失败；`parse_warning` 是
   8 态之一，不是第七档筛选）；站点·角色只滤首页矩阵；`clock_unreliable=true` 不把 `device_recorded_time` 当趋势横轴。
 - 不改 collect / parser / 扣分 / 索引 schema / LAN-48 路径。无 Playwright / 无 `run_cockpit.py` / 无 8765。不开
-  LAN-67 / Phase 6/7。本 PR。
+  LAN-67 / Phase 6/7。已落地。
 
 ## Decisions（2026-09-18，LAN-71）
 
@@ -106,8 +116,8 @@ docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN
   Foundation，已落地。LAN-50 为 P5T6 Dashboard，已落地。LAN-51 为 P5T7 Device Detail，已落地。LAN-52 为 P5T8 Daily
   Inspection，已落地。LAN-53 为 P5T9 前端修正，已落地。LAN-54 为 P5T10 态势密度，已落地。LAN-55 为 read_model
   `_device_ids`（`d460eaa`），已落地。LAN-68 为离线运行时交付，已落地。LAN-70 为索引进日批，已落地。LAN-71 为数据质量字段进契约，已落地。LAN-69
-  为工作台行为与契约测试，本 PR。
-- T4–T10 功能页与壳修正已合入。LAN-68 / LAN-70 / LAN-71 已落地。LAN-69 为本 PR。不开 Phase 6/7 实现票。不开 LAN-67。
+  为工作台行为与契约测试，已落地。LAN-79 为工作台页面打进交付物，本 PR。
+- T4–T10 功能页与壳修正已合入。LAN-68 / LAN-70 / LAN-71 / LAN-69 已落地。LAN-79 为本 PR。不开 Phase 6/7 实现票。不开 LAN-67。
 - V2 页面波 LAN-48–54 已结。P5 收口是**另一个** Cursor Project，顺序 LAN-68→70→71→69；LAN-67 不进 Cloud Agent。一张
   Linear 票 = 一个 PR。不要一票新开 Project，不要把票正文抄进 Project 说明。
 - 任务源 = Linear；代码源 = GitHub `Lan-io/ai-om-platform`。Notion 只是旧文档备份。
@@ -180,7 +190,8 @@ docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN
 - [x] **LAN-68** P5 离线运行时交付（`docs/ops-windows-cockpit.md` + `run_cockpit_api.ps1`；已落地）
 - [x] **LAN-70** P5 索引进日批（登记表 04:15 之后 `rebuild_cockpit_index.py`；已落地）
 - [x] **LAN-71** P5 数据质量字段进契约（NTP / parse / inspected；已落地）
-- [ ] **LAN-69** P5 工作台行为与契约测试（本 PR）
+- [x] **LAN-69** P5 工作台行为与契约测试（已落地）
+- [ ] **LAN-79** P5 工作台页面打进交付物（`frontend/dist` 随仓库走；本 PR）
 
 ## Next（执行顺序）
 
@@ -201,12 +212,14 @@ docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN
 | 34 | ~~P5 离线运行时交付~~ | **LAN-68 已落地**：`docs/ops-windows-cockpit.md` + `run_cockpit_api.ps1`（不注册任务计划） |
 | 35 | ~~P5 索引进日批~~ | **LAN-70 已落地**：04:15 登记表包装脚本末尾 rebuild；不新增第五个任务 |
 | 36 | ~~P5 数据质量字段进契约~~ | **LAN-71 已落地**：DeviceDay 时钟 / parse / inspected 只读转义；不改索引 schema |
-| 37 | P5 工作台行为与契约测试 | **LAN-69 本 PR**：`tests/test_cockpit_behavior.py` 锁住日期/缺日/筛选/矩阵/导出；无 Playwright |
+| 37 | ~~P5 工作台行为与契约测试~~ | **LAN-69 已落地**：`tests/test_cockpit_behavior.py` 锁住日期/缺日/筛选/矩阵/导出；无 Playwright |
+| 38 | P5 工作台页面打进交付物 | **LAN-79 本 PR**：`frontend/dist` 随仓库提交；采集机不装 Node |
 
 ## Notes
 
 - 命令表以 `docs/profiles.md` 为准。日批：basic 02:30 → standard 03:30 → report 04:00 → registration 04:15（末尾
   rebuild 索引）。
-- 运行时数据不入库。本机无 `run_cockpit.py` / 无 8765。LAN-48 只读 API 已落地。LAN-49 前端壳已落地。LAN-50 态势首页已落地。LAN-51
-  设备详情已落地。LAN-52 当日巡检已落地。LAN-53 前端修正已落地。LAN-54 态势密度已落地。LAN-55 `_device_ids`（`d460eaa`）已落地。LAN-68
-  离线运行时交付已落地。LAN-70 索引进日批已落地。LAN-71 数据质量字段进契约已落地。LAN-69 工作台行为与契约测试本 PR。
+- 运行时数据不入库。`frontend/dist` 随仓库走（LAN-79 本 PR）。本机无 `run_cockpit.py` / 无 8765。LAN-48 只读 API 已落地。LAN-49
+  前端壳已落地。LAN-50 态势首页已落地。LAN-51 设备详情已落地。LAN-52 当日巡检已落地。LAN-53 前端修正已落地。LAN-54 态势密度已落地。LAN-55
+  `_device_ids`（`d460eaa`）已落地。LAN-68 离线运行时交付已落地。LAN-70 索引进日批已落地。LAN-71 数据质量字段进契约已落地。LAN-69
+  工作台行为与契约测试已落地。

@@ -56,7 +56,12 @@ class TestFrontendMissingDist(unittest.TestCase):
             self.assertNotEqual(page.status, 500)
             missing = _json_of(page)
             self.assertEqual(missing["error"], "frontend_missing")
+            self.assertIn("git pull", missing["hint"])
+            self.assertIn("npm ci", missing["hint"])
             self.assertIn("npm run build", missing["hint"])
+            self.assertNotIn("npm install", missing["hint"])
+            self.assertNotIn("npm install", missing["message"])
+            self.assertIn("不装 Node", missing["hint"])
 
 
 class TestFrontendStaticHost(unittest.TestCase):
@@ -150,6 +155,17 @@ class TestFrontendHttpHeaders(unittest.TestCase):
             finally:
                 httpd.shutdown()
                 httpd.server_close()
+
+
+class TestCommittedFrontendDist(unittest.TestCase):
+    def test_repo_get_root_is_html_not_missing(self) -> None:
+        index = _ROOT / "frontend" / "dist" / "index.html"
+        self.assertTrue(index.is_file(), "frontend/dist/index.html must ship in the repo")
+        response = dispatch(_ROOT, "GET", "/")
+        self.assertEqual(response.status, 200)
+        self.assertIn("text/html", response.content_type)
+        self.assertIn(b"AI-OM", response.body)
+        self.assertNotIn(b"frontend_missing", response.body)
 
 
 if __name__ == "__main__":

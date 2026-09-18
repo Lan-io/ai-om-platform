@@ -146,11 +146,16 @@ def _frontend_missing() -> ApiResponse:
         {
             "error": "frontend_missing",
             "message": (
-                "frontend/dist 不存在。在 frontend/ 执行一次 "
-                "npm install && npm run build 后，本进程即可托管页面。"
+                "frontend/dist 不存在。工作台页面随仓库提交；"
+                "请 git pull 检出含 frontend/dist 的提交。"
+                "采集机不要安装 Node，不要跑 npm。"
                 "JSON API 仍可用。"
             ),
-            "hint": "cd frontend && npm install && npm run build",
+            "hint": (
+                "git pull（采集机不装 Node）。"
+                "开发机改页面源码后：cd frontend && npm ci && npm run build，"
+                "并把 frontend/dist 一并提交。"
+            ),
             "api": "/api/overview",
         }
     )
