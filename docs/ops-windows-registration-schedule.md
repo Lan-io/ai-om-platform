@@ -1,27 +1,32 @@
 # Windows 每日设备登记表任务计划
 
-采集机在日报 04:00 之后生成当日 `registration.xlsx`。  
-**只调度登记表**，不采集、不改日报。不改动 `AI-OM-basic-daily` / `AI-OM-standard-daily` / `AI-OM-report-daily` 的名称与触发时间。
+采集机在日报 04:00 之后生成当日 `registration.xlsx`，并重建驾驶舱索引。  
+**只调度登记表这一个 04:15 任务**，不采集、不改日报、不启 8766。不新增第五个日批任务，不改 04:15。不改动 `AI-OM-basic-daily` / `AI-OM-standard-daily` / `AI-OM-report-daily` 的名称与触发时间。
 
-等价命令：
+等价命令（包装脚本按此顺序）：
 
 ```text
 python scripts/generate_registration.py
+python scripts/rebuild_cockpit_index.py
 ```
 
+`rebuild_cockpit_index.py` 无参数 = 今天。登记表之后 rebuild：登记失败（exit 1）仍 rebuild；只有参数错误（exit 2 且还没跑生成）才跳过。退出码取登记表与 rebuild 中较重者（2 > 1 > 0），写进同一 `logs/registration-YYYY-MM-DD.log`。
+
 默认写今天的 `reports/YYYY-MM-DD/registration.xlsx`。04:15 排在 04:00 日报之后，通常已有 `analysis.json`，风险列、「解析提示」与「配置备份」四态优先读该文件。  
-包装脚本优先用仓库 `.venv\Scripts\python.exe`。  
-**不要**再在 `run_report_daily.ps1` 里调用登记生成（避免与 04:15 双写）。
+包装脚本优先用仓库 `.venv\Scripts\python.exe`，用 `$PSScriptRoot` 定位仓库根。  
+**不要**再在 `run_report_daily.ps1` 里调用登记生成（避免与 04:15 双写）。  
+**不要**把 `run_cockpit_api.ps1` 登记成任务计划（手动启动仍见 `docs/ops-windows-cockpit.md`）。
 
 ## 文件
 
 | 路径 | 作用 |
 | --- | --- |
 | `scripts/generate_registration.py` | 登记表入口（纯 Python，openpyxl） |
-| `scripts/run_registration_daily.ps1` | 包装脚本（禁止 bat）。按脚本位置切到仓库根，写日志，回传退出码 |
+| `scripts/rebuild_cockpit_index.py` | 登记表之后 rebuild `data/cockpit.sqlite`（无参数=今天；不提交） |
+| `scripts/run_registration_daily.ps1` | 包装脚本（禁止 bat）。按脚本位置切到仓库根，先登记再 rebuild，写同一日志，回传较重退出码 |
 | 本文件 | 注册 / 立即跑 / 核验 / 卸载 / 排查 |
 
-产物见 `docs/conventions.md`：`reports/YYYY-MM-DD/registration.xlsx`。
+产物见 `docs/conventions.md`：`reports/YYYY-MM-DD/registration.xlsx`；索引 `data/cockpit.sqlite` 为派生层，不入库。
 
 ## 与其它任务的差异
 
@@ -33,7 +38,8 @@ python scripts/generate_registration.py
 | 日志 | `logs/basic-all-YYYY-MM-DD.log` | `logs/standard-all-YYYY-MM-DD.log` | `logs/report-daily-YYYY-MM-DD.log` | `logs/registration-YYYY-MM-DD.log` |
 | 超时 | 3 小时 | 4 小时 | 30 分钟 | 30 分钟 |
 
-登记表只读清单、当日 `data/`、`backups/` 与可选 `analysis.json`，不登录设备、不调用模型。无当日 data 仍写出全量清单行。
+登记表只读清单、当日 `data/`、`backups/` 与可选 `analysis.json`，不登录设备、不调用模型。无当日 data 仍写出全量清单行。  
+04:15 多一步 rebuild，仍是这一个任务，不是第五个日批。rebuild 不启 HTTP、不绑端口。
 
 ## 前提
 
@@ -53,7 +59,7 @@ python scripts/generate_registration.py
 | 运行账户 | 与现有日批同一账户（Interactive / Limited） |
 | 超时 | 30 分钟 |
 | 日志 | `logs/registration-YYYY-MM-DD.log`（按日 append；`logs/` 已 gitignore） |
-| 正式产物 | `reports/YYYY-MM-DD/registration.xlsx` |
+| 正式产物 | `reports/YYYY-MM-DD/registration.xlsx`；派生索引 `data/cockpit.sqlite`（不提交） |
 
 ## 注册
 
@@ -100,7 +106,7 @@ Register-ScheduledTask `
     -Trigger $trigger `
     -Settings $settings `
     -Principal $principal `
-    -Description "AI-OM-Platform daily device registration.xlsx (after report 04:00)" `
+    -Description "AI-OM-Platform daily registration.xlsx then rebuild cockpit index (after report 04:00)" `
     -Force
 ```
 
@@ -120,8 +126,8 @@ Get-ScheduledTask -TaskName "AI-OM-registration-daily" | Select-Object TaskName,
 Get-ScheduledTaskInfo -TaskName "AI-OM-registration-daily"
 ```
 
-任务结束后检查 `reports/YYYY-MM-DD/registration.xlsx`。  
-运行日志：`logs/registration-YYYY-MM-DD.log`，应含 `start` 与 `exit`。不入库。
+任务结束后检查 `reports/YYYY-MM-DD/registration.xlsx`，以及 `data/cockpit.sqlite` 已按今天重建。  
+运行日志：`logs/registration-YYYY-MM-DD.log`，应含 `start` 与 `exit`（同一文件记录登记与 rebuild，或 skip）。不入库。
 
 ## 查询 / 停用 / 删除
 
@@ -147,14 +153,18 @@ Unregister-ScheduledTask -TaskName "AI-OM-registration-daily" -Confirm:$false
 | 三个日批时间被改 | 注册时复制错任务名 | 立刻停手；本任务只用 `run_registration_daily.ps1` |
 
 登记退出码：`0` 已写出 / `2` 清单或配置错误 / `1` 其它失败。  
+rebuild 退出码：`0` 已写出 / `2` 参数错误。  
+包装脚本：登记表失败也要 rebuild；只有 exit 2 且还没跑生成才跳过 rebuild。最终 exit 取两者较重（2 > 1 > 0）。  
 调度器 `LastTaskResult` 与包装脚本 exit 一致。包装脚本若拿不到 `$LASTEXITCODE` 则按 `1` 退出。
 
 ## 禁止
 
-- 禁止改 basic / standard 命令表、parsers、`risk_engine`、报告模板
+- 禁止改 basic / standard 命令表、parsers、`risk_engine`、报告模板、索引 schema
 - 禁止改动 basic / standard / report / cleanup 的名称与触发时间
+- 禁止新增第五个日批任务，禁止改 04:15
 - 禁止在 `run_report_daily.ps1` 末尾再调登记（已有独立 04:15 任务）
+- 禁止日批启动 `serve_cockpit_api.py` / 8766，禁止把 `run_cockpit_api.ps1` 登记为任务计划
 - 禁止提交 `raw/`、`data/`、`logs/`、`reports/`、`backups/` 运行时数据
-- 禁止把盘符或账户名写死进脚本
+- 禁止把盘符或账户名写死进脚本；操作说明以仓库根为准
 - 禁止用 `.bat` 替代本包装脚本
 - 禁止引入 pandas 或调用模型

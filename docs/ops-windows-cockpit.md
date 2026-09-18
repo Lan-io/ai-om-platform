@@ -27,16 +27,16 @@ CLI 与绑定规则见 `docs/conventions.md`。本文件给采集机逐步操作
 
 | 项 | 日批（basic / standard / report / registration） | 本页驾驶舱 |
 | --- | --- | --- |
-| 要不要注册任务计划 | 要（见 `docs/ops-windows-*-schedule.md`） | **不要**。索引进日批归后续 LAN-70 |
+| 要不要注册任务计划 | 要（见 `docs/ops-windows-*-schedule.md`） | **不要**。索引进日批已挂在登记表 04:15（LAN-70：`run_registration_daily.ps1` 末尾 rebuild）。本启动脚本仍不注册 |
 | 会不会登录设备 | basic / standard 会 | 不会 |
 | 运行时有没有 Node | 没有 | 没有 |
 | 地址 | 无页面 | 只开 `http://127.0.0.1:8766/` |
 
-本包装脚本只用于人在采集机上手动启动。不要把它登记成 `AI-OM-*-daily` 任务。
+本包装脚本只用于人在采集机上手动启动。不要把它登记成 `AI-OM-*-daily` 任务。日批链仍是 02:30→03:30→04:00→04:15；04:15 多一步 rebuild，不启 8766。
 
 ## 前提
 
-- 工作目录：仓库根（当前为 `D:\ai-om-platform`）
+- 工作目录：仓库根（由 `$PSScriptRoot` 定位；不要把盘符当规范。若要举例，写「例如本机仓库根」）
 - 采集机：Python 3.11+，依赖已装在仓库 `.venv`（驾驶舱不另装依赖，不需要 Node）
 - 页面文件：仓库里要有 `frontend/dist`（gitignore，不入库）。没有 Node 的采集机请从有 Node 的开发机拷来，或在开发机按下文构建后再拷
 - 索引：启动前重建一次 `data/cockpit.sqlite`。没有当日巡检时页面会写「该日无巡检数据」，服务仍可打开
@@ -115,14 +115,14 @@ http://127.0.0.1:8766/
 
 | 现象 | 先查 | 处置 |
 | --- | --- | --- |
-| 窗口一闪就关 / 找不到脚本 | 是否在仓库根执行；路径是否为 `scripts\run_cockpit_api.ps1` | 先 `cd D:\ai-om-platform`；命令带 `-ExecutionPolicy Bypass` |
+| 窗口一闪就关 / 找不到脚本 | 是否在仓库根执行；路径是否为 `scripts\run_cockpit_api.ps1` | 先 `cd` 到仓库根（例如本机仓库根）；命令带 `-ExecutionPolicy Bypass` |
 | `[error] unexpected` / 找不到 python | `.venv` 被删或未装依赖 | 恢复 `.venv` 并 `pip install -r requirements.txt`；包装脚本回退的 `python` 须在该账户 PATH 上 |
 | 浏览器打不开 8766 | 启动窗口是否还在；是否看错端口 | 看窗口里的 `[ok] cockpit http://127.0.0.1:8766`；只访问这个地址 |
 | 首页写「前端未构建」或 JSON 里有 `frontend_missing` | 本机没有 `frontend/dist` | 按「第一步」在有 Node 的机器构建，或把 `frontend/dist` 拷到本仓库；**不要**在采集机为启动去装 Node |
-| 页面打开但写「该日无巡检数据」 | 当日还没有 `data/YYYY-MM-DD/`，或索引未重建 | 等日批跑完；再执行 `python scripts/rebuild_cockpit_index.py` 后重新启动 |
+| 页面打开但写「该日无巡检数据」 | 当日还没有 `data/YYYY-MM-DD/`，或索引未重建 | 等 04:15 日批（登记表之后 rebuild）跑完；或手动 `python scripts/rebuild_cockpit_index.py` 后重新启动 |
 | 有人让绑 `0.0.0.0` 或加 `--host` | 参数被改了 | 停手。本服务只绑 `127.0.0.1`，没有 `--host` |
 | 有人让开 8765 / 跑 `run_cockpit.py` | 旧本机 Web（LAN-45/46） | 已撤回。现行入口是 `serve_cockpit_api.py` / 8766 |
-| 任务计划里多了驾驶舱任务 | 误把本脚本登记成日批 | 删掉该任务。本票不注册计划；索引进日批归 LAN-70 |
+| 任务计划里多了驾驶舱任务 | 误把本脚本登记成日批 | 删掉该任务。本启动脚本不注册计划；索引进日批走 04:15 `run_registration_daily.ps1`（LAN-70） |
 | 日志在但窗口显示别的盘符 | 从别的目录复制了一份脚本 | 包装脚本用 `$PSScriptRoot` 定位仓库根；不要复制到桌面单独跑 |
 
 重建索引退出码：`0` 已写出 / `2` 参数错误。  
@@ -136,7 +136,7 @@ http://127.0.0.1:8766/
 - 禁止运行时调用 Node / npm、禁止采集、禁止调用模型
 - 禁止把 `frontend/dist`、`raw/`、`data/`、`logs/`、`backups/` 提交进 Git
 - 禁止复活 `run_cockpit.py` / `127.0.0.1:8765` / NOC 一屏
-- 禁止把本包装脚本注册为 Windows 任务计划（索引进日批归 LAN-70）
+- 禁止把本包装脚本注册为 Windows 任务计划（LAN-70 把 rebuild 放进登记表日批，不注册第五个任务）
 - 禁止改 `src/aion/profiles/` 命令表、parsers、`risk_engine`、索引 schema
 - 禁止用 `.bat` 替代本包装脚本
 - 禁止在本流程中跑真机 `--all`

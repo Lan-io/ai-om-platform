@@ -22,7 +22,7 @@ python scripts/collect.py --profile basic --all
 
 ## 前提
 
-- 工作目录：仓库根（当前为 `D:\ai-om-platform`）
+- 工作目录：仓库根
 - Python 3.11+，依赖已装在仓库 `.venv`（含 paramiko 3.x）
 - 只读账号 `nmclaw` 的私钥在当前用户 `~/.ssh/`，文件名写在 `docs/device-inventory.json` 的 `ssh_key`
 - **禁止**把私钥写进脚本或任务参数
@@ -34,8 +34,8 @@ python scripts/collect.py --profile basic --all
 | --- | --- |
 | 名称 | `AI-OM-basic-daily` |
 | 触发 | 每天 02:30；错过则开机后补跑（StartWhenAvailable） |
-| 完整命令行 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\ai-om-platform\scripts\run_basic_all.ps1` |
-| 起始于 | `D:\ai-om-platform`（仓库根） |
+| 完整命令行 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <仓库根>\scripts\run_basic_all.ps1` |
+| 起始于 | 仓库根 |
 | 运行账户 | 当前采集用户 Interactive / Limited（须能读 `~/.ssh`） |
 | 超时 | 3 小时 |
 | 失败策略 | 采集默认 continue（不用 `--fail-fast`） |
