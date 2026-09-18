@@ -64,6 +64,8 @@ class TestCockpitOpsDoc(unittest.TestCase):
         self.assertIn("不要从开发机拷", text)
         self.assertIn("ops-windows-migrate.md", text)
         self.assertIn("--all-days", text)
+        self.assertIn("license.json", text)
+        self.assertIn("license.required", text)
         self.assertNotIn("`frontend/dist` **不提交 Git**", text)
 
 

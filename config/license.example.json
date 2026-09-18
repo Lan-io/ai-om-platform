@@ -1,0 +1,5 @@
+{
+  "issued_to": "example-site",
+  "expires": "2099-12-31",
+  "note": "Copy this file to config/license.json. issued_to is the site name. expires is YYYY-MM-DD. note is optional and is not used in the check."
+}

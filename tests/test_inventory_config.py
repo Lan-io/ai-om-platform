@@ -179,6 +179,7 @@ class TestLoadSettings(unittest.TestCase):
         self.assertEqual(loaded["ssh"]["connect_timeout"], 20)
         self.assertIs(loaded["ssh"]["allow_legacy_algorithms"], True)
         self.assertEqual(loaded["retention"]["raw_days"], 30)
+        self.assertIs(loaded["license"]["required"], False)
 
 
 class TestCollectCliExitCodes(unittest.TestCase):

@@ -4,6 +4,18 @@
 
 ### Added
 
+#### LAN-74：P6 离线许可校验钩子（2026-09-18）
+
+- `aion.license.evaluate_license` / `enforce_license`：本机离线校验程序根 `config/license.json`
+- `license.required` 缺省 `false`。无文件时 collect / 日报 / 登记 / 工作台启动与现在一样。非 bool → `ConfigError` / exit 2
+- 已放文件则仍校验 `issued_to`、`expires`（`YYYY-MM-DD`，`>=` 本机今天有效）。非法 / 过期 / `required=true` 缺文件 → 四个业务入口
+  exit 2，不采集、不写报、不听 8766。cleanup 不检查
+- `config/license.example.json`；`.gitignore` 增加 `config/license.json`。包装脚本不解析许可文件
+- 文档：`docs/conventions.md`、`docs/ops-windows-migrate.md`（许可跟程序走，不跟数据根）、`docs/ops-windows-cockpit.md`
+- 单测 `tests/test_license.py`。不改 collect 命令表 / parser / 扣分 / 索引 schema / LAN-48 路径 / LAN-72 数据根。无 MSI / 无在线激活 /
+  无硬件绑定 / 无签名。不开 Phase 7
+- 本 PR
+
 #### LAN-72：P6 程序与数据目录分离（2026-09-18）
 
 - 单一解析 `aion.config.resolve_data_root()`：非空 `AION_DATA_ROOT` → 非空 `paths.data_root` → 程序根（仓库根）
@@ -14,7 +26,7 @@
 - cleanup 无 `--root` 时清数据根。六个 `run_*.ps1` 经 `scripts/_data_root.ps1` 写数据根 `logs/`
 - `docs/ops-windows-migrate.md` 分「未拆（默认）」和「已拆」；conventions / cockpit / 日批文档点到数据根
 - 单测 `tests/test_data_root.py`。不改 collect 命令表 / parser / 扣分 / 索引 schema / LAN-48 HTTP 路径
-- 本 PR
+- 已落地
 
 #### LAN-73：P6 换机迁移说明（2026-09-18）
 

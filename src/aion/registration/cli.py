@@ -10,6 +10,7 @@ from typing import Any
 
 from aion.config import PROJECT_ROOT, ConfigError, load_settings, resolve_data_root
 from aion.inventory import InventoryError
+from aion.license import enforce_license
 from aion.paths import registration_xlsx_file
 from aion.registration.assemble import assemble_rows
 from aion.registration.xlsx import write_registration_xlsx
@@ -113,6 +114,7 @@ def main(argv: list[str] | None = None) -> int:
             settings = load_settings(config_path)
         else:
             settings = load_settings() if root is None else {}
+        enforce_license(settings)
         path = generate_registration(
             day,
             root=root,

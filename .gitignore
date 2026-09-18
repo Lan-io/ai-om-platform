@@ -17,6 +17,7 @@ reports/**
 
 # Local settings (may contain key paths)
 config/settings.yaml
+config/license.json
 
 # Python
 __pycache__/

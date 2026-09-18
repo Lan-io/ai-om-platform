@@ -77,3 +77,11 @@ thresholds:
   mem_p3_percent: 80
   mem_p2_percent: 90
   temp_abnormal_c: 70
+
+# Offline license hook (LAN-74). Default false = no file needed (current behaviour).
+# Non-boolean → ConfigError (exit 2). File is program-root config/license.json
+# (gitignored; copy from config/license.example.json). Not under the data root.
+# Collect / report / registration / serve_cockpit_api check it after settings load.
+# cleanup_old_data.py does not. See docs/conventions.md.
+license:
+  required: false
