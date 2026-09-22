@@ -4,6 +4,13 @@
 
 ### Added
 
+#### LAN-107：SSH 读循环分页回显不再刷新空闲计时（2026-09-22）
+
+- `_read_until_prompt`：分页回显（CSI / ESC、C0 控制字节、补页空格，以及同一块里被退格抹掉的字节）不刷新空闲计时。正文仍刷新。慢速持续流出的大配置没有墙钟上限
+- 不改 `max_more_pages`、`config_command_timeout`、命令表、六个 `run_*.ps1`。不按设备写特例
+- 空闲超时后的原始文件仍只写错误行（LAN-109，本 PR 不改）
+- 单测 `tests/test_ssh_client.py`。不登设备。LAN-108 至 LAN-111 未做。本 PR
+
 #### LAN-112：日批包装 stderr 不再把整批杀掉（2026-09-22）
 
 - 六个 `scripts/run_*.ps1` 调用 Python 时拆掉 Windows PowerShell 5.1 的 `$ErrorActionPreference = Stop` 加原生 stderr
@@ -14,12 +21,12 @@
 - 日志已打开之后，找不到 python 或脚本路径不存在：非 0 退出并写入该日志。解析数据根时找不到 python 仍非 0 退出
 - 排查句：`docs/ops-windows-basic-schedule.md`、`docs/ops-windows-standard-schedule.md`、
   `docs/ops-windows-report-schedule.md`、`docs/ops-windows-registration-schedule.md`。不改任务时间、任务名、动作路径
-- 本 PR。不改采集 / 解析 / 空闲计时。未在 Windows PowerShell 5.1 上跑
+- 已落地（GitHub #37）。不改采集 / 解析 / 空闲计时。未在 Windows PowerShell 5.1 上跑
 
 #### 文档口径：LAN-74 已落地，当前票改为 LAN-112（2026-09-22）
 
 - LAN-74 在 Linear 为 Done。GitHub #33 于 2026-09-18 合入 main `427877f`。去掉「本 PR」
-- 当前实现票改为 LAN-112（日批包装：stderr 不再把整批杀掉；Todo，尚未开工）。不是 LAN-75
+- 当时当前实现票改为 LAN-112（日批包装：stderr 不再把整批杀掉）。不是 LAN-75。LAN-112 已落地（GitHub #37）
 - 本条只同步文档。不改采集 / 解析 / 包装脚本
 
 #### LAN-74：P6 离线许可校验钩子（2026-09-18）

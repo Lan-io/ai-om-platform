@@ -717,8 +717,12 @@ class SSHClient:
 
         while True:
             now = time.time()
-            # Idle timeout: receiving data refreshes the wait. Slow devices
-            # streaming a large config must not hit a wall-clock cap.
+            # Idle timeout, not a wall clock. Command body refreshes the wait so
+            # a slow but still-growing config can finish. Paging echo does not:
+            # CSI/C0 controls and the page-continue space must not reset
+            # config_command_timeout, or each nudge echo runs the read out to
+            # max_more_pages. No minimum byte count — one surviving body byte
+            # is enough.
             if now - last_data_at > timeout:
                 raise SSHError(
                     f"Command idle-timed out after {timeout}s without data "
@@ -764,8 +768,12 @@ class SSHClient:
                         raise SSHError(f"SSH channel closed unexpectedly on {self.host}")
                     time.sleep(0.02)
                     continue
+                # Body growth refreshes the idle timer. Paging echo (controls,
+                # the echoed page-continue space, bytes erased by backspace in
+                # this same chunk) does not.
+                if _recv_advances_body(chunk):
+                    last_data_at = time.time()
                 collected += self._decode_incoming(chunk)
-                last_data_at = time.time()
             else:
                 # DPtech: after a More page-continue, the device may clear the
                 # prompt with backspaces and then stall until another space.
@@ -815,6 +823,42 @@ class SSHClient:
             lines.pop()
 
         return "\n".join(lines) + ("\n" if lines else "")
+
+
+def _recv_advances_body(chunk: bytes) -> bool:
+    """True when this recv leaves command body, not only paging echo.
+
+    Echo is CSI and other ESC sequences, C0 controls (CR, LF, backspace), DEL,
+    and the space sent to continue a page. A backspace or DEL in the same chunk
+    erases a body byte that arrived earlier in that chunk. Net surviving body
+    refreshes the idle timer. There is no size threshold and no wall-clock cap.
+    """
+    pending = 0
+    i = 0
+    n = len(chunk)
+    while i < n:
+        b = chunk[i]
+        if b == 0x1B:
+            if i + 1 < n and chunk[i + 1] == 0x5B:  # ESC [
+                i += 2
+                while i < n and 0x20 <= chunk[i] <= 0x3F:
+                    i += 1
+                if i < n and 0x40 <= chunk[i] <= 0x7E:
+                    i += 1
+                continue
+            i += 2 if i + 1 < n else 1
+            continue
+        if b in (0x08, 0x7F):
+            if pending:
+                pending -= 1
+            i += 1
+            continue
+        if b <= 0x20:
+            i += 1
+            continue
+        pending += 1
+        i += 1
+    return pending > 0
 
 
 def _paging_more_span(buffer: str) -> tuple[int, int] | None:
