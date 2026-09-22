@@ -364,14 +364,17 @@ def collect_risks(
 
 def _profile_block(snapshot: DaySnapshot, profile: str) -> dict[str, Any]:
     batch = snapshot.profiles[profile]
+    # Incomplete still has counts (from meta). Missing entirely stays all zeros.
+    use_counts = batch.present or batch.incomplete
     return {
-        "eligible": batch.eligible if batch.present else 0,
-        "succeeded": batch.succeeded if batch.present else 0,
-        "failed": batch.failed if batch.present else 0,
-        "skipped": batch.skipped if batch.present else 0,
+        "eligible": batch.eligible if use_counts else 0,
+        "succeeded": batch.succeeded if use_counts else 0,
+        "failed": batch.failed if use_counts else 0,
+        "skipped": batch.skipped if use_counts else 0,
         "started_at": batch.started_at,
         "finished_at": batch.finished_at,
         "present": batch.present,
+        "incomplete": batch.incomplete,
         "source": batch.source or None,
     }
 

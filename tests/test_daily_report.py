@@ -760,6 +760,156 @@ class TestDailyReportCli(unittest.TestCase):
             self.assertNotEqual(group["severity"], info_finding.severity)
             self.assertNotEqual(group["deduction"], info_finding.deduction)
 
+    def test_meta_without_summary_is_incomplete_batch(self) -> None:
+        """LAN-108: written meta, missing summary → 批次未完成, counts from meta only."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [
+                    _inventory_row("dev-01", "SW-1", "10.1.0.1"),
+                    _inventory_row("dev-02", "SW-2", "10.1.0.2"),
+                    _inventory_row("dev-03", "SW-3", "10.1.0.3"),
+                    _inventory_row("dev-04", "SW-4", "10.1.0.4"),
+                ],
+            )
+            day_dir = root / "data" / "2026-09-22"
+            metas = [
+                ("dev-01", True, "2026-09-22 02:30:02", "2026-09-22 02:30:13"),
+                ("dev-02", True, "2026-09-22 02:30:13", "2026-09-22 02:30:21"),
+                ("dev-03", False, "2026-09-22 02:31:03", "2026-09-22 03:33:55"),
+            ]
+            for device_id, success, started, finished in metas:
+                _write_json(
+                    day_dir / device_id / "meta_basic.json",
+                    {
+                        "device_id": device_id,
+                        "profile": "basic",
+                        "success": success,
+                        "started_at": started,
+                        "finished_at": finished,
+                        "error": None if success else "One or more required commands failed",
+                    },
+                )
+            self.assertFalse((day_dir / "summary_basic.json").exists())
+            analysis = analyze_day(load_day(date(2026, 9, 22), root=root))
+            html = generate_daily_report(date(2026, 9, 22), root=root).html.read_text(
+                encoding="utf-8"
+            )
+            basic = analysis["profiles"]["basic"]
+            standard = analysis["profiles"]["standard"]
+            self.assertFalse(basic["present"])
+            self.assertTrue(basic["incomplete"])
+            self.assertEqual(basic["source"], "meta_basic.json")
+            self.assertEqual(basic["eligible"], 3)
+            self.assertEqual(basic["succeeded"], 2)
+            self.assertEqual(basic["failed"], 1)
+            self.assertEqual(basic["skipped"], 0)
+            self.assertEqual(basic["started_at"], "2026-09-22 02:30:02")
+            self.assertEqual(basic["finished_at"], "2026-09-22 03:33:55")
+            self.assertFalse(standard["present"])
+            self.assertFalse(standard["incomplete"])
+            self.assertEqual(standard["eligible"], 0)
+            self.assertEqual(standard["succeeded"], 0)
+            by_id = {row["device_id"]: row for row in analysis["inspected"]}
+            self.assertEqual(by_id["dev-01"]["basic_status"], "data")
+            self.assertEqual(by_id["dev-02"]["basic_status"], "data")
+            self.assertEqual(by_id["dev-03"]["basic_status"], "data")
+            self.assertNotIn("dev-04", by_id)
+            self.assertNotIn("collect_fail", [r["code"] for r in analysis["risks"]])
+            self.assertRegex(
+                html,
+                r"<td>basic</td>\s*<td>批次未完成</td>\s*<td>3</td>\s*<td>2</td>\s*<td>1</td>\s*<td>0</td>",
+            )
+            self.assertIn("2/3 · 汇总未写出", html)
+            self.assertRegex(html, r"<td>standard</td>\s*<td>未采集</td>")
+            self.assertNotRegex(
+                html,
+                r"<td>basic</td>\s*<td>未采集</td>",
+            )
+
+    def test_no_summary_and_no_meta_stays_not_collected(self) -> None:
+        """A device directory without meta_<profile>.json is still 未采集."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [_inventory_row("dev-01", "SW-1", "10.1.0.1")],
+            )
+            day_dir = root / "data" / "2026-09-23"
+            _write_json(
+                day_dir / "dev-01" / "resources.json",
+                {"cpu": {"system_cpu_usage_percent": 10.0}},
+            )
+            _write_json(
+                day_dir / "dev-01" / "meta.json",
+                {"profile": "basic", "success": True},
+            )
+            analysis = analyze_day(load_day(date(2026, 9, 23), root=root))
+            html = generate_daily_report(date(2026, 9, 23), root=root).html.read_text(
+                encoding="utf-8"
+            )
+            for name in ("basic", "standard"):
+                block = analysis["profiles"][name]
+                self.assertFalse(block["present"])
+                self.assertFalse(block["incomplete"])
+                self.assertEqual(block["eligible"], 0)
+                self.assertEqual(block["succeeded"], 0)
+                self.assertEqual(block["failed"], 0)
+            row = analysis["inspected"][0]
+            self.assertEqual(row["basic_status"], "data")
+            self.assertEqual(row["standard_status"], "data")
+            self.assertRegex(html, r"<td>basic</td>\s*<td>未采集</td>")
+            self.assertRegex(html, r"<td>standard</td>\s*<td>未采集</td>")
+            self.assertIn("无该批次", html)
+            self.assertNotIn("批次未完成", html)
+
+    def test_summary_counts_win_when_summary_and_meta_both_exist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [
+                    _inventory_row("dev-01", "SW-1", "10.1.0.1"),
+                    _inventory_row("dev-02", "SW-2", "10.1.0.2"),
+                ],
+            )
+            day_dir = root / "data" / "2026-09-24"
+            _write_json(
+                day_dir / "summary_basic.json",
+                {
+                    "profile": "basic",
+                    "eligible_count": 2,
+                    "succeeded_count": 2,
+                    "failed_count": 0,
+                    "skipped_count": 0,
+                    "started_at": "2026-09-24 02:30:00",
+                    "finished_at": "2026-09-24 02:34:00",
+                    "devices": [
+                        {"device_id": "dev-01", "status": "ok", "message": "OK"},
+                        {"device_id": "dev-02", "status": "ok", "message": "OK"},
+                    ],
+                },
+            )
+            _write_json(
+                day_dir / "dev-01" / "meta_basic.json",
+                {"profile": "basic", "success": False},
+            )
+            analysis = analyze_day(load_day(date(2026, 9, 24), root=root))
+            html = generate_daily_report(date(2026, 9, 24), root=root).html.read_text(
+                encoding="utf-8"
+            )
+            basic = analysis["profiles"]["basic"]
+            self.assertTrue(basic["present"])
+            self.assertFalse(basic["incomplete"])
+            self.assertEqual(basic["succeeded"], 2)
+            self.assertEqual(basic["failed"], 0)
+            self.assertEqual(basic["source"], "summary_basic.json")
+            by_id = {row["device_id"]: row for row in analysis["inspected"]}
+            self.assertEqual(by_id["dev-01"]["basic_status"], "ok")
+            self.assertRegex(html, r"<td>basic</td>\s*<td>已采集</td>")
+            self.assertNotIn("批次未完成", html)
+
 
 class TestParseWarnings(unittest.TestCase):
     """P4T1: corrupt JSON and unparsed log timestamps must be visible, not silent."""
