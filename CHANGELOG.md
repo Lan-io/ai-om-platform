@@ -4,6 +4,12 @@
 
 ### Added
 
+#### 文档口径：LAN-74 已落地，当前票改为 LAN-112（2026-09-22）
+
+- LAN-74 在 Linear 为 Done。GitHub #33 于 2026-09-18 合入 main `427877f`。去掉「本 PR」
+- 当前实现票改为 LAN-112（日批包装：stderr 不再把整批杀掉；Todo，尚未开工）。不是 LAN-75
+- 本条只同步文档。不改采集 / 解析 / 包装脚本
+
 #### LAN-74：P6 离线许可校验钩子（2026-09-18）
 
 - `aion.license.evaluate_license` / `enforce_license`：本机离线校验程序根 `config/license.json`
@@ -14,7 +20,7 @@
 - 文档：`docs/conventions.md`、`docs/ops-windows-migrate.md`（许可跟程序走，不跟数据根）、`docs/ops-windows-cockpit.md`
 - 单测 `tests/test_license.py`。不改 collect 命令表 / parser / 扣分 / 索引 schema / LAN-48 路径 / LAN-72 数据根。无 MSI / 无在线激活 /
   无硬件绑定 / 无签名。不开 Phase 7
-- 本 PR
+- 已落地（GitHub #33，2026-09-18 合入 main `427877f`）
 
 #### LAN-72：P6 程序与数据目录分离（2026-09-18）
 
