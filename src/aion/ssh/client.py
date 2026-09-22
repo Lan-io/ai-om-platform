@@ -27,7 +27,18 @@ _LOG = logging.getLogger(__name__)
 
 
 class SSHError(Exception):
-    """SSH connection or command execution failure."""
+    """SSH connection or command execution failure.
+
+    ``partial`` is the text already read when an idle timeout fires.
+    Other failures leave it unset. Collect writes a capped copy into the
+    command raw file; this attribute is not a second timer.
+    """
+
+    partial: str | None
+
+    def __init__(self, message: str, *, partial: str | None = None) -> None:
+        super().__init__(message)
+        self.partial = partial
 
 
 class HostKeyMismatchError(SSHError):
@@ -726,7 +737,8 @@ class SSHClient:
             if now - last_data_at > timeout:
                 raise SSHError(
                     f"Command idle-timed out after {timeout}s without data "
-                    f"(host={self.host}, buffered={len(collected)} bytes)"
+                    f"(host={self.host}, buffered={len(collected)} bytes)",
+                    partial=collected,
                 )
 
             more_span = _paging_more_span(collected)

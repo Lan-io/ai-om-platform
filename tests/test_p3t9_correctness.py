@@ -27,10 +27,14 @@ from aion.cli_reject import (  # noqa: E402
     paging_disable_rejected,
 )
 from aion.collect import (  # noqa: E402
+    _IDLE_TIMEOUT_RAW_CAP_BYTES,
+    CommandResult,
     _cli_rejected_message,
     _run_one_command,
     collect_one,
 )
+from aion.paths import backups_device_file, command_to_filename  # noqa: E402
+from aion.ssh.client import SSHError  # noqa: E402
 from aion.profiles.basic import CollectCommand  # noqa: E402
 from aion.storage import write_json, write_raw  # noqa: E402
 
@@ -203,6 +207,121 @@ class TestB10CliReject(unittest.TestCase):
         self.assertFalse(
             paging_disable_rejected("Info: Current terminal screen-length is 0.\n")
         )
+
+
+class _ScriptedClient:
+    def __init__(self, outcome: str | Exception) -> None:
+        self._outcome = outcome
+
+    def run(self, command: str, timeout: float | None = None) -> str:
+        if isinstance(self._outcome, Exception):
+            raise self._outcome
+        return self._outcome
+
+
+def _run_scripted(
+    outcome: str | Exception,
+    *,
+    work: Path,
+    is_config: bool = False,
+    command: str = "display current-configuration",
+) -> tuple[CommandResult, Path]:
+    result = _run_one_command(
+        _ScriptedClient(outcome),  # type: ignore[arg-type]
+        CollectCommand(
+            name="current_configuration",
+            command=command,
+            required=True,
+            is_config=is_config,
+        ),
+        raw_dir=work,
+        config_timeout=30,
+        collect_day=date(2026, 9, 22),
+        device_id="dev-05",
+        root=work,
+    )
+    raw_path = work / command_to_filename(command)
+    return result, raw_path
+
+
+class TestIdleTimeoutRaw(unittest.TestCase):
+    def test_raw_keeps_error_line_and_fragment(self) -> None:
+        fragment = "sysname EDGE\n ---- More ----\ninterface GigabitEthernet0/0/1\n"
+        exc = SSHError(
+            "Command idle-timed out after 300.0s without data "
+            "(host=192.0.2.5, buffered=16464 bytes)",
+            partial=fragment,
+        )
+        work = Path(tempfile.mkdtemp())
+        result, raw_path = _run_scripted(exc, work=work, is_config=True)
+        text = raw_path.read_text(encoding="utf-8")
+        self.assertIn("[collect error]", text)
+        self.assertIn("idle-timed out", text)
+        self.assertIn("sysname EDGE", text)
+        self.assertIn("interface GigabitEthernet0/0/1", text)
+        self.assertIn("---- More ----", text)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.bytes, len(fragment.encode("utf-8")))
+        backup = backups_device_file("dev-05", date(2026, 9, 22), work)
+        self.assertFalse(backup.exists())
+
+    def test_truncation_cap_drops_the_tail(self) -> None:
+        head = "HEAD-MARK\n"
+        tail = "TAIL-MARK-NOT-KEPT\n"
+        filler = "x" * (_IDLE_TIMEOUT_RAW_CAP_BYTES + 100)
+        partial = head + filler + tail
+        exc = SSHError(
+            "Command idle-timed out after 300.0s without data "
+            "(host=192.0.2.5, buffered=999999 bytes)",
+            partial=partial,
+        )
+        work = Path(tempfile.mkdtemp())
+        result, raw_path = _run_scripted(exc, work=work, is_config=True)
+        text = raw_path.read_text(encoding="utf-8")
+        self.assertIn("[collect error]", text)
+        self.assertIn("HEAD-MARK", text)
+        self.assertNotIn("TAIL-MARK-NOT-KEPT", text)
+        self.assertIn("[collect truncated]", text)
+        self.assertIn(f"cap {_IDLE_TIMEOUT_RAW_CAP_BYTES}", text)
+        self.assertLessEqual(result.bytes, _IDLE_TIMEOUT_RAW_CAP_BYTES)
+        self.assertGreater(result.bytes, 0)
+        kept = text.split("[collect truncated]", 1)[0]
+        self.assertLessEqual(len(kept.encode("utf-8")), _IDLE_TIMEOUT_RAW_CAP_BYTES + 1)
+        backup = backups_device_file("dev-05", date(2026, 9, 22), work)
+        self.assertFalse(backup.exists())
+
+    def test_other_ssh_error_stays_error_line_only(self) -> None:
+        exc = SSHError("SSH channel closed unexpectedly on 192.0.2.5")
+        work = Path(tempfile.mkdtemp())
+        result, raw_path = _run_scripted(exc, work=work, is_config=True)
+        text = raw_path.read_text(encoding="utf-8")
+        self.assertEqual(text, "[collect error] SSH channel closed unexpectedly on 192.0.2.5\n")
+        self.assertEqual(result.bytes, 0)
+        self.assertFalse(backups_device_file("dev-05", date(2026, 9, 22), work).exists())
+
+    def test_success_config_still_writes_backup(self) -> None:
+        output = "sysname EDGE\ninterface GigabitEthernet0/0/1\n"
+        work = Path(tempfile.mkdtemp())
+        result, raw_path = _run_scripted(output, work=work, is_config=True)
+        self.assertTrue(result.ok)
+        self.assertEqual(raw_path.read_text(encoding="utf-8"), output)
+        self.assertNotIn("[collect error]", raw_path.read_text(encoding="utf-8"))
+        backup = backups_device_file("dev-05", date(2026, 9, 22), work)
+        self.assertTrue(backup.is_file())
+        self.assertEqual(backup.read_text(encoding="utf-8"), output)
+
+    def test_success_without_is_config_skips_backup(self) -> None:
+        output = "cpu 3%\n"
+        work = Path(tempfile.mkdtemp())
+        result, raw_path = _run_scripted(
+            output,
+            work=work,
+            is_config=False,
+            command="display cpu-usage",
+        )
+        self.assertTrue(result.ok)
+        self.assertEqual(raw_path.read_text(encoding="utf-8"), output)
+        self.assertFalse(backups_device_file("dev-05", date(2026, 9, 22), work).exists())
 
 
 class TestAtomicWrite(unittest.TestCase):

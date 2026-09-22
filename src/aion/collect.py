@@ -29,6 +29,10 @@ from aion.vendors import get_plugin
 
 SUPPORTED_PROFILES = ("basic", "standard")
 
+# Idle-timeout raw files keep at most this many UTF-8 bytes of the buffer
+# already read. Hard cap so a stuck pager cannot fill the disk. Not a setting.
+_IDLE_TIMEOUT_RAW_CAP_BYTES = 65536
+
 
 @dataclass(frozen=True)
 class _ProfileSpec:
@@ -676,6 +680,44 @@ def _collect_failure_result(
     )
 
 
+def _cap_idle_partial(text: str) -> tuple[str, bool]:
+    """Keep a prefix of ``text`` within the raw-file cap.
+
+    Returns ``(fragment, truncated)``. A split UTF-8 code point at the cut
+    is dropped, so the fragment can be a few bytes under the cap.
+    """
+    encoded = text.encode("utf-8")
+    if len(encoded) <= _IDLE_TIMEOUT_RAW_CAP_BYTES:
+        return text, False
+    fragment = encoded[:_IDLE_TIMEOUT_RAW_CAP_BYTES].decode("utf-8", errors="ignore")
+    return fragment, True
+
+
+def _idle_timeout_raw(exc: SSHError) -> tuple[str, int]:
+    """Raw file body for a failed command, plus kept-fragment byte count.
+
+    Idle timeout carries ``exc.partial``. Other SSH errors do not, and stay
+    error-line only with a zero byte count. The count is the fragment, not
+    the error line, so an empty stall stays distinguishable from a large one.
+    """
+    partial = exc.partial if isinstance(exc.partial, str) else ""
+    fragment, truncated = _cap_idle_partial(partial) if partial else ("", False)
+    chunks: list[str] = []
+    if fragment:
+        chunks.append(fragment)
+        if not fragment.endswith("\n"):
+            chunks.append("\n")
+    if truncated:
+        kept = len(fragment.encode("utf-8"))
+        total = len(partial.encode("utf-8"))
+        chunks.append(
+            f"[collect truncated] kept {kept} of {total} bytes "
+            f"(cap {_IDLE_TIMEOUT_RAW_CAP_BYTES})\n"
+        )
+    chunks.append(f"[collect error] {exc}\n")
+    return "".join(chunks), len(fragment.encode("utf-8"))
+
+
 def _run_one_command(
     client: SSHClient,
     item: CollectCommand,
@@ -719,8 +761,10 @@ def _run_one_command(
             bytes=len(output.encode("utf-8")),
         )
     except SSHError as exc:
-        # still write empty/error marker for traceability
-        write_raw(raw_path, f"[collect error] {exc}\n")
+        # Error line stays. An idle-timeout buffer is written beside it, capped.
+        # Failed output never goes to backups/; that path is success + is_config.
+        body, kept_bytes = _idle_timeout_raw(exc)
+        write_raw(raw_path, body)
         return CommandResult(
             name=item.name,
             command=item.command,
@@ -728,7 +772,7 @@ def _run_one_command(
             required=item.required,
             raw_path=str(raw_path),
             error=str(exc),
-            bytes=0,
+            bytes=kept_bytes,
         )
 
 
