@@ -29,7 +29,7 @@ def role_label(role: Any) -> str:
 
 
 def _rate(profile: dict[str, Any]) -> dict[str, Any]:
-    if not profile.get("present"):
+    if not profile.get("present") and not profile.get("incomplete"):
         return {
             "rate_text": "—",
             "detail": "无该批次",
@@ -50,14 +50,19 @@ def _rate(profile: dict[str, Any]) -> dict[str, Any]:
         rate_text = "—"
     started = profile.get("started_at") or "—"
     finished = profile.get("finished_at") or "—"
-    source = profile.get("source") or ""
-    detail = f"{succeeded}/{eligible}"
-    if source:
-        detail = f"{detail} · {source}"
+    if profile.get("present"):
+        source = profile.get("source") or ""
+        detail = f"{succeeded}/{eligible}"
+        if source:
+            detail = f"{detail} · {source}"
+        status = "已采集"
+    else:
+        detail = f"{succeeded}/{eligible} · 汇总未写出" if eligible > 0 else "汇总未写出"
+        status = "批次未完成"
     return {
         "rate_text": rate_text,
         "detail": detail,
-        "status": "已采集",
+        "status": status,
         "eligible": eligible,
         "succeeded": succeeded,
         "failed": failed,

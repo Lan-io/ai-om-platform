@@ -21,6 +21,8 @@ class DayLoadError(Exception):
 @dataclass
 class ProfileBatch:
     present: bool = False
+    # Summary file missing, but meta_<profile>.json shows the profile ran.
+    incomplete: bool = False
     source: str = ""
     eligible: int | None = None
     succeeded: int | None = None
@@ -241,18 +243,9 @@ def _load_inventory(
     return [row for row in data if isinstance(row, dict) and row.get("id")]
 
 
-def _load_profile_batch(day_dir: Path, profile: str) -> ProfileBatch:
-    named = day_dir / f"summary_{profile}.json"
-    warnings: list[dict[str, Any]] = []
-    data = _read_json_object(named, warnings) if named.is_file() else None
-    source = named.name
-    if not isinstance(data, dict):
-        compat = _load_json(day_dir / "summary.json")
-        if isinstance(compat, dict) and compat.get("profile") == profile:
-            data = compat
-            source = "summary.json"
-        else:
-            return ProfileBatch(present=False, parse_warnings=warnings)
+def _batch_from_summary(
+    data: dict[str, Any], source: str, warnings: list[dict[str, Any]]
+) -> ProfileBatch:
     devices = [row for row in (data.get("devices") or []) if isinstance(row, dict)]
     return ProfileBatch(
         present=True,
@@ -266,6 +259,80 @@ def _load_profile_batch(day_dir: Path, profile: str) -> ProfileBatch:
         devices=devices,
         parse_warnings=warnings,
     )
+
+
+def _timestamp_text(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    return text or None
+
+
+def _batch_from_device_meta(
+    day_dir: Path, profile: str, warnings: list[dict[str, Any]]
+) -> ProfileBatch:
+    """Count only meta_<profile>.json. Do not invent summary device rows.
+
+    Device-row status stays empty, so a directory with no summary status
+    still renders as ``data``. Devices without this meta are not successes.
+    """
+    succeeded = 0
+    failed = 0
+    started: list[str] = []
+    finished: list[str] = []
+    saw_meta = False
+    if day_dir.is_dir():
+        for device_dir in _device_dirs(day_dir):
+            path = device_dir / f"meta_{profile}.json"
+            if not path.is_file():
+                continue
+            meta = _read_json_object(path, warnings)
+            if not isinstance(meta, dict):
+                # The file is on disk, so this profile ran, but counts need a
+                # readable object. Do not treat it as success.
+                saw_meta = True
+                continue
+            stated = meta.get("profile")
+            if stated is not None and str(stated).strip() and str(stated).strip() != profile:
+                continue
+            saw_meta = True
+            if meta.get("success") is True:
+                succeeded += 1
+            else:
+                # False, or a readable meta with no bool success: not a success.
+                failed += 1
+            started_at = _timestamp_text(meta.get("started_at"))
+            finished_at = _timestamp_text(meta.get("finished_at"))
+            if started_at:
+                started.append(started_at)
+            if finished_at:
+                finished.append(finished_at)
+    if not saw_meta:
+        return ProfileBatch(present=False, parse_warnings=warnings)
+    return ProfileBatch(
+        present=False,
+        incomplete=True,
+        source=f"meta_{profile}.json",
+        eligible=succeeded + failed,
+        succeeded=succeeded,
+        failed=failed,
+        skipped=0,
+        started_at=min(started) if started else None,
+        finished_at=max(finished) if finished else None,
+        parse_warnings=warnings,
+    )
+
+
+def _load_profile_batch(day_dir: Path, profile: str) -> ProfileBatch:
+    named = day_dir / f"summary_{profile}.json"
+    warnings: list[dict[str, Any]] = []
+    data = _read_json_object(named, warnings) if named.is_file() else None
+    if isinstance(data, dict):
+        return _batch_from_summary(data, named.name, warnings)
+    compat = _load_json(day_dir / "summary.json")
+    if isinstance(compat, dict) and compat.get("profile") == profile:
+        return _batch_from_summary(compat, "summary.json", warnings)
+    return _batch_from_device_meta(day_dir, profile, warnings)
 
 
 def _device_dirs(day_dir: Path) -> list[Path]:

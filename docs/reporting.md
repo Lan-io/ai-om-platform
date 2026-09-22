@@ -28,6 +28,16 @@ python scripts/generate_daily_report.py --date YYYY-MM-DD --no-markdown
 
 同一设备多条问题拆成多条 `risks`（不合并），按 P0→P3、主机名排序。
 
+## 批次缺 summary
+
+`summary_<profile>.json`（或旧式 `summary.json` 且 `profile` 对得上）在时，批次计数与「已采集」仍以该文件为准。
+
+没有这份汇总，但当日已有 `meta_<profile>.json`：该剖面标成「批次未完成」，文案不是「未采集 / 无该批次」。应采 / 成功 / 失败只数这些 meta（`success` 为 true 算成功，其余不算成功）。没有该剖面 meta 的设备不算成功，也不计入应采。跳过记 0（meta 里没有跳过清单，不拿清单台数去填）。设备一览里该剖面仍是 `data`（summary 没有 ok/fail/skipped，目录在）。不从 meta 补设备行状态，也不补写 summary 文件。
+
+summary 与该剖面的 `meta_<profile>.json` 都没有：仍是「未采集」，计数保持空（页面是破折号）。另一剖面的目录、`resources.json`，或最后一次的 `meta.json`，都不能证明这个剖面跑过。
+
+登记表 meta 回退、索引缺 summary 时的 null，不在这条规则里改。
+
 ## 风险规则
 
 判定用 inventory 的 `role` / `tags`，以及已有 JSON 字段。  
