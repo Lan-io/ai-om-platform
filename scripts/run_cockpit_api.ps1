@@ -4,8 +4,88 @@
 # Does not register Task Scheduler. Index-in-daily-batch is LAN-70.
 # Does not collect, does not call a model, does not invoke Node.
 # Host is loopback only. No --host. Does not revive the withdrawn LAN-45 listener.
+# Windows PowerShell 5.1: $ErrorActionPreference Stop plus native stderr in a
+# 2>&1 pipeline is a terminating NativeCommandError. The helpers below break
+# that combination for the Python call only.
 
 $ErrorActionPreference = "Stop"
+
+function Invoke-AionPythonLogged {
+    param(
+        [Parameter(Mandatory = $true)][string]$Python,
+        [Parameter(Mandatory = $true)][string[]]$ArgumentList,
+        [Parameter(Mandatory = $true)][string]$LogFile
+    )
+    # Continue only for this call. python -u flushes progress while the process
+    # is alive. Header, body, and exit= all use Add-Content -Encoding utf8.
+    # Windows PowerShell 5.1 Tee-Object has no -Encoding and writes UTF-16.
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue) {
+        $PSNativeCommandUseErrorActionPreference = $false
+    }
+    try {
+        & $Python -u @ArgumentList 2>&1 | ForEach-Object {
+            $text = $_
+            if ($_ -is [System.Management.Automation.ErrorRecord]) {
+                $text = $null
+                if ($_.FullyQualifiedErrorId -eq "NativeCommandError") {
+                    $text = [string]$_.TargetObject
+                }
+                if ([string]::IsNullOrEmpty([string]$text)) {
+                    $text = $_.Exception.Message
+                }
+                if ([string]::IsNullOrEmpty([string]$text)) {
+                    $text = $_.ToString()
+                }
+            }
+            $text = [string]$text
+            Add-Content -LiteralPath $LogFile -Value $text -Encoding utf8
+            Write-Host $text
+        }
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+    $code = $LASTEXITCODE
+    if ($null -eq $code) {
+        $code = 1
+        $fail = "python did not start: $Python"
+        if ($Error.Count -gt 0 -and $null -ne $Error[0].Exception -and $Error[0].Exception.Message) {
+            $fail = [string]$Error[0].Exception.Message
+        }
+        Add-Content -LiteralPath $LogFile -Value $fail -Encoding utf8
+        Write-Host $fail
+    }
+    return [int]$code
+}
+
+function Invoke-AionWrapperStep {
+    param(
+        [Parameter(Mandatory = $true)][string]$Python,
+        [Parameter(Mandatory = $true)][string]$ScriptPath,
+        [Parameter(Mandatory = $true)][string[]]$ArgumentList,
+        [Parameter(Mandatory = $true)][string]$LogFile
+    )
+    $pythonReady = $false
+    if (Test-Path -LiteralPath $Python) {
+        $pythonReady = $true
+    } elseif (Get-Command -Name $Python -CommandType Application -ErrorAction SilentlyContinue) {
+        $pythonReady = $true
+    }
+    if (-not $pythonReady) {
+        $msg = "python not found: {0}" -f $Python
+        Add-Content -LiteralPath $LogFile -Value $msg -Encoding utf8
+        Write-Host $msg
+        return 1
+    }
+    if (-not (Test-Path -LiteralPath $ScriptPath)) {
+        $msg = "script not found: {0}" -f $ScriptPath
+        Add-Content -LiteralPath $LogFile -Value $msg -Encoding utf8
+        Write-Host $msg
+        return 1
+    }
+    return (Invoke-AionPythonLogged -Python $Python -ArgumentList $ArgumentList -LogFile $LogFile)
+}
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $RepoRoot
@@ -30,11 +110,7 @@ $Header = "[{0}] start python={1} cwd={2} rebuild_cockpit_index then serve_cockp
 Add-Content -LiteralPath $LogFile -Value $Header -Encoding utf8
 
 $Rebuild = Join-Path $RepoRoot "scripts\rebuild_cockpit_index.py"
-& $Python $Rebuild 2>&1 | Tee-Object -FilePath $LogFile -Append
-$Code = $LASTEXITCODE
-if ($null -eq $Code) {
-    $Code = 1
-}
+$Code = Invoke-AionWrapperStep -Python $Python -ScriptPath $Rebuild -ArgumentList @($Rebuild) -LogFile $LogFile
 if ($Code -ne 0) {
     $Footer = "[{0}] rebuild exit={1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Code
     Add-Content -LiteralPath $LogFile -Value $Footer -Encoding utf8
@@ -42,11 +118,7 @@ if ($Code -ne 0) {
 }
 
 $Serve = Join-Path $RepoRoot "scripts\serve_cockpit_api.py"
-& $Python $Serve 2>&1 | Tee-Object -FilePath $LogFile -Append
-$Code = $LASTEXITCODE
-if ($null -eq $Code) {
-    $Code = 1
-}
+$Code = Invoke-AionWrapperStep -Python $Python -ScriptPath $Serve -ArgumentList @($Serve) -LogFile $LogFile
 
 $Footer = "[{0}] exit={1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Code
 Add-Content -LiteralPath $LogFile -Value $Footer -Encoding utf8

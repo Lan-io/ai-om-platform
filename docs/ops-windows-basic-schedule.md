@@ -113,7 +113,7 @@ Unregister-ScheduledTask -TaskName "AI-OM-basic-daily" -Confirm:$false
 | --- | --- | --- |
 | 任务未出现 / `Get-ScheduledTask` 找不到 | 是否在本机注册、名称是否为 `AI-OM-basic-daily` | 按上文「注册」重跑；不要另起 standard 任务 |
 | 到点没跑，LastRunTime 很旧 | 用户未登录（Interactive）；机器休眠/关机 | 登录采集账户；`StartWhenAvailable` 会在开机后补跑。若必须未登录运行，另改 LogonType 并更新本文件 |
-| LastTaskResult ≠ 0，日志无 collect SUMMARY | PowerShell 策略、脚本路径、工作目录 | 任务动作必须带 `-ExecutionPolicy Bypass`；`WorkingDirectory` 必须是仓库根；手动：`powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_basic_all.ps1` |
+| LastTaskResult ≠ 0，日志无 collect SUMMARY | 包装脚本是否把 Python stderr 当成终止错误 | Windows PowerShell 5.1 上 `$ErrorActionPreference = Stop` 与原生 stderr 的 `2>&1` 管道会在 SUMMARY 和 `exit=` 之前打断脚本。日志只有 start、没有正文和 `exit=` 时先看这个，不要先归因到策略、脚本路径或工作目录。动作仍须 `-ExecutionPolicy Bypass`，工作目录仍是仓库根，入口仍是 `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_basic_all.ps1` |
 | 日志有 `[error] unexpected` / 找不到 python | `.venv` 被删或未装依赖 | 恢复 `.venv` 并 `pip install -r requirements.txt`；脚本回退的 `python` 须在该账户 PATH 上 |
 | `summary_basic.json` 的 `failed>0` | 单台 SSH / 命令失败，不是调度器假成功 | 看 `devices[].status=fail` 的 id 与 `message`；看当日 `data/YYYY-MM-DD/<id>/meta_basic.json`。环境/账号问题记失败 id，禁止改 required 伪装成功 |
 | 退出码 2 | 参数或清单错误（profile / inventory） | 确认动作未改成 `--profile standard`；`docs/device-inventory.json` 可读 |

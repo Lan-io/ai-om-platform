@@ -116,7 +116,7 @@ Unregister-ScheduledTask -TaskName "AI-OM-standard-daily" -Confirm:$false
 | --- | --- | --- |
 | 找不到任务 | 名称是否为 `AI-OM-standard-daily` | 按上文注册；不要改 basic 任务 |
 | 到点没跑 | 用户未登录；机器休眠 | 登录采集账户；StartWhenAvailable 开机补跑 |
-| LastTaskResult ≠ 0，无 SUMMARY | ExecutionPolicy、工作目录、脚本路径 | 必须 Bypass；工作目录仓库根；确认指向 `run_standard_all.ps1` |
+| LastTaskResult ≠ 0，无 SUMMARY | 包装脚本是否把 Python stderr 当成终止错误 | 日志只有 start、没有正文和 `exit=` 时，先看是不是 Windows PowerShell 5.1 把 stderr 当成终止错误，不要先归因到 ExecutionPolicy、工作目录或脚本路径。动作仍须 Bypass，工作目录仍是仓库根，脚本仍是 `run_standard_all.ps1` |
 | 找不到 python | `.venv` 缺失 | 恢复 venv 并安装 `requirements.txt` |
 | `summary_standard.json` failed>0 | 单台 SSH/命令失败 | 记失败 id；看 `meta_standard.json`；不改 required 伪装成功 |
 | 退出码 2 | 参数或清单 | 确认 `--profile standard`；inventory 可读 |
