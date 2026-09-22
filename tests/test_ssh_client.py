@@ -446,6 +446,63 @@ class _ScheduledChannel(_FakeChannel):
         return not self._events
 
 
+# CSI cursor-back, backspace, page-continue space, CR. No command body.
+_PAGING_ECHO = b"\x08\x08\x1b[16D \r"
+
+
+class _PagingEchoChannel(_FakeChannel):
+    """After the initial page, each space is answered with paging echo only."""
+
+    def __init__(self, first: bytes, echo: bytes = _PAGING_ECHO) -> None:
+        super().__init__([first])
+        self._echo = echo
+        self.echoes_delivered = 0
+
+    def recv(self, _nbytes: int) -> bytes:
+        chunk = super().recv(_nbytes)
+        if chunk == self._echo:
+            self.echoes_delivered += 1
+        return chunk
+
+    def send(self, data: bytes) -> int:
+        payload = bytes(data)
+        self.sent.append(payload)
+        if payload == b" ":
+            self._chunks.append(self._echo)
+        return len(payload)
+
+    def exit_status_ready(self) -> bool:
+        return False
+
+
+class _SlowConfigChannel(_ScheduledChannel):
+    """Scheduled body, plus an immediate paging echo on each page-continue space."""
+
+    def __init__(self, clock: _Clock, events: list[tuple[float, bytes]]) -> None:
+        super().__init__(clock, events)
+        self._echoes: list[bytes] = []
+        self.echoes_delivered = 0
+
+    def recv_ready(self) -> bool:
+        return bool(self._echoes) or super().recv_ready()
+
+    def recv(self, _nbytes: int) -> bytes:
+        if self._echoes:
+            self.echoes_delivered += 1
+            return self._echoes.pop(0)
+        return super().recv(_nbytes)
+
+    def send(self, data: bytes) -> int:
+        payload = bytes(data)
+        self.sent.append(payload)
+        if payload == b" ":
+            self._echoes.append(_PAGING_ECHO)
+        return len(payload)
+
+    def exit_status_ready(self) -> bool:
+        return False
+
+
 class TestSessionLayerP2(unittest.TestCase):
     """K3-P2: idle timeout, prompt/More tail window, drain, echo, send, socket."""
 
@@ -481,6 +538,75 @@ class TestSessionLayerP2(unittest.TestCase):
             with self.assertRaises(SSHError) as ctx:
                 client._read_until_prompt(timeout=0.20)
         self.assertIn("idle-timed out", str(ctx.exception))
+
+    def test_paging_echo_does_not_refresh_idle_timeout(self) -> None:
+        # After More, only control/space echo. Fail near the idle limit, not
+        # after max_more_pages nudges plus another idle window.
+        # Clock starts above 0: last_more_at > 0 is how the nudge path arms.
+        clock = _Clock(1000.0)
+        timeout = 1.0
+        channel = _PagingEchoChannel(b"hostname test\n ---- More ----")
+        client = _unconnected_client(channel)
+        client.max_more_pages = 40
+        with (
+            patch("aion.ssh.client.time.time", clock.time),
+            patch("aion.ssh.client.time.sleep", clock.sleep),
+        ):
+            with self.assertRaises(SSHError) as ctx:
+                client._read_until_prompt(timeout=timeout)
+        message = str(ctx.exception)
+        elapsed = clock.t - 1000.0
+        self.assertIn("idle-timed out", message)
+        self.assertNotIn("Exceeded max More pages", message)
+        self.assertGreater(elapsed, timeout)
+        self.assertLess(elapsed, timeout + 0.5)
+        self.assertLess(elapsed, client.max_more_pages * 0.6)
+        spaces = [item for item in channel.sent if item == b" "]
+        self.assertGreaterEqual(len(spaces), 2)
+        self.assertLess(len(spaces), client.max_more_pages)
+        self.assertGreaterEqual(channel.echoes_delivered, 2)
+
+    def test_slow_continuous_config_finishes_past_idle_window(self) -> None:
+        # Body keeps arriving inside the idle window. Elapsed time may pass
+        # the idle limit; there is no wall-clock cap. Paging echo between
+        # pages must not abort the read.
+        clock = _Clock(0.0)
+        timeout = 0.50
+        gap = 0.35
+        lines = [
+            (
+                f" ip route-static 10.0.{i}.0 255.255.255.0 192.0.2.1 "
+                f"description lan107-{i}\n"
+            )
+            for i in range(80)
+        ]
+        events: list[tuple[float, bytes]] = [
+            (0.0, ("".join(lines[:8]) + " ---- More ----").encode())
+        ]
+        index = 8
+        step = 1
+        while index < len(lines):
+            events.append((step * gap, "".join(lines[index : index + 8]).encode()))
+            index += 8
+            step += 1
+        events.append((step * gap, b"<TEST-SW>\n"))
+        self.assertGreater(events[-1][0], timeout)
+        self.assertLess(gap, timeout)
+
+        channel = _SlowConfigChannel(clock, events)
+        client = _unconnected_client(channel)
+        with (
+            patch("aion.ssh.client.time.time", clock.time),
+            patch("aion.ssh.client.time.sleep", clock.sleep),
+        ):
+            result = client._read_until_prompt(timeout=timeout)
+        self.assertGreater(clock.t, timeout)
+        self.assertGreater(clock.t, events[-1][0])
+        for i in range(80):
+            self.assertIn(f"lan107-{i}", result)
+        self.assertIn("<TEST-SW>", result)
+        self.assertNotRegex(result, r"-{2,}\s*More")
+        self.assertGreaterEqual(channel.echoes_delivered, 1)
 
     def test_more_in_body_is_not_stripped_or_paged(self) -> None:
         payload = "log: user wrote --More-- in the remark\n<TEST-SW>\n"

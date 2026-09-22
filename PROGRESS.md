@@ -4,7 +4,7 @@
 
 ## Current Phase
 
-Phase 6 — **硬化与授权**（LAN-74 离线许可校验钩子已落地。当前实现票 **LAN-112** 日批包装：stderr 不再把整批杀掉，本 PR。不是
+Phase 6 — **硬化与授权**（LAN-74 离线许可校验钩子已落地。LAN-112 日批包装已落地（PR #37）。当前实现票 **LAN-107** SSH 读循环：分页回显不再刷新空闲计时，本 PR。不是
 LAN-75）。Phase 5 本机驾驶舱本轮已收口（P5T0 架构已锁定为单台 Windows
 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地；LAN-45/46 本机 Web 已按 LAN-47 撤回。V2 规划已锁定于 Linear 文档《Phase 5
 规划（工作台 V2，2026-09-17）》；P5T4 / LAN-48 Read Model / API 已落地；P5T5 / LAN-49 前端壳已落地；P5T6 / LAN-50
@@ -16,6 +16,14 @@ LAN-75）。Phase 5 本机驾驶舱本轮已收口（P5T0 架构已锁定为单�
 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration（末尾
 rebuild 索引）。
 
+## Decisions（2026-09-22，LAN-107）
+
+- `_read_until_prompt` 仍是空闲超时，没有墙钟上限。这一块收包里留下正文（不是分页回显）就刷新 `config_command_timeout`（默认 300 秒）。慢速但持续流出的大配置仍能收完。
+- 分页回显不刷新空闲计时：CSI / ESC、C0 控制字节（含回车、退格）、补页空格。同一块里被退格抹掉的字节不算正文增长。不设字节数阈值。不改 `max_more_pages`。
+- 不按 hostname 或管理 IP 写特例。不改 basic / standard 命令表，不改六个 `run_*.ps1`。
+- 空闲超时后的原始文件仍只写错误行。缓冲落盘是 LAN-109，本 PR 不改。
+- 不登设备。LAN-108 至 LAN-111 未做。本 PR。
+
 ## Decisions（2026-09-22，LAN-112）
 
 - 六个 `scripts/run_*.ps1`：调用 Python 时拆掉 Windows PowerShell 5.1 的 `$ErrorActionPreference = Stop` 与原生 stderr
@@ -25,12 +33,12 @@ rebuild 索引）。
 - 日志已打开之后，找不到 python 或脚本路径不存在：非 0 退出并写入该日志。解析数据根时找不到 python 仍非 0 退出（与改前一样，停在写日志之前）。
 - 运维排查：basic / standard 的「日志无 SUMMARY」，以及 report / registration 里同一类误导句，先看是不是包装脚本把 stderr
   当成终止错误。不改任务时间、任务名、动作路径。
-- 不改 `src/aion/ssh/`、空闲计时、命令表、parser、日报「未采集」文案。不做 LAN-107 至 LAN-111。本 PR。
+- 不改 `src/aion/ssh/`、空闲计时、命令表、parser、日报「未采集」文案。LAN-112 范围不含 LAN-107 至 LAN-111。LAN-112 已落地（PR #37）。
 
 ## Decisions（2026-09-22，文档口径）
 
 - LAN-74 在 Linear 为 Done。GitHub PR #33 于 2026-09-18 合入 main `427877f`。仓库里的「本 PR」改为已落地。
-- 当前实现票改为 **LAN-112**（日批包装：stderr 不再把整批杀掉）。不是 LAN-75。实现见上节（本 PR）。
+- 当时当前实现票改为 **LAN-112**（日批包装：stderr 不再把整批杀掉）。不是 LAN-75。LAN-112 已落地（PR #37）。
 - LAN-75 在 Linear 改回 Backlog，标题和范围不变。
 
 ## Decisions（2026-09-18，LAN-74）
@@ -289,7 +297,8 @@ rebuild 索引）。
 | 40 | ~~P6 换机迁移说明~~ | **LAN-73 已落地**：`docs/ops-windows-migrate.md` |
 | 41 | ~~P6 程序与数据目录分离~~ | **LAN-72 已落地**：默认仍合一；可配 `AION_DATA_ROOT` / `paths.data_root` |
 | 42 | ~~P6 离线许可校验钩子~~ | **LAN-74 已落地**（PR #33）：默认 `license.required=false`；程序根 `config/license.json` |
-| 43 | 日批包装 stderr 不再杀掉整批 | **LAN-112，本 PR**。不是 LAN-75。不改采集代码 |
+| 43 | 日批包装 stderr 不再杀掉整批 | **LAN-112，已落地（PR #37）**。不是 LAN-75。不改采集代码 |
+| 44 | SSH 读循环分页回显不再刷新空闲计时 | **LAN-107，本 PR**。不改命令表，不登设备。LAN-109 仍未做 |
 
 ## Notes
 
@@ -299,4 +308,4 @@ rebuild 索引）。
   前端壳已落地。LAN-50 态势首页已落地。LAN-51 设备详情已落地。LAN-52 当日巡检已落地。LAN-53 前端修正已落地。LAN-54 态势密度已落地。LAN-55
   `_device_ids`（`d460eaa`）已落地。LAN-68 离线运行时交付已落地。LAN-70 索引进日批已落地。LAN-71 数据质量字段进契约已落地。LAN-69
   工作台行为与契约测试已落地。LAN-67 采集机验收已落地。LAN-73 换机迁移说明已落地。LAN-72 程序与数据目录分离已落地。LAN-74
-  离线许可校验钩子已落地。当前实现票是 LAN-112（本 PR）。
+  离线许可校验钩子已落地。LAN-112 日批包装已落地（PR #37）。当前实现票是 LAN-107（本 PR）。
