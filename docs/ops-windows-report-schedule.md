@@ -130,7 +130,7 @@ Unregister-ScheduledTask -TaskName "AI-OM-report-daily" -Confirm:$false
 | 任务未出现 / `Get-ScheduledTask` 找不到 | 是否在本机注册、名称是否为 `AI-OM-report-daily` | 按上文「注册」重跑；不要改 basic / standard 任务名 |
 | `Register-ScheduledTask` 报账户无 SID / 映射 | `$env:USERDOMAIN\$env:USERNAME` 与采集账户不一致（如 WORKGROUP vs 计算机名） | 改用已有日批同一 `UserId`（本机为 `11295`），其余参数不变 |
 | 到点没跑，LastRunTime 很旧 | 用户未登录（Interactive）；机器休眠/关机 | 登录采集账户；`StartWhenAvailable` 会在开机后补跑 |
-| LastTaskResult ≠ 0，日志无 start/exit | PowerShell 策略、脚本路径、工作目录 | 任务动作必须带 `-ExecutionPolicy Bypass`；`WorkingDirectory` 必须是仓库根；手动：`powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_report_daily.ps1` |
+| LastTaskResult ≠ 0，日志无 start/exit | 包装脚本是否把 Python stderr 当成终止错误 | 有 start 但没有正文和 `exit=` 时，先看是不是 Windows PowerShell 5.1 把 stderr 当成终止错误，不要先归因到策略、脚本路径或工作目录。动作仍须 `-ExecutionPolicy Bypass`，工作目录仍是仓库根，入口仍是 `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_report_daily.ps1` |
 | 日志有 `[error] unexpected` / 找不到 python | `.venv` 被删或未装依赖 | 恢复 `.venv` 并 `pip install -r requirements.txt`；脚本回退的 `python` 须在该账户 PATH 上 |
 | 退出码 2，日志含 `data/` 不存在 | 当日尚未采集，或任务在 basic/standard 之前跑 | 确认 `data/YYYY-MM-DD/` 存在；04:00 排在 03:30 standard 之后。补跑采集后再手动跑本脚本 |
 | 退出码 2，参数错误 | 动作被改成带了非法参数 | 包装脚本只传 `--no-markdown`；不要改成其它 profile 或采集入口 |

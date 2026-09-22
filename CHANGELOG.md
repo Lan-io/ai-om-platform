@@ -4,6 +4,18 @@
 
 ### Added
 
+#### LAN-112：日批包装 stderr 不再把整批杀掉（2026-09-22）
+
+- 六个 `scripts/run_*.ps1` 调用 Python 时拆掉 Windows PowerShell 5.1 的 `$ErrorActionPreference = Stop` 加原生 stderr
+  `2>&1` 管道。该次调用用 Continue。`python -u` 让进度在进程还活着时进日志。头、正文、`exit=` 都用
+  `Add-Content -Encoding utf8`，不再头尾 UTF-8、正文 UTF-16。不回写历史日志
+- 脚本退出码等于 Python 退出码。退出码 1 仍表示至少一台失败
+- `run_registration_daily.ps1`：生成步骤 stderr 且退出码 1 之后仍重建索引；exit 2 仍跳过
+- 日志已打开之后，找不到 python 或脚本路径不存在：非 0 退出并写入该日志。解析数据根时找不到 python 仍非 0 退出
+- 排查句：`docs/ops-windows-basic-schedule.md`、`docs/ops-windows-standard-schedule.md`、
+  `docs/ops-windows-report-schedule.md`、`docs/ops-windows-registration-schedule.md`。不改任务时间、任务名、动作路径
+- 本 PR。不改采集 / 解析 / 空闲计时。未在 Windows PowerShell 5.1 上跑
+
 #### 文档口径：LAN-74 已落地，当前票改为 LAN-112（2026-09-22）
 
 - LAN-74 在 Linear 为 Done。GitHub #33 于 2026-09-18 合入 main `427877f`。去掉「本 PR」

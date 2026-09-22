@@ -149,7 +149,7 @@ Unregister-ScheduledTask -TaskName "AI-OM-registration-daily" -Confirm:$false
 | --- | --- | --- |
 | 找不到任务 | 名称是否为 `AI-OM-registration-daily` | 按上文注册；不要改三个日批 |
 | `Register-ScheduledTask` 报账户无 SID | `USERDOMAIN\USERNAME` 在 WORKGROUP 下映射失败 | 复用已有日批 Principal（上面的脚本已这样做） |
-| LastTaskResult ≠ 0，无 start/exit | ExecutionPolicy、工作目录、脚本路径 | 必须 Bypass；工作目录仓库根；确认指向 `run_registration_daily.ps1` |
+| LastTaskResult ≠ 0，无 start/exit | 包装脚本是否把 Python stderr 当成终止错误 | 有 start 但没有正文和 `exit=` 时，先看是不是 Windows PowerShell 5.1 把 stderr 当成终止错误，不要先归因到 ExecutionPolicy、工作目录或脚本路径。动作仍须 Bypass，工作目录仍是仓库根，脚本仍是 `run_registration_daily.ps1` |
 | 找不到 python | `.venv` 缺失 | 恢复 venv 并安装 `requirements.txt`（含 openpyxl） |
 | 退出码 2 | 清单 JSON 非法或 `--config` 不存在 | 看日志 `[error]` |
 | xlsx 风险列全是 — | 04:15 早于日报，或当日无 `analysis.json` 且 `data/` 也没有 | 确认 04:00 report 已成功；可手工补跑本脚本 |
