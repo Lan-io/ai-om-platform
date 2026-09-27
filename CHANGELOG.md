@@ -4,19 +4,26 @@
 
 ### Added
 
+#### LAN-109：空闲超时把已收缓冲写入原始文件（2026-09-22）
+
+- 命令空闲超时时，原始文件同时保留 `[collect error]` 和超时前的缓冲片段。片段按 65536 UTF-8 字节截断，避免无界回显整份写盘
+- `bytes` 记截断后的片段长度。其它 SSH 失败没有片段时仍只写错误行，`bytes=0`
+- 不改空闲计时何时刷新（LAN-107）。不改 `max_more_pages`、命令表、六个 `run_*.ps1`、日报文案。失败输出不写 `backups/`
+- 单测 `tests/test_ssh_client.py`、`tests/test_p3t9_correctness.py`。不登设备。本 PR
+
 #### LAN-108：日报缺 summary 时已有 meta 标成批次未完成（2026-09-22）
 
 - `summary_<profile>.json` 缺失但当日已有 `meta_<profile>.json`：批次状态为「批次未完成」，计数只来自这些 meta 的 `success`。没有 meta 的设备不算成功
 - summary 与该剖面 meta 都没有：仍是「未采集」。设备一览该列仍是 `data`
 - 不补写 summary。不改六个 `run_*.ps1`、SSH、登记表 meta 回退、索引 null
-- 单测 `tests/test_daily_report.py`。不登设备。LAN-109 至 LAN-111 未做。本 PR
+- 单测 `tests/test_daily_report.py`。不登设备。已落地（GitHub #39）
 
 #### LAN-107：SSH 读循环分页回显不再刷新空闲计时（2026-09-22）
 
 - `_read_until_prompt`：分页回显（CSI / ESC、C0 控制字节、补页空格，以及同一块里被退格抹掉的字节）不刷新空闲计时。正文仍刷新。慢速持续流出的大配置没有墙钟上限
 - 不改 `max_more_pages`、`config_command_timeout`、命令表、六个 `run_*.ps1`。不按设备写特例
 - 空闲超时后的原始文件仍只写错误行（LAN-109，不在本条改）
-- 单测 `tests/test_ssh_client.py`。不登设备。已落地（GitHub #38）。LAN-109 至 LAN-111 未做
+- 单测 `tests/test_ssh_client.py`。不登设备。已落地（GitHub #38）
 
 #### LAN-112：日批包装 stderr 不再把整批杀掉（2026-09-22）
 

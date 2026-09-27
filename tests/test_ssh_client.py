@@ -538,6 +538,8 @@ class TestSessionLayerP2(unittest.TestCase):
             with self.assertRaises(SSHError) as ctx:
                 client._read_until_prompt(timeout=0.20)
         self.assertIn("idle-timed out", str(ctx.exception))
+        self.assertIn("partial-without-prompt", ctx.exception.partial or "")
+        self.assertIn("buffered=", str(ctx.exception))
 
     def test_paging_echo_does_not_refresh_idle_timeout(self) -> None:
         # After More, only control/space echo. Fail near the idle limit, not
@@ -565,6 +567,7 @@ class TestSessionLayerP2(unittest.TestCase):
         self.assertGreaterEqual(len(spaces), 2)
         self.assertLess(len(spaces), client.max_more_pages)
         self.assertGreaterEqual(channel.echoes_delivered, 2)
+        self.assertIn("hostname test", ctx.exception.partial or "")
 
     def test_slow_continuous_config_finishes_past_idle_window(self) -> None:
         # Body keeps arriving inside the idle window. Elapsed time may pass
