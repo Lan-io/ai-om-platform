@@ -82,7 +82,7 @@ Web（运行时无 Node / 无外网 / 无采集 / 无模型）。
 
 | 任务 | 再读 |
 | --- | --- |
-| **审计 / 架构设计 / 后续规划**（可不改代码） | `PROGRESS.md` + 话题相关 `docs/*.md`；遵守 `.cursor/rules/08-planning-audit.mdc` |
+| **审计 / 架构设计 / 后续规划**（可不改代码） | `PROGRESS.md` + 话题相关 `docs/*.md`；遵守 `.agents/rules/08-planning-audit.md` |
 | 判断当前阶段 / 下一步 | `PROGRESS.md` |
 | 改 parser / profile / 命令边界 | `docs/profiles.md`、`docs/conventions.md`、对应 fixtures |
 | 改日报 / 风险 / 登记表 | `docs/reporting.md`、`docs/conventions.md` |
