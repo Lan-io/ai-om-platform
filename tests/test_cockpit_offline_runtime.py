@@ -87,7 +87,7 @@ class TestFrontendDistCommitted(unittest.TestCase):
         )
         self.assertEqual(dist_ignored.returncode, 1, "frontend/dist must not be gitignored")
         nm_ignored = subprocess.run(
-            ["git", "check-ignore", "-q", "frontend/node_modules"],
+            ["git", "check-ignore", "-q", "frontend/node_modules/"],
             cwd=_ROOT,
             check=False,
         )
