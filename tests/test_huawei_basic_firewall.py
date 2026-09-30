@@ -145,6 +145,11 @@ class TestParseHuaweiSwitchRegression(unittest.TestCase):
             parsed["resources"]["memory"]["memory_using_percent"], float
         )
         self.assertGreater(parsed["interfaces"]["total"], 0)
+        brief = parsed["interfaces"]
+        self.assertIsInstance(brief["error_in_sum"], int)
+        self.assertIsInstance(brief["error_out_sum"], int)
+        self.assertGreaterEqual(brief["error_in_sum"], 0)
+        self.assertGreaterEqual(brief["error_out_sum"], 0)
 
     def test_s5720_software_version_from_product_line(self) -> None:
         version = (_FIXTURES / "huawei_s5720" / "display_version.txt").read_text(
@@ -154,6 +159,27 @@ class TestParseHuaweiSwitchRegression(unittest.TestCase):
         # S5720 SoftWare line contains VRP — should still win / stay product-grade
         sw = parsed["identity"]["software_version"] or ""
         self.assertTrue("VRP" in sw or "V200R" in sw or "5.170" in sw, msg=sw)
+
+
+class TestInterfaceErrorColumns(unittest.TestCase):
+    def test_sums_named_columns_and_keeps_up_down(self) -> None:
+        text = (
+            "Interface PHY Protocol InUti OutUti inErrors outErrors\n"
+            "GE1/0/1 up up 0% 1% 3 4\n"
+            "GE1/0/2 down down 0% 0% 10 1\n"
+        )
+        interfaces = parse_huawei_basic({"interface_brief": text})["interfaces"]
+        self.assertEqual(interfaces["up"], 1)
+        self.assertEqual(interfaces["down"], 1)
+        self.assertEqual(interfaces["error_in_sum"], 13)
+        self.assertEqual(interfaces["error_out_sum"], 5)
+
+    def test_missing_error_header_stays_null(self) -> None:
+        text = "Interface PHY Protocol\nGE1/0/1 up up\n"
+        interfaces = parse_huawei_basic({"interface_brief": text})["interfaces"]
+        self.assertEqual(interfaces["up"], 1)
+        self.assertIsNone(interfaces["error_in_sum"])
+        self.assertIsNone(interfaces["error_out_sum"])
 
 
 class TestInventorySshKey(unittest.TestCase):

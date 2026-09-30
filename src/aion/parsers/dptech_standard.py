@@ -16,6 +16,7 @@ from aion.parsers._common import (
     output_text as _text,
     resolve_reference,
 )
+from aion.thresholds import DEFAULT_THRESHOLDS
 
 # | 2026-08-15 00:04:01  | Notifications | SYSM | ...
 _LOG_TS_RE = re.compile(
@@ -55,9 +56,10 @@ _TEMP_RE = re.compile(
 )
 
 # DPtech environment table has no per-sensor Normal/Abnormal column.
-# Readings at or above this Celsius value count as abnormal (audit A3).
-# Known lab fixtures peak at 54 °C / 41 °C and stay Normal under this rule.
-TEMP_ABNORMAL_C = 70
+# The cutoff is the shared default ``thresholds.temp_abnormal_c`` (70).
+# Parsing does not read settings.yaml, so a non-default value does not
+# regrade JSON that was already written.
+TEMP_ABNORMAL_C = int(DEFAULT_THRESHOLDS.temp_abnormal_c)
 
 _FAN_GEAR_RE = re.compile(r"Fan gear:\s*(\S+)", re.IGNORECASE)
 _FAN_SPEED_RE = re.compile(r"Fan speed\(R/min\):\s*(\S+)", re.IGNORECASE)
@@ -237,9 +239,16 @@ def _parse_power(text: str) -> dict[str, Any]:
             continue
         if pwr_id is None or state is None:
             continue
-        online = "Absent" if state.lower() in ("absent", "abnormal") else "Present"
-        if state.lower() == "normal":
+        state_key = state.lower()
+        if state_key == "absent":
+            online = "Absent"
+        elif state_key == "normal":
             online = "Present"
+        else:
+            # Keep Abnormal (and any other non-absent word) visible. Mapping
+            # it to Absent made the registration sheet treat a fault as an
+            # empty slot.
+            online = state
         items.append(
             {
                 "chassis": chassis,

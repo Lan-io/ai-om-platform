@@ -9,7 +9,7 @@ if (-not (Test-Path $py)) {
 $paths = @(
     "AGENTS.md", "CHANGELOG.md", "PROJECT.md", "PROGRESS.md", "docs"
 ) + @(
-    Get-ChildItem ".cursor\skills" -Recurse -Filter "*.md" |
+    Get-ChildItem ".agents\skills" -Recurse -Filter "*.md" |
         Where-Object { $_.Name -ne "SKILL.md" } |
         ForEach-Object { $_.FullName }
 ) + @(

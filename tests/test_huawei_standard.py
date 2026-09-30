@@ -286,6 +286,23 @@ class TestHuaweiS5720StandardParser(unittest.TestCase):
         self.assertEqual(alarms["active_count"], 1)
         self.assertEqual(len(alarms["active_sample"]), 1)
         self.assertIn("hwPortPhysicalEthHalfDuplexAlarm", alarms["active_sample"][0])
+        self.assertEqual(alarms["max_severity"], "WARNING")
+
+    def test_max_severity_picks_highest_level(self) -> None:
+        warning = (
+            "7/Independent/2026-08-14 10:00:00+08:00/-/0x1/"
+            "hwPortPhysicalEthHalfDuplexAlarm/Warning/Start/half"
+        )
+        critical = (
+            "8/Independent/2026-08-14 11:00:00+08:00/-/0x2/"
+            "hwBoardInvalid/Critical/Start/board"
+        )
+        parsed = parse_huawei_standard(
+            {"alarm_active": warning + "\n" + critical},
+            now=self.now,
+        )
+        self.assertEqual(parsed["alarms"]["active_count"], 2)
+        self.assertEqual(parsed["alarms"]["max_severity"], "CRITICAL")
 
     def test_logs_today_are_in_24h(self) -> None:
         alarms = self.parsed["alarms"]

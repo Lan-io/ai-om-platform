@@ -11,6 +11,7 @@ __pycache__/
 .env
 .env.*
 config/settings.yaml
+config/license.json
 *.pem
 *.key
 id_rsa

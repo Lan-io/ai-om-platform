@@ -4,12 +4,25 @@
 
 ### Added
 
+#### LAN-121：解析字段、死代码与文档口径（2026-09-28）
+
+- 华为活跃告警 `max_severity` 取结构化行里的级别。DPtech 没有独立告警命令，保持 null。计分仍看告警原文
+- 华为 interface brief 在表头有 `inErrors` / `outErrors` 时求和；没有这两列则为 null。up/down 计数不变
+- DPtech 电源 `Abnormal` 不再收成 Absent。登记表电源列记故障
+- 风险引擎只减 `deduction`。删除走不到的分数回退，以及未使用的 CPU/内存百分比别名
+- DPtech 温度异常默认与 `thresholds.temp_abnormal_c` 共用 70。解析不读 settings。非默认值不重算已落盘 JSON
+- 文档：LAN-109 已在 main `81baa58`。工作约定是 `AGENTS.md`。采集机不在办公网时不要采集。
+  2026-09-25 回办公网后只补日报再登记。2026-09-26 至 2026-09-28 按 basic、standard、日报、登记顺序重跑
+- Ignore：`.cursorignore` 增加 `config/license.json`。`.gitignore` 继续排除运行时目录、
+  `config/settings.yaml`、`config/license.json`、`data/cockpit.sqlite`。
+  `.cursorindexingignore` 不隐藏 `资料库/**/*.md` 与报告模板。文件名保留，不另起一套
+
 #### LAN-109：空闲超时把已收缓冲写入原始文件（2026-09-22）
 
 - 命令空闲超时时，原始文件同时保留 `[collect error]` 和超时前的缓冲片段。片段按 65536 UTF-8 字节截断，避免无界回显整份写盘
 - `bytes` 记截断后的片段长度。其它 SSH 失败没有片段时仍只写错误行，`bytes=0`
 - 不改空闲计时何时刷新（LAN-107）。不改 `max_more_pages`、命令表、六个 `run_*.ps1`、日报文案。失败输出不写 `backups/`
-- 单测 `tests/test_ssh_client.py`、`tests/test_p3t9_correctness.py`。不登设备。本 PR
+- 单测 `tests/test_ssh_client.py`、`tests/test_p3t9_correctness.py`。不登设备。已落地（main `81baa58`，PR #43）
 
 #### LAN-108：日报缺 summary 时已有 meta 标成批次未完成（2026-09-22）
 
@@ -22,7 +35,7 @@
 
 - `_read_until_prompt`：分页回显（CSI / ESC、C0 控制字节、补页空格，以及同一块里被退格抹掉的字节）不刷新空闲计时。正文仍刷新。慢速持续流出的大配置没有墙钟上限
 - 不改 `max_more_pages`、`config_command_timeout`、命令表、六个 `run_*.ps1`。不按设备写特例
-- 空闲超时后的原始文件仍只写错误行（LAN-109，不在本条改）
+- 当时原始文件只写错误行。缓冲落盘已由 LAN-109 在 main `81baa58` 落地
 - 单测 `tests/test_ssh_client.py`。不登设备。已落地（GitHub #38）
 
 #### LAN-112：日批包装 stderr 不再把整批杀掉（2026-09-22）
@@ -39,7 +52,7 @@
 
 #### 文档口径：LAN-74 已落地，当前票改为 LAN-112（2026-09-22）
 
-- LAN-74 在 Linear 为 Done。GitHub #33 于 2026-09-18 合入 main `427877f`。去掉「本 PR」
+- LAN-74 在 Linear 为 Done。GitHub #33 于 2026-09-18 合入 main `427877f`。进行中标记改为已落地
 - 当时当前实现票改为 LAN-112（日批包装：stderr 不再把整批杀掉）。不是 LAN-75。LAN-112 已落地（GitHub #37）
 - 本条只同步文档。不改采集 / 解析 / 包装脚本
 

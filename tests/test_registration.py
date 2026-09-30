@@ -6,7 +6,7 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -195,6 +195,41 @@ class TestAssembleRows(unittest.TestCase):
             self.assertFalse(rows[0].parse_flag)
             self.assertEqual(COLUMNS[-2], "解析提示")
             self.assertEqual(COLUMNS[-1], "备注")
+
+    def test_dptech_abnormal_power_flags_the_registration_column(self) -> None:
+        from aion.parsers.dptech_standard import parse_dptech_standard
+
+        parsed = parse_dptech_standard(
+            {"power": "Power[0] status: Abnormal.\nPower[1] status: Absent.\n"},
+            now=datetime(2026, 8, 20, 12, 0, tzinfo=timezone(timedelta(hours=8))),
+        )
+        abnormal = next(
+            item
+            for item in parsed["environment"]["power"]["items"]
+            if item["id"] == "PWR0"
+        )
+        self.assertNotEqual(str(abnormal["online"]).lower(), "absent")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inv_path = root / "docs" / "device-inventory.json"
+            _write_json(
+                inv_path,
+                [_device("dev-05", hostname="LSW", ip="10.1.1.1", vendor="DPtech")],
+            )
+            day_dir = root / "data" / "2026-08-20"
+            _write_json(
+                day_dir / "summary_standard.json",
+                {
+                    "profile": "standard",
+                    "devices": [
+                        {"device_id": "dev-05", "status": "ok", "message": "OK"}
+                    ],
+                },
+            )
+            _write_json(day_dir / "dev-05" / "environment.json", parsed["environment"])
+            rows = assemble_rows(inv_path, day=date(2026, 8, 20), root=root)
+            self.assertEqual(rows[0].power, "异常1")
+            self.assertTrue(rows[0].power_flag)
 
     def test_analysis_json_preferred_for_risk(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -16,6 +16,7 @@ if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
 from aion.collect import collect_one  # noqa: E402
+from aion.thresholds import DEFAULT_THRESHOLDS  # noqa: E402
 from aion.parsers.dptech_standard import (  # noqa: E402
     TEMP_ABNORMAL_C,
     parse_dptech_clock_line,
@@ -159,13 +160,28 @@ class TestDPtechStandardParser(unittest.TestCase):
         self.assertEqual(temp["count"], 6)
         self.assertEqual(temp["max_c"], 54)
         # Fixture max 54 °C is below TEMP_ABNORMAL_C; not a dead "always 0" rule.
+        self.assertEqual(TEMP_ABNORMAL_C, int(DEFAULT_THRESHOLDS.temp_abnormal_c))
         self.assertLess(temp["max_c"], TEMP_ABNORMAL_C)
         self.assertEqual(temp["abnormal"], 0)
+
+    def test_abnormal_power_stays_a_fault_state(self) -> None:
+        parsed = parse_dptech_standard(
+            {"power": "Power[0] status: Abnormal.\nPower[1] status: Normal.\n"},
+            now=_NOW,
+        )
+        items = parsed["environment"]["power"]["items"]
+        abnormal = next(item for item in items if item["id"] == "PWR0")
+        normal = next(item for item in items if item["id"] == "PWR1")
+        self.assertEqual(abnormal["state"].lower(), "abnormal")
+        self.assertNotEqual(str(abnormal["online"]).lower(), "absent")
+        self.assertEqual(normal["online"], "Present")
+        self.assertEqual(parsed["environment"]["power"]["present"], 1)
 
     def test_no_fake_active_alarms(self) -> None:
         alarms = self.parsed["alarms"]
         self.assertEqual(alarms["active_count"], 0)
         self.assertEqual(alarms["active_sample"], [])
+        self.assertIsNone(alarms["max_severity"])
         self.assertGreater(alarms["log_count"], 10)
         self.assertEqual(alarms["time_filter"], "parsed")
         self.assertGreater(alarms["recent_log_last_24h_count"], 0)

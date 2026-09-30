@@ -27,7 +27,10 @@
   已落地，LAN-49 前端壳已落地，LAN-50 态势首页已落地，LAN-51 设备详情已落地，LAN-52 当日巡检已落地，LAN-53 前端修正已落地，LAN-54
   态势密度已落地，LAN-68 离线运行时交付已落地，LAN-70 索引进日批已落地，LAN-71 数据质量字段进契约已落地，LAN-69
   工作台行为与契约测试已落地，LAN-79 工作台页面打进交付物已落地，LAN-67 采集机验收已落地，LAN-73 换机迁移说明已落地，LAN-72
-  程序与数据目录分离已落地，LAN-74 离线许可校验钩子已落地。LAN-112 日批包装已落地（PR #37）。LAN-107 SSH 读循环已落地（#38）。LAN-108 日报缺 summary 已落地（#39）。当前实现票是 LAN-109（空闲超时把已收缓冲写入原始文件；本 PR）。
+  程序与数据目录分离已落地，LAN-74 离线许可校验钩子已落地。LAN-112 日批包装已落地（PR #37）。
+  LAN-107 SSH 读循环已落地（#38）。LAN-108 日报缺 summary 已落地（#39）。
+  LAN-109 空闲超时缓冲落盘已落地（main `81baa58`）。
+  当前记录票是 LAN-121（2026-09-28 解析与文档修正；办公网补采未做）。
 - **本机**：SSH 只读登录、数据采集、本地解析、定时任务、文件存储；驾驶舱索引已落地；LAN-48 只读 API 已落地。模型仅用于开发、迭代脚本和复杂故障分析，不进入日检 / 日报 /
   登记运行时。
 
@@ -37,6 +40,14 @@ Web（运行时无 Node / 无外网 / 无采集 / 无模型）。
 历史双机（本机推 API → 后期 Linux/麒麟虚拟机）方案已被 2026-09-15 决策取代。
 
 **重要**：日常定时巡检、日报、登记表由纯 Python 脚本执行（不调用模型）。模型仅用于开发、迭代脚本和复杂故障分析。
+
+采集机不在办公网时不要采集。
+
+2026-09-25 回到办公网后只补日报，再跑登记（重建索引），不要为这一天再登设备。
+2026-09-26 至 2026-09-28 按 basic、standard、日报、登记的顺序各跑完一轮。
+四个日批的 `StartWhenAvailable` 会在同一秒补跑，补跑时要按这个顺序手工执行。
+细则在 `docs/ops-windows-basic-schedule.md`，以及 standard / report / registration 三份日程说明，
+也写在 `PROGRESS.md` 的 2026-09-28 决策。工作约定以本文件为准，不要再建已删除的规则目录。
 
 ## Source of Truth
 
@@ -51,7 +62,7 @@ Web（运行时无 Node / 无外网 / 无采集 / 无模型）。
 | 日报与风险规则 | `docs/reporting.md` |
 | 设备清单 | `docs/device-inventory.json` |
 | SSH 主机密钥 / legacy | `docs/ops-ssh-hostkeys.md` |
-| 当前实现票 | Linear LAN-109（空闲超时把已收缓冲写入原始文件；本 PR） |
+| 当前记录票 | Linear LAN-121。LAN-109 已落地于 main `81baa58`。LAN-75 至 LAN-78、LAN-110、LAN-111 不是当前实现票 |
 
 不要把上述文档中的摘要扩展成新规则，也不要把命令表、进度、阈值数字复制进本文件。
 
@@ -92,14 +103,18 @@ Web（运行时无 Node / 无外网 / 无采集 / 无模型）。
 
 - 改已有行为时先看相关测试是否已覆盖。修 bug 优先补能复现问题的测试。新 parser 走现有 fixtures 模式。
 - 不要改测试去迎合错误实现。不要删测试来消除失败。不要伪造设备输出。改厂商 parser 时检查对应 vendor fixture 与回归测试。
-- 回归范围按模块，不另造测试框架：`src/aion/ssh/` → SSH client tests；`src/aion/profiles/` → profile / collection tests；`src/aion/parsers/` → 对应 vendor fixtures/tests；`src/aion/analysis/` → analysis / report tests；`src/aion/report/` → daily report tests；`src/aion/registration/` → registration tests。
+- 回归范围按模块，不另造测试框架：`src/aion/ssh/` → SSH client tests；
+  `src/aion/profiles/` → profile / collection tests；`src/aion/parsers/` → 对应 vendor fixtures/tests；
+  `src/aion/analysis/` → analysis / report tests；`src/aion/report/` → daily report tests；
+  `src/aion/registration/` → registration tests。
 
 ## Reporting & Outputs
 
 - 日报与登记表运行时不得调用模型，不得执行设备采集；只分析已经落盘的数据。
 - 正式日报交付：`reports/YYYY-MM-DD/analysis.json` 与 `daily_inspection.html`。`daily_inspection.md` 只是调试副本。
 - 登记表正式产物：`reports/YYYY-MM-DD/registration.xlsx`。
-- 风险等级和健康分以 `docs/reporting.md` 为准。不得擅自改变 P0–P3 语义。不得恢复 `active_count > 0 → P1`。计划内 shutdown、空光模块、接入半双工等过滤保持现有定义。建议须带主机名与管理地址。
+- 风险等级和健康分以 `docs/reporting.md` 为准。不得擅自改变 P0–P3 语义。不得恢复 `active_count > 0 → P1`。
+  计划内 shutdown、空光模块、接入半双工等过滤保持现有定义。建议须带主机名与管理地址。
 
 ## Session Start
 
@@ -121,9 +136,12 @@ Web（运行时无 Node / 无外网 / 无采集 / 无模型）。
 
 讨论方案、审计、架构、排期、路线图时，即使不改代码，也须遵守：
 
-1. **先读再答**：`PROGRESS.md` + 本话题对应领域文档（`profiles` / `reporting` / `conventions` / `ops-ssh-hostkeys` / `PROJECT.md`）。未读不得假设命令表、阈值、进度。
+1. **先读再答**：`PROGRESS.md` + 本话题对应领域文档
+   （`profiles` / `reporting` / `conventions` / `ops-ssh-hostkeys` / `PROJECT.md`）。
+   未读不得假设命令表、阈值、进度。
 2. **只出方案**：代码是实现真相；文档冲突先报告，不自行选边改代码或编造未实现能力。
-3. **规划禁令**：不得建议运行时调用模型；未经用户明确要求不得建议 `--all`、批量真机、扩大并发；不得建议 Netmiko / ntc-templates / pandas / matplotlib / playwright / weasyprint。
+3. **规划禁令**：不得建议运行时调用模型；未经用户明确要求不得建议 `--all`、批量真机、扩大并发；
+   不得建议 Netmiko / ntc-templates / pandas / matplotlib / playwright / weasyprint。
 4. **领域对齐**：采集/parser/profile → `docs/profiles.md`；日报/登记/风险 → `docs/reporting.md`；目录/CLI/ignore → `docs/conventions.md`。
 5. **可落地性**：规划代码变更时，说明 fixtures/回归测试范围（见本文件 `Testing & QA`）；涉及 SSH/采集时再对齐相关规范。
 6. **不复制事实源**：不要把 docs 摘要扩写成新规则；细节留在 `docs/`。

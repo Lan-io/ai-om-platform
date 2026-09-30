@@ -32,7 +32,10 @@ python scripts/generate_daily_report.py --date YYYY-MM-DD --no-markdown
 
 `summary_<profile>.json`（或旧式 `summary.json` 且 `profile` 对得上）在时，批次计数与「已采集」仍以该文件为准。
 
-没有这份汇总，但当日已有 `meta_<profile>.json`：该剖面标成「批次未完成」，文案不是「未采集 / 无该批次」。应采 / 成功 / 失败只数这些 meta（`success` 为 true 算成功，其余不算成功）。没有该剖面 meta 的设备不算成功，也不计入应采。跳过记 0（meta 里没有跳过清单，不拿清单台数去填）。设备一览里该剖面仍是 `data`（summary 没有 ok/fail/skipped，目录在）。不从 meta 补设备行状态，也不补写 summary 文件。
+没有这份汇总，但当日已有 `meta_<profile>.json`：该剖面标成「批次未完成」，文案不是「未采集 / 无该批次」。
+应采 / 成功 / 失败只数这些 meta（`success` 为 true 算成功，其余不算成功）。没有该剖面 meta 的设备不算成功，也不计入应采。
+跳过记 0（meta 里没有跳过清单，不拿清单台数去填）。设备一览里该剖面仍是 `data`
+（summary 没有 ok/fail/skipped，目录在）。不从 meta 补设备行状态，也不补写 summary 文件。
 
 summary 与该剖面的 `meta_<profile>.json` 都没有：仍是「未采集」，计数保持空（页面是破折号）。另一剖面的目录、`resources.json`，或最后一次的 `meta.json`，都不能证明这个剖面跑过。
 
@@ -85,7 +88,7 @@ CPU / 内存 / 温度线可在 `config/settings.yaml` 的 `thresholds:` 覆盖�
 | `cpu_p2_percent` | 90 | CPU 红 / P2 |
 | `mem_p3_percent` | 80 | 内存黄 / P3 |
 | `mem_p2_percent` | 90 | 内存红 / P2 |
-| `temp_abnormal_c` | 70 | 与 DPtech 解析异常线对齐；登记表 max_c≥该值标红 |
+| `temp_abnormal_c` | 70 | 登记表 `max_c` 达到该值标红。DPtech 解析器的 `abnormal` 计数用同一默认值，解析时不读 settings 文件。改 settings 不会重算已落盘 JSON，也不改变历史 P2 |
 
 无 `thresholds` 段时行为不变。非法类型 → `ConfigError`（CLI exit 2）。不改风险 kind 分类与告警过滤白名单。示例见
 `config/settings.example.yaml`。

@@ -320,14 +320,14 @@ cast(Any, self.transport)._send_message(msg)
 - 不引入 ntc-templates；解析自研
 - 日报允许 **jinja2**；登记表允许 **openpyxl**；禁止 pandas / matplotlib / playwright / weasyprint
 - 运行时 CPU/内存/温度阈值以 `config/settings.yaml` 的 `thresholds`
-  为准（`aion.thresholds.get_thresholds`）；代码内仅为默认值。非法类型 → `ConfigError`
+  为准（`aion.thresholds.get_thresholds`）；代码内仅为默认值。DPtech 解析器的温度异常计数用这份默认值，不在解析时读 settings 文件。非法类型 → `ConfigError`
 
 ### 4. 编辑器与类型检查（建议，非阻断门禁）
 
-- VSCode / Cursor 使用工作区解释器（见 `.vscode/settings.json`），确保能解析已安装的 `paramiko`
+- 编辑器使用工作区解释器（见 `.vscode/settings.json`），确保能解析已安装的 `paramiko`
 - Markdown：根目录 `.markdownlint.json`（正文 120 列；代码块/表格不计 MD013）。校验：
-  `powershell -File scripts/lint_markdown.ps1`。Cursor Skill 须 YAML frontmatter；见
-  `.cursor/skills/verify-cockpit/MARKDOWN.md`
+  `powershell -File scripts/lint_markdown.ps1`。技能文件须 YAML frontmatter；见
+  `.agents/skills/verify-cockpit/MARKDOWN.md`
 - 类型分析以仓库根 **`pyrightconfig.json`** 为准（`typeCheckingMode` / `extraPaths` 写在此文件，**不要**再写进
   `.vscode/settings.json`，否则 Pylance 会报 settingsNotOverridable）
 - 假阳性用局部 `cast` / `type: ignore`，不要全局关闭检查
@@ -339,10 +339,12 @@ cast(Any, self.transport)._send_message(msg)
 | --- | --- | --- |
 | `.gitignore` | 不进 Git | 运行时数据、`config/settings.yaml`、`config/license.json`、venv、`node_modules/`（`frontend/dist` 入库，LAN-79） |
 | `.cursorindexingignore` | 默认不进 AI 索引，**仍可 `@` / Read** | `raw/` `data/` `logs/` `temp/` `backups/` `reports/`、资料库 PDF；`资料库/**/*.md` 应保持可索引 |
-| `.cursorignore` | AI 尽量看不见（best-effort，不是密钥管理系统） | venv、`.env`、私钥、`config/settings.yaml` |
+| `.cursorignore` | AI 尽量看不见（best-effort，不是密钥管理系统） | venv、`.env`、私钥、`config/settings.yaml`、`config/license.json` |
 
 不要把 `raw/`、`data/`、`reports/`、`资料库/` 放进 `.cursorignore`（调试日报与对照手册会断掉）。不要把源码模板（如
-`src/aion/report/templates/*.html`）用全局 `**/*.html` 排除出索引。
+`src/aion/report/templates/*.html`）用全局 `**/*.html` 排除出索引。2026-09-28：项目已迁到 Antigravity。这两个 ignore
+文件名保留，仍负责「默认不索引」和「尽量看不见」。不要把 `资料库/**/*.md` 排除掉。`config/license.json` 与
+`config/settings.yaml` 一样只留在本机。
 
 ### 5. 与“生成器”的关系
 

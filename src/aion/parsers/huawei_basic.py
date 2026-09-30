@@ -194,6 +194,15 @@ def _parse_memory(text: str) -> dict[str, Any]:
     return result
 
 
+def _brief_error_cell(parts: list[str], index: int) -> int | None:
+    if index >= len(parts):
+        return None
+    token = parts[index]
+    if re.fullmatch(r"-?\d+", token):
+        return int(token)
+    return None
+
+
 def _parse_interface_brief(text: str) -> dict[str, Any]:
     result: dict[str, Any] = {
         "total": 0,
@@ -209,15 +218,22 @@ def _parse_interface_brief(text: str) -> dict[str, Any]:
         return result
 
     lines = text.splitlines()
-    # Skip header lines until we see interface-like rows
+    # Skip header lines until we see interface-like rows.
+    # inErrors/outErrors are summed only when that header names the columns.
     data_lines: list[str] = []
     started = False
+    err_in_idx: int | None = None
+    err_out_idx: int | None = None
     for line in lines:
         stripped = line.strip()
         if not stripped:
             continue
         # Header indicators
         if re.search(r"Interface\s+.*PHY|^Interface\b", stripped, re.IGNORECASE):
+            header = [part.lower() for part in stripped.split()]
+            if "inerrors" in header and "outerrors" in header:
+                err_in_idx = header.index("inerrors")
+                err_out_idx = header.index("outerrors")
             started = True
             continue
         if re.match(r"^(InUti|OutUti|Legend|Note|\*)", stripped, re.IGNORECASE):
@@ -236,7 +252,7 @@ def _parse_interface_brief(text: str) -> dict[str, Any]:
     up = down = admin_down = other = 0
     err_in_sum = 0
     err_out_sum = 0
-    err_found = False
+    err_found = err_in_idx is not None and err_out_idx is not None
     sample: list[dict[str, Any]] = []
 
     for line in data_lines:
@@ -263,11 +279,13 @@ def _parse_interface_brief(text: str) -> dict[str, Any]:
             other += 1
             state = "other"
 
-        # Error counters sometimes near end of brief lines — best effort integers
-        ints = [int(p) for p in parts if p.isdigit()]
-        if len(ints) >= 2:
-            # not always errors; only accumulate if column-like large tables
-            pass
+        if err_found and err_in_idx is not None and err_out_idx is not None:
+            err_in = _brief_error_cell(parts, err_in_idx)
+            err_out = _brief_error_cell(parts, err_out_idx)
+            if err_in is not None:
+                err_in_sum += err_in
+            if err_out is not None:
+                err_out_sum += err_out
 
         if len(sample) < 50:
             sample.append({"name": name, "state": state, "line": line})

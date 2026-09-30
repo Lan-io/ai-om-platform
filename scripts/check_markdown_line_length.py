@@ -49,7 +49,7 @@ def main() -> int:
     args = parser.parse_args()
     all_errors: list[str] = []
     for path in iter_markdown_paths(args.paths):
-        if path.name == "SKILL.md" and ".cursor" in path.parts:
+        if path.name == "SKILL.md" and (".agents" in path.parts or ".cursor" in path.parts):
             continue
         all_errors.extend(check_file(path, args.width))
     for err in all_errors:

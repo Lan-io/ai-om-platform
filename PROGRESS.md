@@ -1,27 +1,46 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-09-22
+**Last Updated**: 2026-09-28
 
 ## Current Phase
 
-Phase 6 — **硬化与授权**（LAN-74 离线许可校验钩子已落地。LAN-112 日批包装已落地（PR #37）。LAN-107 SSH 读循环已落地（#38）。LAN-108 日报缺 summary 已落地（#39）。当前实现票 **LAN-109** 空闲超时把已收缓冲写入原始文件，本 PR。不是
-LAN-75）。Phase 5 本机驾驶舱本轮已收口（P5T0 架构已锁定为单台 Windows
+Phase 6 — **硬化与授权**（LAN-74 离线许可校验钩子已落地。LAN-112 日批包装已落地（PR #37）。
+LAN-107 SSH 读循环已落地（#38）。LAN-108 日报缺 summary 已落地（#39）。
+LAN-109 空闲超时缓冲落盘已落地（main `81baa58`）。
+当前记录票是 **LAN-121**（解析字段与文档口径；办公网补采仍未做），不是 LAN-75，也不是 LAN-110 / LAN-111。
+Phase 5 本机驾驶舱本轮已收口（P5T0 架构已锁定为单台 Windows
 一体；**P5T1 / LAN-44 只读 SQLite 索引已落地；LAN-45/46 本机 Web 已按 LAN-47 撤回。V2 规划已锁定于 Linear 文档《Phase 5
 规划（工作台 V2，2026-09-17）》；P5T4 / LAN-48 Read Model / API 已落地；P5T5 / LAN-49 前端壳已落地；P5T6 / LAN-50
 态势首页已落地；P5T7 / LAN-51 设备详情已落地；P5T8 / LAN-52 当日巡检已落地；P5T9 / LAN-53 前端修正已落地；P5T10 / LAN-54
 态势密度已落地；LAN-55 `d460eaa` `_device_ids` 已落地；LAN-68 离线运行时交付已落地；LAN-70 索引进日批已落地；LAN-71
 数据质量字段进契约已落地；LAN-69 工作台行为与契约测试已落地；LAN-79 工作台页面打进交付物已落地；LAN-67 采集机验收六项 PASS，Phase 5
-本轮收口（已落地）**；LAN-73 换机迁移说明已落地；LAN-72 程序与数据目录分离已落地）。阶段 3 报告与登记日批已收口。Cursor 规范分层已落地（Rules
-指向 docs，不复制事实源）。P2T5 历史未恢复告警可见已落地；**LAN-14
+本轮收口（已落地）**；LAN-73 换机迁移说明已落地；LAN-72 程序与数据目录分离已落地）。
+阶段 3 报告与登记日批已收口。工作约定在 `AGENTS.md`，事实源仍在 `docs/`。
+P2T5 历史未恢复告警可见已落地；**LAN-14
 / Phase 2 故障检测本轮收口**。无人值守：02:30 basic → 03:30 standard → 04:00 report → 04:15 registration（末尾
 rebuild 索引）。
+
+## Decisions（2026-09-28，LAN-121）
+
+- 华为活跃告警 `max_severity` 取结构化行里的级别。DPtech 没有独立告警命令，该字段保持 null。计分仍看告警原文，不改 P0–P3。
+- 华为 interface brief 只在表头有 `inErrors` / `outErrors` 时求和；没有这两列则为 null。up/down 计数不变。下游日报仍不读这个字段。
+- DPtech 电源 `Abnormal` 保持原状态，登记表电源列记故障，不再当成空槽。
+- 风险引擎只减每行 `deduction`。未使用的 CPU/内存百分比别名已删除。
+- DPtech 温度异常默认与 `thresholds.temp_abnormal_c` 共用 70。解析不读 `settings.yaml`。把 settings 改成别的数，不会重算已经落盘的 JSON，也不会改历史 P2。
+- 采集机不在办公网时不要采集。2026-09-25 至 09-28 的空窗是人把采集机带出办公点，加上四个日批 `StartWhenAvailable` 在同一秒补跑：日报在 `data/` 出现前退出码 2，索引当时没有设备行。
+- 回到办公网再补，不要四件套同一秒启动。2026-09-25 只补日报，再跑登记（重建索引），不要为这一天再登设备。
+  2026-09-26 至 2026-09-28 按 basic、standard、日报、登记的顺序各跑完一轮。步骤写在四份日程说明里。
+- `.cursorignore` 增加 `config/license.json`，与 `settings.yaml` 一样留在本机。
+  `.gitignore` 已忽略运行时目录、`settings.yaml`、`license.json`、`data/cockpit.sqlite`。
+  两个索引用 ignore 文件名保留，不隐藏 `资料库/**/*.md` 和报告模板。
+- 规划票 LAN-75、LAN-76、LAN-77、LAN-78、LAN-110、LAN-111 在 2026-09-28 改了说明，本轮不实现。
 
 ## Decisions（2026-09-22，LAN-107）
 
 - `_read_until_prompt` 仍是空闲超时，没有墙钟上限。这一块收包里留下正文（不是分页回显）就刷新 `config_command_timeout`（默认 300 秒）。慢速但持续流出的大配置仍能收完。
 - 分页回显不刷新空闲计时：CSI / ESC、C0 控制字节（含回车、退格）、补页空格。同一块里被退格抹掉的字节不算正文增长。不设字节数阈值。不改 `max_more_pages`。
 - 不按 hostname 或管理 IP 写特例。不改 basic / standard 命令表，不改六个 `run_*.ps1`。
-- 空闲超时后的原始文件仍只写错误行。缓冲落盘是 LAN-109，不在 LAN-107 改。
+- LAN-107 本身不改原始文件。缓冲落盘随后由 LAN-109 落地（main `81baa58`）。
 - 不登设备。已落地（#38）。
 
 ## Decisions（2026-09-22，LAN-108）
@@ -34,7 +53,9 @@ rebuild 索引）。
 
 - 命令空闲超时时，`SSHError.partial` 带上 `_read_until_prompt` 已经收到的缓冲。什么时候刷新空闲计时不改（LAN-107，#38）。
 - `_run_one_command` 把该缓冲写入这条命令的原始文件，前面可以截断，错误行保留。截断上限写死为 65536 UTF-8 字节。`bytes` 记截断后的片段长度；没有片段时仍是 0。
-- 失败输出不写 `backups/`。成功路径仍只在命令成功且 `is_config` 时写备份。不改 `max_more_pages`、命令表、六个包装脚本、日报文案。不按 hostname 或管理 IP 写特例。不登设备。本 PR。
+- 失败输出不写 `backups/`。成功路径仍只在命令成功且 `is_config` 时写备份。
+  不改 `max_more_pages`、命令表、六个包装脚本、日报文案。不按 hostname 或管理 IP 写特例。
+  不登设备。已落地（main `81baa58`，PR #43）。
 
 ## Decisions（2026-09-22，LAN-112）
 
@@ -49,7 +70,7 @@ rebuild 索引）。
 
 ## Decisions（2026-09-22，文档口径）
 
-- LAN-74 在 Linear 为 Done。GitHub PR #33 于 2026-09-18 合入 main `427877f`。仓库里的「本 PR」改为已落地。
+- LAN-74 在 Linear 为 Done。GitHub PR #33 于 2026-09-18 合入 main `427877f`。仓库里的进行中标记改为已落地。
 - 当时当前实现票改为 **LAN-112**（日批包装：stderr 不再把整批杀掉）。不是 LAN-75。LAN-112 已落地（PR #37）。
 - LAN-75 在 Linear 改回 Backlog，标题和范围不变。
 
@@ -244,12 +265,13 @@ rebuild 索引）。
 - 库路径 `data/cockpit.sqlite`，gitignored，不提交。只用 stdlib `sqlite3`。
 - 本票不做 HTTP / HTML 看板 / FastAPI / Flask。不改命令表、parser、扣分、日批。
 
-## Decisions（2026-09-02，Cursor 规范分层）
+## Decisions（2026-09-02，规范分层；2026-09-28 迁到 Antigravity）
 
-- **Rule vs 事实源**：`.cursor/rules/*.mdc` 只约束 AI 怎么工作；命令表/目录/日报规则仍以
-  `docs/profiles.md`、`docs/conventions.md`、`docs/reporting.md` 为准。禁止把 docs 全文搬进 Rule，禁止把
-  `PROGRESS.md` 写进 Rule。
-- **Session Start 按需读文档**。`08-planning-audit.mdc` 常驻。
+- **工作约定 vs 事实源**：AI 怎么工作以仓库根 `AGENTS.md` 为准。命令表、目录、日报规则仍以
+  `docs/profiles.md`、`docs/conventions.md`、`docs/reporting.md` 为准。不要把 docs 全文搬进 `AGENTS.md`，也不要把
+  `PROGRESS.md` 写进 `AGENTS.md`。
+- 规则目录已从仓库删除，不要重建。`.cursorignore` 与 `.cursorindexingignore` 这两个文件名保留，仍是 AI 可见性与索引边界。
+- Session Start 按需读文档。
 
 ## Decisions（2026-08-14 — 2026-08-19）
 
@@ -312,7 +334,8 @@ rebuild 索引）。
 | 43 | 日批包装 stderr 不再杀掉整批 | **LAN-112，已落地（PR #37）**。不是 LAN-75。不改采集代码 |
 | 44 | SSH 读循环分页回显不再刷新空闲计时 | **LAN-107，已落地（#38）**。不改命令表，不登设备 |
 | 45 | 日报缺 summary 时已有 meta 标成批次未完成 | **LAN-108，已落地（#39）**。不补写 summary。不改包装脚本、SSH、登记表、索引 |
-| 46 | 空闲超时把已收缓冲写入原始文件 | **LAN-109，本 PR**。截断上限 65536 字节。不改空闲计时，不写 `backups/` |
+| 46 | 空闲超时把已收缓冲写入原始文件 | **LAN-109 已落地**（main `81baa58`，PR #43）。截断上限 65536 字节。不改空闲计时，不写 `backups/` |
+| 47 | 解析字段与文档口径 | **LAN-121**。华为告警级别与接口错误计数、DPtech 电源 Abnormal、温度默认单源、死代码。不改 P0–P3。办公网补采未做 |
 
 ## Notes
 
@@ -322,4 +345,5 @@ rebuild 索引）。
   前端壳已落地。LAN-50 态势首页已落地。LAN-51 设备详情已落地。LAN-52 当日巡检已落地。LAN-53 前端修正已落地。LAN-54 态势密度已落地。LAN-55
   `_device_ids`（`d460eaa`）已落地。LAN-68 离线运行时交付已落地。LAN-70 索引进日批已落地。LAN-71 数据质量字段进契约已落地。LAN-69
   工作台行为与契约测试已落地。LAN-67 采集机验收已落地。LAN-73 换机迁移说明已落地。LAN-72 程序与数据目录分离已落地。LAN-74
-  离线许可校验钩子已落地。LAN-112 日批包装已落地（PR #37）。LAN-107 已落地（#38）。LAN-108 已落地（#39）。当前实现票是 LAN-109（本 PR）。
+  离线许可校验钩子已落地。LAN-112 日批包装已落地（PR #37）。LAN-107 已落地（#38）。LAN-108 已落地（#39）。
+  LAN-109 已落地（main `81baa58`）。当前记录票是 LAN-121。采集机不在办公网时不要采集。

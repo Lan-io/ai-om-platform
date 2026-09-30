@@ -171,6 +171,20 @@ Unregister-ScheduledTask -TaskName "AI-OM-cleanup-weekly" -Confirm:$false
 清理退出码：`0` 成功（含 dry-run）/ `2` 参数或配置错误。  
 调度器 `LastTaskResult` 与包装脚本 exit 一致。包装脚本若拿不到 `$LASTEXITCODE` 则按 `1` 退出。
 
+## 离开办公网
+
+采集机不在办公网时不要采集。四个日批都开了 StartWhenAvailable，
+机器醒来会在同一秒把 basic、standard、日报、登记一起补跑。
+日报会在当天 `data/` 出现之前以退出码 2 结束。
+登记表会把这一天空索引写进去，采集写完后不会自动再重建。
+
+回到办公网之后再补，不要四件套同一秒启动：
+
+- 2026-09-25：失败记录已经在盘上。只补日报，再跑登记（登记会重建索引）。不要为这一天再登设备。
+- 2026-09-26 至 2026-09-28：采集被中断，没有 summary。按 basic、standard、日报、登记的顺序各跑完一轮。
+
+清理任务不要插进这次补跑。仍用现有包装脚本。不改触发时间，不提高并发。
+
 ## 禁止
 
 - 禁止改 basic / standard 命令表、parsers、`risk_engine`、报告模板

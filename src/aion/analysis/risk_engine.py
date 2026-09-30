@@ -47,17 +47,10 @@ from aion.analysis.backup_continuity import (
 from aion.analysis.day_trends import apply_day_trends
 from aion.analysis.risk_age import apply_risk_age
 from aion.analysis.load_day import DaySnapshot, DeviceRecord, PROFILES
-from aion.thresholds import DEFAULT_THRESHOLDS, Thresholds, get_thresholds
+from aion.thresholds import Thresholds, get_thresholds
 
-# Defaults only; runtime uses get_thresholds(settings) / analyze_day(thresholds=).
-CPU_P2_PERCENT = DEFAULT_THRESHOLDS.cpu_p2_percent
-CPU_P3_PERCENT = DEFAULT_THRESHOLDS.cpu_p3_percent
-MEM_P2_PERCENT = DEFAULT_THRESHOLDS.mem_p2_percent
-MEM_P3_PERCENT = DEFAULT_THRESHOLDS.mem_p3_percent
+# Runtime thresholds come from get_thresholds(settings) / analyze_day(thresholds=).
 TOP_N = 10
-
-# Fallback only when a row has no explicit deduction.
-_SCORE_WEIGHT = {"P0": 20, "P1": 8, "P2": 3, "P3": 1}
 _SEV_ORDER = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
 
 DEDUCTION_COLLECT_CORE = 20
@@ -426,12 +419,10 @@ def _risk_level(risks: list[dict[str, Any]]) -> str:
 
 
 def _health_score(risks: list[dict[str, Any]]) -> int:
+    """Subtract each row's ``deduction``. A missing deduction subtracts nothing."""
     score = 100
     for risk in risks:
-        if "deduction" in risk:
-            score -= int(risk.get("deduction") or 0)
-        else:
-            score -= _SCORE_WEIGHT.get(str(risk.get("severity")), 0)
+        score -= int(risk.get("deduction") or 0)
     return max(0, min(100, score))
 
 

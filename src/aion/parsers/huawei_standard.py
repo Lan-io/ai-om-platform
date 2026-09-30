@@ -80,6 +80,8 @@ _ALARM_ROW_RE = re.compile(
     r"^\d+/(Independent|RootCause|nonRootCause)/",
     re.IGNORECASE,
 )
+# Column G on a structured active-alarm row (after the alarm name).
+_ALARM_LEVELS = ("CRITICAL", "MAJOR", "MINOR", "WARNING", "INFO")
 
 _TZ_LINE_RE = re.compile(
     r"Time\s*Zone[^:]*:\s*(\S+)",
@@ -335,8 +337,29 @@ def _parse_alarms(outputs: dict[str, str], *, ref: datetime) -> dict[str, Any]:
         time_filter=time_filter,
         recent_count=recent_count,
         sample=sample,
-        max_severity=None,
+        max_severity=_max_alarm_severity(active_lines),
     )
+
+
+def _alarm_level(line: str) -> str | None:
+    """Level token on a structured ``display alarm active`` row, if present."""
+    if not _ALARM_ROW_RE.match(line):
+        return None
+    parts = line.split("/")
+    if len(parts) < 7:
+        return None
+    level = parts[6].strip().upper()
+    if level in _ALARM_LEVELS:
+        return level
+    return None
+
+
+def _max_alarm_severity(lines: list[str]) -> str | None:
+    found = {level for line in lines if (level := _alarm_level(line))}
+    for level in _ALARM_LEVELS:
+        if level in found:
+            return level
+    return None
 
 
 def _active_alarm_lines(text: str) -> list[str]:

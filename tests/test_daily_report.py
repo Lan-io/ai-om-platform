@@ -1606,6 +1606,17 @@ class TestRiskAge(unittest.TestCase):
             self.assertNotIn("时钟不可靠（NTP 未对齐，不采信设备时间）", html)
 
 
+class TestHealthScoreUsesDeduction(unittest.TestCase):
+    def test_p2_deduction_is_not_the_old_flat_weight(self) -> None:
+        from aion.analysis.risk_engine import _health_score
+
+        self.assertEqual(
+            _health_score([{"severity": "P2", "deduction": 5}]),
+            95,
+        )
+        self.assertEqual(_health_score([{"severity": "P2"}]), 100)
+
+
 if __name__ == "__main__":
     unittest.main()
 
