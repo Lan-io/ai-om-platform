@@ -44,3 +44,7 @@ Thumbs.db
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
+
+# Agent configurations that may contain secrets
+.agents/mcp_config.json
+.agents/mcp_servers.json

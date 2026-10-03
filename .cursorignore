@@ -19,3 +19,6 @@ id_ecdsa
 id_ed25519
 nmclaw_rsa
 nmclaw_ecdsa
+
+.agents/mcp_config.json
+.agents/mcp_servers.json
