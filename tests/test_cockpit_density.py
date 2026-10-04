@@ -225,7 +225,7 @@ class TestSixModules(unittest.TestCase):
 
 class TestCoverageAndLatestDayFromApi(unittest.TestCase):
     def test_schema_unchanged_and_history_has_site_role(self) -> None:
-        self.assertEqual(SCHEMA_VERSION, "1")
+        self.assertEqual(SCHEMA_VERSION, "2")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _normal_day(root)
@@ -286,7 +286,7 @@ class TestNoCollectSideChanges(unittest.TestCase):
         self.assertNotIn("run_cockpit", frontend)
         self.assertNotIn("0.0.0.0", frontend)
         self.assertNotIn("health-ring", frontend)
-        self.assertEqual(SCHEMA_VERSION, "1")
+        self.assertEqual(SCHEMA_VERSION, "2")
 
 
 if __name__ == "__main__":

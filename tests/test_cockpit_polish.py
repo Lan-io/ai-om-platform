@@ -145,7 +145,7 @@ class TestDayAndDeviceLayout(unittest.TestCase):
 
 class TestNoCollectSideChanges(unittest.TestCase):
     def test_schema_and_contract_untouched(self) -> None:
-        self.assertEqual(SCHEMA_VERSION, "1")
+        self.assertEqual(SCHEMA_VERSION, "2")
         frontend = _frontend_text()
         self.assertNotIn("analysis.json", frontend)
         self.assertIsNone(re.search(r"fetch\(\s*[\"']/data/", frontend))

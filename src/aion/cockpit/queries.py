@@ -57,7 +57,7 @@ def load_day(conn: sqlite3.Connection, day: str) -> dict[str, Any] | None:
 def load_devices(conn: sqlite3.Connection, day: str) -> list[dict[str, Any]]:
     rows = conn.execute(
         """
-        SELECT device_id, basic_status, standard_status, risk_level, inspected, parse_warning
+        SELECT device_id, basic_status, standard_status, risk_level, inspected, parse_warnings
         FROM device_index
         WHERE day = ?
         ORDER BY device_id

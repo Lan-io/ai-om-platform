@@ -85,7 +85,7 @@ def device_recorded_time_label(device: dict) -> str:
 
 class TestBehaviorApiDateAndMissingDay(unittest.TestCase):
     def test_schema_version_unchanged(self) -> None:
-        self.assertEqual(SCHEMA_VERSION, "1")
+        self.assertEqual(SCHEMA_VERSION, "2")
 
     def test_missing_date_query_defaults_to_today(self) -> None:
         today = date(2026, 9, 16)

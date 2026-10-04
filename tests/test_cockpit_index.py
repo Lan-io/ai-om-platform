@@ -215,7 +215,7 @@ class TestCockpitIndexRebuild(unittest.TestCase):
                 ).fetchone()[0]
             finally:
                 conn.close()
-            self.assertEqual(version, "1")
+            self.assertEqual(version, "2")
             self.assertEqual(main(["--date", "2026-09-15", "--root", str(root)]), 0)
             self.assertEqual(_query_day(path, "2026-09-15")["basic_succeeded"], 1)
 

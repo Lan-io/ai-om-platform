@@ -446,8 +446,11 @@ def assemble_day(
                 
         r_rows = risks_map.get(device_id, [])
         w_rows = warnings_map.get(device_id, [])
-        if not analysis and idx.get("parse_warning"):
-            w_rows = [{"dummy": True}]  # Just to make bool(warning_rows) True
+        if not analysis and idx.get("parse_warnings"):
+            try:
+                w_rows = json.loads(idx["parse_warnings"])
+            except Exception:
+                pass
             
         devices.append(
             assemble_device_day(
@@ -512,9 +515,10 @@ def assemble_day(
         info_ids = {
             item.device_id for item in devices if item.risk_level == "P3"
         }
-        high_risk = len(high_ids) if (analysis or day_row) else None
-        info_count = len(info_ids) if (analysis or day_row) else None
-        risk_total = len(high_ids | info_ids) if (analysis or day_row) else None
+        has_analysis_data = bool(analysis or (day_row and day_row.get("has_analysis_json")))
+        high_risk = len(high_ids) if has_analysis_data else None
+        info_count = len(info_ids) if has_analysis_data else None
+        risk_total = len(high_ids | info_ids) if has_analysis_data else None
         
         day_status = worst_status([item.status for item in devices]) if devices else "not_run"
 

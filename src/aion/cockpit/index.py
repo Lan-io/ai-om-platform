@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS device_index (
   standard_status TEXT,
   risk_level TEXT,
   inspected TEXT,
-  parse_warning INTEGER,
+  parse_warnings TEXT,
   PRIMARY KEY (day, device_id)
 );
 """
@@ -169,22 +169,26 @@ def connect_index(path: Path) -> sqlite3.Connection:
 
     def _open() -> sqlite3.Connection:
         conn = sqlite3.connect(str(path))
-        conn.execute("PRAGMA journal_mode=WAL;")
-        conn.execute("PRAGMA busy_timeout=5000;")
         conn.row_factory = sqlite3.Row
         return conn
 
-    conn = _open()
+    conn = None
     try:
+        conn = _open()
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA busy_timeout=5000;")
         check = conn.execute("PRAGMA integrity_check").fetchone()
         if check is None or str(check[0]).lower() != "ok":
             raise sqlite3.DatabaseError("cockpit index failed integrity_check")
         _ensure_schema(conn)
         return conn
     except sqlite3.Error:
-        conn.close()
+        if conn is not None:
+            conn.close()
         _remove_db_files(path)
         conn = _open()
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA busy_timeout=5000;")
         _ensure_schema(conn)
         return conn
 
@@ -324,7 +328,22 @@ def rebuild_day(
         if isinstance(inspected_list, list):
             for row in inspected_list:
                 if isinstance(row, dict) and row.get("device_id"):
-                    inspected_map[str(row["device_id"]).strip()] = row
+                    # copy the row so we don't mutate the original analysis dictionary
+                    inspected_map[str(row["device_id"]).strip()] = dict(row)
+        
+        risks_list = analysis.get("risks") or []
+        if isinstance(risks_list, list):
+            for row in risks_list:
+                if not isinstance(row, dict): continue
+                dev_id = str(row.get("device_id") or "").strip()
+                if not dev_id: continue
+                if "clock_unreliable" in row or "device_recorded_time" in row:
+                    if dev_id not in inspected_map:
+                        inspected_map[dev_id] = {}
+                    if "clock_unreliable" in row and "clock_unreliable" not in inspected_map[dev_id]:
+                        inspected_map[dev_id]["clock_unreliable"] = row["clock_unreliable"]
+                    if "device_recorded_time" in row and "device_recorded_time" not in inspected_map[dev_id]:
+                        inspected_map[dev_id]["device_recorded_time"] = row["device_recorded_time"]
     
     device_ids.update(inspected_map.keys())
 
@@ -372,7 +391,7 @@ def rebuild_day(
             for row in warnings:
                 if isinstance(row, dict) and row.get("device_id"):
                     dev_id = str(row["device_id"]).strip()
-                    warnings_map[dev_id] = True
+                    warnings_map.setdefault(dev_id, []).append(row)
                     device_ids.add(dev_id)
 
     for device_id in sorted(device_ids):
@@ -380,10 +399,13 @@ def rebuild_day(
         if device_id in inspected_map:
             inspected_str = json.dumps(inspected_map[device_id], ensure_ascii=False)
             
+        warn_list = warnings_map.get(device_id)
+        warn_str = json.dumps(warn_list, ensure_ascii=False) if warn_list else None
+            
         conn.execute(
             """
             INSERT INTO device_index (
-              day, device_id, basic_status, standard_status, risk_level, inspected, parse_warning
+              day, device_id, basic_status, standard_status, risk_level, inspected, parse_warnings
             ) VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
             (
@@ -393,7 +415,7 @@ def rebuild_day(
                 statuses["standard"].get(device_id),
                 risks.get(device_id),
                 inspected_str,
-                int(warnings_map.get(device_id, False)),
+                warn_str,
             ),
         )
     conn.commit()
