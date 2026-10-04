@@ -293,13 +293,12 @@ def _parse_temperature(text: str, *, source: str | None) -> dict[str, Any]:
             continue
         current = int(m.group("current"))
         upper = None
-        nums = re.findall(r"-?\d+", line)
-        # slot, sensor, current, lower, lower-resume, upper, upper-resume
-        if len(nums) >= 6:
-            try:
-                upper = int(nums[5])
-            except ValueError:
-                upper = None
+        # Columns after Current(C): lower, lower-resume, upper, upper-resume.
+        # Count from the match end: Sensor may be NA (S5720), so a fixed
+        # index over the whole line would land on upper-resume.
+        tail = re.findall(r"-?\d+", line[m.end("current") :])
+        if len(tail) >= 3:
+            upper = int(tail[2])
         items.append(
             {
                 "chassis": chassis,

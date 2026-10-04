@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -213,7 +214,8 @@ class TestInventorySshKey(unittest.TestCase):
         self.assertNotIn("/", key)
         self.assertNotIn("\\", key)
         # Must resolve under ~/.ssh when the private key file exists
-        resolved = resolve_device_ssh_key(dev07)
+        with mock.patch("aion.inventory.Path.is_file", return_value=True):
+            resolved = resolve_device_ssh_key(dev07)
         self.assertEqual(resolved.name, key)
         self.assertEqual(resolved.parent, Path.home() / ".ssh")
 
