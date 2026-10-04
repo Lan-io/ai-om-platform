@@ -46,7 +46,7 @@
   "grok.useCtrlEnterToSend": true,
   "http.proxy": "http://127.0.0.1:7897",
   "http.proxySupport": "override",
-  "http.proxyStrictSSL": true,
+  "http.proxyStrictSSL": false,
   "http.systemCertificates": true,
   "cursor.general.disableHttp2": false,
   "cursorpyright.analysis.autoImportCompletions": true,
