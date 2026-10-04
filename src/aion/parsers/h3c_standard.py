@@ -34,8 +34,8 @@ _H3C_CLOCK_RE = re.compile(
     r"(?P<month>\d{1,2})/(?P<day>\d{1,2})/(?P<year>\d{4})"
 )
 
-_TZ_ADD_RE = re.compile(
-    r"Time\s*Zone\s*:\s*(\S+)\s+add\s+(\d{2}):(\d{2}):(\d{2})",
+_TZ_OFFSET_RE = re.compile(
+    r"Time\s*Zone\s*:\s*(\S+)\s+(add|minus)\s+(\d{2}):(\d{2}):(\d{2})",
     re.IGNORECASE,
 )
 
@@ -320,10 +320,11 @@ def parse_h3c_log_timestamp(line: str, default_tz: Any = None) -> datetime | Non
 def parse_h3c_clock_line(text: str) -> datetime | None:
     """Parse H3C ``display clock`` first line. Public for unit tests."""
     tz = DEFAULT_TZ
-    add = _TZ_ADD_RE.search(text)
-    if add:
+    m_tz = _TZ_OFFSET_RE.search(text)
+    if m_tz:
+        sign = 1 if m_tz.group(2).lower() == "add" else -1
         tz = timezone(
-            timedelta(hours=int(add.group(2)), minutes=int(add.group(3)))
+            timedelta(hours=sign * int(m_tz.group(3)), minutes=sign * int(m_tz.group(4)))
         )
     for raw in text.splitlines():
         m = _H3C_CLOCK_RE.match(raw.strip())
@@ -355,9 +356,10 @@ def _parse_clock(outputs: dict[str, str]) -> dict[str, Any]:
     timezone_name = None
     if parsed is not None:
         device_time = iso_offset_colon(parsed)
-    add = _TZ_ADD_RE.search(clock_text)
-    if add:
-        timezone_name = f"{add.group(1)}+{add.group(2)}:{add.group(3)}"
+    m_tz = _TZ_OFFSET_RE.search(clock_text)
+    if m_tz:
+        op = "+" if m_tz.group(2).lower() == "add" else "-"
+        timezone_name = f"{m_tz.group(1)}{op}{m_tz.group(3)}:{m_tz.group(4)}"
     elif parsed is not None:
         timezone_name = "UTC+08:00"
 

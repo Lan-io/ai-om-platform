@@ -128,12 +128,19 @@ def _parse_cpu(text: str) -> dict[str, Any]:
         r"CPU\s+Using Percentage\s*[:：]\s*(\d+(?:\.\d+)?)\s*%",
         r"CpuUtil\s*[:：]\s*(\d+(?:\.\d+)?)\s*%",
     ]
+    
+    max_val = -1.0
+    best_raw = None
     for pat in patterns:
-        m = re.search(pat, text, re.IGNORECASE)
-        if m:
-            result["system_cpu_usage_percent"] = float(m.group(1))
-            result["raw_summary"] = m.group(0).strip()
-            break
+        for m in re.finditer(pat, text, re.IGNORECASE):
+            val = float(m.group(1))
+            if val > max_val:
+                max_val = val
+                best_raw = m.group(0).strip()
+    
+    if max_val >= 0:
+        result["system_cpu_usage_percent"] = max_val
+        result["raw_summary"] = best_raw
 
     # Per-slot / per-CPU lines (best effort)
     for m in re.finditer(
@@ -163,12 +170,18 @@ def _parse_memory(text: str) -> dict[str, Any]:
         r"Memory\s+usage\s*[:：]\s*(\d+(?:\.\d+)?)\s*%",
         r"UsedRate\s*[:：]\s*(\d+(?:\.\d+)?)\s*%",
     ]
+    max_val = -1.0
+    best_raw = None
     for pat in patterns:
-        m = re.search(pat, text, re.IGNORECASE)
-        if m:
-            result["memory_using_percent"] = float(m.group(1))
-            result["raw_summary"] = m.group(0).strip()
-            break
+        for m in re.finditer(pat, text, re.IGNORECASE):
+            val = float(m.group(1))
+            if val > max_val:
+                max_val = val
+                best_raw = m.group(0).strip()
+                
+    if max_val >= 0:
+        result["memory_using_percent"] = max_val
+        result["raw_summary"] = best_raw
 
     # Total/Used/Free — S12700 style:
     #   System Total Memory Is: 2470445056 bytes
