@@ -50,5 +50,6 @@
   "http.systemCertificates": true,
   "cursor.general.disableHttp2": false,
   "cursorpyright.analysis.autoImportCompletions": true,
-  "cursorpyright.analysis.diagnosticMode": "workspace"
+  "cursorpyright.analysis.diagnosticMode": "workspace",
+  "jules-extension.customPrompt": "Always reply in Chinese."
 }
