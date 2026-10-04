@@ -390,14 +390,16 @@ def assemble_day(
     conn: sqlite3.Connection | None = None,
     inventory: list[dict[str, Any]] | None = None,
     program_root: Path | None = None,
+    with_details: bool = False,
 ) -> DaySummary:
     day_key = day.isoformat()
     data_present = data_day_dir(day, root).is_dir()
     reports_present = reports_day_dir(day, root).is_dir()
     html_present = daily_inspection_html_file(day, root).is_file()
     xlsx_present = registration_xlsx_file(day, root).is_file()
-    analysis = load_analysis(root, day)
-    has_analysis = analysis is not None
+    
+    analysis = load_analysis(root, day) if with_details else None
+    
     inv = (
         inventory
         if inventory is not None
@@ -406,6 +408,7 @@ def assemble_day(
     inv_by_id = {row["id"]: row for row in inv}
 
     index_devices: list[dict[str, Any]] = []
+    day_row = None
     owns_conn = False
     active = conn
     if active is None:
@@ -414,35 +417,51 @@ def assemble_day(
     try:
         if active is not None:
             index_devices = load_devices(active, day_key)
+            from aion.cockpit.queries import load_day
+            day_row = load_day(active, day_key)
     finally:
         if owns_conn and active is not None:
             active.close()
 
-    inspected_map = _index_by_device((analysis or {}).get("inspected"))
-    risks_map = _group_by_device((analysis or {}).get("risks"))
-    warnings_map = _group_by_device((analysis or {}).get("parse_warnings"))
+    inspected_map = _index_by_device((analysis or {}).get("inspected")) if analysis else {}
+    risks_map = _group_by_device((analysis or {}).get("risks")) if analysis else {}
+    warnings_map = _group_by_device((analysis or {}).get("parse_warnings")) if analysis else {}
     index_by_id = {
         str(row["device_id"]): row
         for row in index_devices
         if row.get("device_id")
     }
 
-    devices = [
-        assemble_device_day(
-            day=day,
-            device_id=device_id,
-            data_present=data_present,
-            reports_present=reports_present,
-            inventory_row=inv_by_id.get(device_id),
-            index_row=index_by_id.get(device_id),
-            inspected_row=inspected_map.get(device_id),
-            risk_rows=risks_map.get(device_id, []),
-            warning_rows=warnings_map.get(device_id, []),
+
+    devices = []
+    for device_id in _device_ids(inv, index_devices, inspected_map, risks_map, warnings_map):
+        idx = index_by_id.get(device_id) or {}
+        
+        insp_row = inspected_map.get(device_id)
+        if insp_row is None and idx.get("inspected"):
+            try:
+                insp_row = json.loads(idx["inspected"])
+            except Exception:
+                pass
+                
+        r_rows = risks_map.get(device_id, [])
+        w_rows = warnings_map.get(device_id, [])
+        if not analysis and idx.get("parse_warning"):
+            w_rows = [{"dummy": True}]  # Just to make bool(warning_rows) True
+            
+        devices.append(
+            assemble_device_day(
+                day=day,
+                device_id=device_id,
+                data_present=data_present,
+                reports_present=reports_present,
+                inventory_row=inv_by_id.get(device_id),
+                index_row=idx if idx else None,
+                inspected_row=insp_row,
+                risk_rows=r_rows,
+                warning_rows=w_rows,
+            )
         )
-        for device_id in _device_ids(
-            inv, index_devices, inspected_map, risks_map, warnings_map
-        )
-    ]
 
     status_counts = _empty_status_counts()
     for item in devices:
@@ -474,39 +493,44 @@ def assemble_day(
         )
         failed = status_counts["collect_failed"]
         not_run = status_counts["not_run"]
-        if has_analysis:
+        if analysis:
             inspected_count = _as_int((analysis or {}).get("inspected_count"))
             if inspected_count is None:
                 inspected_count = len(inspected_map)
-            high_ids = {
-                item.device_id
-                for item in devices
-                if item.risk_level in _HIGH_RISK
-            }
-            info_ids = {
-                item.device_id for item in devices if item.risk_level == "P3"
-            }
-            high_risk = len(high_ids)
-            info_count = len(info_ids)
-            risk_total = len(high_ids | info_ids)
         else:
-            inspected_count = sum(1 for item in devices if _collect_ok(
-                item.basic_status, item.standard_status
-            ))
-            high_risk = None
-            info_count = None
-            risk_total = None
+            inspected_count = _as_int((day_row or {}).get("inspected_count"))
+            if inspected_count is None:
+                inspected_count = sum(1 for item in devices if _collect_ok(
+                    item.basic_status, item.standard_status
+                ))
+                
+        high_ids = {
+            item.device_id
+            for item in devices
+            if item.risk_level in _HIGH_RISK
+        }
+        info_ids = {
+            item.device_id for item in devices if item.risk_level == "P3"
+        }
+        high_risk = len(high_ids) if (analysis or day_row) else None
+        info_count = len(info_ids) if (analysis or day_row) else None
+        risk_total = len(high_ids | info_ids) if (analysis or day_row) else None
+        
         day_status = worst_status([item.status for item in devices]) if devices else "not_run"
 
-    health = _as_int((analysis or {}).get("health_score")) if has_analysis else None
-    analysis_level = _as_text((analysis or {}).get("risk_level")) if has_analysis else None
+    if analysis:
+        health = _as_int((analysis or {}).get("health_score"))
+        analysis_level = _as_text((analysis or {}).get("risk_level"))
+    else:
+        health = _as_int((day_row or {}).get("analysis_health_score"))
+        analysis_level = _as_text((day_row or {}).get("analysis_risk_level"))
 
     return DaySummary(
         date=day_key,
         day_status=day_status,
         data_present=data_present,
         reports_present=reports_present,
-        has_analysis=has_analysis,
+        has_analysis=(analysis is not None) or bool((day_row or {}).get("has_analysis_json")),
         has_daily_inspection_html=html_present,
         has_registration_xlsx=xlsx_present,
         inventory_total=len(inv),
@@ -544,7 +568,7 @@ def assemble_device(
     *,
     program_root: Path | None = None,
 ) -> DeviceDay | None:
-    summary = assemble_day(root, day, program_root=program_root)
+    summary = assemble_day(root, day, program_root=program_root, with_details=True)
     for item in summary.devices:
         if item.device_id == device_id:
             return item

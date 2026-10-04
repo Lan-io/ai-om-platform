@@ -16,6 +16,8 @@ def open_index_readonly(path: Path) -> sqlite3.Connection | None:
         return None
     try:
         conn = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA busy_timeout=5000;")
         conn.row_factory = sqlite3.Row
         conn.execute("SELECT 1 FROM day_index LIMIT 1")
         return conn
@@ -55,7 +57,7 @@ def load_day(conn: sqlite3.Connection, day: str) -> dict[str, Any] | None:
 def load_devices(conn: sqlite3.Connection, day: str) -> list[dict[str, Any]]:
     rows = conn.execute(
         """
-        SELECT device_id, basic_status, standard_status, risk_level
+        SELECT device_id, basic_status, standard_status, risk_level, inspected, parse_warning
         FROM device_index
         WHERE day = ?
         ORDER BY device_id

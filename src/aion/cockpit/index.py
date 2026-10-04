@@ -24,7 +24,7 @@ from aion.paths import (
     summary_profile_file,
 )
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
 _DATE_DIR_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _PROFILES = ("basic", "standard")
 _SEV_RANK = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
@@ -50,7 +50,13 @@ CREATE TABLE IF NOT EXISTS day_index (
   has_analysis_json INTEGER NOT NULL DEFAULT 0,
   has_daily_inspection_html INTEGER NOT NULL DEFAULT 0,
   has_registration_xlsx INTEGER NOT NULL DEFAULT 0,
-  rebuilt_at TEXT NOT NULL
+  rebuilt_at TEXT NOT NULL,
+  inspected_count INTEGER,
+  high_risk_count INTEGER,
+  info_risk_count INTEGER,
+  risk_total INTEGER,
+  analysis_health_score INTEGER,
+  analysis_risk_level TEXT
 );
 
 CREATE TABLE IF NOT EXISTS device_index (
@@ -59,6 +65,8 @@ CREATE TABLE IF NOT EXISTS device_index (
   basic_status TEXT,
   standard_status TEXT,
   risk_level TEXT,
+  inspected TEXT,
+  parse_warning INTEGER,
   PRIMARY KEY (day, device_id)
 );
 """
@@ -161,6 +169,8 @@ def connect_index(path: Path) -> sqlite3.Connection:
 
     def _open() -> sqlite3.Connection:
         conn = sqlite3.connect(str(path))
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA busy_timeout=5000;")
         conn.row_factory = sqlite3.Row
         return conn
 
@@ -299,6 +309,25 @@ def rebuild_day(
     device_ids.update(statuses["standard"])
     device_ids.update(risks)
 
+    inspected_count = None
+    analysis_health_score = None
+    analysis_risk_level = None
+    inspected_map = {}
+    if isinstance(analysis, dict):
+        inspected_count = _as_int(analysis.get("inspected_count"))
+        inspected_list = analysis.get("inspected") or []
+        if inspected_count is None and isinstance(inspected_list, list):
+            inspected_count = len(inspected_list)
+        analysis_health_score = _as_int(analysis.get("health_score"))
+        val = analysis.get("risk_level")
+        analysis_risk_level = str(val) if val is not None else None
+        if isinstance(inspected_list, list):
+            for row in inspected_list:
+                if isinstance(row, dict) and row.get("device_id"):
+                    inspected_map[str(row["device_id"]).strip()] = row
+    
+    device_ids.update(inspected_map.keys())
+
     conn.execute("DELETE FROM device_index WHERE day = ?", (day_key,))
     conn.execute("DELETE FROM day_index WHERE day = ?", (day_key,))
     conn.execute(
@@ -308,8 +337,9 @@ def rebuild_day(
           basic_eligible, basic_attempted, basic_succeeded, basic_failed,
           standard_eligible, standard_attempted, standard_succeeded, standard_failed,
           has_analysis_json, has_daily_inspection_html, has_registration_xlsx,
-          rebuilt_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          rebuilt_at, inspected_count, high_risk_count, info_risk_count, risk_total,
+          analysis_health_score, analysis_risk_level
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             day_key,
@@ -327,14 +357,34 @@ def rebuild_day(
             int(html_path.is_file()),
             int(xlsx_path.is_file()),
             stamp,
+            inspected_count,
+            None, # high_risk_count computed in read_model
+            None, # info_risk_count computed in read_model
+            None, # risk_total computed in read_model
+            analysis_health_score,
+            analysis_risk_level,
         ),
     )
+    warnings_map = {}
+    if isinstance(analysis, dict):
+        warnings = analysis.get("parse_warnings")
+        if isinstance(warnings, list):
+            for row in warnings:
+                if isinstance(row, dict) and row.get("device_id"):
+                    dev_id = str(row["device_id"]).strip()
+                    warnings_map[dev_id] = True
+                    device_ids.add(dev_id)
+
     for device_id in sorted(device_ids):
+        inspected_str = None
+        if device_id in inspected_map:
+            inspected_str = json.dumps(inspected_map[device_id], ensure_ascii=False)
+            
         conn.execute(
             """
             INSERT INTO device_index (
-              day, device_id, basic_status, standard_status, risk_level
-            ) VALUES (?, ?, ?, ?, ?)
+              day, device_id, basic_status, standard_status, risk_level, inspected, parse_warning
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 day_key,
@@ -342,6 +392,8 @@ def rebuild_day(
                 statuses["basic"].get(device_id),
                 statuses["standard"].get(device_id),
                 risks.get(device_id),
+                inspected_str,
+                int(warnings_map.get(device_id, False)),
             ),
         )
     conn.commit()
