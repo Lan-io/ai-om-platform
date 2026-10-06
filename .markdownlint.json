@@ -11,6 +11,5 @@
   "MD041": {
     "level": 1,
     "front_matter_title": "^name:"
-  },
-  "front-matter": "^---\\s*$"
+  }
 }
