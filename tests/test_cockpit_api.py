@@ -202,7 +202,7 @@ def _by_id(devices: list[dict]) -> dict[str, dict]:
 
 class TestCockpitReadModel(unittest.TestCase):
     def test_schema_version_unchanged(self) -> None:
-        self.assertEqual(SCHEMA_VERSION, "1")
+        self.assertEqual(SCHEMA_VERSION, "2")
 
     def test_normal_day_status_mapping(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

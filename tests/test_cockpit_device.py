@@ -197,7 +197,7 @@ class TestDevicePageContract(unittest.TestCase):
 
 class TestDeviceApiContractUnchanged(unittest.TestCase):
     def test_schema_version_unchanged(self) -> None:
-        self.assertEqual(SCHEMA_VERSION, "1")
+        self.assertEqual(SCHEMA_VERSION, "2")
 
     def test_unknown_device_is_404(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

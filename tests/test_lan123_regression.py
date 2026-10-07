@@ -1,0 +1,350 @@
+"""LAN-123 regression tests: SQLite WAL concurrency, read-only connections,
+schema v1/v2 compatibility, lazy loading of analysis.json, and risk semantics.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+from unittest.mock import patch
+
+_ROOT = Path(__file__).resolve().parents[1]
+_SRC = _ROOT / "src"
+_TESTS = Path(__file__).resolve().parent
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+if str(_TESTS) not in sys.path:
+    sys.path.insert(0, str(_TESTS))
+
+from aion.cockpit.index import (  # noqa: E402
+    SCHEMA_VERSION,
+    connect_index,
+    rebuild_day,
+    rebuild_index,
+)
+from aion.cockpit.queries import (  # noqa: E402
+    get_schema_version,
+    load_day,
+    load_devices,
+    open_index_readonly,
+)
+from aion.cockpit.read_model import (  # noqa: E402
+    assemble_day,
+    assemble_device,
+    load_analysis,
+)
+from aion.paths import cockpit_index_file  # noqa: E402
+
+from test_cockpit_api import _inventory, _normal_day, _write_json  # noqa: E402
+
+
+class TestSqliteReadOnlyAndConcurrency(unittest.TestCase):
+    """P0: Verify read-only SQLite open behavior and connection lifecycle."""
+
+    def test_readonly_delete_mode_sqlite_opens_successfully(self) -> None:
+        """DELETE-mode database must open via open_index_readonly without attempting journal_mode write."""
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "delete_mode.sqlite"
+            conn = sqlite3.connect(str(db_path))
+            conn.execute("PRAGMA journal_mode=DELETE;")
+            conn.execute(
+                "CREATE TABLE day_index (day TEXT PRIMARY KEY, has_daily_inspection_html INTEGER, has_registration_xlsx INTEGER);"
+            )
+            conn.execute(
+                "INSERT INTO day_index VALUES ('2026-09-15', 1, 1);"
+            )
+            conn.commit()
+            conn.close()
+
+            ro = open_index_readonly(db_path)
+            self.assertIsNotNone(ro)
+            assert ro is not None
+            try:
+                row = ro.execute("SELECT day FROM day_index").fetchone()
+                self.assertEqual(row["day"], "2026-09-15")
+                mode = ro.execute("PRAGMA journal_mode;").fetchone()[0]
+                self.assertEqual(mode.lower(), "delete")
+            finally:
+                ro.close()
+
+    def test_readonly_wal_mode_sqlite_opens_successfully(self) -> None:
+        """WAL-mode database must open via open_index_readonly and read data."""
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "wal_mode.sqlite"
+            conn = connect_index(db_path)
+            mode = conn.execute("PRAGMA journal_mode;").fetchone()[0]
+            self.assertEqual(mode.lower(), "wal")
+            conn.close()
+
+            ro = open_index_readonly(db_path)
+            self.assertIsNotNone(ro)
+            assert ro is not None
+            try:
+                mode = ro.execute("PRAGMA journal_mode;").fetchone()[0]
+                self.assertEqual(mode.lower(), "wal")
+            finally:
+                ro.close()
+
+    def test_readonly_connection_does_not_modify_journal_mode(self) -> None:
+        """open_index_readonly must not attempt to execute PRAGMA journal_mode=WAL."""
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "plain.sqlite"
+            conn = sqlite3.connect(str(db_path))
+            conn.execute("CREATE TABLE day_index (day TEXT PRIMARY KEY);")
+            conn.commit()
+            conn.close()
+
+            ro = open_index_readonly(db_path)
+            self.assertIsNotNone(ro)
+            assert ro is not None
+            try:
+                current_mode = ro.execute("PRAGMA journal_mode;").fetchone()[0]
+                self.assertEqual(current_mode.lower(), "delete")
+            finally:
+                ro.close()
+
+    def test_exception_path_closes_connection_without_leak(self) -> None:
+        """On exception inside open_index_readonly, the connection handle must be closed cleanly."""
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "corrupt.sqlite"
+            db_path.write_bytes(b"corrupt header not sqlite")
+
+            ro = open_index_readonly(db_path)
+            self.assertIsNone(ro)
+            # On Windows, unlinking succeeds only if no process holds an open handle.
+            db_path.unlink()
+            self.assertFalse(db_path.exists())
+
+
+class TestSchemaCompatibility(unittest.TestCase):
+    """P1: Schema v1 -> v2 compatibility: old DB must not cause HTTP 500 or crash queries."""
+
+    def test_v1_database_backward_compatibility(self) -> None:
+        """A v1 database without v2 columns must be readable by load_devices and load_day without error."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            db_path = cockpit_index_file(root)
+            db_path.parent.mkdir(parents=True, exist_ok=True)
+
+            conn = sqlite3.connect(str(db_path))
+            conn.execute(
+                "CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);"
+            )
+            conn.execute("INSERT INTO schema_meta VALUES ('version', '1');")
+            conn.execute(
+                """
+                CREATE TABLE day_index (
+                  day TEXT PRIMARY KEY,
+                  data_present INTEGER NOT NULL DEFAULT 0,
+                  reports_present INTEGER NOT NULL DEFAULT 0,
+                  basic_eligible INTEGER,
+                  basic_attempted INTEGER,
+                  basic_succeeded INTEGER,
+                  basic_failed INTEGER,
+                  standard_eligible INTEGER,
+                  standard_attempted INTEGER,
+                  standard_succeeded INTEGER,
+                  standard_failed INTEGER,
+                  has_analysis_json INTEGER NOT NULL DEFAULT 0,
+                  has_daily_inspection_html INTEGER NOT NULL DEFAULT 0,
+                  has_registration_xlsx INTEGER NOT NULL DEFAULT 0,
+                  rebuilt_at TEXT NOT NULL
+                );
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE device_index (
+                  day TEXT NOT NULL,
+                  device_id TEXT NOT NULL,
+                  basic_status TEXT,
+                  standard_status TEXT,
+                  risk_level TEXT,
+                  PRIMARY KEY (day, device_id)
+                );
+                """
+            )
+            conn.execute(
+                "INSERT INTO day_index (day, rebuilt_at) VALUES ('2026-09-15', '2026-09-15 12:00:00');"
+            )
+            conn.execute(
+                "INSERT INTO device_index VALUES ('2026-09-15', 'dev-01', 'ok', 'ok', 'P1');"
+            )
+            conn.commit()
+            conn.close()
+
+            # Read-only query checks
+            ro = open_index_readonly(db_path)
+            self.assertIsNotNone(ro)
+            assert ro is not None
+            try:
+                ver = get_schema_version(ro)
+                self.assertEqual(ver, 1)
+                day_row = load_day(ro, "2026-09-15")
+                self.assertIsNotNone(day_row)
+                assert day_row is not None
+                self.assertEqual(day_row["day"], "2026-09-15")
+
+                # Must not raise "no such column: inspected"
+                devices = load_devices(ro, "2026-09-15")
+                self.assertEqual(len(devices), 1)
+                self.assertEqual(devices[0]["device_id"], "dev-01")
+                self.assertEqual(devices[0]["risk_level"], "P1")
+            finally:
+                ro.close()
+
+            # Now test assemble_day fallback behavior on v1 database
+            _normal_day(root, "2026-09-15")
+            summary = assemble_day(root, date(2026, 9, 15), load_details=False)
+            self.assertEqual(summary.date, "2026-09-15")
+            self.assertTrue(summary.has_analysis)
+            self.assertIsNotNone(summary.high_risk)
+            # Confirms no crash occurred and data was loaded gracefully from analysis fallback
+            self.assertGreater(len(summary.devices), 0)
+
+
+class TestLazyLoadingAndRiskPreservation(unittest.TestCase):
+    """P1: /api/day must not eager-load analysis.json, while preserving full risks data contract."""
+
+    def test_assemble_day_default_does_not_read_analysis_json(self) -> None:
+        """With v2 index present, assemble_day(load_details=False) must NOT call load_analysis."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _normal_day(root, "2026-09-15")
+            rebuild_index(root, day=date(2026, 9, 15))
+
+            with patch("aion.cockpit.read_model.load_analysis") as mock_load:
+                summary = assemble_day(root, date(2026, 9, 15), load_details=False)
+                mock_load.assert_not_called()
+
+            self.assertEqual(summary.date, "2026-09-15")
+            self.assertTrue(summary.has_analysis)
+            self.assertEqual(summary.analysis_health_score, 70)
+            self.assertEqual(summary.analysis_risk_level, "CRITICAL")
+            self.assertIsNotNone(summary.high_risk)
+            self.assertGreaterEqual(summary.high_risk, 1)
+
+    def test_assemble_device_calls_load_analysis_when_load_details_true(self) -> None:
+        """assemble_device (detail view) loads analysis when load_details=True."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _normal_day(root, "2026-09-15")
+            rebuild_index(root, day=date(2026, 9, 15))
+
+            with patch("aion.cockpit.read_model.load_analysis", wraps=load_analysis) as mock_load:
+                dev = assemble_device(root, date(2026, 9, 15), "dev-ok", load_details=True)
+                mock_load.assert_called_once()
+            self.assertIsNotNone(dev)
+            assert dev is not None
+            self.assertEqual(dev.device_id, "dev-ok")
+
+    def test_api_day_preserves_risks_data_from_index(self) -> None:
+        """Even without loading analysis.json, /api/day retains full risks for each device."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            day = "2026-09-15"
+            _normal_day(root, day)
+            # Add a specific risk to dev-p0 in analysis.json
+            analysis_file = root / "reports" / day / "analysis.json"
+            analysis_data = json.loads(analysis_file.read_text(encoding="utf-8"))
+            analysis_data["risks"] = [
+                {
+                    "device_id": "dev-p0",
+                    "severity": "P0",
+                    "code": "power_supply_fail",
+                    "problem": "Power supply 2 failed",
+                    "recommendation": "Replace power supply",
+                }
+            ]
+            _write_json(analysis_file, analysis_data)
+            rebuild_index(root, day=date(2026, 9, 15))
+
+            # assemble_day with load_details=False (the /api/day code path)
+            with patch("aion.cockpit.read_model.load_analysis") as mock_load:
+                summary = assemble_day(root, date(2026, 9, 15), load_details=False)
+                mock_load.assert_not_called()
+
+            p0_dev = next(d for d in summary.devices if d.device_id == "dev-p0")
+            self.assertEqual(len(p0_dev.risks), 1)
+            self.assertEqual(p0_dev.risks[0].severity, "P0")
+            self.assertEqual(p0_dev.risks[0].code, "power_supply_fail")
+            self.assertEqual(p0_dev.risks[0].problem, "Power supply 2 failed")
+
+
+class TestAnalysisSemanticsAndFallback(unittest.TestCase):
+    """P0/P1: Analysis corruption semantics and SQLite failure fallback."""
+
+    def test_corrupt_analysis_json_not_downgraded_to_zero_risk_or_healthy(self) -> None:
+        """Corrupt analysis.json must yield has_analysis=False and high_risk=None (NOT 0)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            day = "2026-09-15"
+            _normal_day(root, day)
+            # Corrupt analysis.json
+            analysis_file = root / "reports" / day / "analysis.json"
+            analysis_file.write_bytes(b"INVALID JSON {not a dict")
+
+            rebuild_index(root, day=date(2026, 9, 15))
+            summary = assemble_day(root, date(2026, 9, 15), load_details=False)
+
+            self.assertFalse(summary.has_analysis)
+            self.assertIsNone(summary.high_risk)
+            self.assertIsNone(summary.info)
+            self.assertIsNone(summary.risk_total)
+            self.assertIsNone(summary.analysis_health_score)
+            self.assertIsNone(summary.analysis_risk_level)
+            self.assertNotEqual(summary.high_risk, 0)
+
+    def test_sqlite_failure_falls_back_to_analysis_json(self) -> None:
+        """When SQLite index is unreadable, assemble_day must fall back to filesystem analysis.json."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _normal_day(root, "2026-09-15")
+            # Do not create index or corrupt it
+            db_path = cockpit_index_file(root)
+            db_path.parent.mkdir(parents=True, exist_ok=True)
+            db_path.write_bytes(b"corrupted sqlite")
+
+            summary = assemble_day(root, date(2026, 9, 15), load_details=False)
+            self.assertTrue(summary.has_analysis)
+            # Devices must not all be 'not_run'
+            ok_dev = next(d for d in summary.devices if d.device_id == "dev-ok")
+            self.assertNotEqual(ok_dev.status, "not_run")
+            self.assertEqual(ok_dev.status, "healthy")
+
+    def test_compact_inspected_projection_in_index(self) -> None:
+        """device_index.inspected must store only projected read_model keys, not raw dumps."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            day = "2026-09-15"
+            _normal_day(root, day)
+            analysis_file = root / "reports" / day / "analysis.json"
+            analysis_data = json.loads(analysis_file.read_text(encoding="utf-8"))
+            # Add huge raw payload that should NOT be in the projection
+            analysis_data["inspected"][0]["huge_raw_cli_dump"] = "X" * 10000
+            _write_json(analysis_file, analysis_data)
+
+            rebuild_index(root, day=date(2026, 9, 15))
+
+            conn = sqlite3.connect(str(cockpit_index_file(root)))
+            try:
+                row = conn.execute(
+                    "SELECT inspected FROM device_index WHERE day = ? AND device_id = ?",
+                    (day, "dev-ok"),
+                ).fetchone()
+                self.assertIsNotNone(row)
+                inspected_dict = json.loads(row[0])
+                self.assertNotIn("huge_raw_cli_dump", inspected_dict)
+                self.assertIn("cpu_percent", inspected_dict)
+            finally:
+                conn.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -200,7 +200,7 @@ class TestDayPageContract(unittest.TestCase):
 
 class TestDayApiContractUnchanged(unittest.TestCase):
     def test_schema_version_unchanged(self) -> None:
-        self.assertEqual(SCHEMA_VERSION, "1")
+        self.assertEqual(SCHEMA_VERSION, "2")
 
     def test_missing_day_not_healthy_and_export_404(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

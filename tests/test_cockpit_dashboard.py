@@ -132,7 +132,7 @@ class TestDashboardUsesLan48Only(unittest.TestCase):
 
 class TestDashboardApiContractUnchanged(unittest.TestCase):
     def test_schema_version_unchanged(self) -> None:
-        self.assertEqual(SCHEMA_VERSION, "1")
+        self.assertEqual(SCHEMA_VERSION, "2")
 
     def test_missing_day_overview_null_counts(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -24,10 +24,35 @@ from aion.paths import (
     summary_profile_file,
 )
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
 _DATE_DIR_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _PROFILES = ("basic", "standard")
 _SEV_RANK = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
+_HIGH_RISK = frozenset({"P0", "P1", "P2"})
+
+_INSPECTED_PROJECTION_KEYS = (
+    "hostname",
+    "management_ip",
+    "vendor",
+    "role",
+    "basic_status",
+    "standard_status",
+    "worst_severity",
+    "backup_status",
+    "backup_status_label",
+    "backup_change_summary",
+    "backup_previous_date",
+    "cpu_percent",
+    "memory_percent",
+    "cpu_delta",
+    "memory_delta",
+    "clock_note",
+    "ntp_status",
+    "clock_status",
+    "ntp_synchronized",
+    "clock_unreliable",
+    "device_recorded_time",
+)
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -50,7 +75,13 @@ CREATE TABLE IF NOT EXISTS day_index (
   has_analysis_json INTEGER NOT NULL DEFAULT 0,
   has_daily_inspection_html INTEGER NOT NULL DEFAULT 0,
   has_registration_xlsx INTEGER NOT NULL DEFAULT 0,
-  rebuilt_at TEXT NOT NULL
+  rebuilt_at TEXT NOT NULL,
+  inspected_count INTEGER,
+  high_risk_count INTEGER,
+  info_risk_count INTEGER,
+  risk_total INTEGER,
+  analysis_health_score INTEGER,
+  analysis_risk_level TEXT
 );
 
 CREATE TABLE IF NOT EXISTS device_index (
@@ -59,6 +90,10 @@ CREATE TABLE IF NOT EXISTS device_index (
   basic_status TEXT,
   standard_status TEXT,
   risk_level TEXT,
+  inspected TEXT,
+  risks TEXT,
+  parse_warnings TEXT,
+  parse_warning_count INTEGER DEFAULT 0,
   PRIMARY KEY (day, device_id)
 );
 """
@@ -77,6 +112,12 @@ def _as_int(value: Any) -> int | None:
         return value
     if isinstance(value, float) and value.is_integer():
         return int(value)
+    return None
+
+
+def _as_bool(value: Any) -> bool | None:
+    if isinstance(value, bool):
+        return value
     return None
 
 
@@ -161,18 +202,27 @@ def connect_index(path: Path) -> sqlite3.Connection:
 
     def _open() -> sqlite3.Connection:
         conn = sqlite3.connect(str(path))
-        conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            conn.execute("PRAGMA journal_mode=WAL;")
+            conn.execute("PRAGMA busy_timeout=5000;")
+            conn.row_factory = sqlite3.Row
+            return conn
+        except BaseException:
+            conn.close()
+            raise
 
-    conn = _open()
+    conn: sqlite3.Connection | None = None
     try:
+        conn = _open()
         check = conn.execute("PRAGMA integrity_check").fetchone()
         if check is None or str(check[0]).lower() != "ok":
             raise sqlite3.DatabaseError("cockpit index failed integrity_check")
         _ensure_schema(conn)
         return conn
     except sqlite3.Error:
-        conn.close()
+        if conn is not None:
+            conn.close()
+            conn = None
         _remove_db_files(path)
         conn = _open()
         _ensure_schema(conn)
@@ -290,14 +340,91 @@ def rebuild_day(
     analysis_path = daily_analysis_file(day, root)
     html_path = daily_inspection_html_file(day, root)
     xlsx_path = registration_xlsx_file(day, root)
-    has_analysis = analysis_path.is_file()
-    analysis = _load_json(analysis_path) if has_analysis else None
+    has_analysis_file = analysis_path.is_file()
+    analysis_raw = _load_json(analysis_path) if has_analysis_file else None
+    analysis = analysis_raw if isinstance(analysis_raw, dict) else None
     risks = _risk_by_device(analysis)
+
+    inspected_count: int | None = None
+    high_risk_count: int | None = None
+    info_risk_count: int | None = None
+    risk_total: int | None = None
+    analysis_health_score: int | None = None
+    analysis_risk_level: str | None = None
+
+    inspected_map: dict[str, dict[str, Any]] = {}
+    risks_by_device: dict[str, list[dict[str, Any]]] = {}
+    warnings_by_device: dict[str, list[dict[str, Any]]] = {}
+
+    if analysis is not None:
+        raw_inspected = analysis.get("inspected")
+        inspected_list = raw_inspected if isinstance(raw_inspected, list) else []
+        inspected_count = _as_int(analysis.get("inspected_count"))
+        if inspected_count is None:
+            inspected_count = len(inspected_list)
+
+        analysis_health_score = _as_int(analysis.get("health_score"))
+        level_raw = analysis.get("risk_level")
+        analysis_risk_level = str(level_raw).strip() if level_raw is not None else None
+
+        # Precompute risk counts based on device risk rollups
+        high_ids = {d for d, r in risks.items() if r in _HIGH_RISK}
+        info_ids = {d for d, r in risks.items() if r == "P3"}
+        high_risk_count = len(high_ids)
+        info_risk_count = len(info_ids)
+        risk_total = len(high_ids | info_ids)
+
+        for row in inspected_list:
+            if not isinstance(row, dict):
+                continue
+            dev_id = str(row.get("device_id") or "").strip()
+            if not dev_id:
+                continue
+            projected = {
+                k: row[k]
+                for k in _INSPECTED_PROJECTION_KEYS
+                if k in row and row[k] is not None
+            }
+            inspected_map[dev_id] = projected
+
+        raw_risks = analysis.get("risks")
+        risks_list = raw_risks if isinstance(raw_risks, list) else []
+        for row in risks_list:
+            if not isinstance(row, dict):
+                continue
+            dev_id = str(row.get("device_id") or "").strip()
+            if not dev_id:
+                continue
+            risks_by_device.setdefault(dev_id, []).append(row)
+            if "clock_unreliable" in row or "device_recorded_time" in row:
+                if dev_id not in inspected_map:
+                    inspected_map[dev_id] = {}
+                if "clock_unreliable" in row and "clock_unreliable" not in inspected_map[dev_id]:
+                    b = _as_bool(row.get("clock_unreliable"))
+                    if b is not None:
+                        inspected_map[dev_id]["clock_unreliable"] = b
+                if "device_recorded_time" in row and "device_recorded_time" not in inspected_map[dev_id]:
+                    t = str(row.get("device_recorded_time") or "").strip()
+                    if t:
+                        inspected_map[dev_id]["device_recorded_time"] = t
+
+        raw_warns = analysis.get("parse_warnings")
+        warns_list = raw_warns if isinstance(raw_warns, list) else []
+        for row in warns_list:
+            if not isinstance(row, dict):
+                continue
+            dev_id = str(row.get("device_id") or "").strip()
+            if not dev_id:
+                continue
+            warnings_by_device.setdefault(dev_id, []).append(row)
 
     device_ids: set[str] = set()
     device_ids.update(statuses["basic"])
     device_ids.update(statuses["standard"])
     device_ids.update(risks)
+    device_ids.update(inspected_map)
+    device_ids.update(risks_by_device)
+    device_ids.update(warnings_by_device)
 
     conn.execute("DELETE FROM device_index WHERE day = ?", (day_key,))
     conn.execute("DELETE FROM day_index WHERE day = ?", (day_key,))
@@ -308,8 +435,9 @@ def rebuild_day(
           basic_eligible, basic_attempted, basic_succeeded, basic_failed,
           standard_eligible, standard_attempted, standard_succeeded, standard_failed,
           has_analysis_json, has_daily_inspection_html, has_registration_xlsx,
-          rebuilt_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          rebuilt_at, inspected_count, high_risk_count, info_risk_count, risk_total,
+          analysis_health_score, analysis_risk_level
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             day_key,
@@ -323,18 +451,42 @@ def rebuild_day(
             counts["standard"]["attempted"],
             counts["standard"]["succeeded"],
             counts["standard"]["failed"],
-            int(has_analysis),
+            int(has_analysis_file),
             int(html_path.is_file()),
             int(xlsx_path.is_file()),
             stamp,
+            inspected_count,
+            high_risk_count,
+            info_risk_count,
+            risk_total,
+            analysis_health_score,
+            analysis_risk_level,
         ),
     )
     for device_id in sorted(device_ids):
+        inspected_val = (
+            json.dumps(inspected_map[device_id], ensure_ascii=False)
+            if device_id in inspected_map
+            else None
+        )
+        risks_val = (
+            json.dumps(risks_by_device[device_id], ensure_ascii=False)
+            if device_id in risks_by_device
+            else None
+        )
+        warns_val = (
+            json.dumps(warnings_by_device[device_id], ensure_ascii=False)
+            if device_id in warnings_by_device
+            else None
+        )
+        warn_cnt = len(warnings_by_device[device_id]) if device_id in warnings_by_device else 0
+
         conn.execute(
             """
             INSERT INTO device_index (
-              day, device_id, basic_status, standard_status, risk_level
-            ) VALUES (?, ?, ?, ?, ?)
+              day, device_id, basic_status, standard_status, risk_level,
+              inspected, risks, parse_warnings, parse_warning_count
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 day_key,
@@ -342,6 +494,10 @@ def rebuild_day(
                 statuses["basic"].get(device_id),
                 statuses["standard"].get(device_id),
                 risks.get(device_id),
+                inspected_val,
+                risks_val,
+                warns_val,
+                warn_cnt,
             ),
         )
     conn.commit()
