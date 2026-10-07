@@ -225,8 +225,12 @@ def connect_index(path: Path) -> sqlite3.Connection:
             conn = None
         _remove_db_files(path)
         conn = _open()
-        _ensure_schema(conn)
-        return conn
+        try:
+            _ensure_schema(conn)
+            return conn
+        except BaseException:
+            conn.close()
+            raise
 
 
 def _summary_counts(data: dict[str, Any] | None) -> dict[str, int | None]:

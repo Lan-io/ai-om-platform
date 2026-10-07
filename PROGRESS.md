@@ -70,12 +70,12 @@
 
 ### Summary & Core Decisions (2026-10-07, LAN-123)
 1. **SQLite Concurrency & WAL Boundary**: `PRAGMA journal_mode=WAL;` and `PRAGMA busy_timeout=5000;` enabled on writable connections in `connect_index()`. Strictly prohibited setting `journal_mode=WAL` on read-only connections (`open_index_readonly()`) which triggers `OperationalError: attempt to write a readonly database`. Read-only connections configure `busy_timeout=5000`.
-2. **Handle Leak Elimination**: Ensured explicit `conn.close()` on all SQLite error handling paths in `open_index_readonly()` and `connect_index()`, preventing Windows file locking (`PermissionError: WinError 32`).
+2. **Handle Leak Elimination**: Ensured explicit `conn.close()` on all SQLite error handling paths in `open_index_readonly()` and `connect_index()`, including retry schema creation failures, preventing Windows file locking (`PermissionError: WinError 32`).
 3. **Schema V2 Projection**: Upgraded `SCHEMA_VERSION` to 2. Projected compact read-model fields (`inspected`, `risks`, `parse_warnings`) and precomputed summary metrics (`high_risk_count`, `info_risk_count`, `risk_total`, `analysis_health_score`, `analysis_risk_level`) into SQLite index in `rebuild_day()`.
-4. **Lazy Loading without Contract Loss**: `/api/day`, `/api/overview`, and `/api/history` (`assemble_day`) default to `load_details=False`, completely avoiding reading `analysis.json` when valid index exists. Full risk events are preserved in device models via index projection, preventing silent risk data loss. Full details loaded on demand for `/api/device/{id}` (`load_details=True`).
-5. **Resilient Fallback**: Automatically falls back to filesystem `analysis.json` if SQLite index is absent, unreadable, or schema v1, preventing erroneous `not_run` statuses. Preserved strict distinction between unanalyzed/corrupt analysis (null metrics) and zero-risk days.
+4. **Lazy Loading without Contract Loss**: `/api/day`, `/api/overview`, and `/api/history` (`assemble_day`) default to `load_details=False`, completely avoiding reading `analysis.json` when valid index exists. Full risk events are preserved in device models via index projection, preventing silent risk data loss. Full details loaded on demand for `/api/device/{id}` (`load_details=True`). Multi-day queries reuse a shared connection across dates.
+5. **Resilient Fallback**: Automatically falls back to filesystem `analysis.json` if SQLite index is absent, unreadable, or schema v1, preventing erroneous `not_run` statuses. Merged active risk severities into device rollups to prevent critical devices from masquerading as healthy in fallback mode. Preserved strict distinction between unanalyzed/corrupt analysis (null metrics) and zero-risk days.
 6. **Backward Compatibility**: `queries.py` inspects schema version to query older v1 databases safely without `no such column` errors.
-7. **Regression Suite**: Added 11 focused tests in `tests/test_lan123_regression.py` covering readonly mode, connection cleanup, schema compatibility, lazy loading, and risk semantics (all 428 tests pass).
+7. **Regression Suite**: Added 14 focused tests in `tests/test_lan123_regression.py` covering readonly mode, connection cleanup, schema compatibility, lazy loading, shared connections, and risk semantics (all 431 tests pass).
 
 ---
 

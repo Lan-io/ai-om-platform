@@ -38,6 +38,23 @@ from aion.paths import (
 
 _ATTENTION_STATUSES = frozenset({"critical", "warning", "collect_failed"})
 _HIGH_RISK = frozenset({"P0", "P1", "P2"})
+_SEV_RANK = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
+
+
+def _worst_severity(*values: Any) -> str | None:
+    best: str | None = None
+    best_rank = 99
+    for value in values:
+        if value is None:
+            continue
+        text = str(value).strip().upper()
+        rank = _SEV_RANK.get(text)
+        if rank is None:
+            continue
+        if rank < best_rank:
+            best = text
+            best_rank = rank
+    return best
 _PASS_INSPECTED = (
     "backup_status",
     "backup_status_label",
@@ -316,6 +333,9 @@ def assemble_device_day(
     risk_level = _as_text((index_row or {}).get("risk_level"))
     if risk_level is None and inspected_row is not None:
         risk_level = _as_text(inspected_row.get("worst_severity"))
+    if risk_rows:
+        row_sevs = [r.get("severity") for r in risk_rows if isinstance(r, dict)]
+        risk_level = _worst_severity(risk_level, *row_sevs)
     has_parse_warnings = bool(warning_rows)
     status = display_status(
         data_present=data_present,
@@ -609,11 +629,16 @@ def assemble_device(
     day: date,
     device_id: str,
     *,
+    conn: sqlite3.Connection | None = None,
     program_root: Path | None = None,
     load_details: bool = True,
 ) -> DeviceDay | None:
     summary = assemble_day(
-        root, day, program_root=program_root, load_details=load_details
+        root,
+        day,
+        conn=conn,
+        program_root=program_root,
+        load_details=load_details,
     )
     for item in summary.devices:
         if item.device_id == device_id:
@@ -651,12 +676,22 @@ def assemble_history(
 ) -> dict[str, Any]:
     span = _history_span(end, clamp_history_days(days))
     inventory = load_inventory_meta(root, program_root=program_root)
-    summaries = [
-        assemble_day(
-            root, item, inventory=inventory, program_root=program_root, load_details=False
-        )
-        for item in span
-    ]
+    conn = open_index_readonly(cockpit_index_file(root))
+    try:
+        summaries = [
+            assemble_day(
+                root,
+                item,
+                conn=conn,
+                inventory=inventory,
+                program_root=program_root,
+                load_details=False,
+            )
+            for item in span
+        ]
+    finally:
+        if conn is not None:
+            conn.close()
     by_id: dict[str, dict[str, Any]] = {}
     for row in inventory:
         by_id[row["id"]] = {
@@ -716,13 +751,23 @@ def assemble_device_history(
     known = any(row["id"] == device_id for row in inventory)
     span = _history_span(end, clamp_history_days(days))
     items: list[DeviceDay] = []
-    for day in span:
-        found = assemble_device(
-            root, day, device_id, program_root=program_root, load_details=False
-        )
-        if found is not None:
-            items.append(found)
-            known = True
+    conn = open_index_readonly(cockpit_index_file(root))
+    try:
+        for day in span:
+            found = assemble_device(
+                root,
+                day,
+                device_id,
+                conn=conn,
+                program_root=program_root,
+                load_details=False,
+            )
+            if found is not None:
+                items.append(found)
+                known = True
+    finally:
+        if conn is not None:
+            conn.close()
     if not known and not items:
         return None
     hostname = next((row.get("hostname") for row in inventory if row["id"] == device_id), None)

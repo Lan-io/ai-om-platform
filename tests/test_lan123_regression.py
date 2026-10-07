@@ -37,6 +37,9 @@ from aion.cockpit.queries import (  # noqa: E402
 from aion.cockpit.read_model import (  # noqa: E402
     assemble_day,
     assemble_device,
+    assemble_device_day,
+    assemble_device_history,
+    assemble_history,
     load_analysis,
 )
 from aion.paths import cockpit_index_file  # noqa: E402
@@ -228,6 +231,7 @@ class TestLazyLoadingAndRiskPreservation(unittest.TestCase):
             self.assertEqual(summary.analysis_health_score, 70)
             self.assertEqual(summary.analysis_risk_level, "CRITICAL")
             self.assertIsNotNone(summary.high_risk)
+            assert summary.high_risk is not None
             self.assertGreaterEqual(summary.high_risk, 1)
 
     def test_assemble_device_calls_load_analysis_when_load_details_true(self) -> None:
@@ -344,6 +348,68 @@ class TestAnalysisSemanticsAndFallback(unittest.TestCase):
                 self.assertIn("cpu_percent", inspected_dict)
             finally:
                 conn.close()
+
+    def test_assemble_device_day_derives_risk_level_from_risk_rows_when_index_absent(self) -> None:
+        """When index_row and inspected_row lack worst_severity, risk_level and critical status are derived from risk_rows."""
+        dev_p0 = assemble_device_day(
+            day=date(2026, 9, 15),
+            device_id="dev-test",
+            data_present=True,
+            reports_present=True,
+            inventory_row={"id": "dev-test"},
+            index_row=None,
+            inspected_row=None,
+            risk_rows=[{"severity": "P0", "code": "core_fail", "problem": "Power failed"}],
+            warning_rows=[],
+        )
+        self.assertEqual(dev_p0.risk_level, "P0")
+        self.assertEqual(dev_p0.status, "critical")
+
+        dev_p1 = assemble_device_day(
+            day=date(2026, 9, 15),
+            device_id="dev-test",
+            data_present=True,
+            reports_present=True,
+            inventory_row={"id": "dev-test"},
+            index_row=None,
+            inspected_row=None,
+            risk_rows=[{"severity": "P1", "code": "fan_fail", "problem": "Fan failed"}],
+            warning_rows=[],
+        )
+        self.assertEqual(dev_p1.risk_level, "P1")
+        self.assertEqual(dev_p1.status, "warning")
+
+    def test_connect_index_retry_failure_closes_connection(self) -> None:
+        """If _ensure_schema fails on connect_index retry, the newly opened conn must be cleanly closed."""
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "retry_fail.sqlite"
+            db_path.write_bytes(b"corrupt file triggering retry")
+
+            with patch("aion.cockpit.index._ensure_schema", side_effect=sqlite3.DatabaseError("schema exploded")):
+                with self.assertRaises(sqlite3.DatabaseError):
+                    connect_index(db_path)
+
+            # On Windows, deleting the file succeeds only if no process holds an open handle.
+            db_path.unlink()
+            self.assertFalse(db_path.exists())
+
+    def test_assemble_history_and_device_history_with_shared_connection(self) -> None:
+        """assemble_history and assemble_device_history successfully work and reuse connection across dates."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _normal_day(root, "2026-09-15")
+            rebuild_index(root, day=date(2026, 9, 15))
+
+            history = assemble_history(root, date(2026, 9, 15), days=3)
+            self.assertEqual(history["end"], "2026-09-15")
+            self.assertEqual(len(history["days"]), 3)
+            self.assertGreater(len(history["devices"]), 0)
+
+            dev_hist = assemble_device_history(root, "dev-ok", date(2026, 9, 15), days=3)
+            self.assertIsNotNone(dev_hist)
+            assert dev_hist is not None
+            self.assertEqual(dev_hist["device_id"], "dev-ok")
+            self.assertEqual(len(dev_hist["history"]), 3)
 
 
 if __name__ == "__main__":

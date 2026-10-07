@@ -22,7 +22,7 @@ def open_index_readonly(path: Path) -> sqlite3.Connection | None:
         conn.row_factory = sqlite3.Row
         conn.execute("SELECT 1 FROM day_index LIMIT 1")
         return conn
-    except sqlite3.Error:
+    except Exception:
         if conn is not None:
             conn.close()
         return None
