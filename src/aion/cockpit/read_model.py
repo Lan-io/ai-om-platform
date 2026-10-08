@@ -12,6 +12,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
+from aion.cockpit.index import is_valid_analysis
 from aion.cockpit.models import (
     DISPLAY_STATUSES,
     DaySummary,
@@ -20,7 +21,12 @@ from aion.cockpit.models import (
     RiskEvent,
     worst_status,
 )
-from aion.cockpit.queries import load_devices, open_index_readonly
+from aion.cockpit.queries import (
+    get_schema_version,
+    load_day,
+    load_devices,
+    open_index_readonly,
+)
 from aion.inventory import InventoryError, load_inventory
 from aion.paths import (
     cockpit_index_file,
@@ -33,6 +39,23 @@ from aion.paths import (
 
 _ATTENTION_STATUSES = frozenset({"critical", "warning", "collect_failed"})
 _HIGH_RISK = frozenset({"P0", "P1", "P2"})
+_SEV_RANK = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
+
+
+def _worst_severity(*values: Any) -> str | None:
+    best: str | None = None
+    best_rank = 99
+    for value in values:
+        if value is None:
+            continue
+        text = str(value).strip().upper()
+        rank = _SEV_RANK.get(text)
+        if rank is None:
+            continue
+        if rank < best_rank:
+            best = text
+            best_rank = rank
+    return best
 _PASS_INSPECTED = (
     "backup_status",
     "backup_status_label",
@@ -129,7 +152,10 @@ def load_inventory_meta(
 
 
 def load_analysis(root: Path, day: date) -> dict[str, Any] | None:
-    return _load_json_object(daily_analysis_file(day, root))
+    data = _load_json_object(daily_analysis_file(day, root))
+    if data is not None and is_valid_analysis(data):
+        return data
+    return None
 
 
 def _index_by_device(rows: Any) -> dict[str, dict[str, Any]]:
@@ -235,6 +261,7 @@ def display_status(
     standard_status: str | None,
     risk_level: str | None,
     has_parse_warnings: bool,
+    analysis_corrupted: bool = False,
 ) -> DisplayStatus:
     """First-match-wins mapping from LAN-48. Does not invent deductions."""
     if not data_present and not reports_present:
@@ -251,6 +278,8 @@ def display_status(
         return "info"
     if has_parse_warnings:
         return "parse_warning"
+    if analysis_corrupted:
+        return "not_run"
     if _collect_ok(basic_status, standard_status) or in_analysis:
         return "healthy"
     return "not_run"
@@ -275,7 +304,7 @@ def _device_ids(
             ordered.append(device_id)
             seen.add(device_id)
     index_extras: set[str] = set()
-    for row in index_rows:
+    for row in (index_rows or []):
         device_id = _as_text(row.get("device_id"))
         if device_id:
             index_extras.add(device_id)
@@ -299,6 +328,7 @@ def assemble_device_day(
     inspected_row: dict[str, Any] | None,
     risk_rows: list[dict[str, Any]],
     warning_rows: list[dict[str, Any]],
+    analysis_corrupted: bool = False,
 ) -> DeviceDay:
     in_inventory = inventory_row is not None
     in_analysis = inspected_row is not None or bool(risk_rows)
@@ -311,6 +341,9 @@ def assemble_device_day(
     risk_level = _as_text((index_row or {}).get("risk_level"))
     if risk_level is None and inspected_row is not None:
         risk_level = _as_text(inspected_row.get("worst_severity"))
+    if risk_rows:
+        row_sevs = [r.get("severity") for r in risk_rows if isinstance(r, dict)]
+        risk_level = _worst_severity(risk_level, *row_sevs)
     has_parse_warnings = bool(warning_rows)
     status = display_status(
         data_present=data_present,
@@ -322,6 +355,7 @@ def assemble_device_day(
         standard_status=standard_status,
         risk_level=risk_level,
         has_parse_warnings=has_parse_warnings,
+        analysis_corrupted=analysis_corrupted,
     )
     hostname = _as_text((inventory_row or {}).get("hostname"))
     management_ip = _as_text((inventory_row or {}).get("management_ip"))
@@ -390,14 +424,13 @@ def assemble_day(
     conn: sqlite3.Connection | None = None,
     inventory: list[dict[str, Any]] | None = None,
     program_root: Path | None = None,
+    load_details: bool = False,
 ) -> DaySummary:
     day_key = day.isoformat()
     data_present = data_day_dir(day, root).is_dir()
     reports_present = reports_day_dir(day, root).is_dir()
     html_present = daily_inspection_html_file(day, root).is_file()
     xlsx_present = registration_xlsx_file(day, root).is_file()
-    analysis = load_analysis(root, day)
-    has_analysis = analysis is not None
     inv = (
         inventory
         if inventory is not None
@@ -405,7 +438,9 @@ def assemble_day(
     )
     inv_by_id = {row["id"]: row for row in inv}
 
-    index_devices: list[dict[str, Any]] = []
+    index_devices: list[dict[str, Any]] | None = None
+    day_row: dict[str, Any] | None = None
+    schema_ver = 1
     owns_conn = False
     active = conn
     if active is None:
@@ -413,19 +448,142 @@ def assemble_day(
         owns_conn = active is not None
     try:
         if active is not None:
-            index_devices = load_devices(active, day_key)
+            schema_ver = get_schema_version(active)
+            day_row = load_day(active, day_key)
+            if day_row is not None:
+                index_devices = load_devices(active, day_key)
     finally:
         if owns_conn and active is not None:
             active.close()
 
-    inspected_map = _index_by_device((analysis or {}).get("inspected"))
-    risks_map = _group_by_device((analysis or {}).get("risks"))
-    warnings_map = _group_by_device((analysis or {}).get("parse_warnings"))
+    v2_index_valid = False
+    inspected_map: dict[str, dict[str, Any]] = {}
+    risks_map: dict[str, list[dict[str, Any]]] = {}
+    warnings_map: dict[str, list[dict[str, Any]]] = {}
+
+    if (
+        schema_ver >= 2
+        and day_row is not None
+        and day_row.get("rebuilt_at") is not None
+        and index_devices is not None
+    ):
+        projection_ok = True
+        if (
+            day_row.get("has_analysis_json") == 1
+            and day_row.get("high_risk_count") is None
+            and day_row.get("analysis_health_score") is None
+        ):
+            projection_ok = False
+
+        temp_inspected: dict[str, dict[str, Any]] = {}
+        temp_risks: dict[str, list[dict[str, Any]]] = {}
+        temp_warnings: dict[str, list[dict[str, Any]]] = {}
+
+        for row in index_devices:
+            dev_id = str(row.get("device_id") or "").strip()
+            if not dev_id:
+                continue
+
+            raw_insp = row.get("inspected")
+            if raw_insp is not None:
+                try:
+                    parsed_insp = json.loads(raw_insp)
+                    if not isinstance(parsed_insp, dict):
+                        projection_ok = False
+                        break
+                    temp_inspected[dev_id] = parsed_insp
+                except Exception:
+                    projection_ok = False
+                    break
+
+            raw_r = row.get("risks")
+            if raw_r is not None:
+                try:
+                    parsed_r = json.loads(raw_r)
+                    if not isinstance(parsed_r, list) or any(
+                        not isinstance(x, dict) for x in parsed_r
+                    ):
+                        projection_ok = False
+                        break
+                    temp_risks[dev_id] = parsed_r
+                except Exception:
+                    projection_ok = False
+                    break
+
+            raw_w = row.get("parse_warnings")
+            if raw_w is not None:
+                try:
+                    parsed_w = json.loads(raw_w)
+                    if not isinstance(parsed_w, list) or any(
+                        not isinstance(x, dict) for x in parsed_w
+                    ):
+                        projection_ok = False
+                        break
+                    temp_warnings[dev_id] = parsed_w
+                except Exception:
+                    projection_ok = False
+                    break
+
+        if projection_ok:
+            v2_index_valid = True
+            inspected_map = temp_inspected
+            risks_map = temp_risks
+            warnings_map = temp_warnings
+
+    should_load_analysis = load_details or not v2_index_valid
+
+    analysis: dict[str, Any] | None = None
+    has_analysis = False
+    inspected_count: int | None = None
+    high_risk: int | None = None
+    info_count: int | None = None
+    risk_total: int | None = None
+    health: int | None = None
+    analysis_level: str | None = None
+
+    if should_load_analysis:
+        analysis = load_analysis(root, day)
+        has_analysis = analysis is not None
+        if has_analysis and analysis is not None:
+            inspected_map = _index_by_device(analysis.get("inspected"))
+            risks_map = _group_by_device(analysis.get("risks"))
+            warnings_map = _group_by_device(analysis.get("parse_warnings"))
+            inspected_count = _as_int(analysis.get("inspected_count"))
+            if inspected_count is None:
+                inspected_count = len(inspected_map)
+            health = _as_int(analysis.get("health_score"))
+            analysis_level = _as_text(analysis.get("risk_level"))
+    else:
+        if day_row is not None:
+            has_analysis = (
+                day_row.get("high_risk_count") is not None
+                or day_row.get("analysis_health_score") is not None
+            )
+            if has_analysis:
+                inspected_count = _as_int(day_row.get("inspected_count"))
+                if inspected_count is None:
+                    inspected_count = len(inspected_map)
+                high_risk = _as_int(day_row.get("high_risk_count"))
+                info_count = _as_int(day_row.get("info_risk_count"))
+                risk_total = _as_int(day_row.get("risk_total"))
+                health = _as_int(day_row.get("analysis_health_score"))
+                analysis_level = _as_text(day_row.get("analysis_risk_level"))
+
     index_by_id = {
         str(row["device_id"]): row
-        for row in index_devices
+        for row in (index_devices or [])
         if row.get("device_id")
     }
+    if not v2_index_valid and has_analysis:
+        index_by_id = {
+            dev_id: {k: v for k, v in row.items() if k != "risk_level"}
+            for dev_id, row in index_by_id.items()
+        }
+
+    analysis_corrupted = (
+        daily_analysis_file(day, root).is_file()
+        or (day_row is not None and day_row.get("has_analysis_json") == 1)
+    ) and not has_analysis
 
     devices = [
         assemble_device_day(
@@ -438,9 +596,10 @@ def assemble_day(
             inspected_row=inspected_map.get(device_id),
             risk_rows=risks_map.get(device_id, []),
             warning_rows=warnings_map.get(device_id, []),
+            analysis_corrupted=analysis_corrupted,
         )
         for device_id in _device_ids(
-            inv, index_devices, inspected_map, risks_map, warnings_map
+            inv, index_devices or [], inspected_map, risks_map, warnings_map
         )
     ]
 
@@ -450,12 +609,9 @@ def assemble_day(
 
     no_source = not data_present and not reports_present
     attempted: int | None
-    inspected_count: int | None
     failed: int | None
     not_run: int | None
-    high_risk: int | None
-    info_count: int | None
-    risk_total: int | None
+
     if no_source:
         attempted = None
         inspected_count = None
@@ -475,31 +631,27 @@ def assemble_day(
         failed = status_counts["collect_failed"]
         not_run = status_counts["not_run"]
         if has_analysis:
-            inspected_count = _as_int((analysis or {}).get("inspected_count"))
-            if inspected_count is None:
-                inspected_count = len(inspected_map)
-            high_ids = {
-                item.device_id
-                for item in devices
-                if item.risk_level in _HIGH_RISK
-            }
-            info_ids = {
-                item.device_id for item in devices if item.risk_level == "P3"
-            }
-            high_risk = len(high_ids)
-            info_count = len(info_ids)
-            risk_total = len(high_ids | info_ids)
+            if high_risk is None or info_count is None or risk_total is None:
+                high_ids = {
+                    item.device_id
+                    for item in devices
+                    if item.risk_level in _HIGH_RISK
+                }
+                info_ids = {
+                    item.device_id for item in devices if item.risk_level == "P3"
+                }
+                high_risk = len(high_ids)
+                info_count = len(info_ids)
+                risk_total = len(high_ids | info_ids)
         else:
             inspected_count = sum(1 for item in devices if _collect_ok(
                 item.basic_status, item.standard_status
             ))
             high_risk = None
             info_count = None
-            risk_total = None
         day_status = worst_status([item.status for item in devices]) if devices else "not_run"
-
-    health = _as_int((analysis or {}).get("health_score")) if has_analysis else None
-    analysis_level = _as_text((analysis or {}).get("risk_level")) if has_analysis else None
+        if analysis_corrupted and day_status == "healthy":
+            day_status = "not_run"
 
     return DaySummary(
         date=day_key,
@@ -527,7 +679,7 @@ def assemble_day(
 def assemble_overview(
     root: Path, day: date, *, program_root: Path | None = None
 ) -> dict[str, Any]:
-    summary = assemble_day(root, day, program_root=program_root)
+    summary = assemble_day(root, day, program_root=program_root, load_details=False)
     payload = summary.to_dict(include_devices=False)
     payload["attention"] = [
         item.to_dict(compact=True)
@@ -542,9 +694,17 @@ def assemble_device(
     day: date,
     device_id: str,
     *,
+    conn: sqlite3.Connection | None = None,
     program_root: Path | None = None,
+    load_details: bool = True,
 ) -> DeviceDay | None:
-    summary = assemble_day(root, day, program_root=program_root)
+    summary = assemble_day(
+        root,
+        day,
+        conn=conn,
+        program_root=program_root,
+        load_details=load_details,
+    )
     for item in summary.devices:
         if item.device_id == device_id:
             return item
@@ -581,10 +741,22 @@ def assemble_history(
 ) -> dict[str, Any]:
     span = _history_span(end, clamp_history_days(days))
     inventory = load_inventory_meta(root, program_root=program_root)
-    summaries = [
-        assemble_day(root, item, inventory=inventory, program_root=program_root)
-        for item in span
-    ]
+    conn = open_index_readonly(cockpit_index_file(root))
+    try:
+        summaries = [
+            assemble_day(
+                root,
+                item,
+                conn=conn,
+                inventory=inventory,
+                program_root=program_root,
+                load_details=False,
+            )
+            for item in span
+        ]
+    finally:
+        if conn is not None:
+            conn.close()
     by_id: dict[str, dict[str, Any]] = {}
     for row in inventory:
         by_id[row["id"]] = {
@@ -644,11 +816,23 @@ def assemble_device_history(
     known = any(row["id"] == device_id for row in inventory)
     span = _history_span(end, clamp_history_days(days))
     items: list[DeviceDay] = []
-    for day in span:
-        found = assemble_device(root, day, device_id, program_root=program_root)
-        if found is not None:
-            items.append(found)
-            known = True
+    conn = open_index_readonly(cockpit_index_file(root))
+    try:
+        for day in span:
+            found = assemble_device(
+                root,
+                day,
+                device_id,
+                conn=conn,
+                program_root=program_root,
+                load_details=False,
+            )
+            if found is not None:
+                items.append(found)
+                known = True
+    finally:
+        if conn is not None:
+            conn.close()
     if not known and not items:
         return None
     hostname = next((row.get("hostname") for row in inventory if row["id"] == device_id), None)

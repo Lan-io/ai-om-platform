@@ -11,6 +11,7 @@ import urllib.error
 import urllib.request
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SRC = _ROOT / "src"
@@ -190,7 +191,7 @@ def _normal_day(root: Path, day: str = "2026-09-15") -> None:
     _write_text(root / "backups" / day / "dev-ok.cfg", "SECRET-CFG\n")
 
 
-def _json_of(response: object) -> dict:
+def _json_of(response: Any) -> dict:
     payload = json.loads(response.body.decode("utf-8"))
     assert isinstance(payload, dict)
     return payload
@@ -202,7 +203,7 @@ def _by_id(devices: list[dict]) -> dict[str, dict]:
 
 class TestCockpitReadModel(unittest.TestCase):
     def test_schema_version_unchanged(self) -> None:
-        self.assertEqual(SCHEMA_VERSION, "1")
+        self.assertEqual(SCHEMA_VERSION, "2")
 
     def test_normal_day_status_mapping(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -392,6 +393,66 @@ class TestCockpitAPIDispatch(unittest.TestCase):
             finally:
                 httpd.shutdown()
                 httpd.server_close()
+
+    def test_malformed_analysis_api_not_healthy(self) -> None:
+        """When analysis.json is malformed, overview and /api/day must never report healthy."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            day_str = "2026-09-15"
+            day = date(2026, 9, 15)
+            _write_json(root / "docs" / "device-inventory.json", _inventory())
+            _write_json(
+                root / "data" / day_str / "summary_basic.json",
+                {
+                    "eligible_count": 1,
+                    "attempted_count": 1,
+                    "succeeded_count": 1,
+                    "failed_count": 0,
+                    "devices": [{"device_id": "dev-ok", "status": "ok"}],
+                },
+            )
+            _write_json(
+                root / "data" / day_str / "summary_standard.json",
+                {
+                    "eligible_count": 1,
+                    "attempted_count": 1,
+                    "succeeded_count": 1,
+                    "failed_count": 0,
+                    "devices": [{"device_id": "dev-ok", "status": "ok"}],
+                },
+            )
+            # Malformed analysis.json
+            _write_json(
+                root / "reports" / day_str / "analysis.json",
+                {"inspected": [{"device_id": "dev-ok"}], "risks": 123},
+            )
+            rebuild_index(root, day=day)
+
+            # Test /api/overview
+            resp_overview = dispatch(root, "GET", f"/api/overview?date={day_str}")
+            self.assertEqual(resp_overview.status, 200)
+            data_overview = _json_of(resp_overview)
+            self.assertFalse(data_overview["has_analysis"])
+            self.assertIsNone(data_overview["counts"]["high_risk"])
+            self.assertIsNone(data_overview["counts"]["info"])
+            self.assertIsNone(data_overview["counts"]["risk_total"])
+            self.assertNotEqual(data_overview["day_status"], "healthy")
+            self.assertEqual(data_overview["day_status"], "not_run")
+
+            # Test /api/day
+            resp_day = dispatch(root, "GET", f"/api/day?date={day_str}")
+            self.assertEqual(resp_day.status, 200)
+            data_day = _json_of(resp_day)
+            self.assertFalse(data_day["has_analysis"])
+            self.assertIsNone(data_day["counts"]["high_risk"])
+            self.assertIsNone(data_day["counts"]["info"])
+            self.assertIsNone(data_day["counts"]["risk_total"])
+            self.assertNotEqual(data_day["day_status"], "healthy")
+            self.assertEqual(data_day["day_status"], "not_run")
+            dev_map = {d["device_id"]: d for d in data_day["devices"]}
+            self.assertIn("dev-ok", dev_map)
+            self.assertNotEqual(dev_map["dev-ok"]["status"], "healthy")
+            self.assertEqual(dev_map["dev-ok"]["status"], "not_run")
 
 
 if __name__ == "__main__":

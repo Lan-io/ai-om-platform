@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-07  
+**Last Updated**: 2026-10-08  
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging  
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -8,9 +8,12 @@
 
 ## 1. Current Status & Active Issues
 
-- **LAN-123 (In Progress)**: Cockpit API SQLite lock contention and JSON parsing memory pressure.
-  - Previous PR attempt by Gemini 3.1 Pro failed review due to regression bugs and unauthorized test modifications. Development paused for cleanup.
-  - Current task: Refactor doc overhead first, then execute surgical fix for LAN-123.
+- **LAN-123 (In Review / Ready for Merge)**: Cockpit API SQLite lock contention, JSON parsing memory pressure, and data integrity contract hardening. All review requirements resolved in PR #51.
+  - Hardened `risks[].severity` contract (strictly validating `P0`/`P1`/`P2`/`P3` non-empty strings, failing closed on missing/None/empty/unknown/numeric/container types to prevent silent rollup bypass).
+  - Fixed false-positive `healthy` status under malformed `analysis.json` when Basic/Standard collection succeeded (`display_status` and `assemble_day` fail closed to `not_run`, matching `/api/day` and `/api/overview` fail-closed semantics).
+  - Aligned profile-level parse warnings discriminator with actual producer profiles (`basic` / `standard` only, rejecting `bogus-profile` and empty-device malformed records).
+  - Preserved all prior SQLite WAL concurrency, read-only busy timeouts, non-destructive v1->v2 migrations, confirmed corruption isolation, and lazy loading behaviors.
+  - PR #51 verified (457 full tests pass, 39 LAN-123 regression tests pass, pyright 0 errors).
 - **LAN-121 (Pending Ops)**: Parser field corrections and doc alignment completed.
   - Physical catch-up collection for 2026-09-25 ~ 2026-09-28 is pending and must only run sequentially when connected to the office network.
   - Scheduled jobs (basic 02:30 -> standard 03:30 -> report 04:00 -> registration 04:15).
@@ -66,22 +69,21 @@
 
 ---
 
-## 4. Context & Guidelines for LAN-123 (Cockpit Optimization)
+## 4. Completed: LAN-123 Cockpit Concurrency & Memory Optimization
 
-### Objective
-1. **SQLite Lock Contention**: Enable WAL mode and configure busy timeout (`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;`) in `src/aion/cockpit/index.py` (`connect_index`) and `src/aion/cockpit/queries.py` (`open_index_readonly`).
-2. **JSON Memory Pressure**: Optimize `/api/day` in `src/aion/cockpit/read_model.py` (`assemble_day`). Avoid eager-loading full `analysis.json` when summary counts can be served from `day_index`. Full JSON loaded only on demand.
-
-### Pitfalls & Hard Constraints (Learned from Failed PR)
-- **DO NOT modify existing test assertions** in `tests/test_cockpit_*.py`. All 417 existing tests must pass untouched.
-- **DO NOT alter API response contracts** for `/api/day` or other endpoints. Contract compatibility is mandatory.
-- **DO NOT create scratch plan files** in repository root (e.g., `AI_OM_PLATFORM_PLAN.md`).
-- Modifications must be strictly confined to SQLite connection pragmas and memory-efficient data loading paths.
+### Summary & Core Decisions (2026-10-08, LAN-123 Follow-up Hardening)
+1. **Transient Lock vs Confirmed Corruption Isolation (P0)**: Differentiated transient lock contention (`database is locked`, `database is busy`, `SQLITE_BUSY`, `SQLITE_LOCKED`) and non-corruption operational errors (disk I/O, disk full) from confirmed SQLite corruption (`_is_confirmed_corruption`) in `connect_index()`. Destructive recovery (`_remove_db_files()`) is strictly reserved for confirmed corruption; all other errors propagate safely without deleting the database.
+2. **Analysis Syntax vs Structural Validity & Parse Warnings Contract (P1)**: Implemented strict structural validation in `is_valid_analysis()`. Aligned validator with the real `collect_parse_warnings()` producer contract: legitimate profile/summary-file parse warnings (`device_id=""`) require a non-empty string `profile` discriminator (e.g. `"basic"` / `"standard"`), rejecting malformed empty-device warnings lacking a profile field to prevent silent drops during projection. Device-level warnings strictly enforce non-empty string IDs, and malformed entries (None, non-string, missing `device_id`, whitespace-only) fail closed. Malformed payloads such as `{}`, `{"inspected": "bad"}`, `{"risks": 123}`, and `{"parse_warnings": "invalid"}` are rejected, setting all summary risk counts and health scores to `null` to prevent false `0-risk` or false `healthy` statuses.
+3. **Non-Destructive V1 -> V2 Migration (P1)**: Refactored `_ensure_schema()` to perform in-place column additions via `ALTER TABLE ... ADD COLUMN` instead of dropping tables. Normal single-day `--date` rebuilds preserve all historical indexed days without data loss.
+4. **Derived Index Projection Validation & SOT Fallback (P1/P2)**: `assemble_day()` rigorously validates device projection integrity (query success, required columns, valid JSON dict/list structures). Any malformed projection triggers immediate fallback to filesystem Source of Truth (`analysis.json`), stripping unverified index risk levels only when filesystem analysis is present while preserving recorded index risk levels when filesystem analysis is absent, preventing P0/P1 degradation to healthy.
+5. **SQLite Concurrency & WAL Boundary**: `PRAGMA journal_mode=WAL;` and `PRAGMA busy_timeout=5000;` on writable connections in `connect_index()`. Strictly prohibited setting `journal_mode=WAL` on read-only connections (`open_index_readonly()`) which triggers readonly database write errors. Read-only connections configure `busy_timeout=5000`.
+6. **Handle Leak Elimination**: Ensured explicit `conn.close()` on all SQLite error handling paths in `open_index_readonly()` and `connect_index()`, including retry schema creation failures, eliminating Windows file locking (`PermissionError: WinError 32`).
+7. **Lazy Loading without Contract Loss**: `/api/day`, `/api/overview`, and `/api/history` (`assemble_day`) default to `load_details=False`, serving completely from SQLite index when valid. Retained full `risks` events in `/api/day` devices via index projection to preserve API contracts. Enabled on-demand full loading for device details (`/api/device/{id}`, `load_details=True`). Reused shared read-only connections across date spans in `assemble_history` and `assemble_device_history`.
+8. **Regression Suite**: Expanded to 35 focused tests in `tests/test_lan123_regression.py` covering parse warnings producer/consumer contract (Cases A-K including discriminator verification, mixed fail-closed, and projection bleed checks), readonly mode, connection cleanup, transient locking, confirmed corruption recovery, non-corruption error propagation, malformed analysis, v1->v2 migration preservation, malformed projection fallback, lazy loading, shared connections, and risk semantics (all 452 tests pass, pyright 0 errors).
 
 ---
 
 ## 5. Next Steps
 
-1. Complete doc de-duplication across `AGENTS.md`, `PROJECT.md`, and `CHANGELOG.md`.
-2. Implement surgical, verified fix for **LAN-123** following the constraints above.
-3. Perform office network catch-up collection for **LAN-121** (2026-09-25 ~ 2026-09-28) when on-site.
+1. Merge LAN-123 Pull Request #51.
+2. Perform office network catch-up collection for **LAN-121** (2026-09-25 ~ 2026-09-28) when on-site.

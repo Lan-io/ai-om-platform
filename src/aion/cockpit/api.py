@@ -257,7 +257,11 @@ def dispatch(
         day = _parse_date(_first(query, "date"), today=today)
         if isinstance(day, ApiResponse):
             return day
-        return _json_body(assemble_day(root, day, program_root=program_root).to_dict())
+        return _json_body(
+            assemble_day(
+                root, day, program_root=program_root, load_details=False
+            ).to_dict()
+        )
 
     if path == "/api/history":
         day = _parse_date(_first(query, "date"), today=today)
@@ -292,7 +296,9 @@ def dispatch(
                     date=day.isoformat(),
                 )
             return _json_body(payload)
-        item = assemble_device(root, day, device_id, program_root=program_root)
+        item = assemble_device(
+            root, day, device_id, program_root=program_root, load_details=True
+        )
         if item is None:
             return _error(
                 404,

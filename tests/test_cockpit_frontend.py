@@ -10,6 +10,7 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 _ROOT = Path(__file__).resolve().parents[1]
 _TESTS = Path(__file__).resolve().parent
@@ -26,7 +27,7 @@ from aion.cockpit.serve import main as serve_main  # noqa: E402
 from test_cockpit_api import _normal_day  # noqa: E402
 
 
-def _json_of(response: object) -> dict:
+def _json_of(response: Any) -> dict:
     payload = json.loads(response.body.decode("utf-8"))
     assert isinstance(payload, dict)
     return payload
