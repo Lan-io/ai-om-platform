@@ -789,7 +789,7 @@ class TestAnalysisSemanticsAndFallback(unittest.TestCase):
             self.assertNotEqual(dev.status, "healthy")
 
     def test_analysis_validity_rejects_missing_or_non_string_device_ids(self) -> None:
-        """is_valid_analysis must reject inspected/risks rows without valid string device_id, while parse_warnings allows device_id=""."""
+        """is_valid_analysis must reject inspected/risks rows without valid string device_id, while parse_warnings allows device_id="" with profile discriminator."""
         # inspected device rows must have non-empty device_id
         self.assertFalse(is_valid_analysis({"inspected": [{"no_device_id": 1}], "risks": []}))
         self.assertFalse(is_valid_analysis({"inspected": [{"device_id": 123}], "risks": []}))
@@ -798,8 +798,18 @@ class TestAnalysisSemanticsAndFallback(unittest.TestCase):
         self.assertFalse(is_valid_analysis({"inspected": [{"device_id": "dev-01"}], "risks": [{"device_id": "dev-01", "severity": 123}]}))
         self.assertTrue(is_valid_analysis({"inspected": [{"device_id": "dev-01"}], "risks": [{"device_id": "dev-01", "severity": "P0"}]}))
 
-        # parse_warnings: profile/file-level warning with device_id="" is explicitly VALID
+        # parse_warnings: profile/file-level warning with device_id="" and non-empty profile discriminator is VALID
         self.assertTrue(
+            is_valid_analysis(
+                {
+                    "inspected": [{"device_id": "dev-01"}],
+                    "risks": [],
+                    "parse_warnings": [{"device_id": "", "profile": "basic", "code": "summary_warn"}],
+                }
+            )
+        )
+        # parse_warnings: empty device_id without profile discriminator must fail closed (INVALID)
+        self.assertFalse(
             is_valid_analysis(
                 {
                     "inspected": [{"device_id": "dev-01"}],
@@ -1030,7 +1040,7 @@ class TestParseWarningsValidityAndContract(unittest.TestCase):
                     "inspected": base_inspected,
                     "risks": base_risks,
                     "parse_warnings": [
-                        {"device_id": "", "code": "valid_profile_warn"},
+                        {"device_id": "", "profile": "basic", "code": "valid_profile_warn"},
                         {"device_id": None, "code": "invalid"},
                     ],
                 }
@@ -1136,6 +1146,283 @@ class TestParseWarningsValidityAndContract(unittest.TestCase):
             self.assertEqual(len(dev_f.parse_warnings), 1)
             self.assertEqual(dev_f.parse_warnings[0]["file"], "alarms.json")
             self.assertEqual(dev_f.status, "parse_warning")
+
+    def test_case_f_empty_device_id_without_profile_discriminator_rejected(self) -> None:
+        """Case F: Empty device_id without profile discriminator must fail closed (invalid)."""
+        base_inspected = [{"device_id": "dev-01"}]
+        base_risks: list[dict[str, Any]] = []
+
+        # Missing profile discriminator
+        self.assertFalse(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [{"device_id": "", "code": "device_warning"}],
+                }
+            )
+        )
+        # Profile is present but None, empty string, or whitespace-only
+        self.assertFalse(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [{"device_id": "", "profile": None, "code": "w"}],
+                }
+            )
+        )
+        self.assertFalse(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [{"device_id": "", "profile": "", "code": "w"}],
+                }
+            )
+        )
+        self.assertFalse(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [{"device_id": "", "profile": "   ", "code": "w"}],
+                }
+            )
+        )
+        # Profile is non-string type
+        self.assertFalse(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [{"device_id": "", "profile": 123, "code": "w"}],
+                }
+            )
+        )
+
+    def test_case_g_empty_device_id_with_profile_discriminator(self) -> None:
+        """Case G: Empty device_id with profile discriminator must be valid."""
+        base_inspected = [{"device_id": "dev-01"}]
+        base_risks: list[dict[str, Any]] = []
+
+        self.assertTrue(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [
+                        {
+                            "device_id": "",
+                            "profile": "basic",
+                            "code": "summary_warning",
+                        }
+                    ],
+                }
+            )
+        )
+        self.assertTrue(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [
+                        {
+                            "device_id": "",
+                            "profile": "standard",
+                            "code": "summary_warning",
+                        }
+                    ],
+                }
+            )
+        )
+
+    def test_case_h_existing_producer_integration_remains_valid(self) -> None:
+        """Case H: Warnings produced by real collect_parse_warnings with device_id="" remain valid."""
+        from aion.analysis import collect_parse_warnings, load_day
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            day = date(2026, 9, 15)
+            day_str = "2026-09-15"
+
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [
+                    {
+                        "id": "dev-01",
+                        "hostname": "SW-01",
+                        "management_ip": "10.0.0.1",
+                        "vendor": "Huawei",
+                        "role": "access",
+                        "site": "SITE-A",
+                        "enabled": True,
+                    }
+                ],
+            )
+
+            day_dir = root / "data" / day_str
+            dev_dir = day_dir / "dev-01"
+            dev_dir.mkdir(parents=True)
+            _write_json(dev_dir / "meta_basic.json", {"profile": "basic", "success": True})
+            # Corrupted summary_basic.json triggers profile-level warning with device_id="" and profile="basic"
+            (day_dir / "summary_basic.json").write_text("{corrupt-summary", encoding="utf-8")
+
+            snapshot = load_day(day, root=root, program_root=root)
+            producer_warnings = collect_parse_warnings(snapshot)
+
+            self.assertTrue(len(producer_warnings) > 0)
+            profile_warns = [w for w in producer_warnings if w.get("device_id") == ""]
+            self.assertTrue(len(profile_warns) > 0)
+            for pw in profile_warns:
+                self.assertIn("profile", pw)
+                self.assertTrue(bool(pw["profile"]))
+
+            payload = {
+                "inspected": [{"device_id": "dev-01"}],
+                "risks": [],
+                "parse_warnings": producer_warnings,
+            }
+            self.assertTrue(is_valid_analysis(payload))
+
+    def test_case_i_device_warning_remains_valid(self) -> None:
+        """Case I: Valid device warning with non-empty device_id remains valid."""
+        base_inspected = [{"device_id": "dev-01"}]
+        base_risks: list[dict[str, Any]] = []
+
+        self.assertTrue(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [
+                        {
+                            "device_id": "dev-01",
+                            "code": "device_warning",
+                            "message": "some warning",
+                        }
+                    ],
+                }
+            )
+        )
+        self.assertTrue(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [
+                        {
+                            "device_id": "sw-core-01",
+                            "file": "alarms.json",
+                        }
+                    ],
+                }
+            )
+        )
+
+    def test_case_j_malformed_mixed_warnings_fail_closed(self) -> None:
+        """Case J: Mixed warnings containing both valid and malformed empty-device warnings must fail closed."""
+        base_inspected = [{"device_id": "dev-01"}]
+        base_risks: list[dict[str, Any]] = []
+
+        # Valid profile warning + malformed empty-device warning -> invalid
+        self.assertFalse(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [
+                        {"device_id": "", "profile": "basic", "code": "summary_warning"},
+                        {"device_id": "", "code": "device_warning"},
+                    ],
+                }
+            )
+        )
+        # Valid device warning + malformed empty-device warning -> invalid
+        self.assertFalse(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [
+                        {"device_id": "dev-01", "code": "valid_dev_warning"},
+                        {"device_id": "", "code": "device_warning"},
+                    ],
+                }
+            )
+        )
+        # Valid profile + valid device + malformed empty-device warning -> invalid
+        self.assertFalse(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [
+                        {"device_id": "", "profile": "basic", "code": "summary_warning"},
+                        {"device_id": "dev-01", "code": "valid_dev_warning"},
+                        {"device_id": "", "code": "malformed_no_profile"},
+                    ],
+                }
+            )
+        )
+
+    def test_case_k_projection_behavior_no_warning_bleed(self) -> None:
+        """Projection behavior check: profile warning does not enter any device, device warning stays with target."""
+        payload = {
+            "inspected_count": 2,
+            "inspected": [
+                {"device_id": "dev-01", "hostname": "SW-01", "basic_status": "ok"},
+                {"device_id": "dev-02", "hostname": "SW-02", "basic_status": "ok"},
+            ],
+            "risks": [],
+            "parse_warnings": [
+                {
+                    "device_id": "",
+                    "profile": "basic",
+                    "code": "summary_warning",
+                    "file": "summary_basic.json",
+                    "message": "Global summary damaged",
+                },
+                {
+                    "device_id": "dev-01",
+                    "code": "log_timestamps_unparsed",
+                    "file": "alarms.json",
+                    "message": "dev-01 alarm timestamps unparsed",
+                },
+            ],
+        }
+        self.assertTrue(is_valid_analysis(payload))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            day = date(2026, 9, 15)
+            day_str = "2026-09-15"
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [
+                    {"id": "dev-01", "hostname": "SW-01", "management_ip": "10.0.0.1", "vendor": "Huawei", "role": "access", "site": "SITE-A", "enabled": True},
+                    {"id": "dev-02", "hostname": "SW-02", "management_ip": "10.0.0.2", "vendor": "Huawei", "role": "access", "site": "SITE-A", "enabled": True},
+                ],
+            )
+            analysis_file = root / "reports" / day_str / "analysis.json"
+            _write_json(analysis_file, payload)
+
+            rebuild_index(root, day=day)
+
+            # SQLite Projection check
+            summary = assemble_day(root, day, load_details=False)
+            d1 = next(d for d in summary.devices if d.device_id == "dev-01")
+            d2 = next(d for d in summary.devices if d.device_id == "dev-02")
+
+            # dev-01 must have exactly its own warning
+            self.assertTrue(d1.parse_warning)
+            self.assertEqual(len(d1.parse_warnings), 1)
+            self.assertEqual(d1.parse_warnings[0]["device_id"], "dev-01")
+            self.assertEqual(d1.parse_warnings[0]["code"], "log_timestamps_unparsed")
+
+            # dev-02 must NOT have any warnings (no bleed from dev-01 or profile warning)
+            self.assertFalse(d2.parse_warning)
+            self.assertEqual(d2.parse_warnings, [])
 
 
 if __name__ == "__main__":

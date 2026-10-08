@@ -216,9 +216,11 @@ def is_valid_analysis(data: Any) -> bool:
     {'inspected': 'bad'}, {'risks': 123}, {'parse_warnings': 'invalid'}).
 
     For parse_warnings:
-    - Profile/summary warnings with device_id="" are valid per producer contract.
+    - Profile/summary warnings with device_id="" require a non-empty string
+      profile discriminator per producer contract.
     - Device-level warnings require non-empty string device_id.
-    - Malformed records (missing device_id, None, non-string, whitespace-only) fail closed.
+    - Malformed records (missing device_id, empty device_id without profile
+      discriminator, None, non-string, whitespace-only) fail closed.
     """
     if not isinstance(data, dict):
         return False
@@ -257,7 +259,11 @@ def is_valid_analysis(data: Any) -> bool:
             dev_id = item["device_id"]
             if not isinstance(dev_id, str):
                 return False
-            if dev_id != "" and not dev_id.strip():
+            if dev_id == "":
+                profile = item.get("profile")
+                if not isinstance(profile, str) or not profile.strip():
+                    return False
+            elif not dev_id.strip():
                 return False
     return True
 
