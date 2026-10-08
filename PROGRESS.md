@@ -68,18 +68,19 @@
 
 ## 4. Completed: LAN-123 Cockpit Concurrency & Memory Optimization
 
-### Summary & Core Decisions (2026-10-07, LAN-123)
-1. **SQLite Concurrency & WAL Boundary**: `PRAGMA journal_mode=WAL;` and `PRAGMA busy_timeout=5000;` enabled on writable connections in `connect_index()`. Strictly prohibited setting `journal_mode=WAL` on read-only connections (`open_index_readonly()`) which triggers `OperationalError: attempt to write a readonly database`. Read-only connections configure `busy_timeout=5000`.
-2. **Handle Leak Elimination**: Ensured explicit `conn.close()` on all SQLite error handling paths in `open_index_readonly()` and `connect_index()`, including retry schema creation failures, preventing Windows file locking (`PermissionError: WinError 32`).
-3. **Schema V2 Projection**: Upgraded `SCHEMA_VERSION` to 2. Projected compact read-model fields (`inspected`, `risks`, `parse_warnings`) and precomputed summary metrics (`high_risk_count`, `info_risk_count`, `risk_total`, `analysis_health_score`, `analysis_risk_level`) into SQLite index in `rebuild_day()`.
-4. **Lazy Loading without Contract Loss**: `/api/day`, `/api/overview`, and `/api/history` (`assemble_day`) default to `load_details=False`, completely avoiding reading `analysis.json` when valid index exists. Full risk events are preserved in device models via index projection, preventing silent risk data loss. Full details loaded on demand for `/api/device/{id}` (`load_details=True`). Multi-day queries reuse a shared connection across dates.
-5. **Resilient Fallback**: Automatically falls back to filesystem `analysis.json` if SQLite index is absent, unreadable, or schema v1, preventing erroneous `not_run` statuses. Merged active risk severities into device rollups to prevent critical devices from masquerading as healthy in fallback mode. Preserved strict distinction between unanalyzed/corrupt analysis (null metrics) and zero-risk days.
-6. **Backward Compatibility**: `queries.py` inspects schema version to query older v1 databases safely without `no such column` errors.
-7. **Regression Suite**: Added 14 focused tests in `tests/test_lan123_regression.py` covering readonly mode, connection cleanup, schema compatibility, lazy loading, shared connections, and risk semantics (all 431 tests pass).
+### Summary & Core Decisions (2026-10-08, LAN-123 Follow-up Hardening)
+1. **Transient Lock vs Corruption Protection (P0)**: Differentiated transient lock contention (`database is locked`, `database is busy`, `SQLITE_BUSY`, `SQLITE_LOCKED`) from confirmed SQLite corruption in `connect_index()`. Transient contention propagates/retries without calling `_remove_db_files()`, preventing destructive database wipes during concurrent access.
+2. **Analysis Syntax vs Structural Validity (P1)**: Implemented strict structural validation in `is_valid_analysis()`. Payloads such as `{}`, `{"inspected": "bad"}`, `{"risks": 123}`, and `{"parse_warnings": "invalid"}` are rejected as structurally invalid. Malformed analysis sets all summary risk counts and health scores to `null`, completely preventing false `0-risk` or false `healthy` statuses without masking errors.
+3. **Non-Destructive V1 -> V2 Migration (P1)**: Refactored `_ensure_schema()` to perform in-place column additions via `ALTER TABLE ... ADD COLUMN` instead of dropping tables. Normal single-day `--date` rebuilds preserve all historical indexed days without data loss.
+4. **Derived Index Projection Validation & SOT Fallback (P1/P2)**: `assemble_day()` rigorously validates device projection integrity (query success, required columns, valid JSON dict/list structures). Any malformed projection triggers immediate fallback to filesystem Source of Truth (`analysis.json`), stripping unverified index risk levels so true P0/P1 risks are preserved and never masked as healthy.
+5. **SQLite Concurrency & WAL Boundary**: `PRAGMA journal_mode=WAL;` and `PRAGMA busy_timeout=5000;` on writable connections in `connect_index()`. Strictly prohibited setting `journal_mode=WAL` on read-only connections (`open_index_readonly()`) which triggers readonly database write errors. Read-only connections configure `busy_timeout=5000`.
+6. **Handle Leak Elimination**: Ensured explicit `conn.close()` on all SQLite error handling paths in `open_index_readonly()` and `connect_index()`, including retry schema creation failures, eliminating Windows file locking (`PermissionError: WinError 32`).
+7. **Lazy Loading without Contract Loss**: `/api/day`, `/api/overview`, and `/api/history` (`assemble_day`) default to `load_details=False`, serving completely from SQLite index when valid. Retained full `risks` events in `/api/day` devices via index projection to preserve API contracts. Enabled on-demand full loading for device details (`/api/device/{id}`, `load_details=True`). Reused shared read-only connections across date spans in `assemble_history` and `assemble_device_history`.
+8. **Regression Suite**: Expanded to 19 focused tests in `tests/test_lan123_regression.py` covering readonly mode, connection cleanup, transient locking, malformed analysis, v1->v2 migration preservation, malformed projection fallback, lazy loading, shared connections, and risk semantics (all 436 tests pass).
 
 ---
 
 ## 5. Next Steps
 
-1. Review and merge LAN-123 Pull Request.
+1. Merge LAN-123 Pull Request #51.
 2. Perform office network catch-up collection for **LAN-121** (2026-09-25 ~ 2026-09-28) when on-site.

@@ -196,6 +196,8 @@ class TestSchemaCompatibility(unittest.TestCase):
 
                 # Must not raise "no such column: inspected"
                 devices = load_devices(ro, "2026-09-15")
+                self.assertIsNotNone(devices)
+                assert devices is not None
                 self.assertEqual(len(devices), 1)
                 self.assertEqual(devices[0]["device_id"], "dev-01")
                 self.assertEqual(devices[0]["risk_level"], "P1")
@@ -410,6 +412,247 @@ class TestAnalysisSemanticsAndFallback(unittest.TestCase):
             assert dev_hist is not None
             self.assertEqual(dev_hist["device_id"], "dev-ok")
             self.assertEqual(len(dev_hist["history"]), 3)
+
+
+    def test_transient_lock_does_not_trigger_destructive_recovery(self) -> None:
+        """Transient SQLite error (e.g. database is locked) must NOT call _remove_db_files, must not delete DB, and must propagate."""
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "locked.sqlite"
+            conn = connect_index(db_path)
+            conn.close()
+            self.assertTrue(db_path.exists())
+
+            with patch("aion.cockpit.index._remove_db_files") as mock_remove:
+                with patch(
+                    "sqlite3.connect",
+                    side_effect=sqlite3.OperationalError("database is locked"),
+                ):
+                    with self.assertRaises(sqlite3.OperationalError):
+                        connect_index(db_path)
+                mock_remove.assert_not_called()
+            self.assertTrue(db_path.exists())
+
+            # Also verify 'database is busy'
+            with patch("aion.cockpit.index._remove_db_files") as mock_remove:
+                with patch(
+                    "sqlite3.connect",
+                    side_effect=sqlite3.OperationalError("database is busy"),
+                ):
+                    with self.assertRaises(sqlite3.OperationalError):
+                        connect_index(db_path)
+                mock_remove.assert_not_called()
+            self.assertTrue(db_path.exists())
+
+    def test_syntactically_valid_malformed_analysis_semantics(self) -> None:
+        """Malformed analysis payloads ({}, {'inspected': 'bad'}, {'risks': 123}, {'parse_warnings': 'invalid'})
+        must not produce false healthy devices or false 0-risk counts."""
+        malformed_payloads = [
+            {},
+            {"inspected": "bad"},
+            {"risks": 123},
+            {"parse_warnings": "invalid"},
+            {"inspected": [{"device_id": "dev-01"}], "risks": 123},
+        ]
+        for payload in malformed_payloads:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                day = "2026-09-15"
+                _write_json(
+                    root / "docs" / "device-inventory.json",
+                    [
+                        {
+                            "id": "dev-01",
+                            "hostname": "SW-01",
+                            "management_ip": "10.0.0.1",
+                            "vendor": "Huawei",
+                            "role": "access",
+                            "site": "SITE-A",
+                            "enabled": True,
+                        }
+                    ],
+                )
+                analysis_file = root / "reports" / day / "analysis.json"
+                _write_json(analysis_file, payload)
+
+                rebuild_index(root, day=date(2026, 9, 15))
+                summary = assemble_day(root, date(2026, 9, 15), load_details=False)
+
+                self.assertFalse(summary.has_analysis)
+                self.assertIsNone(summary.high_risk)
+                self.assertIsNone(summary.info)
+                self.assertIsNone(summary.risk_total)
+                self.assertIsNone(summary.analysis_health_score)
+                self.assertIsNone(summary.analysis_risk_level)
+                self.assertNotEqual(summary.high_risk, 0)
+                self.assertNotEqual(summary.day_status, "healthy")
+                dev = next(d for d in summary.devices if d.device_id == "dev-01")
+                self.assertNotEqual(dev.status, "healthy")
+
+    def test_v1_to_v2_migration_preserves_historical_index(self) -> None:
+        """Ordinary --date rebuild on a v1 database must upgrade schema without wiping historical days."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            index_path = cockpit_index_file(root)
+            index_path.parent.mkdir(parents=True, exist_ok=True)
+
+            conn = sqlite3.connect(str(index_path))
+            conn.execute(
+                "CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);"
+            )
+            conn.execute("INSERT INTO schema_meta VALUES ('version', '1');")
+            conn.execute(
+                """
+                CREATE TABLE day_index (
+                  day TEXT PRIMARY KEY,
+                  data_present INTEGER NOT NULL DEFAULT 0,
+                  reports_present INTEGER NOT NULL DEFAULT 0,
+                  basic_eligible INTEGER,
+                  basic_attempted INTEGER,
+                  basic_succeeded INTEGER,
+                  basic_failed INTEGER,
+                  standard_eligible INTEGER,
+                  standard_attempted INTEGER,
+                  standard_succeeded INTEGER,
+                  standard_failed INTEGER,
+                  has_analysis_json INTEGER NOT NULL DEFAULT 0,
+                  has_daily_inspection_html INTEGER NOT NULL DEFAULT 0,
+                  has_registration_xlsx INTEGER NOT NULL DEFAULT 0,
+                  rebuilt_at TEXT NOT NULL
+                );
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE device_index (
+                  day TEXT NOT NULL,
+                  device_id TEXT NOT NULL,
+                  basic_status TEXT,
+                  standard_status TEXT,
+                  risk_level TEXT,
+                  PRIMARY KEY (day, device_id)
+                );
+                """
+            )
+            for d in ("2026-09-10", "2026-09-11", "2026-09-12", "2026-09-15"):
+                conn.execute(
+                    "INSERT INTO day_index (day, rebuilt_at) VALUES (?, ?);",
+                    (d, f"{d} 12:00:00"),
+                )
+                conn.execute(
+                    "INSERT INTO device_index VALUES (?, 'dev-01', 'ok', 'ok', 'P1');",
+                    (d,),
+                )
+            conn.commit()
+            conn.close()
+
+            _normal_day(root, "2026-09-15")
+
+            # Execute ordinary single-day rebuild (--date 2026-09-15)
+            rebuild_index(root, day=date(2026, 9, 15))
+
+            conn = sqlite3.connect(str(index_path))
+            try:
+                ver = conn.execute(
+                    "SELECT value FROM schema_meta WHERE key = 'version'"
+                ).fetchone()[0]
+                self.assertEqual(ver, "2")
+
+                days = [
+                    row[0]
+                    for row in conn.execute(
+                        "SELECT day FROM day_index ORDER BY day"
+                    ).fetchall()
+                ]
+                self.assertEqual(
+                    days,
+                    ["2026-09-10", "2026-09-11", "2026-09-12", "2026-09-15"],
+                )
+
+                dev_days = [
+                    row[0]
+                    for row in conn.execute(
+                        "SELECT DISTINCT day FROM device_index ORDER BY day"
+                    ).fetchall()
+                ]
+                self.assertEqual(
+                    dev_days,
+                    ["2026-09-10", "2026-09-11", "2026-09-12", "2026-09-15"],
+                )
+
+                row_15 = conn.execute(
+                    "SELECT high_risk_count, analysis_health_score FROM day_index WHERE day = '2026-09-15'"
+                ).fetchone()
+                self.assertIsNotNone(row_15[0])
+            finally:
+                conn.close()
+
+    def test_malformed_v2_projection_missing_column_falls_back_to_filesystem(self) -> None:
+        """When device_index schema is incomplete (e.g. missing risks column), assemble_day falls back to filesystem."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            day = "2026-09-15"
+            _normal_day(root, day)
+            analysis_file = root / "reports" / day / "analysis.json"
+            analysis_data = json.loads(analysis_file.read_text(encoding="utf-8"))
+            analysis_data["risks"] = [
+                {
+                    "device_id": "dev-p0",
+                    "severity": "P0",
+                    "code": "core_fail",
+                    "problem": "Core power supply failed",
+                }
+            ]
+            _write_json(analysis_file, analysis_data)
+            rebuild_index(root, day=date(2026, 9, 15))
+
+            # Simulate incomplete device_index schema (missing 'risks' column)
+            conn = sqlite3.connect(str(cockpit_index_file(root)))
+            conn.execute("ALTER TABLE device_index DROP COLUMN risks;")
+            conn.commit()
+            conn.close()
+
+            summary = assemble_day(root, date(2026, 9, 15), load_details=False)
+            self.assertTrue(summary.has_analysis)
+            p0_dev = next(d for d in summary.devices if d.device_id == "dev-p0")
+            self.assertEqual(p0_dev.risk_level, "P0")
+            self.assertEqual(p0_dev.status, "critical")
+            self.assertNotEqual(p0_dev.status, "healthy")
+            self.assertEqual(len(p0_dev.risks), 1)
+
+    def test_malformed_v2_projection_corrupt_json_falls_back_to_filesystem(self) -> None:
+        """When device_index contains malformed JSON in risks projection, assemble_day falls back to filesystem."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            day = "2026-09-15"
+            _normal_day(root, day)
+            analysis_file = root / "reports" / day / "analysis.json"
+            analysis_data = json.loads(analysis_file.read_text(encoding="utf-8"))
+            analysis_data["risks"] = [
+                {
+                    "device_id": "dev-p0",
+                    "severity": "P0",
+                    "code": "core_fail",
+                    "problem": "Core power supply failed",
+                }
+            ]
+            _write_json(analysis_file, analysis_data)
+            rebuild_index(root, day=date(2026, 9, 15))
+
+            conn = sqlite3.connect(str(cockpit_index_file(root)))
+            conn.execute(
+                "UPDATE device_index SET risks = 'CORRUPTED JSON {bad' WHERE device_id = 'dev-p0'"
+            )
+            conn.commit()
+            conn.close()
+
+            summary = assemble_day(root, date(2026, 9, 15), load_details=False)
+            self.assertTrue(summary.has_analysis)
+            p0_dev = next(d for d in summary.devices if d.device_id == "dev-p0")
+            self.assertEqual(p0_dev.risk_level, "P0")
+            self.assertEqual(p0_dev.status, "critical")
+            self.assertNotEqual(p0_dev.status, "healthy")
+            self.assertEqual(len(p0_dev.risks), 1)
+            self.assertEqual(p0_dev.risks[0].severity, "P0")
 
 
 if __name__ == "__main__":

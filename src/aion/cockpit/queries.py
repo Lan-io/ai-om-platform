@@ -73,7 +73,7 @@ def load_day(conn: sqlite3.Connection, day: str) -> dict[str, Any] | None:
         return None
 
 
-def load_devices(conn: sqlite3.Connection, day: str) -> list[dict[str, Any]]:
+def load_devices(conn: sqlite3.Connection, day: str) -> list[dict[str, Any]] | None:
     version = get_schema_version(conn)
     try:
         if version >= 2:
@@ -99,4 +99,4 @@ def load_devices(conn: sqlite3.Connection, day: str) -> list[dict[str, Any]]:
             ).fetchall()
         return [_row_to_dict(row) or {} for row in rows]
     except sqlite3.Error:
-        return []
+        return None

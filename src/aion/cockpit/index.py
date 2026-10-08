@@ -170,27 +170,111 @@ def _remove_db_files(path: Path) -> None:
     Path(f"{path}-journal").unlink(missing_ok=True)
 
 
+def _is_transient_lock_error(err: BaseException) -> bool:
+    """Return True if the error is a transient SQLite locking/busy contention."""
+    if not isinstance(err, sqlite3.OperationalError):
+        return False
+    msg = str(err).lower()
+    if "database is locked" in msg or "database is busy" in msg:
+        return True
+    error_name = getattr(err, "sqlite_errorname", "")
+    if error_name in ("SQLITE_BUSY", "SQLITE_LOCKED", "SQLITE_BUSY_RECOVERY", "SQLITE_BUSY_SNAPSHOT"):
+        return True
+    error_code = getattr(err, "sqlite_errorcode", None)
+    if error_code in (5, 6, 261, 517):
+        return True
+    return False
+
+
+def is_valid_analysis(data: Any) -> bool:
+    """Strict structural validity check for analysis.json payload.
+
+    Distinguishes syntactically valid but structurally invalid JSON (e.g. {},
+    {'inspected': 'bad'}, {'risks': 123}, {'parse_warnings': 'invalid'}).
+    """
+    if not isinstance(data, dict):
+        return False
+    if not data:
+        return False
+    inspected = data.get("inspected")
+    if not isinstance(inspected, list):
+        return False
+    for item in inspected:
+        if not isinstance(item, dict):
+            return False
+    risks = data.get("risks")
+    if not isinstance(risks, list):
+        return False
+    for item in risks:
+        if not isinstance(item, dict):
+            return False
+    if "parse_warnings" in data:
+        warnings = data["parse_warnings"]
+        if not isinstance(warnings, list):
+            return False
+        for item in warnings:
+            if not isinstance(item, dict):
+                return False
+    return True
+
+
 def _ensure_schema(conn: sqlite3.Connection) -> None:
-    conn.executescript(_SCHEMA_SQL)
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS schema_meta (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL
+        );
+        """
+    )
     row = conn.execute(
         "SELECT value FROM schema_meta WHERE key = 'version'"
     ).fetchone()
-    if row is None:
+    current_version = str(row[0]) if row and row[0] is not None else None
+
+    conn.executescript(_SCHEMA_SQL)
+
+    if current_version is None:
         conn.execute(
-            "INSERT INTO schema_meta(key, value) VALUES ('version', ?)",
+            "INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', ?)",
             (SCHEMA_VERSION,),
         )
         conn.commit()
         return
-    if str(row[0]) != SCHEMA_VERSION:
-        conn.executescript(
-            "DROP TABLE IF EXISTS device_index;"
-            "DROP TABLE IF EXISTS day_index;"
-            "DROP TABLE IF EXISTS schema_meta;"
+
+    if current_version != SCHEMA_VERSION:
+        day_cols = {
+            str(col[1])
+            for col in conn.execute("PRAGMA table_info(day_index)").fetchall()
+        }
+        _day_new_cols = (
+            ("inspected_count", "INTEGER"),
+            ("high_risk_count", "INTEGER"),
+            ("info_risk_count", "INTEGER"),
+            ("risk_total", "INTEGER"),
+            ("analysis_health_score", "INTEGER"),
+            ("analysis_risk_level", "TEXT"),
         )
-        conn.executescript(_SCHEMA_SQL)
+        for col_name, col_type in _day_new_cols:
+            if col_name not in day_cols:
+                conn.execute(f"ALTER TABLE day_index ADD COLUMN {col_name} {col_type};")
+
+        dev_cols = {
+            str(col[1])
+            for col in conn.execute("PRAGMA table_info(device_index)").fetchall()
+        }
+        _dev_new_cols = (
+            ("inspected", "TEXT"),
+            ("risks", "TEXT"),
+            ("parse_warnings", "TEXT"),
+            ("parse_warning_count", "INTEGER DEFAULT 0"),
+        )
+        for col_name, col_type in _dev_new_cols:
+            if col_name not in dev_cols:
+                conn.execute(f"ALTER TABLE device_index ADD COLUMN {col_name} {col_type};")
+
         conn.execute(
-            "INSERT INTO schema_meta(key, value) VALUES ('version', ?)",
+            "UPDATE schema_meta SET value = ? WHERE key = 'version'",
             (SCHEMA_VERSION,),
         )
         conn.commit()
@@ -219,10 +303,12 @@ def connect_index(path: Path) -> sqlite3.Connection:
             raise sqlite3.DatabaseError("cockpit index failed integrity_check")
         _ensure_schema(conn)
         return conn
-    except sqlite3.Error:
+    except sqlite3.Error as err:
         if conn is not None:
             conn.close()
             conn = None
+        if _is_transient_lock_error(err):
+            raise
         _remove_db_files(path)
         conn = _open()
         try:
@@ -346,7 +432,7 @@ def rebuild_day(
     xlsx_path = registration_xlsx_file(day, root)
     has_analysis_file = analysis_path.is_file()
     analysis_raw = _load_json(analysis_path) if has_analysis_file else None
-    analysis = analysis_raw if isinstance(analysis_raw, dict) else None
+    analysis = analysis_raw if is_valid_analysis(analysis_raw) else None
     risks = _risk_by_device(analysis)
 
     inspected_count: int | None = None

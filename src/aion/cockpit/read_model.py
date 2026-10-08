@@ -12,6 +12,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
+from aion.cockpit.index import is_valid_analysis
 from aion.cockpit.models import (
     DISPLAY_STATUSES,
     DaySummary,
@@ -151,7 +152,10 @@ def load_inventory_meta(
 
 
 def load_analysis(root: Path, day: date) -> dict[str, Any] | None:
-    return _load_json_object(daily_analysis_file(day, root))
+    data = _load_json_object(daily_analysis_file(day, root))
+    if data is not None and is_valid_analysis(data):
+        return data
+    return None
 
 
 def _index_by_device(rows: Any) -> dict[str, dict[str, Any]]:
@@ -297,7 +301,7 @@ def _device_ids(
             ordered.append(device_id)
             seen.add(device_id)
     index_extras: set[str] = set()
-    for row in index_rows:
+    for row in (index_rows or []):
         device_id = _as_text(row.get("device_id"))
         if device_id:
             index_extras.add(device_id)
@@ -429,7 +433,7 @@ def assemble_day(
     )
     inv_by_id = {row["id"]: row for row in inv}
 
-    index_devices: list[dict[str, Any]] = []
+    index_devices: list[dict[str, Any]] | None = None
     day_row: dict[str, Any] | None = None
     schema_ver = 1
     owns_conn = False
@@ -447,13 +451,81 @@ def assemble_day(
         if owns_conn and active is not None:
             active.close()
 
-    has_v2_index = (
+    v2_index_valid = False
+    inspected_map: dict[str, dict[str, Any]] = {}
+    risks_map: dict[str, list[dict[str, Any]]] = {}
+    warnings_map: dict[str, list[dict[str, Any]]] = {}
+
+    if (
         schema_ver >= 2
         and day_row is not None
         and day_row.get("rebuilt_at") is not None
-    )
+        and index_devices is not None
+    ):
+        projection_ok = True
+        if (
+            day_row.get("has_analysis_json") == 1
+            and day_row.get("high_risk_count") is None
+            and day_row.get("analysis_health_score") is None
+        ):
+            projection_ok = False
 
-    should_load_analysis = load_details or not has_v2_index
+        temp_inspected: dict[str, dict[str, Any]] = {}
+        temp_risks: dict[str, list[dict[str, Any]]] = {}
+        temp_warnings: dict[str, list[dict[str, Any]]] = {}
+
+        for row in index_devices:
+            dev_id = str(row.get("device_id") or "").strip()
+            if not dev_id:
+                continue
+
+            raw_insp = row.get("inspected")
+            if raw_insp is not None:
+                try:
+                    parsed_insp = json.loads(raw_insp)
+                    if not isinstance(parsed_insp, dict):
+                        projection_ok = False
+                        break
+                    temp_inspected[dev_id] = parsed_insp
+                except Exception:
+                    projection_ok = False
+                    break
+
+            raw_r = row.get("risks")
+            if raw_r is not None:
+                try:
+                    parsed_r = json.loads(raw_r)
+                    if not isinstance(parsed_r, list) or any(
+                        not isinstance(x, dict) for x in parsed_r
+                    ):
+                        projection_ok = False
+                        break
+                    temp_risks[dev_id] = parsed_r
+                except Exception:
+                    projection_ok = False
+                    break
+
+            raw_w = row.get("parse_warnings")
+            if raw_w is not None:
+                try:
+                    parsed_w = json.loads(raw_w)
+                    if not isinstance(parsed_w, list) or any(
+                        not isinstance(x, dict) for x in parsed_w
+                    ):
+                        projection_ok = False
+                        break
+                    temp_warnings[dev_id] = parsed_w
+                except Exception:
+                    projection_ok = False
+                    break
+
+        if projection_ok:
+            v2_index_valid = True
+            inspected_map = temp_inspected
+            risks_map = temp_risks
+            warnings_map = temp_warnings
+
+    should_load_analysis = load_details or not v2_index_valid
 
     analysis: dict[str, Any] | None = None
     has_analysis = False
@@ -464,43 +536,19 @@ def assemble_day(
     health: int | None = None
     analysis_level: str | None = None
 
-    inspected_map: dict[str, dict[str, Any]] = {}
-    risks_map: dict[str, list[dict[str, Any]]] = {}
-    warnings_map: dict[str, list[dict[str, Any]]] = {}
-
     if should_load_analysis:
         analysis = load_analysis(root, day)
         has_analysis = analysis is not None
-        if has_analysis:
-            inspected_map = _index_by_device((analysis or {}).get("inspected"))
-            risks_map = _group_by_device((analysis or {}).get("risks"))
-            warnings_map = _group_by_device((analysis or {}).get("parse_warnings"))
-            inspected_count = _as_int((analysis or {}).get("inspected_count"))
+        if has_analysis and analysis is not None:
+            inspected_map = _index_by_device(analysis.get("inspected"))
+            risks_map = _group_by_device(analysis.get("risks"))
+            warnings_map = _group_by_device(analysis.get("parse_warnings"))
+            inspected_count = _as_int(analysis.get("inspected_count"))
             if inspected_count is None:
                 inspected_count = len(inspected_map)
-            health = _as_int((analysis or {}).get("health_score"))
-            analysis_level = _as_text((analysis or {}).get("risk_level"))
+            health = _as_int(analysis.get("health_score"))
+            analysis_level = _as_text(analysis.get("risk_level"))
     else:
-        for row in index_devices:
-            dev_id = str(row.get("device_id") or "").strip()
-            if not dev_id:
-                continue
-            if row.get("inspected"):
-                try:
-                    inspected_map[dev_id] = json.loads(row["inspected"])
-                except Exception:
-                    pass
-            if row.get("risks"):
-                try:
-                    risks_map[dev_id] = json.loads(row["risks"])
-                except Exception:
-                    pass
-            if row.get("parse_warnings"):
-                try:
-                    warnings_map[dev_id] = json.loads(row["parse_warnings"])
-                except Exception:
-                    pass
-
         if day_row is not None:
             has_analysis = (
                 day_row.get("high_risk_count") is not None
@@ -518,9 +566,14 @@ def assemble_day(
 
     index_by_id = {
         str(row["device_id"]): row
-        for row in index_devices
+        for row in (index_devices or [])
         if row.get("device_id")
     }
+    if not v2_index_valid:
+        index_by_id = {
+            dev_id: {k: v for k, v in row.items() if k != "risk_level"}
+            for dev_id, row in index_by_id.items()
+        }
 
     devices = [
         assemble_device_day(
@@ -535,7 +588,7 @@ def assemble_day(
             warning_rows=warnings_map.get(device_id, []),
         )
         for device_id in _device_ids(
-            inv, index_devices, inspected_map, risks_map, warnings_map
+            inv, index_devices or [], inspected_map, risks_map, warnings_map
         )
     ]
 
