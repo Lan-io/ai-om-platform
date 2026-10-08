@@ -261,6 +261,7 @@ def display_status(
     standard_status: str | None,
     risk_level: str | None,
     has_parse_warnings: bool,
+    analysis_corrupted: bool = False,
 ) -> DisplayStatus:
     """First-match-wins mapping from LAN-48. Does not invent deductions."""
     if not data_present and not reports_present:
@@ -277,6 +278,8 @@ def display_status(
         return "info"
     if has_parse_warnings:
         return "parse_warning"
+    if analysis_corrupted:
+        return "not_run"
     if _collect_ok(basic_status, standard_status) or in_analysis:
         return "healthy"
     return "not_run"
@@ -325,6 +328,7 @@ def assemble_device_day(
     inspected_row: dict[str, Any] | None,
     risk_rows: list[dict[str, Any]],
     warning_rows: list[dict[str, Any]],
+    analysis_corrupted: bool = False,
 ) -> DeviceDay:
     in_inventory = inventory_row is not None
     in_analysis = inspected_row is not None or bool(risk_rows)
@@ -351,6 +355,7 @@ def assemble_device_day(
         standard_status=standard_status,
         risk_level=risk_level,
         has_parse_warnings=has_parse_warnings,
+        analysis_corrupted=analysis_corrupted,
     )
     hostname = _as_text((inventory_row or {}).get("hostname"))
     management_ip = _as_text((inventory_row or {}).get("management_ip"))
@@ -575,6 +580,11 @@ def assemble_day(
             for dev_id, row in index_by_id.items()
         }
 
+    analysis_corrupted = (
+        daily_analysis_file(day, root).is_file()
+        or (day_row is not None and day_row.get("has_analysis_json") == 1)
+    ) and not has_analysis
+
     devices = [
         assemble_device_day(
             day=day,
@@ -586,6 +596,7 @@ def assemble_day(
             inspected_row=inspected_map.get(device_id),
             risk_rows=risks_map.get(device_id, []),
             warning_rows=warnings_map.get(device_id, []),
+            analysis_corrupted=analysis_corrupted,
         )
         for device_id in _device_ids(
             inv, index_devices or [], inspected_map, risks_map, warnings_map
@@ -638,8 +649,9 @@ def assemble_day(
             ))
             high_risk = None
             info_count = None
-            risk_total = None
         day_status = worst_status([item.status for item in devices]) if devices else "not_run"
+        if analysis_corrupted and day_status == "healthy":
+            day_status = "not_run"
 
     return DaySummary(
         date=day_key,

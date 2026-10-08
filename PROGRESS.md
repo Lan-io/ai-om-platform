@@ -8,9 +8,12 @@
 
 ## 1. Current Status & Active Issues
 
-- **LAN-123 (In Review / Ready for Merge)**: Cockpit API SQLite lock contention, JSON parsing memory pressure, and parse warnings discriminator contract. All follow-up requirements resolved in PR #51.
-  - Resolved transient lock vs confirmed corruption isolation, strict profile vs device parse warnings contract discrimination (requiring non-empty `profile` discriminator for `device_id=""` to reject malformed device warnings while keeping producer compatibility), analysis structural validation, v1->v2 migration history preservation, and projection fallback.
-  - PR #51 updated and verified with commit `d955498` (452 full tests pass, 35 LAN-123 regression tests pass including Cases F-K and bleed check, pyright 0 errors).
+- **LAN-123 (In Review / Ready for Merge)**: Cockpit API SQLite lock contention, JSON parsing memory pressure, and data integrity contract hardening. All review requirements resolved in PR #51.
+  - Hardened `risks[].severity` contract (strictly validating `P0`/`P1`/`P2`/`P3` non-empty strings, failing closed on missing/None/empty/unknown/numeric/container types to prevent silent rollup bypass).
+  - Fixed false-positive `healthy` status under malformed `analysis.json` when Basic/Standard collection succeeded (`display_status` and `assemble_day` fail closed to `not_run`, matching `/api/day` and `/api/overview` fail-closed semantics).
+  - Aligned profile-level parse warnings discriminator with actual producer profiles (`basic` / `standard` only, rejecting `bogus-profile` and empty-device malformed records).
+  - Preserved all prior SQLite WAL concurrency, read-only busy timeouts, non-destructive v1->v2 migrations, confirmed corruption isolation, and lazy loading behaviors.
+  - PR #51 verified (457 full tests pass, 39 LAN-123 regression tests pass, pyright 0 errors).
 - **LAN-121 (Pending Ops)**: Parser field corrections and doc alignment completed.
   - Physical catch-up collection for 2026-09-25 ~ 2026-09-28 is pending and must only run sequentially when connected to the office network.
   - Scheduled jobs (basic 02:30 -> standard 03:30 -> report 04:00 -> registration 04:15).

@@ -209,18 +209,22 @@ def _is_confirmed_corruption(err: BaseException) -> bool:
     return False
 
 
+_VALID_SEVERITIES = frozenset({"P0", "P1", "P2", "P3"})
+
+
 def is_valid_analysis(data: Any) -> bool:
     """Strict structural validity check for analysis.json payload.
 
     Distinguishes syntactically valid but structurally invalid JSON (e.g. {},
     {'inspected': 'bad'}, {'risks': 123}, {'parse_warnings': 'invalid'}).
 
-    For parse_warnings:
-    - Profile/summary warnings with device_id="" require a non-empty string
-      profile discriminator per producer contract.
-    - Device-level warnings require non-empty string device_id.
-    - Malformed records (missing device_id, empty device_id without profile
-      discriminator, None, non-string, whitespace-only) fail closed.
+    Contract requirements:
+    - risks must be a list of dicts with non-empty string device_id and
+      severity strictly belonging to P0 / P1 / P2 / P3.
+    - parse_warnings profile/summary warnings with device_id="" strictly require
+      profile to belong to producer profiles ('basic' / 'standard').
+    - parse_warnings device-level warnings require non-empty string device_id.
+    - Malformed records fail closed.
     """
     if not isinstance(data, dict):
         return False
@@ -244,8 +248,10 @@ def is_valid_analysis(data: Any) -> bool:
         dev_id = item.get("device_id")
         if not isinstance(dev_id, str) or not dev_id.strip():
             return False
-        sev = item.get("severity")
-        if sev is not None and not isinstance(sev, str):
+        if "severity" not in item:
+            return False
+        sev = item["severity"]
+        if not isinstance(sev, str) or sev not in _VALID_SEVERITIES:
             return False
     if "parse_warnings" in data:
         warnings = data["parse_warnings"]
@@ -261,7 +267,7 @@ def is_valid_analysis(data: Any) -> bool:
                 return False
             if dev_id == "":
                 profile = item.get("profile")
-                if not isinstance(profile, str) or not profile.strip():
+                if not isinstance(profile, str) or profile not in _PROFILES:
                     return False
             elif not dev_id.strip():
                 return False

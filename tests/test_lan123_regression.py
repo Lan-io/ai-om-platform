@@ -1425,5 +1425,247 @@ class TestParseWarningsValidityAndContract(unittest.TestCase):
             self.assertEqual(d2.parse_warnings, [])
 
 
+class TestAnalysisContractAndMalformedHealthyRegression(unittest.TestCase):
+    """PR #51 round 2 review fixes:
+    1. Strict validation of risks[].severity (P0-P3, no bypass).
+    2. Fail-closed status: malformed analysis.json + successful collection must NOT report healthy.
+    3. Strict parse_warnings profile discriminator (only actual producer profiles 'basic'/'standard').
+    """
+
+    def test_risk_severity_validation_contract(self) -> None:
+        """risks[].severity must be a non-empty string in P0/P1/P2/P3."""
+        base_inspected = [{"device_id": "dev-01", "hostname": "SW-01"}]
+
+        # Valid severities
+        for valid_sev in ("P0", "P1", "P2", "P3"):
+            payload = {
+                "inspected": base_inspected,
+                "risks": [{"device_id": "dev-01", "severity": valid_sev}],
+            }
+            self.assertTrue(
+                is_valid_analysis(payload),
+                f"Expected severity {valid_sev} to be valid",
+            )
+
+        # Invalid severities: missing, None, "", "   ", "UNKNOWN", 1, [], {}
+        invalid_risk_entries: list[dict[str, Any]] = [
+            {"device_id": "dev-01"},
+            {"device_id": "dev-01", "severity": None},
+            {"device_id": "dev-01", "severity": ""},
+            {"device_id": "dev-01", "severity": "   "},
+            {"device_id": "dev-01", "severity": "UNKNOWN"},
+            {"device_id": "dev-01", "severity": 1},
+            {"device_id": "dev-01", "severity": []},
+            {"device_id": "dev-01", "severity": {}},
+        ]
+        for bad_risk in invalid_risk_entries:
+            payload = {
+                "inspected": base_inspected,
+                "risks": [bad_risk],
+            }
+            self.assertFalse(
+                is_valid_analysis(payload),
+                f"Expected risk entry {bad_risk} to be rejected as invalid",
+            )
+
+    def test_risk_severity_end_to_end_fail_closed(self) -> None:
+        """Invalid severity must invalidate analysis, zero-out metrics, and never report healthy."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            day = date(2026, 9, 15)
+            day_str = "2026-09-15"
+            _write_json(
+                root / "docs" / "device-inventory.json",
+                [{"id": "dev-01", "hostname": "SW-01", "management_ip": "10.0.0.1", "vendor": "Huawei", "role": "access", "site": "SITE-A", "enabled": True}],
+            )
+            _write_json(
+                root / "data" / day_str / "summary_basic.json",
+                {
+                    "eligible_count": 1,
+                    "attempted_count": 1,
+                    "succeeded_count": 1,
+                    "failed_count": 0,
+                    "devices": [{"device_id": "dev-01", "status": "ok"}],
+                },
+            )
+            # Analysis containing invalid severity "UNKNOWN"
+            _write_json(
+                root / "reports" / day_str / "analysis.json",
+                {
+                    "inspected_count": 1,
+                    "inspected": [{"device_id": "dev-01", "hostname": "SW-01"}],
+                    "risks": [{"device_id": "dev-01", "severity": "UNKNOWN"}],
+                },
+            )
+            rebuild_index(root, day=day)
+
+            summary = assemble_day(root, day)
+            self.assertFalse(summary.has_analysis)
+            self.assertIsNone(summary.high_risk)
+            self.assertIsNone(summary.info)
+            self.assertIsNone(summary.risk_total)
+            self.assertIsNone(summary.analysis_health_score)
+            self.assertIsNone(summary.analysis_risk_level)
+            self.assertNotEqual(summary.day_status, "healthy")
+            self.assertEqual(summary.day_status, "not_run")
+            d1 = summary.devices[0]
+            self.assertNotEqual(d1.status, "healthy")
+            self.assertEqual(d1.status, "not_run")
+
+    def test_malformed_analysis_with_successful_collection_regression(self) -> None:
+        """When Basic/Standard succeeded but analysis.json is malformed, Cockpit must NOT report healthy."""
+        malformed_fixtures: list[dict[str, Any]] = [
+            {},
+            {"inspected": "bad"},
+            {"risks": 123},
+            {"parse_warnings": "invalid"},
+            {"inspected": [{"device_id": "dev-01"}], "risks": 123},
+        ]
+
+        for idx, malformed in enumerate(malformed_fixtures):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                day = date(2026, 9, 15)
+                day_str = "2026-09-15"
+                _write_json(
+                    root / "docs" / "device-inventory.json",
+                    [{"id": "dev-01", "hostname": "SW-01", "management_ip": "10.0.0.1", "vendor": "Huawei", "role": "access", "site": "SITE-A", "enabled": True}],
+                )
+                _write_json(
+                    root / "data" / day_str / "summary_basic.json",
+                    {
+                        "eligible_count": 1,
+                        "attempted_count": 1,
+                        "succeeded_count": 1,
+                        "failed_count": 0,
+                        "devices": [{"device_id": "dev-01", "status": "ok"}],
+                    },
+                )
+                _write_json(
+                    root / "data" / day_str / "summary_standard.json",
+                    {
+                        "eligible_count": 1,
+                        "attempted_count": 1,
+                        "succeeded_count": 1,
+                        "failed_count": 0,
+                        "devices": [{"device_id": "dev-01", "status": "ok"}],
+                    },
+                )
+                _write_json(root / "reports" / day_str / "analysis.json", malformed)
+                rebuild_index(root, day=day)
+
+                for load_details in (False, True):
+                    summary = assemble_day(root, day, load_details=load_details)
+                    self.assertFalse(
+                        summary.has_analysis,
+                        f"Fixture {idx} (load_details={load_details}) has_analysis must be False",
+                    )
+                    self.assertIsNone(
+                        summary.high_risk,
+                        f"Fixture {idx} high_risk must be None",
+                    )
+                    self.assertIsNone(
+                        summary.info,
+                        f"Fixture {idx} info must be None",
+                    )
+                    self.assertIsNone(
+                        summary.risk_total,
+                        f"Fixture {idx} risk_total must be None",
+                    )
+                    self.assertIsNone(
+                        summary.analysis_health_score,
+                        f"Fixture {idx} analysis_health_score must be None",
+                    )
+                    self.assertIsNone(
+                        summary.analysis_risk_level,
+                        f"Fixture {idx} analysis_risk_level must be None",
+                    )
+                    self.assertNotEqual(
+                        summary.day_status,
+                        "healthy",
+                        f"Fixture {idx} day_status must not be healthy",
+                    )
+                    self.assertEqual(summary.day_status, "not_run")
+                    dev = summary.devices[0]
+                    self.assertNotEqual(
+                        dev.status,
+                        "healthy",
+                        f"Fixture {idx} dev.status must not be healthy",
+                    )
+                    self.assertEqual(dev.status, "not_run")
+
+    def test_parse_warnings_bogus_profile_rejected(self) -> None:
+        """device_id == '' requires profile to be in actual producer profiles ('basic'/'standard')."""
+        base_inspected = [{"device_id": "dev-01", "hostname": "SW-01"}]
+        base_risks: list[dict[str, Any]] = []
+
+        # Legitimate producer profiles: basic, standard
+        self.assertTrue(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [{"device_id": "", "profile": "basic"}],
+                }
+            )
+        )
+        self.assertTrue(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [{"device_id": "", "profile": "standard"}],
+                }
+            )
+        )
+
+        # Bogus profile discriminator must fail-closed
+        self.assertFalse(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [{"device_id": "", "profile": "bogus-profile"}],
+                }
+            )
+        )
+        self.assertFalse(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [{"device_id": "", "profile": ""}],
+                }
+            )
+        )
+        self.assertFalse(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [{"device_id": "", "profile": "   "}],
+                }
+            )
+        )
+        self.assertFalse(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [{"device_id": "", "profile": None}],
+                }
+            )
+        )
+        self.assertFalse(
+            is_valid_analysis(
+                {
+                    "inspected": base_inspected,
+                    "risks": base_risks,
+                    "parse_warnings": [{"device_id": "", "profile": 123}],
+                }
+            )
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
