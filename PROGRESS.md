@@ -8,9 +8,9 @@
 
 ## 1. Current Status & Active Issues
 
-- **LAN-123 (In Progress)**: Cockpit API SQLite lock contention and JSON parsing memory pressure.
-  - Previous PR attempt by Gemini 3.1 Pro failed review due to regression bugs and unauthorized test modifications. Development paused for cleanup.
-  - Current task: Refactor doc overhead first, then execute surgical fix for LAN-123.
+- **LAN-123 (In Review / Ready for Merge)**: Cockpit API SQLite lock contention and JSON parsing memory pressure. All follow-up requirements resolved in PR #51.
+  - Resolved transient lock vs confirmed corruption isolation, analysis structural validation, v1->v2 migration history preservation, and projection fallback.
+  - PR #51 updated and verified (441 tests pass, 24 regression tests pass, pyright 0 errors).
 - **LAN-121 (Pending Ops)**: Parser field corrections and doc alignment completed.
   - Physical catch-up collection for 2026-09-25 ~ 2026-09-28 is pending and must only run sequentially when connected to the office network.
   - Scheduled jobs (basic 02:30 -> standard 03:30 -> report 04:00 -> registration 04:15).
