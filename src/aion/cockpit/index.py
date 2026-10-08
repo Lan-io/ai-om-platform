@@ -214,6 +214,11 @@ def is_valid_analysis(data: Any) -> bool:
 
     Distinguishes syntactically valid but structurally invalid JSON (e.g. {},
     {'inspected': 'bad'}, {'risks': 123}, {'parse_warnings': 'invalid'}).
+
+    For parse_warnings:
+    - Profile/summary warnings with device_id="" are valid per producer contract.
+    - Device-level warnings require non-empty string device_id.
+    - Malformed records (missing device_id, None, non-string, whitespace-only) fail closed.
     """
     if not isinstance(data, dict):
         return False
@@ -247,8 +252,12 @@ def is_valid_analysis(data: Any) -> bool:
         for item in warnings:
             if not isinstance(item, dict):
                 return False
-            dev_id = item.get("device_id")
-            if dev_id is not None and (not isinstance(dev_id, str) or not dev_id.strip()):
+            if "device_id" not in item:
+                return False
+            dev_id = item["device_id"]
+            if not isinstance(dev_id, str):
+                return False
+            if dev_id != "" and not dev_id.strip():
                 return False
     return True
 

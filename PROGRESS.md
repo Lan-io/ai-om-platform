@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-07  
+**Last Updated**: 2026-10-08  
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging  
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -9,8 +9,8 @@
 ## 1. Current Status & Active Issues
 
 - **LAN-123 (In Review / Ready for Merge)**: Cockpit API SQLite lock contention and JSON parsing memory pressure. All follow-up requirements resolved in PR #51.
-  - Resolved transient lock vs confirmed corruption isolation, analysis structural validation, v1->v2 migration history preservation, and projection fallback.
-  - PR #51 updated and verified (441 tests pass, 24 regression tests pass, pyright 0 errors).
+  - Resolved transient lock vs confirmed corruption isolation, parse warnings producer/consumer contract mismatch (`device_id=""` for profile/summary warnings), analysis structural validation, v1->v2 migration history preservation, and projection fallback.
+  - PR #51 updated and verified (446 tests pass, 29 regression tests pass, pyright 0 errors).
 - **LAN-121 (Pending Ops)**: Parser field corrections and doc alignment completed.
   - Physical catch-up collection for 2026-09-25 ~ 2026-09-28 is pending and must only run sequentially when connected to the office network.
   - Scheduled jobs (basic 02:30 -> standard 03:30 -> report 04:00 -> registration 04:15).
@@ -70,13 +70,13 @@
 
 ### Summary & Core Decisions (2026-10-08, LAN-123 Follow-up Hardening)
 1. **Transient Lock vs Confirmed Corruption Isolation (P0)**: Differentiated transient lock contention (`database is locked`, `database is busy`, `SQLITE_BUSY`, `SQLITE_LOCKED`) and non-corruption operational errors (disk I/O, disk full) from confirmed SQLite corruption (`_is_confirmed_corruption`) in `connect_index()`. Destructive recovery (`_remove_db_files()`) is strictly reserved for confirmed corruption; all other errors propagate safely without deleting the database.
-2. **Analysis Syntax vs Structural Validity (P1)**: Implemented strict structural validation in `is_valid_analysis()`. Payloads such as `{}`, `{"inspected": "bad"}`, `{"risks": 123}`, `{"parse_warnings": "invalid"}`, and rows lacking valid string `device_id` are rejected as structurally invalid. Malformed analysis sets all summary risk counts and health scores to `null`, completely preventing false `0-risk` or false `healthy` statuses without masking errors.
+2. **Analysis Syntax vs Structural Validity & Parse Warnings Contract (P1)**: Implemented strict structural validation in `is_valid_analysis()`. Aligned validator with the real `collect_parse_warnings()` producer contract: legitimate profile/summary-file parse warnings (`device_id=""`) are recognized as valid and no longer reject valid analysis payloads, while device-level warnings strictly enforce non-empty string IDs and malformed entries (None, non-string, missing `device_id`, whitespace) fail closed. Malformed payloads such as `{}`, `{"inspected": "bad"}`, `{"risks": 123}`, and `{"parse_warnings": "invalid"}` are rejected, setting all summary risk counts and health scores to `null` to prevent false `0-risk` or false `healthy` statuses.
 3. **Non-Destructive V1 -> V2 Migration (P1)**: Refactored `_ensure_schema()` to perform in-place column additions via `ALTER TABLE ... ADD COLUMN` instead of dropping tables. Normal single-day `--date` rebuilds preserve all historical indexed days without data loss.
 4. **Derived Index Projection Validation & SOT Fallback (P1/P2)**: `assemble_day()` rigorously validates device projection integrity (query success, required columns, valid JSON dict/list structures). Any malformed projection triggers immediate fallback to filesystem Source of Truth (`analysis.json`), stripping unverified index risk levels only when filesystem analysis is present while preserving recorded index risk levels when filesystem analysis is absent, preventing P0/P1 degradation to healthy.
 5. **SQLite Concurrency & WAL Boundary**: `PRAGMA journal_mode=WAL;` and `PRAGMA busy_timeout=5000;` on writable connections in `connect_index()`. Strictly prohibited setting `journal_mode=WAL` on read-only connections (`open_index_readonly()`) which triggers readonly database write errors. Read-only connections configure `busy_timeout=5000`.
 6. **Handle Leak Elimination**: Ensured explicit `conn.close()` on all SQLite error handling paths in `open_index_readonly()` and `connect_index()`, including retry schema creation failures, eliminating Windows file locking (`PermissionError: WinError 32`).
 7. **Lazy Loading without Contract Loss**: `/api/day`, `/api/overview`, and `/api/history` (`assemble_day`) default to `load_details=False`, serving completely from SQLite index when valid. Retained full `risks` events in `/api/day` devices via index projection to preserve API contracts. Enabled on-demand full loading for device details (`/api/device/{id}`, `load_details=True`). Reused shared read-only connections across date spans in `assemble_history` and `assemble_device_history`.
-8. **Regression Suite**: Expanded to 24 focused tests in `tests/test_lan123_regression.py` covering readonly mode, connection cleanup, transient locking, confirmed corruption recovery, non-corruption error propagation, malformed analysis, v1->v2 migration preservation, malformed projection fallback, lazy loading, shared connections, and risk semantics (all 441 tests pass, pyright 0 errors).
+8. **Regression Suite**: Expanded to 29 focused tests in `tests/test_lan123_regression.py` covering parse warnings producer/consumer contract (Cases A-E), readonly mode, connection cleanup, transient locking, confirmed corruption recovery, non-corruption error propagation, malformed analysis, v1->v2 migration preservation, malformed projection fallback, lazy loading, shared connections, and risk semantics (all 446 tests pass, pyright 0 errors).
 
 ---
 
