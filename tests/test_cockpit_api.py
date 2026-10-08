@@ -11,6 +11,7 @@ import urllib.error
 import urllib.request
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SRC = _ROOT / "src"
@@ -190,7 +191,7 @@ def _normal_day(root: Path, day: str = "2026-09-15") -> None:
     _write_text(root / "backups" / day / "dev-ok.cfg", "SECRET-CFG\n")
 
 
-def _json_of(response: object) -> dict:
+def _json_of(response: Any) -> dict:
     payload = json.loads(response.body.decode("utf-8"))
     assert isinstance(payload, dict)
     return payload

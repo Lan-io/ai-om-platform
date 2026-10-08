@@ -654,6 +654,149 @@ class TestAnalysisSemanticsAndFallback(unittest.TestCase):
             self.assertEqual(len(p0_dev.risks), 1)
             self.assertEqual(p0_dev.risks[0].severity, "P0")
 
+    def test_operational_error_non_corruption_does_not_remove_db_files(self) -> None:
+        """Non-corruption OperationalError (e.g. disk I/O error or disk full) must NOT delete DB files."""
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "io_err.sqlite"
+            conn = connect_index(db_path)
+            conn.close()
+            self.assertTrue(db_path.exists())
+
+            with patch("aion.cockpit.index._remove_db_files") as mock_remove:
+                with patch(
+                    "sqlite3.connect",
+                    side_effect=sqlite3.OperationalError("disk I/O error"),
+                ):
+                    with self.assertRaises(sqlite3.OperationalError):
+                        connect_index(db_path)
+                mock_remove.assert_not_called()
+            self.assertTrue(db_path.exists())
+
+            with patch("aion.cockpit.index._remove_db_files") as mock_remove:
+                with patch(
+                    "sqlite3.connect",
+                    side_effect=sqlite3.OperationalError("database or disk is full"),
+                ):
+                    with self.assertRaises(sqlite3.OperationalError):
+                        connect_index(db_path)
+                mock_remove.assert_not_called()
+            self.assertTrue(db_path.exists())
+
+    def test_confirmed_corruption_triggers_destructive_recovery(self) -> None:
+        """Confirmed corruption (file is not a database) must trigger _remove_db_files and recreate."""
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "corrupted.sqlite"
+            db_path.write_bytes(b"garbage not a valid sqlite database header at all")
+
+            with patch("aion.cockpit.index._remove_db_files", wraps=connect_index.__globals__["_remove_db_files"]) as mock_remove:  # type: ignore[attr-defined]
+                conn = connect_index(db_path)
+                mock_remove.assert_called_once_with(db_path)
+                conn.close()
+            self.assertTrue(db_path.exists())
+
+    def test_malformed_v2_projection_non_list_or_non_dict_risks_falls_back(self) -> None:
+        """Valid JSON but wrong structure in risks projection (dict instead of list, or list of non-dicts) falls back to filesystem."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            day = "2026-09-15"
+            _normal_day(root, day)
+            analysis_file = root / "reports" / day / "analysis.json"
+            analysis_data = json.loads(analysis_file.read_text(encoding="utf-8"))
+            analysis_data["risks"] = [
+                {
+                    "device_id": "dev-p0",
+                    "severity": "P0",
+                    "code": "fan_failure",
+                    "problem": "Fan failed",
+                }
+            ]
+            _write_json(analysis_file, analysis_data)
+            rebuild_index(root, day=date(2026, 9, 15))
+
+            # Case A: risks is a JSON dict instead of list
+            conn = sqlite3.connect(str(cockpit_index_file(root)))
+            conn.execute(
+                "UPDATE device_index SET risks = '{\"severity\": \"P0\"}' WHERE device_id = 'dev-p0'"
+            )
+            conn.commit()
+            conn.close()
+
+            summary = assemble_day(root, date(2026, 9, 15), load_details=False)
+            self.assertTrue(summary.has_analysis)
+            p0_dev = next(d for d in summary.devices if d.device_id == "dev-p0")
+            self.assertEqual(p0_dev.risk_level, "P0")
+            self.assertEqual(p0_dev.status, "critical")
+            self.assertEqual(len(p0_dev.risks), 1)
+
+            # Case B: risks is a JSON list of non-dicts
+            conn = sqlite3.connect(str(cockpit_index_file(root)))
+            conn.execute(
+                "UPDATE device_index SET risks = '[\"not-a-dict\"]' WHERE device_id = 'dev-p0'"
+            )
+            conn.commit()
+            conn.close()
+
+            summary2 = assemble_day(root, date(2026, 9, 15), load_details=False)
+            self.assertTrue(summary2.has_analysis)
+            p0_dev2 = next(d for d in summary2.devices if d.device_id == "dev-p0")
+            self.assertEqual(p0_dev2.risk_level, "P0")
+            self.assertEqual(p0_dev2.status, "critical")
+            self.assertEqual(len(p0_dev2.risks), 1)
+
+    def test_fallback_preserves_existing_risk_level_when_analysis_json_absent(self) -> None:
+        """When projection is invalid and analysis.json is absent, known risk_level from device_index is NOT lost."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data" / "2026-09-10").mkdir(parents=True)
+            index_path = cockpit_index_file(root)
+            index_path.parent.mkdir(parents=True, exist_ok=True)
+
+            conn = sqlite3.connect(str(index_path))
+            conn.execute("CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);")
+            conn.execute("INSERT INTO schema_meta VALUES ('version', '1');")
+            conn.execute(
+                """
+                CREATE TABLE day_index (
+                  day TEXT PRIMARY KEY, data_present INTEGER NOT NULL DEFAULT 0, reports_present INTEGER NOT NULL DEFAULT 0,
+                  basic_eligible INTEGER, basic_attempted INTEGER, basic_succeeded INTEGER, basic_failed INTEGER,
+                  standard_eligible INTEGER, standard_attempted INTEGER, standard_succeeded INTEGER, standard_failed INTEGER,
+                  has_analysis_json INTEGER NOT NULL DEFAULT 0, has_daily_inspection_html INTEGER NOT NULL DEFAULT 0,
+                  has_registration_xlsx INTEGER NOT NULL DEFAULT 0, rebuilt_at TEXT NOT NULL
+                );
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE device_index (
+                  day TEXT NOT NULL, device_id TEXT NOT NULL, basic_status TEXT, standard_status TEXT, risk_level TEXT,
+                  PRIMARY KEY (day, device_id)
+                );
+                """
+            )
+            conn.execute("INSERT INTO day_index (day, rebuilt_at, data_present, has_analysis_json) VALUES ('2026-09-10', '2026-09-10 12:00:00', 1, 1);")
+            conn.execute("INSERT INTO device_index VALUES ('2026-09-10', 'dev-01', 'ok', 'ok', 'P1');")
+            conn.commit()
+            conn.close()
+
+            rebuild_index(root, day=date(2026, 9, 15))
+
+            summary = assemble_day(root, date(2026, 9, 10))
+            dev = next(d for d in summary.devices if d.device_id == "dev-01")
+            self.assertEqual(dev.risk_level, "P1")
+            self.assertEqual(dev.status, "warning")
+            self.assertNotEqual(dev.status, "healthy")
+
+    def test_analysis_validity_rejects_missing_or_non_string_device_ids(self) -> None:
+        """is_valid_analysis must reject inspected/risks rows without valid string device_id."""
+        from aion.cockpit.index import is_valid_analysis
+
+        self.assertFalse(is_valid_analysis({"inspected": [{"no_device_id": 1}], "risks": []}))
+        self.assertFalse(is_valid_analysis({"inspected": [{"device_id": 123}], "risks": []}))
+        self.assertFalse(is_valid_analysis({"inspected": [{"device_id": ""}], "risks": []}))
+        self.assertFalse(is_valid_analysis({"inspected": [{"device_id": "dev-01"}], "risks": [{"device_id": 123}]}))
+        self.assertFalse(is_valid_analysis({"inspected": [{"device_id": "dev-01"}], "risks": [{"device_id": "dev-01", "severity": 123}]}))
+        self.assertTrue(is_valid_analysis({"inspected": [{"device_id": "dev-01"}], "risks": [{"device_id": "dev-01", "severity": "P0"}]}))
+
 
 if __name__ == "__main__":
     unittest.main()

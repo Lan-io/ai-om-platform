@@ -186,6 +186,29 @@ def _is_transient_lock_error(err: BaseException) -> bool:
     return False
 
 
+def _is_confirmed_corruption(err: BaseException) -> bool:
+    """Return True if the error indicates confirmed database file corruption."""
+    if _is_transient_lock_error(err):
+        return False
+    msg = str(err).lower()
+    if (
+        "file is not a database" in msg
+        or "file is encrypted or is not a database" in msg
+        or "database disk image is malformed" in msg
+        or "malformed database schema" in msg
+        or "cockpit index failed integrity_check" in msg
+        or "unsupported file format" in msg
+    ):
+        return True
+    error_name = getattr(err, "sqlite_errorname", "")
+    if error_name in ("SQLITE_CORRUPT", "SQLITE_NOTADB", "SQLITE_CORRUPT_VTAB", "SQLITE_CORRUPT_INDEX"):
+        return True
+    error_code = getattr(err, "sqlite_errorcode", None)
+    if error_code in (11, 26):  # SQLITE_CORRUPT = 11, SQLITE_NOTADB = 26
+        return True
+    return False
+
+
 def is_valid_analysis(data: Any) -> bool:
     """Strict structural validity check for analysis.json payload.
 
@@ -202,11 +225,20 @@ def is_valid_analysis(data: Any) -> bool:
     for item in inspected:
         if not isinstance(item, dict):
             return False
+        dev_id = item.get("device_id")
+        if not isinstance(dev_id, str) or not dev_id.strip():
+            return False
     risks = data.get("risks")
     if not isinstance(risks, list):
         return False
     for item in risks:
         if not isinstance(item, dict):
+            return False
+        dev_id = item.get("device_id")
+        if not isinstance(dev_id, str) or not dev_id.strip():
+            return False
+        sev = item.get("severity")
+        if sev is not None and not isinstance(sev, str):
             return False
     if "parse_warnings" in data:
         warnings = data["parse_warnings"]
@@ -214,6 +246,9 @@ def is_valid_analysis(data: Any) -> bool:
             return False
         for item in warnings:
             if not isinstance(item, dict):
+                return False
+            dev_id = item.get("device_id")
+            if dev_id is not None and (not isinstance(dev_id, str) or not dev_id.strip()):
                 return False
     return True
 
@@ -308,6 +343,8 @@ def connect_index(path: Path) -> sqlite3.Connection:
             conn.close()
             conn = None
         if _is_transient_lock_error(err):
+            raise
+        if not _is_confirmed_corruption(err):
             raise
         _remove_db_files(path)
         conn = _open()

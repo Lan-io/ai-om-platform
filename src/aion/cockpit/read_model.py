@@ -569,7 +569,7 @@ def assemble_day(
         for row in (index_devices or [])
         if row.get("device_id")
     }
-    if not v2_index_valid:
+    if not v2_index_valid and has_analysis:
         index_by_id = {
             dev_id: {k: v for k, v in row.items() if k != "risk_level"}
             for dev_id, row in index_by_id.items()
