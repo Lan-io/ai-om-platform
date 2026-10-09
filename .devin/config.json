@@ -1,0 +1,32 @@
+{
+  "permissions": {
+    "allow": [
+      "Exec(python)",
+      "Exec(.venv/Scripts/python)",
+      "Exec(.venv/Scripts/python.exe)",
+      "Exec(pytest)",
+      "Exec(.venv/Scripts/pytest)",
+      "Exec(pip list)",
+      "Exec(schtasks /query)",
+      "Write(**)"
+    ],
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(config/settings.yaml)",
+      "Read(config/license.json)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/id_rsa*)",
+      "Read(**/id_ecdsa*)",
+      "Read(**/id_ed25519*)",
+      "Read(**/nmclaw_*)",
+      "Write(**/.env)",
+      "Write(**/.env.*)",
+      "Write(config/settings.yaml)",
+      "Write(config/license.json)",
+      "Write(**/*.pem)",
+      "Write(**/*.key)"
+    ]
+  }
+}

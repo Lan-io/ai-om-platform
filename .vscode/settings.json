@@ -1,11 +1,5 @@
 {
-  "terminal.integrated.defaultProfile.windows": "pwsh",
-  "terminal.integrated.profiles.windows": {
-    "pwsh": {
-      "path": "pwsh.exe",
-      "icon": "terminal-powershell"
-    }
-  },
+  "terminal.integrated.defaultProfile.windows": "Git Bash",
   "python.analysis.diagnosticMode": "workspace",
   "python.analysis.autoImportCompletions": true,
   "markdown.validate.enabled": true,
@@ -41,15 +35,8 @@
     "**/.venv": true,
     "**/__pycache__": true
   },
-  "grok.soundNotifications": true,
-  "grok.showThinking": true,
-  "grok.useCtrlEnterToSend": true,
   "http.proxy": "http://127.0.0.1:7897",
   "http.proxySupport": "override",
   "http.proxyStrictSSL": false,
-  "http.systemCertificates": true,
-  "cursor.general.disableHttp2": false,
-  "cursorpyright.analysis.autoImportCompletions": true,
-  "cursorpyright.analysis.diagnosticMode": "workspace",
-  "jules-extension.customPrompt": "Always reply in Chinese."
+  "http.systemCertificates": true
 }

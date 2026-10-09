@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Agent Tooling Config Migration to Devin (2026-10-10)
+- **`.devin/config.json`**: Ported the AI visibility boundary from `.cursorignore` into Devin permission `deny` rules — read/write blocked on `.env*`, `*.pem`, `*.key`, `id_*`, `nmclaw_*`, `config/settings.yaml`, `config/license.json`; allow-listed project Python/pytest invocations, `schtasks /query`, and workspace writes.
+- **`.vscode/settings.json`**: Removed dead extension keys (`grok.*`, `cursor.*`, `cursorpyright.*`, `jules-extension.*`); switched default terminal profile to Git Bash for agent shell consistency; kept proxy, venv interpreter, and watcher/search excludes.
+- **`.vscode/extensions.json`**: Dropped `anysphere.cursorpyright` recommendation (Cursor-marketplace only); kept pylance suppression since Devin ships a built-in Pyright.
+- **Cleanup**: Deleted `.cursorignore` / `.cursorindexingignore` (semantics absorbed by `.devin/config.json` deny rules and `.vscode` excludes); removed untracked `.agents/mcp_config.json` which duplicated user-level MCP config with plaintext credentials (all servers now provided via OAuth at user scope).
+
 ### LAN-123: Cockpit SQLite Concurrency Hardening & Read Model Memory Optimization (2026-10-08)
 - **Transient Lock Protection & Confirmed Corruption Isolation (P0)**: Differentiated transient lock contention (`database is locked`, `database is busy`, `SQLITE_BUSY`, `SQLITE_LOCKED`) and non-corruption operational errors (disk I/O, disk full) from confirmed SQLite corruption (`_is_confirmed_corruption`) in `connect_index()`. Destructive recovery (`_remove_db_files()`) is strictly reserved for confirmed corruption; all other errors propagate safely without deleting the database.
 - **Strict Risk Severity & Parse Warnings Validation (P1)**: Enforced strict contract for `risks[].severity` in `is_valid_analysis()`, requiring a non-empty string in `{"P0", "P1", "P2", "P3"}`; missing keys, None, whitespace, numbers, containers, or unknown strings fail closed to prevent silent bypass during rollup. Aligned `parse_warnings` validation with producer contract: profile-level warnings (`device_id=""`) strictly require `profile` in actual producer profiles (`"basic"`, `"standard"`), rejecting bogus profiles and malformed empty-device warnings.
