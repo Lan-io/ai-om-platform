@@ -1,0 +1,3 @@
+ Slot 1 
+      FAN    1 
+      State    : Fault 

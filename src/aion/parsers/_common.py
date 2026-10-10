@@ -44,6 +44,20 @@ def output_text(outputs: dict[str, str] | None, name: str) -> str:
     return value if isinstance(value, str) else ""
 
 
+_NO_INFO_RE = re.compile(r"\bthere is no \w+ information\b", re.IGNORECASE)
+
+
+def env_source(text: str, name: str) -> str | None:
+    """``name`` when ``text`` carries device output, else None.
+
+    Empty text or an explicit "There is no <x> information" notice (box
+    models without PSU telemetry) is not output to parse.
+    """
+    if not text or not text.strip() or _NO_INFO_RE.search(text):
+        return None
+    return name
+
+
 def month_number(token: str | None) -> int | None:
     if not token:
         return None

@@ -22,7 +22,7 @@ from aion.config import ConfigError, load_settings  # noqa: E402
 from aion.registration.assemble import assemble_rows  # noqa: E402
 from aion.thresholds import DEFAULT_THRESHOLDS, Thresholds, get_thresholds  # noqa: E402
 
-from test_registration import _layout  # noqa: E402
+from test_registration import _layout, _write_json  # noqa: E402
 
 
 class TestGetThresholds(unittest.TestCase):
@@ -118,6 +118,26 @@ class TestRegistrationUsesSameEntry(unittest.TestCase):
             )
             # abnormal>0 still red even if max_c < line
             self.assertTrue(high_line[0].temp_flag)
+
+    def test_temp_line_boundary_max_c(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inv = _layout(root)
+            env_path = (
+                root / "data" / "2026-08-20" / "dev-01" / "environment.json"
+            )
+            _write_json(
+                env_path,
+                {"temperature": {"abnormal": 0, "max_c": 70.0, "items": []}},
+            )
+            rows = assemble_rows(inv, day=date(2026, 8, 20), root=root)
+            self.assertTrue(rows[0].temp_flag)
+            _write_json(
+                env_path,
+                {"temperature": {"abnormal": 0, "max_c": 69.0, "items": []}},
+            )
+            rows = assemble_rows(inv, day=date(2026, 8, 20), root=root)
+            self.assertFalse(rows[0].temp_flag)
 
 
 if __name__ == "__main__":

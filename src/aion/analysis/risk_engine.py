@@ -8,6 +8,8 @@ Severity (per finding):
 - P0  summary status=fail AND (role==core OR tags contains critical)
 - P1  other status=fail;
       Critical/ERROR hardware (chassis fail, power fault, optical invalid);
+      environment power/fan state Fault/Fail/Abnormal/Error (Absent
+      excluded; power deduped against alarm_power_fault);
       core/critical backup missing when neither JSON collected nor dated .cfg
 - P2  Major (port Down, optical removed);
       CPU>=cpu_p2_percent (default 90) or memory>=mem_p2_percent (default 90);
@@ -63,6 +65,7 @@ DEDUCTION_MEM_P2 = 5
 DEDUCTION_MEM_P3 = 2
 DEDUCTION_TEMP = 5
 DEDUCTION_NTP = 2
+DEDUCTION_ENV_HW_FAULT = 8
 
 
 def is_core_or_critical(record: DeviceRecord) -> bool:
@@ -239,6 +242,37 @@ def collect_risks(
 
     alarm_risks, alarm_lines = _alarm_risks(record)
     risks.extend(alarm_risks)
+
+    alarm_codes = {r.get("code") for r in alarm_risks}
+    if record.env_power_faults and "alarm_power_fault" not in alarm_codes:
+        risks.append(
+            _risk(
+                record,
+                severity="P1",
+                code="env_power_fault",
+                problem=(
+                    "电源模块故障（环境表）："
+                    + "、".join(record.env_power_faults)
+                ),
+                impact="电源冗余下降或单电源运行，再有故障可能导致设备掉电。",
+                recommendation="现场核查对应电源模块与供电线路，必要时更换。",
+                deduction=DEDUCTION_ENV_HW_FAULT,
+            )
+        )
+    if record.env_fan_faults:
+        risks.append(
+            _risk(
+                record,
+                severity="P1",
+                code="env_fan_fault",
+                problem=(
+                    "风扇故障（环境表）：" + "、".join(record.env_fan_faults)
+                ),
+                impact="散热能力下降，可能导致温度升高、降频或硬件损坏。",
+                recommendation="现场检查风扇模块与进出风口，必要时更换风扇。",
+                deduction=DEDUCTION_ENV_HW_FAULT,
+            )
+        )
 
     if record.backup_applicable and not record.backup_present:
         if is_core_or_critical(record):

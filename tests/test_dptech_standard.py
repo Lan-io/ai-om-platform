@@ -177,6 +177,22 @@ class TestDPtechStandardParser(unittest.TestCase):
         self.assertEqual(normal["online"], "Present")
         self.assertEqual(parsed["environment"]["power"]["present"], 1)
 
+    def test_sensor_exactly_at_threshold_is_abnormal(self) -> None:
+        text = (
+            "Temperature(Celsius):\n"
+            "Slot ID   Board Name Board Temperature    CPU Temperature    "
+            "Switch-chip Temperature\n"
+            f"0 EDGE        {TEMP_ABNORMAL_C - 1} 30 {TEMP_ABNORMAL_C} \n"
+        )
+        temp = parse_dptech_standard({"environment": text}, now=_NOW)[
+            "environment"
+        ]["temperature"]
+        self.assertEqual(temp["abnormal"], 1)
+        by_sensor = {i["sensor"]: i for i in temp["items"]}
+        self.assertEqual(by_sensor["board"]["status"], "Normal")
+        self.assertEqual(by_sensor["switch-chip"]["status"], "Abnormal")
+        self.assertEqual(temp["max_c"], TEMP_ABNORMAL_C)
+
     def test_no_fake_active_alarms(self) -> None:
         alarms = self.parsed["alarms"]
         self.assertEqual(alarms["active_count"], 0)

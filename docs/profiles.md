@@ -117,7 +117,7 @@
 | device | `display device` | no | 槽位/MPU 主备 |
 | irf | `display irf configuration` | no | `display irf` 本机 incomplete，仅补全 `configuration`；topology/link/member unrecognized |
 | power | `display power` | no | 本机可用；回退 `display power-supply`（T5 实机亦可用） |
-| fan | `display fan` | no | 本机一行 `Fan Frame 0 State: Normal` |
+| fan | `display fan` | no | 本机一行 `Fan Frame 0 State: Normal`；S5120-EI / S5130S 为多行块 `FAN n` + `State : X` |
 | environment | `display environment` | no | **温度表直接可用**（与 Huawei 两台均不可用不同） |
 | alarm | `display alarm` | no | 短表/INFO；空或仅 INFO = 成功。**禁止** `display alarm information` |
 | logbuffer | `display logbuffer size 50` | no | size 可用；**无 starttime**；近 24h 解析侧过滤 |

@@ -175,6 +175,18 @@ class TestInterfaceErrorColumns(unittest.TestCase):
         self.assertEqual(interfaces["error_in_sum"], 13)
         self.assertEqual(interfaces["error_out_sum"], 5)
 
+    def test_eth_trunk_excluded_from_error_sums_only(self) -> None:
+        text = (
+            "Interface PHY Protocol InUti OutUti inErrors outErrors\n"
+            "Eth-Trunk1 up up 0% 0% 5 0\n"
+            "GE1/0/1 up up 0% 0% 5 0\n"
+            "GE1/0/2 up up 0% 0% 0 2\n"
+        )
+        interfaces = parse_huawei_basic({"interface_brief": text})["interfaces"]
+        self.assertEqual(interfaces["up"], 3)
+        self.assertEqual(interfaces["error_in_sum"], 5)
+        self.assertEqual(interfaces["error_out_sum"], 2)
+
     def test_missing_error_header_stays_null(self) -> None:
         text = "Interface PHY Protocol\nGE1/0/1 up up\n"
         interfaces = parse_huawei_basic({"interface_brief": text})["interfaces"]
