@@ -44,16 +44,34 @@ def output_text(outputs: dict[str, str] | None, name: str) -> str:
     return value if isinstance(value, str) else ""
 
 
-_NO_INFO_RE = re.compile(r"\bthere is no \w+ information\b", re.IGNORECASE)
+_NO_INFO_RE = re.compile(
+    r"\bthere is no (?P<kind>\w+) information\b", re.IGNORECASE
+)
 
 
-def env_source(text: str, name: str) -> str | None:
-    """``name`` when ``text`` carries device output, else None.
+def env_source(text: str, name: str, *, kind: str) -> str | None:
+    """``name`` when ``text`` carries device output for ``kind``, else None.
 
-    Empty text or an explicit "There is no <x> information" notice (box
-    models without PSU telemetry) is not output to parse.
+    ``kind`` is the environment section being sourced
+    (``"power"`` / ``"fan"`` / ``"temperature"``). Returns None when:
+    the text is empty or blank; a "There is no <kind> information"
+    notice for this section appears anywhere in the text (the section
+    explicitly has no info); or every non-blank line is a notice line of
+    any kind — nothing left to parse. A notice for a different section
+    does not suppress this one.
     """
-    if not text or not text.strip() or _NO_INFO_RE.search(text):
+    if not text or not text.strip():
+        return None
+    lines = [line for line in text.splitlines() if line.strip()]
+    notice_lines = 0
+    for line in lines:
+        m = _NO_INFO_RE.search(line)
+        if not m:
+            continue
+        notice_lines += 1
+        if m.group("kind").lower().rstrip("s") == kind:
+            return None
+    if notice_lines == len(lines):
         return None
     return name
 

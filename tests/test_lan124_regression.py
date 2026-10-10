@@ -10,11 +10,16 @@ Covers the LAN-121 Phase 2 FAIL follow-ups:
   items whose state is Fault/Fail/Abnormal/Error (Absent excluded; power
   deduped against ``alarm_power_fault``).
 - Cockpit read model marks a warning-only device ``parse_warning``.
+- ``inspected[].outcome`` / ``counts`` / ``charts.outcome`` split
+  warning-only devices out of ``ok`` into ``parse_warning`` (解析待确认).
+- ``env_source(kind=...)`` scopes "There is no <x> information" notices to
+  the matching section in combined outputs (DPtech ``environment``).
 """
 
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -29,6 +34,10 @@ if str(_SRC) not in sys.path:
 from aion.analysis import analyze_day, load_day  # noqa: E402
 from aion.analysis.load_day import collect_parse_warnings  # noqa: E402
 from aion.cockpit.read_model import assemble_day  # noqa: E402
+from aion.parsers.dptech_standard import parse_dptech_standard  # noqa: E402
+from aion.parsers.h3c_standard import parse_h3c_standard  # noqa: E402
+from aion.parsers.huawei_standard import parse_huawei_standard  # noqa: E402
+from aion.report import generate_daily_report  # noqa: E402
 
 _DAY = date(2026, 10, 10)
 _DAY_ISO = _DAY.isoformat()
@@ -73,6 +82,103 @@ def _root_with(device_id: str, environment: dict, *, vendor: str = "H3C") -> Pat
         {"collected": True},
     )
     return root
+
+
+def _multi_root(devices: list[tuple[str, dict]], *, vendor: str = "H3C") -> Path:
+    """Temp root: multi-device inventory + per-device environment/backup JSON."""
+    root = Path(tempfile.mkdtemp())
+    _write_json(
+        root / "docs" / "device-inventory.json",
+        [_device(device_id, vendor=vendor) for device_id, _env in devices],
+    )
+    for device_id, environment in devices:
+        day_dir = root / "data" / _DAY_ISO / device_id
+        _write_json(day_dir / "environment.json", environment)
+        _write_json(day_dir / "config_backup.json", {"collected": True})
+    return root
+
+
+_DPTECH_ENV_FIXTURE = (
+    Path(__file__).resolve().parent
+    / "fixtures"
+    / "dptech_lsw6600_standard"
+    / "environment.txt"
+)
+
+_ENV_OK = {
+    "power": {
+        "source": "power",
+        "present": 1,
+        "supplying": 1,
+        "count": 1,
+        "items": [
+            {
+                "chassis": 1,
+                "id": "PWR1",
+                "online": "Present",
+                "state": "Normal",
+            }
+        ],
+    },
+    "fans": {
+        "source": "fan",
+        "present": 1,
+        "count": 1,
+        "items": [
+            {
+                "chassis": 1,
+                "id": "FAN1",
+                "online": "Present",
+                "state": "Normal",
+            }
+        ],
+    },
+    "temperature": {"source": None, "count": 0, "items": []},
+}
+
+_ENV_WARN = {"fans": {"source": "fan", "present": 0, "count": 0, "items": []}}
+
+_ENV_RISK = {
+    "fans": {
+        "source": "fan",
+        "present": 0,
+        "count": 1,
+        "items": [
+            {
+                "chassis": 1,
+                "id": "FAN1",
+                "online": "Present",
+                "state": "Fault",
+            }
+        ],
+    }
+}
+
+
+def _report_root() -> Path:
+    """dev-ok normal / dev-warn fan unparsed / dev-risk fan fault."""
+    return _multi_root(
+        [
+            ("dev-ok", _ENV_OK),
+            ("dev-warn", _ENV_WARN),
+            ("dev-risk", _ENV_RISK),
+        ]
+    )
+
+
+def _inspected_row(analysis: dict, device_id: str) -> dict:
+    return next(
+        row for row in analysis["inspected"] if row["device_id"] == device_id
+    )
+
+
+def _html_row(html: str, device_id: str) -> str:
+    """Text of the 巡检设备一览 row for ``device_id`` (tags stripped)."""
+    section = html.split("巡检设备一览", 1)[1]
+    idx = section.find(f'<span class="sid">{device_id}</span>')
+    assert idx >= 0, f"{device_id} row missing from 巡检设备一览"
+    end = section.find("</tr>", idx)
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", section[idx:end]))
 
 
 def _analyze(root: Path) -> dict:
@@ -336,6 +442,191 @@ class TestCockpitParseWarningStatus(unittest.TestCase):
         device = next(d for d in summary.devices if d.device_id == "dev-warn")
         self.assertEqual(device.status, "parse_warning")
         self.assertTrue(device.parse_warning)
+
+
+class TestReportParseWarningOutcome(unittest.TestCase):
+    """Review fix A: a warning-only device is ``parse_warning``, not ``ok``."""
+
+    def test_warning_only_device_not_counted_ok(self) -> None:
+        outputs = generate_daily_report(
+            _DAY, root=_report_root(), write_markdown=False
+        )
+        analysis = json.loads(outputs.analysis.read_text(encoding="utf-8"))
+
+        warnings = _device_warnings(analysis, "dev-warn")
+        self.assertEqual(len(warnings), 1)
+        self.assertEqual(warnings[0]["code"], "environment_unparsed")
+        self.assertIn("风扇", warnings[0]["message"])
+
+        outcomes = {
+            row["device_id"]: row["outcome"] for row in analysis["inspected"]
+        }
+        self.assertEqual(outcomes["dev-ok"], "ok")
+        self.assertEqual(outcomes["dev-warn"], "parse_warning")
+        self.assertEqual(outcomes["dev-risk"], "risk")
+        self.assertEqual(
+            _inspected_row(analysis, "dev-warn")["parse_warning_count"], 1
+        )
+        self.assertEqual(
+            _inspected_row(analysis, "dev-ok")["parse_warning_count"], 0
+        )
+
+        counts = analysis["counts"]
+        self.assertEqual(counts["ok_devices"], 1)
+        self.assertEqual(counts["parse_warning_devices"], 1)
+        self.assertEqual(counts["risk_devices"], 1)
+        self.assertEqual(counts["inspected"], 3)
+        self.assertEqual(
+            counts["ok_devices"]
+            + counts["parse_warning_devices"]
+            + counts["risk_devices"],
+            counts["inspected"],
+        )
+
+        pie = {s["key"]: s["value"] for s in analysis["charts"]["outcome"]}
+        self.assertEqual(pie["ok"], 1)
+        self.assertEqual(pie["parse_warning"], 1)
+        self.assertEqual(sum(pie.values()), 3)
+
+        self.assertEqual(_device_risks(analysis, "dev-warn"), [])
+        self.assertEqual(
+            [r["code"] for r in _device_risks(analysis, "dev-risk")],
+            ["env_fan_fault"],
+        )
+
+    def test_warning_does_not_change_score_or_risks(self) -> None:
+        def risk_keys(analysis: dict) -> list[tuple]:
+            return sorted(
+                (r["device_id"], r["code"], r["severity"], r["deduction"])
+                for r in analysis["risks"]
+            )
+
+        with_warn = _analyze(_report_root())
+        without_warn = _analyze(
+            _multi_root([("dev-ok", _ENV_OK), ("dev-risk", _ENV_RISK)])
+        )
+        self.assertEqual(risk_keys(with_warn), risk_keys(without_warn))
+        self.assertEqual(
+            with_warn["health_score"], without_warn["health_score"]
+        )
+        self.assertEqual(with_warn["risk_level"], without_warn["risk_level"])
+
+    def test_html_shows_parse_pending_row_and_env_hint(self) -> None:
+        outputs = generate_daily_report(
+            _DAY, root=_report_root(), write_markdown=False
+        )
+        html = outputs.html.read_text(encoding="utf-8")
+
+        warn_row = _html_row(html, "dev-warn")
+        self.assertIn("解析待确认", warn_row)
+        self.assertNotIn("正常", warn_row)
+        ok_row = _html_row(html, "dev-ok")
+        self.assertIn("正常", ok_row)
+        self.assertNotIn("解析待确认", ok_row)
+
+        lead = html.split('<p class="lead">P3 提示：', 1)[1].split("</p>", 1)[0]
+        self.assertIn("环境段", lead)
+        self.assertIn("未解析出条目", lead)
+        legend = html.split("chart-legend", 1)[1].split("</ul>", 1)[0]
+        self.assertIn("解析待确认 1", legend)
+
+    def test_cockpit_status_matches_outcome(self) -> None:
+        root = _report_root()
+        generate_daily_report(_DAY, root=root, write_markdown=False)
+        summary = assemble_day(root, _DAY, load_details=False)
+        statuses = {d.device_id: d.status for d in summary.devices}
+        self.assertEqual(statuses["dev-warn"], "parse_warning")
+        self.assertEqual(statuses["dev-ok"], "healthy")
+        self.assertEqual(statuses["dev-risk"], "warning")
+
+
+class TestEnvSourceNoInfoScoping(unittest.TestCase):
+    """Review fix B: a no-info notice suppresses only its own section."""
+
+    def test_single_power_notice_is_not_source_and_no_warning(self) -> None:
+        parsed = parse_huawei_standard(
+            {"power": "Info: There is no power information.\n"}
+        )
+        self.assertIsNone(parsed["environment"]["power"]["source"])
+        parsed_h3c = parse_h3c_standard(
+            {"power": "There is no power information.\n"}
+        )
+        self.assertIsNone(parsed_h3c["environment"]["power"]["source"])
+
+        root = _root_with("dev-hw", parsed["environment"], vendor="Huawei")
+        analysis = _analyze(root)
+        warnings = [
+            w
+            for w in _device_warnings(analysis, "dev-hw")
+            if w["code"] == "environment_unparsed"
+        ]
+        self.assertEqual(warnings, [])
+
+    def test_dptech_notice_only_environment_suppresses_all(self) -> None:
+        parsed = parse_dptech_standard(
+            {"environment": "Info: There is no power information.\n"}
+        )
+        env = parsed["environment"]
+        self.assertIsNone(env["power"]["source"])
+        self.assertIsNone(env["fans"]["source"])
+        self.assertIsNone(env["temperature"]["source"])
+
+    def test_dptech_combined_power_notice_keeps_fan_source(self) -> None:
+        lines = _DPTECH_ENV_FIXTURE.read_text(encoding="utf-8").splitlines(
+            keepends=True
+        )
+        text = (
+            "".join(lines[:6])
+            + "\nFan:\n- - - -\nFan tray 0 state: OK, speed level 3\n"
+            + "\nPower:\n- - - -\nInfo: There is no power information.\n"
+        )
+        env = parse_dptech_standard({"environment": text})["environment"]
+        self.assertIsNone(env["power"]["source"])
+        self.assertEqual(env["power"]["count"], 0)
+        self.assertEqual(env["fans"]["source"], "environment")
+        self.assertEqual(env["fans"]["count"], 0)
+        self.assertGreater(env["temperature"]["count"], 0)
+
+        root = _root_with("dev-dp", env, vendor="DPtech")
+        analysis = _analyze(root)
+        warnings = [
+            w
+            for w in _device_warnings(analysis, "dev-dp")
+            if w["code"] == "environment_unparsed"
+        ]
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("风扇", warnings[0]["message"])
+        self.assertFalse(any("电源" in w["message"] for w in warnings))
+        self.assertFalse(any("温度" in w["message"] for w in warnings))
+        self.assertEqual(_device_risks(analysis, "dev-dp"), [])
+
+    def test_dptech_combined_fan_notice_keeps_temperature_source(self) -> None:
+        lines = _DPTECH_ENV_FIXTURE.read_text(encoding="utf-8").splitlines(
+            keepends=True
+        )
+        text = (
+            "Temperature(Celsius):\nBoard temp sensor A reading 41C\n"
+            + "\nFan:\nThere is no fan information.\n\n"
+            + "".join(lines[27:33])
+        )
+        env = parse_dptech_standard({"environment": text})["environment"]
+        self.assertIsNone(env["fans"]["source"])
+        self.assertEqual(env["temperature"]["source"], "environment")
+        self.assertEqual(env["temperature"]["count"], 0)
+        self.assertEqual(env["power"]["count"], 4)
+
+        root = _root_with("dev-dp2", env, vendor="DPtech")
+        analysis = _analyze(root)
+        warnings = [
+            w
+            for w in _device_warnings(analysis, "dev-dp2")
+            if w["code"] == "environment_unparsed"
+        ]
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("温度", warnings[0]["message"])
+        self.assertFalse(any("电源" in w["message"] for w in warnings))
+        self.assertFalse(any("风扇" in w["message"] for w in warnings))
+        self.assertEqual(_device_risks(analysis, "dev-dp2"), [])
 
 
 if __name__ == "__main__":

@@ -197,14 +197,15 @@ def _parse_environment(outputs: dict[str, str]) -> dict[str, Any]:
         temp_text = health_text
         temp_source = "health"
     power = _parse_power(power_text)
-    power["source"] = env_source(power_text, "power")
+    power["source"] = env_source(power_text, "power", kind="power")
     fans = _parse_fans(fan_text)
-    fans["source"] = env_source(fan_text, "fan")
+    fans["source"] = env_source(fan_text, "fan", kind="fan")
     return {
         "power": power,
         "fans": fans,
         "temperature": _parse_temperature(
-            temp_text, source=env_source(temp_text, temp_source)
+            temp_text,
+            source=env_source(temp_text, temp_source, kind="temperature"),
         ),
     }
 

@@ -495,7 +495,12 @@ def _roster_row(record: DeviceRecord, device_risks: list[dict[str, Any]]) -> dic
         "memory_delta": None,
         "risk_count": len(device_risks),
         "worst_severity": None if worst is None else worst.get("severity"),
-        "outcome": "ok" if not device_risks else "risk",
+        "parse_warning_count": len(record.parse_warnings),
+        "outcome": (
+            "risk"
+            if device_risks
+            else ("parse_warning" if record.parse_warnings else "ok")
+        ),
     }
 
 
@@ -521,12 +526,14 @@ def _charts(
     pie_fail = len(fail_ids)
     pie_alarm = len(alarm_ids - fail_ids)
     pie_other = len(risk_ids - fail_ids - alarm_ids)
-    pie_ok = max(0, len(inspected) - pie_fail - pie_alarm - pie_other)
+    pie_ok = sum(1 for row in inspected if row.get("outcome") == "ok")
+    pie_parse = sum(1 for row in inspected if row.get("outcome") == "parse_warning")
     outcome = [
         {"key": "ok", "label": "正常", "value": pie_ok},
         {"key": "fail", "label": "采集失败", "value": pie_fail},
         {"key": "alarm", "label": "有告警", "value": pie_alarm},
         {"key": "other", "label": "其他异常", "value": pie_other},
+        {"key": "parse_warning", "label": "解析待确认", "value": pie_parse},
     ]
     severity = [
         {
@@ -641,6 +648,12 @@ def analyze_day(
             "backup_changed": backup_changed_n,
             "inspected": len(inspected),
             "ok_devices": sum(1 for row in inspected if row.get("outcome") == "ok"),
+            "parse_warning_devices": sum(
+                1 for row in inspected if row.get("outcome") == "parse_warning"
+            ),
+            "risk_devices": sum(
+                1 for row in inspected if row.get("outcome") == "risk"
+            ),
         },
         "risks": risks,
         "alarm_lines": alarm_lines,
