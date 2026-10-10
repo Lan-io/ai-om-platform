@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-121 Phase 2 supplementary live-chain validation (2026-10-10)
+- **Ops rerun, no code change**: After `27c8f92` (LAN-124 merged), one serial production pass used `scripts/run_basic_all.ps1`, `run_standard_all.ps1`, `run_report_daily.ps1`, and `run_registration_daily.ps1`. Basic and standard were 22/22, exit 0. Report, registration, `day_index`, cockpit API, and the dev-14 page agree. dev-14/dev-15 now emit `env_fan_fault` (P1/8). Huawei `error_in_sum` excludes Eth-Trunk rows (dev-02 morning 2847 = members 2397 + trunk 450; stored value is now 2397).
+- **Verdict**: CONDITIONAL PASS. Missed-window Task Scheduler catch-up was not exercised and is not claimed fixed. LAN-121 was not closed. Report: `docs/LAN-121-phase2-supplementary-2026-10-10.md`.
+
 ### LAN-124: Environment False-Healthy Fix & LAN-121 Phase 2 Follow-ups (2026-10-10)
 - **H3C Multi-Line Fan/Power Parsing (F-0)**: `h3c_standard._parse_power`/`_parse_fans` keep the single-line regex path and fall back to a `Slot n` / `FAN|Power n` / `State : X` state machine covering S5120-EI and S5130S outputs. Previously `fans.count=0` on dev-14/dev-15 while `State : Fault` was real — and `environment.fans` had no consumer, so both devices reported `healthy` for 42 days. New fixtures copied verbatim from 2026-10-10 raw (`tests/fixtures/h3c_s5120ei_standard`, `tests/fixtures/h3c_s5130s_standard`).
 - **Environment Fault Risks**: `load_day` now extracts `env_power_faults`/`env_fan_faults` from environment items whose `state` contains Fault/Fail/Abnormal/Error (Absent excluded). `risk_engine` emits `env_power_fault`/`env_fan_fault` rows at P1 with deduction 8; `env_power_fault` is deduplicated when the device already has `alarm_power_fault`. Risk table documented in `docs/reporting.md`.

@@ -18,7 +18,7 @@
   - H3C S5120-EI multi-line `display fan`/`display power` parsing; `env_power_fault`/`env_fan_fault` P1/8 risks; `environment_unparsed` parse warnings; `too many parameters` CLI reject; Eth-Trunk excluded from Huawei error sums.
   - Review round 1: warning-only devices no longer render as 正常 (new `parse_warning` outcome/count/pie slice); `env_source` scopes "There is no <x> information" notices per environment section.
   - Isolated 2026-10-10 replay verified: dev-14/dev-15 gain `env_fan_fault` (day health 54 -> 38); unparsed warnings on the expected devices; production data untouched (pre/post SHA-256 identical).
-- **LAN-121 (Pending Ops)**: Parser field corrections and doc alignment completed; Phase 2 live-data validation on 2026-10-10 returned FAIL, follow-ups implemented in LAN-124.
+- **LAN-121 (Pending Ops)**: Parser field corrections and doc alignment completed. The 2026-10-10 read-only Phase 2 pass on the 02:30 artifacts returned FAIL; follow-ups landed in LAN-124 (`27c8f92`). The same-evening supplementary serial rerun returned CONDITIONAL PASS (22/22 basic and standard, report/registration/index/API agree, dev-14/dev-15 `env_fan_fault`, Eth-Trunk excluded from Huawei error sums). Missed-window scheduler catch-up was not exercised and is not claimed fixed. Ticket left open. Report: `docs/LAN-121-phase2-supplementary-2026-10-10.md`.
   - Phase 2 found no valid daily report for 2026-09-25 ~ 2026-10-08 (scheduler catch-up started all four jobs together; batches interrupted or failed; 10-08 report ran before data existed). Do NOT re-collect past dates (it would label today's device state with a past date). Optional report-only regeneration for 2026-10-08 awaits authorization.
   - Scheduled jobs (basic 02:30 -> standard 03:30 -> report 04:00 -> registration 04:15).
 
@@ -37,6 +37,11 @@
 ---
 
 ## 3. Active Decisions (Phase 6)
+
+### Decisions (2026-10-10, LAN-121 supplementary validation)
+- A same-day production rerun overwrites that date under `raw/`, `data/`, `reports/`, and `backups/`. Copy and hash the morning artifacts first (`temp/lan121-phase2-supp/morning-20261010/`, 694 files). Do not recollect past dates.
+- `day_index.risk_total` counts devices with a P0–P3 rollup, not risk rows. On this run: 9 risk rows, 6 devices, health 50.
+- Manual serial wrappers do not prove `StartWhenAvailable` catch-up. The four tasks still have no lock. Do not start them together, and do not mark that risk fixed without a separate ops decision.
 
 ### Decisions (2026-10-10, LAN-124)
 - Environment power/fan items with state Fault/Fail/Abnormal/Error emit `env_power_fault` / `env_fan_fault` risk rows (P1, deduction 8). `Absent` state/online is excluded; `env_power_fault` is suppressed when the same device already has `alarm_power_fault`. This consumes `environment.power`/`environment.fans`, which previously had no downstream consumer (dev-14/15 showed `healthy` for 42 days with `State : Fault`).
