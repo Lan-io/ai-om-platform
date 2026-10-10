@@ -20,6 +20,7 @@ CLI_REJECT_PHRASES: tuple[str, ...] = (
     "ambiguous command",
     "invalid input",
     "invalid command",
+    "too many parameters",
 )
 
 CLI_REJECTED_RE = re.compile(

@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-08  
+**Last Updated**: 2026-10-10  
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging  
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -14,8 +14,12 @@
   - Aligned profile-level parse warnings discriminator with actual producer profiles (`basic` / `standard` only, rejecting `bogus-profile` and empty-device malformed records).
   - Preserved all prior SQLite WAL concurrency, read-only busy timeouts, non-destructive v1->v2 migrations, confirmed corruption isolation, and lazy loading behaviors.
   - PR #51 verified (457 full tests pass, 39 LAN-123 regression tests pass, pyright 0 errors).
-- **LAN-121 (Pending Ops)**: Parser field corrections and doc alignment completed.
-  - Physical catch-up collection for 2026-09-25 ~ 2026-09-28 is pending and must only run sequentially when connected to the office network.
+- **LAN-124 (In Progress)**: Environment false-healthy fix and LAN-121 Phase 2 follow-ups (F-0/F-1/F-2/F-3 + boundary tests).
+  - H3C S5120-EI multi-line `display fan`/`display power` parsing; `env_power_fault`/`env_fan_fault` P1/8 risks; `environment_unparsed` parse warnings; `too many parameters` CLI reject; Eth-Trunk excluded from Huawei error sums.
+  - Review round 1: warning-only devices no longer render as 正常 (new `parse_warning` outcome/count/pie slice); `env_source` scopes "There is no <x> information" notices per environment section.
+  - Isolated 2026-10-10 replay verified: dev-14/dev-15 gain `env_fan_fault` (day health 54 -> 38); unparsed warnings on the expected devices; production data untouched (pre/post SHA-256 identical).
+- **LAN-121 (Pending Ops)**: Parser field corrections and doc alignment completed; Phase 2 live-data validation on 2026-10-10 returned FAIL, follow-ups implemented in LAN-124.
+  - Phase 2 found no valid daily report for 2026-09-25 ~ 2026-10-08 (scheduler catch-up started all four jobs together; batches interrupted or failed; 10-08 report ran before data existed). Do NOT re-collect past dates (it would label today's device state with a past date). Optional report-only regeneration for 2026-10-08 awaits authorization.
   - Scheduled jobs (basic 02:30 -> standard 03:30 -> report 04:00 -> registration 04:15).
 
 ---
@@ -33,6 +37,14 @@
 ---
 
 ## 3. Active Decisions (Phase 6)
+
+### Decisions (2026-10-10, LAN-124)
+- Environment power/fan items with state Fault/Fail/Abnormal/Error emit `env_power_fault` / `env_fan_fault` risk rows (P1, deduction 8). `Absent` state/online is excluded; `env_power_fault` is suppressed when the same device already has `alarm_power_fault`. This consumes `environment.power`/`environment.fans`, which previously had no downstream consumer (dev-14/15 showed `healthy` for 42 days with `State : Fault`).
+- `environment.<section>.source` now names the outputs key that carried output (`power`/`power_supply`/`fan`/`temperature`/`health`/`environment`); it is `None` for empty output, a "There is no <x> information" notice matching the section kind, or text where every non-blank line is such a notice — a notice for a different section does not suppress this one (`env_source(kind=)`). `environment_unparsed` parse warnings fire when source is set but `count == 0` — visibility only, not scored.
+- `inspected[].outcome` is `risk` when the device has risk rows, else `parse_warning` when it has device-level parse warnings, else `ok` — the three are mutually exclusive (risk wins). `counts` gains `parse_warning_devices`/`risk_devices` and `charts.outcome` a trailing `parse_warning` slice; `ok_devices` excludes warning-only devices. No deduction change.
+- `too many parameters` added to shared `CLI_REJECT_PHRASES` (Huawei `Error:Too many parameters found at '^' position.` now marks the command not-ok).
+- Huawei `error_in_sum`/`error_out_sum` exclude `Eth-Trunk*` logical rows only; trunk rows still count in up/down totals and the interface sample.
+- Pitfalls: `environment.fans` was parsed but never consumed before this change — always wire new parsed fields into load_day/risk or they are dead signal. Remaining unparsed formats (F-4: S9810, S5120 `SlotNo`/PowerID tables, S5120-SI hotspot without slot, AC6005, USG9560, S5130S `PowerID`) intentionally still emit `environment_unparsed` — the warning is the guardrail, not a parsing regression.
 
 ### Decisions (2026-09-28, LAN-121)
 - Huawei active alarms `max_severity` extracted from structured rows; DPtech lacks alarm command (kept as null). Scoring adheres to raw alarm text without altering P0-P3 definitions.
@@ -86,4 +98,11 @@
 ## 5. Next Steps
 
 1. Merge LAN-123 Pull Request #51.
-2. Perform office network catch-up collection for **LAN-121** (2026-09-25 ~ 2026-09-28) when on-site.
+2. Decide on report-only regeneration for 2026-10-08 (LAN-121 Phase 2 plan); no historical re-collection.
+3. **LAN-124 remaining items**:
+   - F-4 parser coverage: S9810 `Fan-tray`/`PowerID` tables, S5120 `SlotNo` temperature, S5120-SI `hotspot` without slot column, AC6005 `Slot 0: Fan 0 is normal.`/`PWRI` row, USG9560 `Slotid`/`No Present mode State` tables, S5130S `PowerID` table — all currently guarded by `environment_unparsed`.
+   - F-5 H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is counted as an active alarm and the column shift leaves `max_severity` null; risk scoring is unaffected (alarm_text still classifies the ERROR row).
+   - F-6 `alarm_max_severity` is loaded but still unused by scoring.
+   - F-8 scheduler catch-up (`StartWhenAvailable=True`) ran jobs concurrently; wrappers have no lock — needs an ops decision.
+   - F-9 cockpit shows P1 as 中风险 while the report says HIGH — copy/mapping review pending.
+   - Ops: physically inspect the dev-14/dev-15 FAN1 fault found by this fix.

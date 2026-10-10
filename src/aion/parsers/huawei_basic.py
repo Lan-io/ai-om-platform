@@ -292,7 +292,12 @@ def _parse_interface_brief(text: str) -> dict[str, Any]:
             other += 1
             state = "other"
 
-        if err_found and err_in_idx is not None and err_out_idx is not None:
+        if (
+            err_found
+            and err_in_idx is not None
+            and err_out_idx is not None
+            and not name.lower().startswith("eth-trunk")
+        ):
             err_in = _brief_error_cell(parts, err_in_idx)
             err_out = _brief_error_cell(parts, err_out_idx)
             if err_in is not None:

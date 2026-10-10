@@ -62,6 +62,8 @@ class DeviceRecord:
     ntp_detail: str | None = None
     temperature_abnormal: int | None = None
     temperature_max_c: float | None = None
+    env_power_faults: list[str] = field(default_factory=list)
+    env_fan_faults: list[str] = field(default_factory=list)
     # None = no config_backup.json; True/False from collected.
     backup_collected: bool | None = None
     # Non-empty backups/YYYY-MM-DD/<id>.cfg for the same day.
@@ -168,6 +170,27 @@ def collect_parse_warnings(snapshot: DaySnapshot) -> list[dict[str, Any]]:
                 }
             )
     return rows
+
+
+_ENV_FAULT_TOKENS = ("fault", "fail", "abnormal", "error")
+
+
+def _env_fault_ids(section: Any) -> list[str]:
+    if not isinstance(section, dict):
+        return []
+    out: list[str] = []
+    for item in section.get("items") or []:
+        if not isinstance(item, dict):
+            continue
+        state = str(item.get("state") or "").strip().lower()
+        online = str(item.get("online") or "").strip().lower()
+        if not state or "absent" in state or online == "absent":
+            continue
+        if any(tok in state for tok in _ENV_FAULT_TOKENS):
+            ident = str(item.get("id") or "").strip() or "?"
+            chassis = item.get("chassis")
+            out.append(f"{chassis}/{ident}" if chassis is not None else ident)
+    return out
 
 
 def _maybe_log_timestamp_warning(
@@ -512,6 +535,31 @@ def _build_device(
 
     environment = _read_json_object(device_dir / "environment.json", rec.parse_warnings)
     if isinstance(environment, dict):
+        rec.env_power_faults = _env_fault_ids(environment.get("power"))
+        rec.env_fan_faults = _env_fault_ids(environment.get("fans"))
+        for key, label in (
+            ("temperature", "温度"),
+            ("power", "电源"),
+            ("fans", "风扇"),
+        ):
+            section = environment.get(key)
+            if not isinstance(section, dict):
+                continue
+            source = section.get("source")
+            if (
+                isinstance(source, str)
+                and source.strip()
+                and as_int(section.get("count")) == 0
+            ):
+                _append_parse_warning(
+                    rec.parse_warnings,
+                    code="environment_unparsed",
+                    file="environment.json",
+                    message=(
+                        f"{label}命令有输出（{source}）但未解析出任何条目，"
+                        f"{label}状态未评估，不得当作正常。"
+                    ),
+                )
         temperature = environment.get("temperature")
         if isinstance(temperature, dict):
             rec.temperature_abnormal = as_int(temperature.get("abnormal"))

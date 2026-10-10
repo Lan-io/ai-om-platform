@@ -296,6 +296,7 @@ td.alarm {
 .swatch-fail { background: #9f1239; }
 .swatch-alarm { background: #c2410c; }
 .swatch-other { background: #1d4ed8; }
+.swatch-parse_warning { background: #a16207; }
 
 .chart-num, .chart-axis {
   font-size: 11px;

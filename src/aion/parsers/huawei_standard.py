@@ -9,6 +9,7 @@ from typing import Any
 from aion.parsers._common import (
     DEFAULT_TZ,
     alarms_payload,
+    env_source,
     filter_recent_lines,
     kv_line as _kv_line,
     matching_lines,
@@ -194,11 +195,18 @@ def _parse_environment(outputs: dict[str, str]) -> dict[str, Any]:
     temp_source = "temperature"
     if not temp_text.strip():
         temp_text = health_text
-        temp_source = "health" if health_text.strip() else None
+        temp_source = "health"
+    power = _parse_power(power_text)
+    power["source"] = env_source(power_text, "power", kind="power")
+    fans = _parse_fans(fan_text)
+    fans["source"] = env_source(fan_text, "fan", kind="fan")
     return {
-        "power": _parse_power(power_text),
-        "fans": _parse_fans(fan_text),
-        "temperature": _parse_temperature(temp_text, source=temp_source),
+        "power": power,
+        "fans": fans,
+        "temperature": _parse_temperature(
+            temp_text,
+            source=env_source(temp_text, temp_source, kind="temperature"),
+        ),
     }
 
 

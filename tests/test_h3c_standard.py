@@ -169,6 +169,56 @@ class TestH3CStandardParser(unittest.TestCase):
         self.assertIn("stack", junk)
 
 
+class TestH3CS5120EIMultiline(unittest.TestCase):
+    """S5120-EI (dev-14/15): ``display fan``/``display power`` multi-line."""
+
+    def setUp(self) -> None:
+        d = Path(__file__).resolve().parent / "fixtures" / "h3c_s5120ei_standard"
+        self.raw = {
+            "fan": (d / "fan.txt").read_text(encoding="utf-8"),
+            "power": (d / "power.txt").read_text(encoding="utf-8"),
+        }
+        self.parsed = parse_h3c_standard(self.raw, now=_NOW)
+
+    def test_fan_fault_multiline(self) -> None:
+        fans = self.parsed["environment"]["fans"]
+        self.assertEqual(fans["count"], 1)
+        item = fans["items"][0]
+        self.assertEqual(item["chassis"], 1)
+        self.assertEqual(item["id"], "FAN1")
+        self.assertEqual(item["online"], "Present")
+        self.assertEqual(item["state"], "Fault")
+
+    def test_power_multiline(self) -> None:
+        power = self.parsed["environment"]["power"]
+        self.assertEqual(power["count"], 1)
+        item = power["items"][0]
+        self.assertEqual(item["chassis"], 1)
+        self.assertEqual(item["id"], "PWR1")
+        self.assertEqual(item["state"], "Normal")
+
+    def test_sources_named_by_outputs_key(self) -> None:
+        env = self.parsed["environment"]
+        self.assertEqual(env["power"]["source"], "power")
+        self.assertEqual(env["fans"]["source"], "fan")
+
+
+class TestH3CS5130SMultiline(unittest.TestCase):
+    """S5130S (dev-19): ``Fan n:`` / ``State : X`` block under ``Slot n:``."""
+
+    def test_fan_all_normal(self) -> None:
+        d = Path(__file__).resolve().parent / "fixtures" / "h3c_s5130s_standard"
+        raw = {"fan": (d / "fan.txt").read_text(encoding="utf-8")}
+        fans = parse_h3c_standard(raw, now=_NOW)["environment"]["fans"]
+        self.assertEqual(fans["source"], "fan")
+        self.assertEqual(fans["count"], 1)
+        self.assertTrue(
+            all(str(i["state"]).lower() == "normal" for i in fans["items"])
+        )
+        self.assertEqual(fans["items"][0]["id"], "FAN1")
+        self.assertEqual(fans["items"][0]["chassis"], 1)
+
+
 class TestCollectH3CStandardWiring(unittest.TestCase):
     def test_writes_standard_json(self) -> None:
         raw = _load_dev01_raw()

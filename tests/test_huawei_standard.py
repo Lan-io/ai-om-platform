@@ -225,6 +225,15 @@ class TestHuaweiStandardParser(unittest.TestCase):
         self.assertIn("stack", parsed)
         self.assertIn("environment", parsed)
 
+    def test_no_power_information_notice_is_not_source(self) -> None:
+        parsed = parse_huawei_standard(
+            {"power": "Info: There is no power information.\n"},
+            now=_NOW,
+        )
+        power = parsed["environment"]["power"]
+        self.assertIsNone(power["source"])
+        self.assertEqual(power["count"], 0)
+
 
 class TestHuaweiS5720StandardParser(unittest.TestCase):
     """Non-CSS access switch fixtures (dev-08)."""

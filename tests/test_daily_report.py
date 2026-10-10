@@ -382,6 +382,13 @@ class TestDailyReportCli(unittest.TestCase):
             )
             _write_json(day_dir / "acc-01" / "config_backup.json", {"collected": True})
             _write_json(day_dir / "acc-ok" / "identity.json", {"hostname": "ACC-OK"})
+            _write_json(
+                day_dir / "acc-ok" / "resources.json",
+                {
+                    "cpu": {"system_cpu_usage_percent": 10.0},
+                    "memory": {"memory_using_percent": 20.0},
+                },
+            )
             _write_json(day_dir / "acc-ok" / "config_backup.json", {"collected": True})
             outputs = generate_daily_report(date(2026, 3, 4), root=root)
             analysis = json.loads(outputs.analysis.read_text(encoding="utf-8"))
@@ -403,6 +410,18 @@ class TestDailyReportCli(unittest.TestCase):
                 s["value"] for s in analysis["charts"]["outcome"] if s["key"] == "ok"
             )
             self.assertEqual(pie_ok, 1)
+            pie_parse = next(
+                s["value"]
+                for s in analysis["charts"]["outcome"]
+                if s["key"] == "parse_warning"
+            )
+            self.assertEqual(pie_parse, 0)
+            self.assertFalse(
+                any(
+                    w.get("device_id") == "acc-ok"
+                    for w in analysis.get("parse_warnings") or []
+                )
+            )
             self.assertEqual(analysis["counts"]["inspected"], 2)
             recs = " ".join(analysis["recommendations"])
             self.assertIn("ACC-SW-1", recs)

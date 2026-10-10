@@ -9,6 +9,7 @@ from typing import Any
 from aion.parsers._common import (
     DEFAULT_TZ,
     alarms_payload,
+    env_source,
     filter_recent_lines,
     iso_offset_colon,
     kv_line as _kv_line,
@@ -52,6 +53,14 @@ _FAN_RE = re.compile(
     r"^Fan(?:\s+Frame)?\s+(?P<id>\d+)\s+State:\s+(?P<state>\S+)",
     re.IGNORECASE,
 )
+
+# S5120-EI / S5130S multi-line form:
+#   " Slot 1 " / "      FAN    1 " / "      State    : Fault "
+_SLOT_HDR_RE = re.compile(r"^Slot\s+(?P<slot>\d+)\s*:?$", re.IGNORECASE)
+_UNIT_HDR_RE = re.compile(
+    r"^(?P<kind>FAN|Power)\s+(?P<id>\d+)\s*:?$", re.IGNORECASE
+)
+_STATE_KV_RE = re.compile(r"^State\s*:\s*(?P<state>\S+)", re.IGNORECASE)
 
 # 0     hotspot 1 35 0      80       97     NA
 _TEMP_RE = re.compile(
@@ -131,15 +140,57 @@ def _parse_irf_members(text: str) -> list[dict[str, Any]]:
 
 
 def _parse_environment(outputs: dict[str, str]) -> dict[str, Any]:
-    power_text = _text(outputs, "power") or _text(outputs, "power_supply")
+    power_text = _text(outputs, "power")
+    power_name = "power"
+    if not power_text.strip():
+        power_text = _text(outputs, "power_supply")
+        power_name = "power_supply"
+    fan_text = _text(outputs, "fan")
+    env_text = _text(outputs, "environment")
+    power = _parse_power(power_text)
+    power["source"] = env_source(power_text, power_name, kind="power")
+    fans = _parse_fans(fan_text)
+    fans["source"] = env_source(fan_text, "fan", kind="fan")
     return {
-        "power": _parse_power(power_text),
-        "fans": _parse_fans(_text(outputs, "fan")),
+        "power": power,
+        "fans": fans,
         "temperature": _parse_temperature(
-            _text(outputs, "environment"),
-            source="environment" if _text(outputs, "environment").strip() else None,
+            env_text,
+            source=env_source(env_text, "environment", kind="temperature"),
         ),
     }
+
+
+def _iter_multiline_units(text: str, kind: str):
+    """Yield ``(slot, unit_id, state)`` from the S5120-EI style layout.
+
+    ``Slot n`` header → current chassis; ``FAN n`` / ``Power n`` header of
+    the matching kind → pending unit; ``State : X`` → emit and clear. A new
+    slot or unit header clears a pending unit without a state.
+    """
+    slot: int | None = None
+    pending: int | None = None
+    for raw in text.splitlines():
+        line = raw.strip()
+        slot_m = _SLOT_HDR_RE.match(line)
+        if slot_m:
+            slot = int(slot_m.group("slot"))
+            pending = None
+            continue
+        unit_m = _UNIT_HDR_RE.match(line)
+        if unit_m:
+            pending = (
+                int(unit_m.group("id"))
+                if unit_m.group("kind").lower() == kind
+                else None
+            )
+            continue
+        if pending is None:
+            continue
+        state_m = _STATE_KV_RE.match(line)
+        if state_m:
+            yield slot, pending, state_m.group("state")
+            pending = None
 
 
 def _parse_power(text: str) -> dict[str, Any]:
@@ -160,6 +211,18 @@ def _parse_power(text: str) -> dict[str, Any]:
                 "role": None,
             }
         )
+    if not items:
+        for slot, unit_id, state in _iter_multiline_units(text, "power"):
+            items.append(
+                {
+                    "chassis": slot,
+                    "id": f"PWR{unit_id}",
+                    "online": "Absent" if state.lower() == "absent" else "Present",
+                    "mode": None,
+                    "state": state,
+                    "role": None,
+                }
+            )
     present = sum(1 for i in items if i["online"] == "Present")
     supplying = sum(1 for i in items if str(i["state"]).lower() == "normal")
     return {
@@ -188,6 +251,18 @@ def _parse_fans(text: str) -> dict[str, Any]:
                 "state": state,
             }
         )
+    if not items:
+        for slot, unit_id, state in _iter_multiline_units(text, "fan"):
+            items.append(
+                {
+                    "chassis": slot,
+                    "id": f"FAN{unit_id}",
+                    "online": "Absent" if state.lower() == "absent" else "Present",
+                    "speed": None,
+                    "mode": None,
+                    "state": state,
+                }
+            )
     present = sum(1 for i in items if i["online"] == "Present")
     return {"present": present, "count": len(items), "items": items}
 

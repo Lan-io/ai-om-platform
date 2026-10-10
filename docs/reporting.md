@@ -51,6 +51,7 @@ summary 与该剖面的 `meta_<profile>.json` 都没有：仍是「未采集」�
 | **P0** | 任一批次 `status=fail`，且 `role=core` 或 `tags` 含 `critical` | 20 |
 | **P1** | 其余采集失败 | 8 |
 | **P1** | 机框故障 / 电源故障（ERROR） | 8 |
+| **P1** | 环境表电源/风扇故障（environment power/fans items[].state 含 Fault/Fail/Abnormal/Error；Absent 不计；同设备已有告警「电源故障」时电源不重复计） | 8 |
 | **P1** | 光模块失效（Critical） | 6 |
 | **P1** | 核心/关键设备备份缺失（JSON 未采集 **且** 当日 `backups/*.cfg` 不存在或空文件） | 6 |
 | **P2** | 非计划端口 Down（日志/告警且非 shutdown）、收光过低 | 3 |
@@ -113,9 +114,11 @@ HTML「巡检设备一览」备份列展示上述中文。登记表「配置备�
 
 - `health_score`：从 100 起，减去各风险行的 `deduction`，限制在 0–100。
 - `risk_level`：有 P0 → `CRITICAL`；否则有 P1 → `HIGH`；否则有 P2 → `MEDIUM`；否则 `LOW`（含仅 P3 或无风险）。
-- `parse_warnings`：JSON 损坏、缺关键文件、或日志时间戳全部解析失败时的提示；**不参与 P0–P2 扣分**，也不进入健康分公式。HTML 以 P3
+- `parse_warnings`：JSON 损坏、缺关键文件、日志时间戳全部解析失败、或环境段（温度/电源/风扇）有命令输出但解析为 0 项（`environment_unparsed`）时的提示；**不参与 P0–P2 扣分**，也不进入健康分公式。HTML 以 P3
   提示列出。登记表单独一列「解析提示」展示当日 `analysis.json` 中按 `device_id` 的短摘要；有内容标黄，无则空；**不并入风险/异常摘要，不改
-  `risk_engine`**。
+  `risk_engine`**。仅有解析提示、无风险项的设备在 `inspected[].outcome` 记为 `parse_warning`（HTML 显示「解析待确认」），计入
+  `counts.parse_warning_devices` 与 `charts.outcome` 的 `parse_warning` 切片，不计入 `ok_devices`；
+  `ok` / `parse_warning` / `risk` 三者互斥（有风险即 `risk`），仍不扣分。
 
 ## 跨日风险与资源趋势
 

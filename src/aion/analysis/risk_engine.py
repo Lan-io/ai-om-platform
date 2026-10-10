@@ -8,6 +8,8 @@ Severity (per finding):
 - P0  summary status=fail AND (role==core OR tags contains critical)
 - P1  other status=fail;
       Critical/ERROR hardware (chassis fail, power fault, optical invalid);
+      environment power/fan state Fault/Fail/Abnormal/Error (Absent
+      excluded; power deduped against alarm_power_fault);
       core/critical backup missing when neither JSON collected nor dated .cfg
 - P2  Major (port Down, optical removed);
       CPU>=cpu_p2_percent (default 90) or memory>=mem_p2_percent (default 90);
@@ -63,6 +65,7 @@ DEDUCTION_MEM_P2 = 5
 DEDUCTION_MEM_P3 = 2
 DEDUCTION_TEMP = 5
 DEDUCTION_NTP = 2
+DEDUCTION_ENV_HW_FAULT = 8
 
 
 def is_core_or_critical(record: DeviceRecord) -> bool:
@@ -239,6 +242,37 @@ def collect_risks(
 
     alarm_risks, alarm_lines = _alarm_risks(record)
     risks.extend(alarm_risks)
+
+    alarm_codes = {r.get("code") for r in alarm_risks}
+    if record.env_power_faults and "alarm_power_fault" not in alarm_codes:
+        risks.append(
+            _risk(
+                record,
+                severity="P1",
+                code="env_power_fault",
+                problem=(
+                    "电源模块故障（环境表）："
+                    + "、".join(record.env_power_faults)
+                ),
+                impact="电源冗余下降或单电源运行，再有故障可能导致设备掉电。",
+                recommendation="现场核查对应电源模块与供电线路，必要时更换。",
+                deduction=DEDUCTION_ENV_HW_FAULT,
+            )
+        )
+    if record.env_fan_faults:
+        risks.append(
+            _risk(
+                record,
+                severity="P1",
+                code="env_fan_fault",
+                problem=(
+                    "风扇故障（环境表）：" + "、".join(record.env_fan_faults)
+                ),
+                impact="散热能力下降，可能导致温度升高、降频或硬件损坏。",
+                recommendation="现场检查风扇模块与进出风口，必要时更换风扇。",
+                deduction=DEDUCTION_ENV_HW_FAULT,
+            )
+        )
 
     if record.backup_applicable and not record.backup_present:
         if is_core_or_critical(record):
@@ -461,7 +495,12 @@ def _roster_row(record: DeviceRecord, device_risks: list[dict[str, Any]]) -> dic
         "memory_delta": None,
         "risk_count": len(device_risks),
         "worst_severity": None if worst is None else worst.get("severity"),
-        "outcome": "ok" if not device_risks else "risk",
+        "parse_warning_count": len(record.parse_warnings),
+        "outcome": (
+            "risk"
+            if device_risks
+            else ("parse_warning" if record.parse_warnings else "ok")
+        ),
     }
 
 
@@ -487,12 +526,14 @@ def _charts(
     pie_fail = len(fail_ids)
     pie_alarm = len(alarm_ids - fail_ids)
     pie_other = len(risk_ids - fail_ids - alarm_ids)
-    pie_ok = max(0, len(inspected) - pie_fail - pie_alarm - pie_other)
+    pie_ok = sum(1 for row in inspected if row.get("outcome") == "ok")
+    pie_parse = sum(1 for row in inspected if row.get("outcome") == "parse_warning")
     outcome = [
         {"key": "ok", "label": "正常", "value": pie_ok},
         {"key": "fail", "label": "采集失败", "value": pie_fail},
         {"key": "alarm", "label": "有告警", "value": pie_alarm},
         {"key": "other", "label": "其他异常", "value": pie_other},
+        {"key": "parse_warning", "label": "解析待确认", "value": pie_parse},
     ]
     severity = [
         {
@@ -607,6 +648,12 @@ def analyze_day(
             "backup_changed": backup_changed_n,
             "inspected": len(inspected),
             "ok_devices": sum(1 for row in inspected if row.get("outcome") == "ok"),
+            "parse_warning_devices": sum(
+                1 for row in inspected if row.get("outcome") == "parse_warning"
+            ),
+            "risk_devices": sum(
+                1 for row in inspected if row.get("outcome") == "risk"
+            ),
         },
         "risks": risks,
         "alarm_lines": alarm_lines,

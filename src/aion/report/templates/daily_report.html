@@ -175,7 +175,7 @@
     {% if analysis.parse_warnings %}
     <section class="parse-warnings">
       <h2>解析提示</h2>
-      <p class="lead">P3 提示：JSON 损坏、缺关键文件或日志时间戳无法解析。不升 P0/P1，不参与健康分。</p>
+      <p class="lead">P3 提示：JSON 损坏、缺关键文件、日志时间戳无法解析，或环境段（温度/电源/风扇）有命令输出但未解析出条目（该段状态未评估，不得当作正常）。不升 P0/P1，不参与健康分；仅有解析提示、无风险项的设备在设备一览中标为「解析待确认」，不计入正常设备。</p>
       <ul class="notice-list">
         {% for row in analysis.parse_warnings %}
         <li>
@@ -228,8 +228,13 @@
             <td>
               {% if row.outcome == "ok" %}
               正常
+              {% elif row.outcome == "parse_warning" %}
+              解析待确认 · {{ row.parse_warning_count }} 条提示
               {% else %}
               {{ row.worst_severity }} · {{ row.risk_count }} 项
+              {% if row.parse_warning_count %}
+              <span class="sid">另有解析提示 {{ row.parse_warning_count }} 条</span>
+              {% endif %}
               {% endif %}
               {% if row.clock_unreliable %}
               <span class="sid">时钟不可靠</span>

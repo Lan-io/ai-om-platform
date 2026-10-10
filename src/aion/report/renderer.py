@@ -76,6 +76,7 @@ _PIE_COLORS = {
     "fail": "#9f1239",
     "alarm": "#c2410c",
     "other": "#1d4ed8",
+    "parse_warning": "#a16207",
 }
 _BAR_COLORS = {
     "P0": "#9f1239",

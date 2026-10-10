@@ -185,6 +185,11 @@ class TestB10CliReject(unittest.TestCase):
         self.assertIsNotNone(msg)
         self.assertIn("Invalid command", msg or "")
 
+    def test_too_many_parameters_is_reject(self) -> None:
+        body = " ^\nError:Too many parameters found at '^' position.\n"
+        msg = cli_rejected_message(body)
+        self.assertEqual(msg, "Error:Too many parameters found at '^' position.")
+
     def test_shared_phrases_include_invalid_and_existing(self) -> None:
         joined = " ".join(CLI_REJECT_PHRASES)
         self.assertIn("invalid input", joined)
