@@ -175,7 +175,7 @@
     {% if analysis.parse_warnings %}
     <section class="parse-warnings">
       <h2>解析提示</h2>
-      <p class="lead">P3 提示：JSON 损坏、缺关键文件、日志时间戳无法解析，或环境段（温度/电源/风扇）有命令输出但未解析出条目（该段状态未评估，不得当作正常）。不升 P0/P1，不参与健康分；仅有解析提示、无风险项的设备在设备一览中标为「解析待确认」，不计入正常设备。</p>
+      <p class="lead">P3 提示：JSON 损坏、缺关键文件、日志时间戳无法解析，环境段（温度/电源/风扇）有命令输出但未解析出条目，或某分区（告警/日志/电源/风扇/温度/NTP）的采集命令全部失败（该段状态未评估，不得当作正常）。不升 P0/P1，不参与健康分；仅有解析提示、无风险项的设备在设备一览中标为「解析待确认」，不计入正常设备。</p>
       <ul class="notice-list">
         {% for row in analysis.parse_warnings %}
         <li>
@@ -217,8 +217,8 @@
             </td>
             <td>{{ row.management_ip }}</td>
             <td>{{ row.vendor }} / {{ role_label(row.role) }}</td>
-            <td>{{ row.basic_status }}</td>
-            <td>{{ row.standard_status }}</td>
+            <td>{{ row.basic_status }}{% if row.basic_status_source == "meta" %}<span class="sid">批次未完成 · meta</span>{% endif %}</td>
+            <td>{{ row.standard_status }}{% if row.standard_status_source == "meta" %}<span class="sid">批次未完成 · meta</span>{% endif %}</td>
             <td>
               {{ row.backup_status_label or ("有" if row.backup_present else "无") }}
               {% if row.backup_change_summary %}

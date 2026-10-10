@@ -38,7 +38,7 @@
 | 日报与风险规则 | `docs/reporting.md` |
 | 设备清单 | `docs/device-inventory.json` |
 | SSH 主机密钥 / legacy | `docs/ops-ssh-hostkeys.md` |
-| 当前阶段与活跃任务 | `PROGRESS.md` 及对应 Linear 票（当前活跃: LAN-121、LAN-123） |
+| 当前阶段与活跃任务 | `PROGRESS.md` 及对应 Linear 票（当前活跃: LAN-121、LAN-125） |
 
 不要把上述文档中的摘要扩展成新规则，也不要把命令表、进度、阈值数字复制进本文件。
 

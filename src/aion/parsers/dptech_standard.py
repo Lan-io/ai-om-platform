@@ -16,8 +16,17 @@ from aion.parsers._common import (
     month_number,
     output_text as _text,
     resolve_reference,
+    section_inputs,
 )
 from aion.thresholds import DEFAULT_THRESHOLDS
+
+_ENV_INPUTS = {
+    "power": ("power", "environment"),
+    "fans": ("fan", "environment"),
+    "temperature": ("environment",),
+}
+_ALARM_INPUTS = {"alarms": (), "logs": ("log",)}
+_CLOCK_INPUTS = {"ntp": ("ntp",)}
 
 # | 2026-08-15 00:04:01  | Notifications | SYSM | ...
 _LOG_TS_RE = re.compile(
@@ -228,6 +237,7 @@ def _parse_environment(outputs: dict[str, str]) -> dict[str, Any]:
             env_text,
             source=env_source(env_text, "environment", kind="temperature"),
         ),
+        "inputs": section_inputs(_ENV_INPUTS),
     }
 
 
@@ -364,7 +374,7 @@ def _parse_alarms(outputs: dict[str, str], *, ref: datetime) -> dict[str, Any]:
     # No independent alarm command; do not invent active rows from syslog.
     log_lines = matching_lines(_text(outputs, "log"), _LOG_TS_RE)
     default_tz = ref.tzinfo or DEFAULT_TZ
-    time_filter, recent_count, sample, _parsed = filter_recent_lines(
+    recent = filter_recent_lines(
         log_lines,
         lambda line: parse_dptech_log_timestamp(line, default_tz),
         ref,
@@ -373,10 +383,12 @@ def _parse_alarms(outputs: dict[str, str], *, ref: datetime) -> dict[str, Any]:
         active_lines=[],
         trap_count=0,
         log_lines=log_lines,
-        time_filter=time_filter,
-        recent_count=recent_count,
-        sample=sample,
+        time_filter=recent.time_filter,
+        recent_count=recent.count,
+        sample=recent.sample,
         max_severity=None,
+        events=recent.events,
+        inputs=_ALARM_INPUTS,
     )
 
 
@@ -478,4 +490,5 @@ def _parse_clock(outputs: dict[str, str]) -> dict[str, Any]:
         "timezone": timezone_name,
         "ntp_synchronized": synced,
         "ntp_detail": detail,
+        "inputs": section_inputs(_CLOCK_INPUTS),
     }

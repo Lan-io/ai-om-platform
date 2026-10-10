@@ -1,0 +1,443 @@
+"""LAN-125 regression: close the remaining false-healthy / fail-open paths.
+
+- B1: a profile with no summary falls back to ``meta_<profile>.json`` for the
+  device row status (success → ok, otherwise fail → existing collect_fail
+  rule). ``inspected[].<profile>_status_source`` records ``summary`` / ``meta``.
+- B2: standard parsers declare the logical commands each section reads
+  (``inputs``). When every attempted input of a section failed in
+  ``meta_standard.json``, a ``command_failed`` parse warning is emitted
+  (visibility only, no deduction).
+- B3: recent log lines are ordered newest first by parsed time and the full
+  recent set (``recent_log_events``) feeds the risk engine; the 8-line
+  ``recent_log_sample`` is display only.
+- B4: Huawei S5720 ``display fan`` Status column is kept as ``state`` so the
+  existing ``env_fan_fault`` rule can fire.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+from unittest.mock import patch
+
+_ROOT = Path(__file__).resolve().parents[1]
+_SRC = _ROOT / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+from aion.analysis import analyze_day, load_day  # noqa: E402
+from aion.analysis.load_day import collect_parse_warnings  # noqa: E402
+from aion.cockpit.index import rebuild_index  # noqa: E402
+from aion.cockpit.read_model import assemble_day  # noqa: E402
+from aion.collect import collect_one  # noqa: E402
+from aion.parsers._common import DEFAULT_TZ, filter_recent_lines  # noqa: E402
+from aion.parsers.dptech_standard import parse_dptech_standard  # noqa: E402
+from aion.parsers.h3c_standard import parse_h3c_standard  # noqa: E402
+from aion.parsers.huawei_standard import parse_huawei_standard  # noqa: E402
+from aion.ssh.client import SSHError  # noqa: E402
+from aion.vendors import get_plugin  # noqa: E402
+
+_DAY = date(2026, 10, 10)
+_DAY_ISO = _DAY.isoformat()
+_FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+def _write_json(path: Path, payload: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _device(
+    device_id: str,
+    *,
+    vendor: str = "Huawei",
+    role: str = "access",
+    tags: list[str] | None = None,
+) -> dict[str, Any]:
+    return {
+        "id": device_id,
+        "hostname": f"HOST-{device_id}",
+        "management_ip": "10.0.0.1",
+        "vendor": vendor,
+        "device_type": "switch",
+        "role": role,
+        "tags": tags or [],
+        "enabled": True,
+    }
+
+
+def _summary(profile: str, rows: list[tuple[str, str]]) -> dict[str, Any]:
+    return {
+        "profile": profile,
+        "eligible_count": len(rows),
+        "succeeded_count": sum(1 for _d, s in rows if s == "ok"),
+        "failed_count": sum(1 for _d, s in rows if s == "fail"),
+        "skipped_count": 0,
+        "started_at": f"{_DAY_ISO} 02:30:00",
+        "finished_at": f"{_DAY_ISO} 02:40:00",
+        "devices": [
+            {"device_id": d, "status": s, "message": "OK" if s == "ok" else "boom"}
+            for d, s in rows
+        ],
+    }
+
+
+def _basic_ok(day_dir: Path, device_id: str) -> None:
+    dev = day_dir / device_id
+    _write_json(dev / "meta_basic.json", {"profile": "basic", "success": True})
+    _write_json(
+        dev / "resources.json",
+        {"cpu": {"system_cpu_usage_percent": 5.0}, "memory": {"memory_using_percent": 30.0}},
+    )
+    _write_json(dev / "config_backup.json", {"collected": True})
+
+
+def _codes(rows: list[dict[str, Any]], device_id: str) -> list[str]:
+    return [str(r.get("code")) for r in rows if r.get("device_id") == device_id]
+
+
+class TestB1MetaStatusBackfill(unittest.TestCase):
+    def _root(self) -> Path:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        return Path(tmp.name)
+
+    def test_incomplete_standard_batch_core_meta_fail_is_p0_not_healthy(self) -> None:
+        root = self._root()
+        _write_json(
+            root / "docs" / "device-inventory.json",
+            [_device("core-1", role="core", tags=["critical"])],
+        )
+        day_dir = root / "data" / _DAY_ISO
+        _write_json(day_dir / "summary_basic.json", _summary("basic", [("core-1", "ok")]))
+        _basic_ok(day_dir, "core-1")
+        _write_json(
+            day_dir / "core-1" / "meta_standard.json",
+            {"profile": "standard", "success": False, "error": "SSH connect failed after 3 attempt(s)"},
+        )
+        self.assertFalse((day_dir / "summary_standard.json").exists())
+
+        analysis = analyze_day(load_day(_DAY, root=root))
+        row = analysis["inspected"][0]
+        self.assertEqual(row["basic_status"], "ok")
+        self.assertEqual(row["basic_status_source"], "summary")
+        self.assertEqual(row["standard_status"], "fail")
+        self.assertEqual(row["standard_status_source"], "meta")
+        self.assertEqual(row["outcome"], "risk")
+        fails = [r for r in analysis["risks"] if r["code"] == "collect_fail"]
+        self.assertEqual(len(fails), 1)
+        self.assertEqual(fails[0]["severity"], "P0")
+        self.assertIn("SSH connect failed", fails[0]["problem"])
+        self.assertTrue(analysis["profiles"]["standard"]["incomplete"])
+        self.assertEqual(analysis["risk_level"], "CRITICAL")
+
+        analysis["parse_warnings"] = []
+        _write_json(root / "reports" / _DAY_ISO / "analysis.json", analysis)
+        rebuild_index(root, day=_DAY)
+        for load_details in (False, True):
+            summary = assemble_day(root, _DAY, load_details=load_details)
+            device = summary.devices[0]
+            self.assertEqual(device.standard_status, "fail")
+            self.assertEqual(device.status, "collect_failed")
+            self.assertNotEqual(summary.day_status, "healthy")
+
+    def test_summary_row_still_wins_over_meta(self) -> None:
+        root = self._root()
+        _write_json(root / "docs" / "device-inventory.json", [_device("sw-1")])
+        day_dir = root / "data" / _DAY_ISO
+        _write_json(day_dir / "summary_basic.json", _summary("basic", [("sw-1", "ok")]))
+        _basic_ok(day_dir, "sw-1")
+        _write_json(day_dir / "summary_standard.json", _summary("standard", [("sw-1", "ok")]))
+        _write_json(
+            day_dir / "sw-1" / "meta_standard.json",
+            {"profile": "standard", "success": False, "error": "later manual rerun"},
+        )
+        analysis = analyze_day(load_day(_DAY, root=root))
+        row = analysis["inspected"][0]
+        self.assertEqual(row["standard_status"], "ok")
+        self.assertEqual(row["standard_status_source"], "summary")
+        self.assertNotIn("collect_fail", _codes(analysis["risks"], "sw-1"))
+
+    def test_meta_for_other_profile_is_ignored(self) -> None:
+        root = self._root()
+        _write_json(root / "docs" / "device-inventory.json", [_device("sw-1")])
+        day_dir = root / "data" / _DAY_ISO
+        _write_json(day_dir / "summary_basic.json", _summary("basic", [("sw-1", "ok")]))
+        _basic_ok(day_dir, "sw-1")
+        _write_json(
+            day_dir / "sw-1" / "meta_standard.json",
+            {"profile": "basic", "success": False},
+        )
+        analysis = analyze_day(load_day(_DAY, root=root))
+        row = analysis["inspected"][0]
+        self.assertEqual(row["standard_status"], "data")
+        self.assertIsNone(row["standard_status_source"])
+        self.assertNotIn("collect_fail", _codes(analysis["risks"], "sw-1"))
+
+    def test_meta_without_bool_success_fails_closed(self) -> None:
+        root = self._root()
+        _write_json(root / "docs" / "device-inventory.json", [_device("sw-1")])
+        day_dir = root / "data" / _DAY_ISO
+        _write_json(day_dir / "summary_basic.json", _summary("basic", [("sw-1", "ok")]))
+        _basic_ok(day_dir, "sw-1")
+        _write_json(day_dir / "sw-1" / "meta_standard.json", {"profile": "standard"})
+        analysis = analyze_day(load_day(_DAY, root=root))
+        row = analysis["inspected"][0]
+        self.assertEqual(row["standard_status"], "fail")
+        fails = [r for r in analysis["risks"] if r["code"] == "collect_fail"]
+        self.assertEqual(fails[0]["severity"], "P1")
+        self.assertIn("meta_standard.json", fails[0]["problem"])
+
+
+class TestB2CommandFailedVisibility(unittest.TestCase):
+    def _root(self) -> Path:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        return Path(tmp.name)
+
+    def test_parsers_declare_inputs_that_exist_in_command_tables(self) -> None:
+        cases = (
+            ("Huawei", "switch", parse_huawei_standard),
+            ("H3C", "switch", parse_h3c_standard),
+            ("DPtech", "switch", parse_dptech_standard),
+            ("DPtech", "loadbalancer", parse_dptech_standard),
+        )
+        for vendor, dtype, parse in cases:
+            with self.subTest(vendor=vendor, device_type=dtype):
+                plugin = get_plugin(vendor)
+                assert plugin is not None
+                names = {c.name for c in plugin.commands("standard", dtype)}
+                parsed = parse({})
+                declared: dict[str, list[str]] = {}
+                for key in ("environment", "alarms", "clock"):
+                    declared.update(parsed[key]["inputs"])
+                self.assertEqual(
+                    set(declared),
+                    {"power", "fans", "temperature", "alarms", "logs", "ntp"},
+                )
+                for section, inputs in declared.items():
+                    self.assertTrue(
+                        set(inputs) <= names,
+                        f"{vendor}/{dtype} {section} inputs {inputs} not in {sorted(names)}",
+                    )
+
+    def _collect_standard(self, root: Path, outputs: dict[str, Any]) -> None:
+        inv = root / "inventory.json"
+        _write_json(
+            inv,
+            [
+                {
+                    **_device("sw-1"),
+                    "model": "S5720",
+                    "username": "nmclaw",
+                    "ssh_port": 22,
+                    "ssh_key": "nmclaw_rsa",
+                }
+            ],
+        )
+        key = root / "dummy_key"
+        key.write_text("x", encoding="utf-8")
+
+        class _FakeClient:
+            def __init__(self, **_kwargs: object) -> None:
+                pass
+
+            def __enter__(self) -> "_FakeClient":
+                return self
+
+            def __exit__(self, *_exc: object) -> None:
+                return None
+
+            def run(self, command: str, timeout: float | None = None) -> str:
+                value = outputs.get(command, "")
+                if isinstance(value, Exception):
+                    raise value
+                return value
+
+        with (
+            patch("aion.collect.SSHClient", _FakeClient),
+            patch("aion.collect.resolve_device_ssh_key", return_value=key),
+        ):
+            result = collect_one(
+                "sw-1",
+                profile="standard",
+                inventory_path=inv,
+                settings={"ssh": {}},
+                day=_DAY,
+                project_root=root,
+            )
+        self.assertTrue(result.success)
+
+    def test_failed_section_commands_emit_command_failed_end_to_end(self) -> None:
+        root = self._root()
+        fixture = _FIXTURES / "huawei_s5720_standard"
+        reject = "Error: Unrecognized command found at '^' position.\n"
+        outputs: dict[str, Any] = {
+            "display power": (fixture / "power.txt").read_text(encoding="utf-8"),
+            "display fan": SSHError("Command idle-timed out after 60s without data", partial=""),
+            "display environment": reject,
+            "display temperature all": "Error:Too many parameters found at '^' position.\n",
+            "display health": reject,
+            "display alarm active": SSHError("Command idle-timed out after 60s without data"),
+            "display logbuffer size 50": "",
+            "display clock": (fixture / "clock.txt").read_text(encoding="utf-8"),
+            "display ntp status": reject,
+            "display ntp-service status": (fixture / "ntp.txt").read_text(encoding="utf-8"),
+        }
+        self._collect_standard(root, outputs)
+        _write_json(root / "docs" / "device-inventory.json", [_device("sw-1")])
+        day_dir = root / "data" / _DAY_ISO
+        _write_json(day_dir / "summary_basic.json", _summary("basic", [("sw-1", "ok")]))
+        _basic_ok(day_dir, "sw-1")
+        _write_json(day_dir / "summary_standard.json", _summary("standard", [("sw-1", "ok")]))
+
+        snapshot = load_day(_DAY, root=root)
+        warnings = [
+            w for w in collect_parse_warnings(snapshot) if w["code"] == "command_failed"
+        ]
+        messages = sorted(w["message"] for w in warnings)
+        self.assertEqual(len(warnings), 3, messages)
+        self.assertTrue(all(w["device_id"] == "sw-1" for w in warnings))
+        self.assertTrue(any(m.startswith("风扇") and "idle-timed out" in m for m in messages))
+        self.assertTrue(any(m.startswith("活跃告警") for m in messages))
+        self.assertTrue(
+            any(m.startswith("温度") and "temperature、health" in m for m in messages)
+        )
+        analysis = analyze_day(snapshot)
+        self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
+        self.assertEqual(analysis["health_score"], 100)
+
+    def test_no_command_failed_when_meta_not_success_or_inputs_absent(self) -> None:
+        root = self._root()
+        _write_json(root / "docs" / "device-inventory.json", [_device("a"), _device("b")])
+        day_dir = root / "data" / _DAY_ISO
+        failed_cmds = [{"name": "fan", "ok": False, "error": "timeout"}]
+        _write_json(
+            day_dir / "a" / "meta_standard.json",
+            {"profile": "standard", "success": False, "commands": failed_cmds},
+        )
+        _write_json(
+            day_dir / "a" / "environment.json",
+            {"fans": {"source": None, "count": 0, "items": []}, "inputs": {"fans": ["fan"]}},
+        )
+        _write_json(
+            day_dir / "b" / "meta_standard.json",
+            {"profile": "standard", "success": True, "commands": failed_cmds},
+        )
+        _write_json(
+            day_dir / "b" / "environment.json",
+            {"fans": {"source": None, "count": 0, "items": []}},
+        )
+        warnings = collect_parse_warnings(load_day(_DAY, root=root))
+        self.assertNotIn("command_failed", [w["code"] for w in warnings])
+
+
+def _h3c_line(ts: datetime, body: str) -> str:
+    return f"%{ts.strftime('%b')} {ts.day} {ts.strftime('%H:%M:%S')}:000 {ts.year} SW {body}"
+
+
+class TestB3RecentLogEvents(unittest.TestCase):
+    def test_h3c_oldest_first_buffer_keeps_newest_events(self) -> None:
+        now = datetime(2026, 10, 10, 12, 0, 0, tzinfo=DEFAULT_TZ)
+        lines = [
+            _h3c_line(now - timedelta(hours=10 - i), f"SHELL/6/SHELL_CMD: -User=nmclaw; Command is display {i}")
+            for i in range(9)
+        ]
+        newest = _h3c_line(
+            now - timedelta(minutes=5),
+            "IFNET/3/PHY_UPDOWN: Physical state on the interface GigabitEthernet1/0/5 changed to down.",
+        )
+        lines.append(newest)
+        alarms = parse_h3c_standard({"logbuffer": "\n".join(lines)}, now=now)["alarms"]
+        self.assertEqual(alarms["recent_log_last_24h_count"], 10)
+        self.assertEqual(len(alarms["recent_log_sample"]), 8)
+        self.assertEqual(alarms["recent_log_sample"][0], newest)
+        self.assertEqual(len(alarms["recent_log_events"]), 10)
+        self.assertEqual(alarms["recent_log_events"][0], newest)
+
+    def test_filter_recent_lines_orders_newest_first_and_caps_events(self) -> None:
+        ref = datetime(2026, 10, 10, 12, 0, 0, tzinfo=DEFAULT_TZ)
+        stamps = {f"line-{i}": ref - timedelta(minutes=i) for i in range(5)}
+        stamps["old"] = ref - timedelta(days=2)
+        ordered_in = ["old", "line-4", "line-2", "line-0", "line-3", "line-1"]
+        recent = filter_recent_lines(
+            ordered_in, stamps.get, ref, sample_limit=2, event_limit=4
+        )
+        self.assertEqual(recent.time_filter, "parsed")
+        self.assertEqual(recent.count, 5)
+        self.assertEqual(recent.sample, ["line-0", "line-1"])
+        self.assertEqual(recent.events, ["line-0", "line-1", "line-2", "line-3"])
+
+    def test_risk_engine_reads_events_beyond_display_sample(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        _write_json(root / "docs" / "device-inventory.json", [_device("sw-1", vendor="H3C")])
+        day_dir = root / "data" / _DAY_ISO
+        noise = [f"%Oct 10 0{i}:00:00:000 2026 SW SHELL/6/SHELL_CMD: cmd {i}" for i in range(8)]
+        port_down = (
+            "%Oct 10 09:00:00:000 2026 SW IFNET/3/PHY_UPDOWN: Physical state on the "
+            "interface GigabitEthernet1/0/5 changed to down."
+        )
+        _write_json(
+            day_dir / "sw-1" / "alarms.json",
+            {
+                "active_count": 0,
+                "active_sample": [],
+                "recent_log_sample": noise,
+                "recent_log_events": noise + [port_down],
+                "time_filter": "parsed",
+                "log_count": 9,
+            },
+        )
+        _write_json(day_dir / "sw-1" / "config_backup.json", {"collected": True})
+        analysis = analyze_day(load_day(_DAY, root=root))
+        self.assertIn("alarm_port_down", _codes(analysis["risks"], "sw-1"))
+
+
+class TestB4HuaweiFanState(unittest.TestCase):
+    _HEADER = (
+        "-------------------------------------------------------------------------\n"
+        " Slot  FanID   Online    Status    Speed     Mode     Airflow\n"
+        "-------------------------------------------------------------------------\n"
+    )
+
+    def test_s5720_fixture_state_is_kept(self) -> None:
+        text = (_FIXTURES / "huawei_s5720_standard" / "fan.txt").read_text(encoding="utf-8")
+        fans = parse_huawei_standard({"fan": text})["environment"]["fans"]
+        self.assertEqual(fans["items"][0]["state"], "Normal")
+
+    def test_s12700e_rows_have_no_state(self) -> None:
+        text = (_FIXTURES / "huawei_s12700e_standard" / "fan.txt").read_text(encoding="utf-8")
+        fans = parse_huawei_standard({"fan": text})["environment"]["fans"]
+        self.assertGreater(fans["count"], 0)
+        self.assertTrue(all(item["state"] is None for item in fans["items"]))
+
+    def test_abnormal_s5720_fan_emits_env_fan_fault(self) -> None:
+        text = self._HEADER + " 0     1       Present   Abnormal  30%       Auto     Side-to-Side\n"
+        environment = parse_huawei_standard({"fan": text})["environment"]
+        self.assertEqual(environment["fans"]["items"][0]["state"], "Abnormal")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        _write_json(root / "docs" / "device-inventory.json", [_device("sw-1")])
+        day_dir = root / "data" / _DAY_ISO
+        _write_json(day_dir / "sw-1" / "environment.json", environment)
+        _write_json(day_dir / "sw-1" / "config_backup.json", {"collected": True})
+        analysis = analyze_day(load_day(_DAY, root=root))
+        fan = [r for r in analysis["risks"] if r["code"] == "env_fan_fault"]
+        self.assertEqual(len(fan), 1)
+        self.assertEqual(fan[0]["severity"], "P1")
+        self.assertIn("0/FAN1", fan[0]["problem"])
+
+
+if __name__ == "__main__":
+    unittest.main()

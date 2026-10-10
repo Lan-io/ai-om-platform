@@ -8,11 +8,12 @@ forked to UTC when a timestamp had no offset.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, NamedTuple
 
 SAMPLE_LIMIT = 8
+EVENT_LIMIT = 200
 
 DEFAULT_TZ = timezone(timedelta(hours=8))
 
@@ -140,6 +141,14 @@ def within_last_hours(ts: datetime, ref: datetime, hours: float = 24) -> bool:
     return ts >= ref - timedelta(hours=hours)
 
 
+class RecentLogs(NamedTuple):
+    time_filter: str
+    count: int
+    sample: list[str]
+    parsed_any: bool
+    events: list[str]
+
+
 def filter_recent_lines(
     lines: Sequence[str],
     parse_ts: Callable[[str], datetime | None],
@@ -147,25 +156,35 @@ def filter_recent_lines(
     *,
     hours: float = 24,
     sample_limit: int = SAMPLE_LIMIT,
-) -> tuple[str, int, list[str], bool]:
+    event_limit: int = EVENT_LIMIT,
+) -> RecentLogs:
     """Keep lines whose parsed time is within ``hours`` of ``ref``.
 
-    Returns ``(time_filter, recent_count, sample, parsed_any)``.
+    Recent lines are ordered newest first by parsed time, whatever order the
+    vendor buffer used (H3C logbuffer is oldest first). ``sample`` is the
+    first ``sample_limit`` of them for display; ``events`` is every recent
+    line up to ``event_limit`` and is the risk-engine input.
     If ``lines`` is non-empty but none parse: filter is ``none``, count 0.
     """
     parsed_any = False
-    recent: list[str] = []
+    recent: list[tuple[datetime, str]] = []
     for line in lines:
         ts = parse_ts(line)
         if ts is None:
             continue
         parsed_any = True
         if within_last_hours(ts, ref, hours):
-            recent.append(line)
+            recent.append((ts, line))
     if lines and not parsed_any:
-        return "none", 0, [], False
-    time_filter = "parsed" if parsed_any else "none"
-    return time_filter, len(recent), recent[:sample_limit], parsed_any
+        return RecentLogs("none", 0, [], False, [])
+    ordered = [line for _ts, line in sorted(recent, key=lambda item: item[0], reverse=True)]
+    return RecentLogs(
+        "parsed" if parsed_any else "none",
+        len(ordered),
+        ordered[:sample_limit],
+        parsed_any,
+        ordered[:event_limit],
+    )
 
 
 def matching_lines(text: str, pattern: re.Pattern[str]) -> list[str]:
@@ -194,6 +213,8 @@ def alarms_payload(
     recent_count: int,
     sample: list[str],
     max_severity: str | None = None,
+    events: Sequence[str] | None = None,
+    inputs: Mapping[str, Sequence[str]] | None = None,
 ) -> dict[str, Any]:
     active = list(active_lines or [])
     logs = list(log_lines or [])
@@ -206,5 +227,12 @@ def alarms_payload(
         "recent_log_count": len(logs),
         "recent_log_last_24h_count": recent_count,
         "recent_log_sample": sample,
+        "recent_log_events": list(events or []),
         "time_filter": time_filter,
+        "inputs": section_inputs(inputs),
     }
+
+
+def section_inputs(inputs: Mapping[str, Sequence[str]] | None) -> dict[str, list[str]]:
+    """Logical command names each parsed section reads (``meta.commands[].name``)."""
+    return {key: list(names) for key, names in (inputs or {}).items()}

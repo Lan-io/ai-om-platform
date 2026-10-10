@@ -1,13 +1,19 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-10  
-**Current Phase**: Phase 6 — Hardening, Stabilization & Packaging  
+**Last Updated**: 2026-10-11
+**Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
 ---
 
 ## 1. Current Status & Active Issues
 
+- **LAN-125 (In Review)**: Close the remaining false-healthy / fail-open paths found by the 2026-10-11 repo audit (B1–B4). Analysis/parser only; no P0–P3 or deduction change, no command-table change.
+  - B1 incomplete batch: a profile without summary backfills device status from `meta_<profile>.json` (core device with failed standard meta was `ok`/`healthy`, now `collect_fail` P0 / `collect_failed`).
+  - B2 `command_failed` parse warning when every attempted input command of a section failed (parsers now declare section `inputs`).
+  - B3 risk engine reads `recent_log_events` (all last-24h lines, newest first) instead of the 8-line display sample.
+  - B4 Huawei S5720 fan Status kept as `state`, so `env_fan_fault` can fire for Huawei.
+  - 496 tests pass (13 new in `tests/test_lan125_regression.py`, all red on the old code), pyright 0 errors. No production replay yet.
 - **LAN-123 (In Review / Ready for Merge)**: Cockpit API SQLite lock contention, JSON parsing memory pressure, and data integrity contract hardening. All review requirements resolved in PR #51.
   - Hardened `risks[].severity` contract (strictly validating `P0`/`P1`/`P2`/`P3` non-empty strings, failing closed on missing/None/empty/unknown/numeric/container types to prevent silent rollup bypass).
   - Fixed false-positive `healthy` status under malformed `analysis.json` when Basic/Standard collection succeeded (`display_status` and `assemble_day` fail closed to `not_run`, matching `/api/day` and `/api/overview` fail-closed semantics).
@@ -38,6 +44,13 @@
 
 ## 3. Active Decisions (Phase 6)
 
+### Decisions (2026-10-11, LAN-125)
+- No summary for a profile → device row status comes from a readable `meta_<profile>.json`: `success is True` → `ok`, anything else → `fail` (existing `collect_fail` rule: core/critical P0, else P1). Summary rows still win when the summary exists, even if the meta is newer (single-device rerun not reflected; audit B7, open). Meta stating another `profile` or unreadable JSON is not used. `inspected[].basic_status_source` / `standard_status_source` = `summary` / `meta` / null. Replaces the LAN-108 "do not backfill device rows from meta" rule (user decision).
+- Standard parsers write `inputs` into `environment.json` (`power`/`fans`/`temperature`), `alarms.json` (`alarms`/`logs`) and `clock.json` (`ntp`): the logical command names (`meta.commands[].name`) each section reads. A test asserts every declared input exists in that vendor's command table. Only `meta_standard.success is True` devices are checked; old JSON without `inputs` emits nothing.
+- `command_failed` (file `meta_standard.json`) fires when all inputs of a section that appear in meta are `ok=false` — visibility only, same outcome rules as other parse warnings. It is mutually exclusive with `environment_unparsed` (that one needs an ok command with output).
+- `filter_recent_lines` returns `RecentLogs` (newest first by parsed time). `recent_log_sample` = first 8 for display; new `recent_log_events` (cap 200) feeds `load_day` → `risk_engine`; `load_day` falls back to `recent_log_sample` for old JSON. Expect more `alarm_port_down` / optical rows on devices with more than 8 recent lines (especially H3C, whose logbuffer is oldest first).
+- Huawei S5720 `display fan` Status → `fans.items[].state`; S12700E rows have no status column and keep `state: null` (no guessing from Register/speed).
+- Pitfall: collect passes only ok outputs to parsers, so a failed optional command looks like empty output. Any new section must declare its `inputs`, or its command failures stay silent.
 ### Decisions (2026-10-10, LAN-121 supplementary validation)
 - A same-day production rerun overwrites that date under `raw/`, `data/`, `reports/`, and `backups/`. Copy and hash the morning artifacts first (`temp/lan121-phase2-supp/morning-20261010/`, 694 files). Do not recollect past dates.
 - `day_index.risk_total` counts devices with a P0–P3 rollup, not risk rows. On this run: 9 risk rows, 6 devices, health 50.
@@ -111,3 +124,4 @@
    - F-8 scheduler catch-up (`StartWhenAvailable=True`) ran jobs concurrently; wrappers have no lock — needs an ops decision.
    - F-9 cockpit shows P1 as 中风险 while the report says HIGH — copy/mapping review pending.
    - Ops: physically inspect the dev-14/dev-15 FAN1 fault found by this fix.
+4. **LAN-125 follow-ups (not in scope)**: isolated replay of a recent production day before merge (expect new `command_failed` warnings and possibly extra log-based rows); devices an interrupted batch never reached have no `meta_<profile>.json` and still get no row status (needs inventory-based eligibility in analysis); single-device rerun vs summary (audit B7); trend `resolved` when today's source failed (B6); `alarm_text` power/fan "failed" keywords (B5, P-level decision); S12700E fan fault semantics and Huawei `NotSupply` meaning (need live raw / ops decision).
