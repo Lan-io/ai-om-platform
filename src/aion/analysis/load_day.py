@@ -221,22 +221,76 @@ def _declared_inputs(*payloads: Any) -> list[tuple[str, list[str]]]:
     return out
 
 
+def _environment_sources(environment: Any) -> dict[str, str]:
+    """Section key → parser ``source`` when that section consumed real text."""
+    out: dict[str, str] = {}
+    if not isinstance(environment, dict):
+        return out
+    for key in ("power", "fans", "temperature"):
+        section = environment.get(key)
+        if not isinstance(section, dict):
+            continue
+        source = section.get("source")
+        if isinstance(source, str) and source.strip():
+            out[key] = source.strip()
+    return out
+
+
+def _command_nbytes(cmd: dict[str, Any]) -> int | None:
+    """Byte length from meta, or None when the field is absent (legacy JSON).
+
+    ``bool`` is an ``int`` subclass and is not a length.
+    """
+    raw = cmd.get("bytes")
+    if type(raw) is int:
+        return raw
+    return None
+
+
+def _fallback_is_covered(
+    tried: list[str],
+    results: dict[str, tuple[bool, str, int | None]],
+) -> bool:
+    """Whether the command the parser actually reads succeeded.
+
+    Parsers walk ``inputs`` in order and keep the first ok command with
+    non-empty output. An ok command with ``bytes == 0`` is empty, so the
+    parser falls through; it does not cover a later failure. If every
+    attempted command is empty, the last one is what the parser reads: an
+    ok result there is legitimate empty output (no logs, no-info), not a
+    failure. Missing ``bytes`` (old meta) still counts as usable so an ok
+    flag is not reclassified.
+    """
+    chosen_ok = False
+    for name in tried:
+        ok, _error, nbytes = results[name]
+        chosen_ok = ok
+        if ok and nbytes != 0:
+            return True
+    return chosen_ok
+
+
 def _command_failure_warnings(
     warnings: list[dict[str, Any]],
     meta: Any,
     sections: list[tuple[str, list[str]]],
+    sources: dict[str, str] | None = None,
 ) -> None:
-    """Every attempted input command of a section failed: not the same as empty.
+    """Section not evaluated: not the same as a successful empty command.
 
     Collect hands only ok outputs to the parser, so a timed-out or rejected
-    optional command otherwise reads as "no alarms" / "no fan info".
+    optional command otherwise reads as "no alarms" / "no fan info". An
+    earlier ok command with empty output does not cover a failed fallback
+    the parser then selects. A recorded environment ``source`` means the
+    parser consumed text (``environment_unparsed`` owns that case).
     """
     if not isinstance(meta, dict) or meta.get("success") is not True:
         return
     commands = meta.get("commands")
     if not isinstance(commands, list):
         return
-    results: dict[str, tuple[bool, str]] = {}
+    parsed_sources = sources or {}
+    results: dict[str, tuple[bool, str, int | None]] = {}
     for cmd in commands:
         if not isinstance(cmd, dict):
             continue
@@ -245,22 +299,36 @@ def _command_failure_warnings(
             continue
         ok = cmd.get("ok") is True
         if name not in results or ok:
-            results[name] = (ok, str(cmd.get("error") or "").strip())
+            results[name] = (ok, str(cmd.get("error") or "").strip(), _command_nbytes(cmd))
     for key, inputs in sections:
+        if parsed_sources.get(key):
+            continue
         tried = [name for name in inputs if name in results]
-        if not tried or any(results[name][0] for name in tried):
+        if not tried or _fallback_is_covered(tried, results):
             continue
         label = _SECTION_LABELS[key]
-        error = next((results[name][1] for name in tried if results[name][1]), "")
+        failed = [name for name in tried if not results[name][0]]
+        empty_ok = [
+            name for name in tried if results[name][0] and results[name][2] == 0
+        ]
+        error = next((results[name][1] for name in failed if results[name][1]), "")
         detail = f"：{error[:80]}" if error else ""
+        if empty_ok and failed:
+            message = (
+                f"{label}采集无可用输出（{'、'.join(empty_ok)} 成功但为空，"
+                f"{'、'.join(failed)} 失败{detail}），"
+                f"{label}状态未评估，不得当作正常。"
+            )
+        else:
+            message = (
+                f"{label}采集命令全部失败（{'、'.join(tried)}{detail}），"
+                f"{label}状态未评估，不得当作正常。"
+            )
         _append_parse_warning(
             warnings,
             code="command_failed",
             file="meta_standard.json",
-            message=(
-                f"{label}采集命令全部失败（{'、'.join(tried)}{detail}），"
-                f"{label}状态未评估，不得当作正常。"
-            ),
+            message=message,
         )
 
 
@@ -665,6 +733,7 @@ def _build_device(
         rec.parse_warnings,
         meta_std,
         _declared_inputs(environment, alarms, clock),
+        _environment_sources(environment),
     )
 
     backup = _read_json_object(device_dir / "config_backup.json", rec.parse_warnings)

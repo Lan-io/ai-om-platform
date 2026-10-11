@@ -4,9 +4,11 @@
   device row status (success → ok, otherwise fail → existing collect_fail
   rule). ``inspected[].<profile>_status_source`` records ``summary`` / ``meta``.
 - B2: standard parsers declare the logical commands each section reads
-  (``inputs``). When every attempted input of a section failed in
-  ``meta_standard.json``, a ``command_failed`` parse warning is emitted
-  (visibility only, no deduction).
+  (``inputs``). ``command_failed`` fires when the command the parser
+  actually reads failed — including an ok-but-empty command that falls
+  through to a failed fallback. A successful empty command (no logs, a
+  no-info notice, or an empty fallback the parser did read) is not a
+  failure. Visibility only, no deduction.
 - B3: recent log lines are ordered newest first by parsed time and the full
   recent set (``recent_log_events``) feeds the risk engine; the 8-line
   ``recent_log_sample`` is display only.
@@ -570,6 +572,169 @@ class TestB2CommandFailedVisibility(unittest.TestCase):
         self.assertGreaterEqual(env["temperature"]["count"], 1)
         temp_msgs = [w["message"] for w in self._warnings(root) if w["message"].startswith("温度")]
         self.assertEqual(temp_msgs, [])
+
+    def test_h3c_empty_power_and_failed_power_supply_warns(self) -> None:
+        """Ok empty ``power`` is not a usable read. The parser falls through
+        to ``power_supply``; when that command failed, the section was not
+        evaluated. An ok empty log buffer stays "no logs".
+        """
+        root = self._root()
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        self._collect(
+            root,
+            "H3C",
+            {
+                "display power": "",
+                "display power-supply": timeout,
+                "display fan": "Fan Frame 0 State: Normal\n",
+                "display environment": "0 hotspot 1 35 0 80 97\n",
+                "display logbuffer size 50": "",
+            },
+        )
+        day_dir = self._ready(root, "H3C")
+        env = json.loads(
+            (day_dir / "sw-1" / "environment.json").read_text(encoding="utf-8")
+        )
+        self.assertIsNone(env["power"]["source"])
+        self.assertEqual(env["power"]["count"], 0)
+        warnings = collect_parse_warnings(load_day(_DAY, root=root))
+        power_msgs = [
+            w["message"]
+            for w in warnings
+            if w["code"] == "command_failed" and w["message"].startswith("电源")
+        ]
+        self.assertEqual(len(power_msgs), 1, power_msgs)
+        self.assertIn("power 成功但为空", power_msgs[0])
+        self.assertIn("power_supply 失败", power_msgs[0])
+        self.assertIn("idle-timed out", power_msgs[0])
+        self.assertFalse(
+            any(
+                w["code"] == "environment_unparsed" and "电源" in w["message"]
+                for w in warnings
+            )
+        )
+        self.assertFalse(
+            any(w["code"] == "command_failed" and w["message"].startswith("近期日志") for w in warnings)
+        )
+        analysis = analyze_day(load_day(_DAY, root=root))
+        self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
+        self.assertEqual(analysis["health_score"], 100)
+
+    def test_huawei_empty_temperature_and_failed_health_warns(self) -> None:
+        root = self._root()
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        self._collect(
+            root,
+            "Huawei",
+            {
+                "display temperature all": "",
+                "display health": timeout,
+                "display fan": "0 1 Present Normal 30% Auto\n",
+                "display power": "PWR1 Present AC Supply\n",
+                "display logbuffer size 50": "",
+            },
+        )
+        day_dir = self._ready(root, "Huawei")
+        env = json.loads(
+            (day_dir / "sw-1" / "environment.json").read_text(encoding="utf-8")
+        )
+        self.assertIsNone(env["temperature"]["source"])
+        self.assertEqual(env["temperature"]["count"], 0)
+        temp_msgs = [
+            w["message"] for w in self._warnings(root) if w["message"].startswith("温度")
+        ]
+        self.assertEqual(len(temp_msgs), 1, temp_msgs)
+        self.assertIn("temperature 成功但为空", temp_msgs[0])
+        self.assertIn("health 失败", temp_msgs[0])
+        log_msgs = [
+            w["message"] for w in self._warnings(root) if w["message"].startswith("近期日志")
+        ]
+        self.assertEqual(log_msgs, [])
+
+    def test_dptech_empty_power_and_failed_environment_warns(self) -> None:
+        root = self._root()
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        self._collect(
+            root,
+            "DPtech",
+            {
+                "show environment power": "",
+                "show environment": timeout,
+                "show environment fan": "Fan[1] status: Normal\n",
+            },
+        )
+        day_dir = self._ready(root, "DPtech")
+        env = json.loads(
+            (day_dir / "sw-1" / "environment.json").read_text(encoding="utf-8")
+        )
+        self.assertIsNone(env["power"]["source"])
+        self.assertEqual(env["fans"]["source"], "fan")
+        messages = [w["message"] for w in self._warnings(root)]
+        power_msgs = [m for m in messages if m.startswith("电源")]
+        fan_msgs = [m for m in messages if m.startswith("风扇")]
+        self.assertEqual(len(power_msgs), 1, messages)
+        self.assertIn("power 成功但为空", power_msgs[0])
+        self.assertIn("environment 失败", power_msgs[0])
+        self.assertEqual(fan_msgs, [])
+
+    def test_dptech_empty_fan_and_failed_environment_warns(self) -> None:
+        root = self._root()
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        self._collect(
+            root,
+            "DPtech",
+            {
+                "show environment fan": "",
+                "show environment": timeout,
+                "show environment power": "Power[1] status: Normal\n",
+            },
+        )
+        self._ready(root, "DPtech")
+        messages = [w["message"] for w in self._warnings(root)]
+        fan_msgs = [m for m in messages if m.startswith("风扇")]
+        power_msgs = [m for m in messages if m.startswith("电源")]
+        self.assertEqual(len(fan_msgs), 1, messages)
+        self.assertIn("fan 成功但为空", fan_msgs[0])
+        self.assertIn("environment 失败", fan_msgs[0])
+        self.assertEqual(power_msgs, [])
+
+    def test_empty_success_and_no_info_notice_are_not_command_failed(self) -> None:
+        """Empty success of the command the parser reads, and a no-info
+        notice, stay unevaluated-without-a-warning. A failed sibling does
+        not turn that into ``command_failed``.
+        """
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        cases = (
+            {"display power": "", "display power-supply": ""},
+            {
+                "display power": "There is no power information.\n",
+                "display power-supply": timeout,
+            },
+            {"display power": timeout, "display power-supply": ""},
+        )
+        for outputs in cases:
+            root = self._root()
+            self._collect(
+                root,
+                "H3C",
+                {
+                    **outputs,
+                    "display fan": "Fan Frame 0 State: Normal\n",
+                    "display environment": "0 hotspot 1 35 0 80 97\n",
+                    "display logbuffer size 50": "",
+                },
+            )
+            self._ready(root, "H3C")
+            power_msgs = [
+                w["message"] for w in self._warnings(root) if w["message"].startswith("电源")
+            ]
+            self.assertEqual(power_msgs, [], outputs)
+            log_msgs = [
+                w["message"]
+                for w in self._warnings(root)
+                if w["message"].startswith("近期日志")
+            ]
+            self.assertEqual(log_msgs, [], outputs)
 
 
 def _h3c_line(ts: datetime, body: str) -> str:
