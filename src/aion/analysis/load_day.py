@@ -239,7 +239,8 @@ def _environment_sources(environment: Any) -> dict[str, str]:
 def _command_nbytes(cmd: dict[str, Any]) -> int | None:
     """Byte length from meta, or None when the field is absent (legacy JSON).
 
-    ``bool`` is an ``int`` subclass and is not a length.
+    ``bool`` is an ``int`` subclass and is not a length. ``bytes`` stays the
+    raw UTF-8 length, including whitespace-only output.
     """
     raw = cmd.get("bytes")
     if type(raw) is int:
@@ -247,25 +248,53 @@ def _command_nbytes(cmd: dict[str, Any]) -> int | None:
     return None
 
 
+def _command_nonblank(cmd: dict[str, Any]) -> bool | None:
+    """Collect-time ``bool(text.strip())``, or None when the field is absent.
+
+    Only a real bool counts. Old meta has no ``nonblank`` and must keep the
+    ``bytes`` rule instead of being re-read as whitespace.
+    """
+    raw = cmd.get("nonblank")
+    if type(raw) is bool:
+        return raw
+    return None
+
+
+def _command_has_payload(
+    ok: bool, nbytes: int | None, nonblank: bool | None
+) -> bool:
+    """Whether the parser would keep this command instead of falling through.
+
+    New meta: ``nonblank`` matches ``text.strip()``. Whitespace-only output
+    is not payload even when ``bytes > 0``. Old meta (field absent): ``bytes
+    != 0`` still counts, and missing ``bytes`` still counts, so a historical
+    ok row is not reclassified.
+    """
+    if not ok:
+        return False
+    if nonblank is not None:
+        return nonblank
+    return nbytes != 0
+
+
 def _fallback_is_covered(
     tried: list[str],
-    results: dict[str, tuple[bool, str, int | None]],
+    results: dict[str, tuple[bool, str, int | None, bool | None]],
 ) -> bool:
     """Whether the command the parser actually reads succeeded.
 
-    Parsers walk ``inputs`` in order and keep the first ok command with
-    non-empty output. An ok command with ``bytes == 0`` is empty, so the
-    parser falls through; it does not cover a later failure. If every
-    attempted command is empty, the last one is what the parser reads: an
-    ok result there is legitimate empty output (no logs, no-info), not a
-    failure. Missing ``bytes`` (old meta) still counts as usable so an ok
-    flag is not reclassified.
+    Parsers walk ``inputs`` in order and keep the first ok command whose
+    text is non-blank. An ok command with no payload falls through and does
+    not cover a later failure. If every attempted command is blank, the last
+    one is what the parser reads: an ok result there is legitimate empty
+    output (no logs, a no-info notice is non-blank text and stops earlier),
+    not a failure.
     """
     chosen_ok = False
     for name in tried:
-        ok, _error, nbytes = results[name]
+        ok, _error, nbytes, nonblank = results[name]
         chosen_ok = ok
-        if ok and nbytes != 0:
+        if _command_has_payload(ok, nbytes, nonblank):
             return True
     return chosen_ok
 
@@ -280,9 +309,11 @@ def _command_failure_warnings(
 
     Collect hands only ok outputs to the parser, so a timed-out or rejected
     optional command otherwise reads as "no alarms" / "no fan info". An
-    earlier ok command with empty output does not cover a failed fallback
-    the parser then selects. A recorded environment ``source`` means the
-    parser consumed text (``environment_unparsed`` owns that case).
+    earlier ok command with blank output does not cover a failed fallback
+    the parser then selects. Blank means ``nonblank`` is false when that
+    field is present, else ``bytes == 0`` on old meta. A recorded environment
+    ``source`` means the parser consumed text (``environment_unparsed`` owns
+    that case).
     """
     if not isinstance(meta, dict) or meta.get("success") is not True:
         return
@@ -290,7 +321,7 @@ def _command_failure_warnings(
     if not isinstance(commands, list):
         return
     parsed_sources = sources or {}
-    results: dict[str, tuple[bool, str, int | None]] = {}
+    results: dict[str, tuple[bool, str, int | None, bool | None]] = {}
     for cmd in commands:
         if not isinstance(cmd, dict):
             continue
@@ -299,7 +330,12 @@ def _command_failure_warnings(
             continue
         ok = cmd.get("ok") is True
         if name not in results or ok:
-            results[name] = (ok, str(cmd.get("error") or "").strip(), _command_nbytes(cmd))
+            results[name] = (
+                ok,
+                str(cmd.get("error") or "").strip(),
+                _command_nbytes(cmd),
+                _command_nonblank(cmd),
+            )
     for key, inputs in sections:
         if parsed_sources.get(key):
             continue
@@ -309,7 +345,10 @@ def _command_failure_warnings(
         label = _SECTION_LABELS[key]
         failed = [name for name in tried if not results[name][0]]
         empty_ok = [
-            name for name in tried if results[name][0] and results[name][2] == 0
+            name
+            for name in tried
+            if not _command_has_payload(results[name][0], results[name][2], results[name][3])
+            and results[name][0]
         ]
         error = next((results[name][1] for name in failed if results[name][1]), "")
         detail = f"：{error[:80]}" if error else ""

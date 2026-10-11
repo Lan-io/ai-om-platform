@@ -5,10 +5,12 @@
   rule). ``inspected[].<profile>_status_source`` records ``summary`` / ``meta``.
 - B2: standard parsers declare the logical commands each section reads
   (``inputs``). ``command_failed`` fires when the command the parser
-  actually reads failed — including an ok-but-empty command that falls
-  through to a failed fallback. A successful empty command (no logs, a
-  no-info notice, or an empty fallback the parser did read) is not a
-  failure. Visibility only, no deduction.
+  actually reads failed — including an ok command with no payload
+  (``bytes == 0``, or ``nonblank`` false) that falls through to a failed
+  fallback. Whitespace-only output is not payload even when ``bytes > 0``.
+  Old meta without ``nonblank`` keeps the ``bytes`` rule. A successful
+  empty command (no logs, a no-info notice, or a blank command the parser
+  did read) is not a failure. Visibility only, no deduction.
 - B3: recent log lines are ordered newest first by parsed time and the full
   recent set (``recent_log_events``) feeds the risk engine; the 8-line
   ``recent_log_sample`` is display only.
@@ -735,6 +737,270 @@ class TestB2CommandFailedVisibility(unittest.TestCase):
                 if w["message"].startswith("近期日志")
             ]
             self.assertEqual(log_msgs, [], outputs)
+
+    def _meta_commands(self, day_dir: Path) -> dict[str, dict[str, Any]]:
+        meta = json.loads(
+            (day_dir / "sw-1" / "meta_standard.json").read_text(encoding="utf-8")
+        )
+        return {str(row["name"]): row for row in meta["commands"]}
+
+    def test_h3c_whitespace_power_and_failed_power_supply_warns(self) -> None:
+        """Ok whitespace is not payload. ``bytes`` stays the raw length.
+
+        ``display power`` returning ``"  \\r\\n"`` is ``ok`` with ``bytes > 0``
+        and ``nonblank`` false. The parser falls through; a failed
+        ``power_supply`` must emit ``command_failed``.
+        """
+        root = self._root()
+        blank = "  \r\n"
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        self._collect(
+            root,
+            "H3C",
+            {
+                "display power": blank,
+                "display power-supply": timeout,
+                "display fan": "Fan Frame 0 State: Normal\n",
+                "display environment": "0 hotspot 1 35 0 80 97\n",
+                "display logbuffer size 50": "",
+            },
+        )
+        day_dir = self._ready(root, "H3C")
+        power_cmd = self._meta_commands(day_dir)["power"]
+        self.assertTrue(power_cmd["ok"])
+        self.assertEqual(power_cmd["bytes"], len(blank.encode("utf-8")))
+        self.assertGreater(power_cmd["bytes"], 0)
+        self.assertIs(power_cmd["nonblank"], False)
+        env = json.loads(
+            (day_dir / "sw-1" / "environment.json").read_text(encoding="utf-8")
+        )
+        self.assertIsNone(env["power"]["source"])
+        self.assertEqual(env["power"]["count"], 0)
+        warnings = collect_parse_warnings(load_day(_DAY, root=root))
+        power_msgs = [
+            w["message"]
+            for w in warnings
+            if w["code"] == "command_failed" and w["message"].startswith("电源")
+        ]
+        self.assertEqual(len(power_msgs), 1, power_msgs)
+        self.assertIn("power 成功但为空", power_msgs[0])
+        self.assertIn("power_supply 失败", power_msgs[0])
+        self.assertIn("idle-timed out", power_msgs[0])
+        analysis = analyze_day(load_day(_DAY, root=root))
+        self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
+        self.assertEqual(analysis["health_score"], 100)
+
+    def test_h3c_whitespace_power_and_successful_power_supply_is_silent(self) -> None:
+        root = self._root()
+        self._collect(
+            root,
+            "H3C",
+            {
+                "display power": "  \r\n",
+                "display power-supply": "Power 1 State: Normal\n",
+                "display fan": "Fan Frame 0 State: Normal\n",
+                "display environment": "0 hotspot 1 35 0 80 97\n",
+            },
+        )
+        day_dir = self._ready(root, "H3C")
+        env = json.loads(
+            (day_dir / "sw-1" / "environment.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(env["power"]["source"], "power_supply")
+        self.assertEqual(env["power"]["count"], 1)
+        power_msgs = [
+            w["message"] for w in self._warnings(root) if w["message"].startswith("电源")
+        ]
+        self.assertEqual(power_msgs, [])
+
+    def test_huawei_whitespace_temperature_and_failed_health_warns(self) -> None:
+        root = self._root()
+        blank = " \t\r\n"
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        self._collect(
+            root,
+            "Huawei",
+            {
+                "display temperature all": blank,
+                "display health": timeout,
+                "display fan": "0 1 Present Normal 30% Auto\n",
+                "display power": "PWR1 Present AC Supply\n",
+            },
+        )
+        day_dir = self._ready(root, "Huawei")
+        temp_cmd = self._meta_commands(day_dir)["temperature"]
+        self.assertTrue(temp_cmd["ok"])
+        self.assertEqual(temp_cmd["bytes"], len(blank.encode("utf-8")))
+        self.assertIs(temp_cmd["nonblank"], False)
+        env = json.loads(
+            (day_dir / "sw-1" / "environment.json").read_text(encoding="utf-8")
+        )
+        self.assertIsNone(env["temperature"]["source"])
+        self.assertEqual(env["temperature"]["count"], 0)
+        temp_msgs = [
+            w["message"] for w in self._warnings(root) if w["message"].startswith("温度")
+        ]
+        self.assertEqual(len(temp_msgs), 1, temp_msgs)
+        self.assertIn("temperature 成功但为空", temp_msgs[0])
+        self.assertIn("health 失败", temp_msgs[0])
+
+    def test_dptech_whitespace_power_and_failed_environment_warns(self) -> None:
+        root = self._root()
+        blank = "  \r\n"
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        self._collect(
+            root,
+            "DPtech",
+            {
+                "show environment power": blank,
+                "show environment": timeout,
+                "show environment fan": "Fan[1] status: Normal\n",
+            },
+        )
+        day_dir = self._ready(root, "DPtech")
+        power_cmd = self._meta_commands(day_dir)["power"]
+        self.assertEqual(power_cmd["bytes"], len(blank.encode("utf-8")))
+        self.assertIs(power_cmd["nonblank"], False)
+        env = json.loads(
+            (day_dir / "sw-1" / "environment.json").read_text(encoding="utf-8")
+        )
+        self.assertIsNone(env["power"]["source"])
+        self.assertEqual(env["fans"]["source"], "fan")
+        messages = [w["message"] for w in self._warnings(root)]
+        power_msgs = [m for m in messages if m.startswith("电源")]
+        fan_msgs = [m for m in messages if m.startswith("风扇")]
+        self.assertEqual(len(power_msgs), 1, messages)
+        self.assertIn("power 成功但为空", power_msgs[0])
+        self.assertIn("environment 失败", power_msgs[0])
+        self.assertEqual(fan_msgs, [])
+
+    def test_dptech_whitespace_fan_and_failed_environment_warns(self) -> None:
+        root = self._root()
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        self._collect(
+            root,
+            "DPtech",
+            {
+                "show environment fan": "  \r\n",
+                "show environment": timeout,
+                "show environment power": "Power[1] status: Normal\n",
+            },
+        )
+        self._ready(root, "DPtech")
+        fan_cmd = self._meta_commands(root / "data" / _DAY_ISO)["fan"]
+        self.assertIs(fan_cmd["nonblank"], False)
+        self.assertGreater(fan_cmd["bytes"], 0)
+        messages = [w["message"] for w in self._warnings(root)]
+        fan_msgs = [m for m in messages if m.startswith("风扇")]
+        power_msgs = [m for m in messages if m.startswith("电源")]
+        self.assertEqual(len(fan_msgs), 1, messages)
+        self.assertIn("fan 成功但为空", fan_msgs[0])
+        self.assertIn("environment 失败", fan_msgs[0])
+        self.assertEqual(power_msgs, [])
+
+    def test_whitespace_only_selected_command_is_not_command_failed(self) -> None:
+        """Blank output on the command the parser actually reads stays silent.
+
+        Both power commands whitespace, and a whitespace log buffer, are
+        legitimate empty reads. A no-info notice is non-blank text and also
+        stays silent when the fallback failed.
+        """
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        cases = (
+            {
+                "display power": "  \r\n",
+                "display power-supply": " \n",
+                "display logbuffer size 50": " \t\r\n",
+            },
+            {
+                "display power": "There is no power information.\n",
+                "display power-supply": timeout,
+                "display logbuffer size 50": "",
+            },
+        )
+        for outputs in cases:
+            root = self._root()
+            self._collect(
+                root,
+                "H3C",
+                {
+                    **outputs,
+                    "display fan": "Fan Frame 0 State: Normal\n",
+                    "display environment": "0 hotspot 1 35 0 80 97\n",
+                },
+            )
+            self._ready(root, "H3C")
+            power_msgs = [
+                w["message"] for w in self._warnings(root) if w["message"].startswith("电源")
+            ]
+            log_msgs = [
+                w["message"]
+                for w in self._warnings(root)
+                if w["message"].startswith("近期日志")
+            ]
+            self.assertEqual(power_msgs, [], outputs)
+            self.assertEqual(log_msgs, [], outputs)
+
+    def test_legacy_meta_without_nonblank_keeps_bytes_rule(self) -> None:
+        """Missing ``nonblank`` must not reclassify historical meta.
+
+        ``bytes > 0`` still covers a failed fallback. ``bytes == 0`` still
+        warns. Missing ``bytes`` still treats ``ok`` as usable.
+        """
+        root = self._root()
+        _write_json(
+            root / "docs" / "device-inventory.json",
+            [_device("wide"), _device("empty"), _device("legacy")],
+        )
+        day_dir = root / "data" / _DAY_ISO
+        env = {
+            "power": {"source": None, "count": 0, "items": []},
+            "inputs": {"power": ["power", "power_supply"]},
+        }
+        _write_json(
+            day_dir / "wide" / "meta_standard.json",
+            {
+                "profile": "standard",
+                "success": True,
+                "commands": [
+                    {"name": "power", "ok": True, "bytes": 4},
+                    {"name": "power_supply", "ok": False, "error": "timeout", "bytes": 0},
+                ],
+            },
+        )
+        _write_json(day_dir / "wide" / "environment.json", env)
+        _write_json(
+            day_dir / "empty" / "meta_standard.json",
+            {
+                "profile": "standard",
+                "success": True,
+                "commands": [
+                    {"name": "power", "ok": True, "bytes": 0},
+                    {"name": "power_supply", "ok": False, "error": "timeout", "bytes": 0},
+                ],
+            },
+        )
+        _write_json(day_dir / "empty" / "environment.json", env)
+        _write_json(
+            day_dir / "legacy" / "meta_standard.json",
+            {
+                "profile": "standard",
+                "success": True,
+                "commands": [
+                    {"name": "power", "ok": True},
+                    {"name": "power_supply", "ok": False, "error": "timeout"},
+                ],
+            },
+        )
+        _write_json(day_dir / "legacy" / "environment.json", env)
+        warned = {
+            w["device_id"]
+            for w in collect_parse_warnings(load_day(_DAY, root=root))
+            if w["code"] == "command_failed"
+        }
+        self.assertNotIn("wide", warned)
+        self.assertIn("empty", warned)
+        self.assertNotIn("legacy", warned)
 
 
 def _h3c_line(ts: datetime, body: str) -> str:
