@@ -22,6 +22,8 @@ from aion.parsers._common import (
 
 _ENV_INPUTS = {
     "power": ("power", "power_supply"),
+    # ``display environment`` is the temperature table. Unlike DPtech, this
+    # parser does not read it when ``fan`` is empty, so it is not a fan input.
     "fans": ("fan",),
     "temperature": ("environment",),
 }

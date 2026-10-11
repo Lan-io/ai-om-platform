@@ -8,23 +8,16 @@
 
 ## 1. Current Status & Active Issues
 
-- **LAN-125 (In Review)**: Close the remaining false-healthy / fail-open paths found by the 2026-10-11 repo audit (B1–B4). Analysis/parser only; no P0–P3 or deduction change, no command-table change.
+- **LAN-125 (In Review, PR #55)**: Close the remaining false-healthy / fail-open paths found by the 2026-10-11 repo audit (B1–B4). Analysis/parser only; no P0–P3 or deduction change, no command-table change. PR stays open.
   - B1 incomplete batch: a profile without summary backfills device status from `meta_<profile>.json` (core device with failed standard meta was `ok`/`healthy`, now `collect_fail` P0 / `collect_failed`).
-  - B2 `command_failed` parse warning when every attempted input command of a section failed (parsers now declare section `inputs`).
+  - B2 `command_failed` parse warning when every attempted input command of a section failed. `inputs` lists only commands that parser actually reads, including real fallbacks.
   - B3 risk engine reads `recent_log_events` (all last-24h lines, newest first) instead of the 8-line display sample.
   - B4 Huawei S5720 fan Status kept as `state`, so `env_fan_fault` can fire for Huawei.
-  - 496 tests pass (13 new in `tests/test_lan125_regression.py`, all red on the old code), pyright 0 errors. No production replay yet.
-- **LAN-123 (In Review / Ready for Merge)**: Cockpit API SQLite lock contention, JSON parsing memory pressure, and data integrity contract hardening. All review requirements resolved in PR #51.
-  - Hardened `risks[].severity` contract (strictly validating `P0`/`P1`/`P2`/`P3` non-empty strings, failing closed on missing/None/empty/unknown/numeric/container types to prevent silent rollup bypass).
-  - Fixed false-positive `healthy` status under malformed `analysis.json` when Basic/Standard collection succeeded (`display_status` and `assemble_day` fail closed to `not_run`, matching `/api/day` and `/api/overview` fail-closed semantics).
-  - Aligned profile-level parse warnings discriminator with actual producer profiles (`basic` / `standard` only, rejecting `bogus-profile` and empty-device malformed records).
-  - Preserved all prior SQLite WAL concurrency, read-only busy timeouts, non-destructive v1->v2 migrations, confirmed corruption isolation, and lazy loading behaviors.
-  - PR #51 verified (457 full tests pass, 39 LAN-123 regression tests pass, pyright 0 errors).
-- **LAN-124 (In Progress)**: Environment false-healthy fix and LAN-121 Phase 2 follow-ups (F-0/F-1/F-2/F-3 + boundary tests).
-  - H3C S5120-EI multi-line `display fan`/`display power` parsing; `env_power_fault`/`env_fan_fault` P1/8 risks; `environment_unparsed` parse warnings; `too many parameters` CLI reject; Eth-Trunk excluded from Huawei error sums.
-  - Review round 1: warning-only devices no longer render as 正常 (new `parse_warning` outcome/count/pie slice); `env_source` scopes "There is no <x> information" notices per environment section.
-  - Isolated 2026-10-10 replay verified: dev-14/dev-15 gain `env_fan_fault` (day health 54 -> 38); unparsed warnings on the expected devices; production data untouched (pre/post SHA-256 identical).
-- **LAN-121 (Pending Ops)**: Parser field corrections and doc alignment completed. The 2026-10-10 read-only Phase 2 pass on the 02:30 artifacts returned FAIL; follow-ups landed in LAN-124 (`27c8f92`). The same-evening supplementary serial rerun returned CONDITIONAL PASS (22/22 basic and standard, report/registration/index/API agree, dev-14/dev-15 `env_fan_fault`, Eth-Trunk excluded from Huawei error sums). Missed-window scheduler catch-up was not exercised and is not claimed fixed. Ticket left open. Report: `docs/LAN-121-phase2-supplementary-2026-10-10.md`.
+  - Review round: H3C `fans` stays `("fan",)`. `_parse_environment` does not read `environment` for fans (that output is the temperature table; 2026-10-11 `display environment` raw has no fan lines). Listing `environment` would hide a failed `display fan` whenever temperature collection succeeded. DPtech fan/power already fall back to `environment` and already declare it. H3C power falls back to `power_supply`. Huawei temperature falls back to `health`. Warning-level tests cover those paths. 503 tests pass (20 in `tests/test_lan125_regression.py`), pyright 0 errors.
+  - Isolated offline replay of production day 2026-10-11 (re-parse ok raw only, then report; no SSH; production `raw/` `data/` `reports/` `backups/` SHA-256 unchanged). `main` @ `5563d8b` replay matches the on-disk report (health 53, 8 risks, 14 `environment_unparsed`). This branch: health 41, 12 risks, same 14 unparsed warnings plus 5 `command_failed` on H3C `alarm` (dev-14/15/17/18/19). Basic/standard statuses stay `ok` / source `summary` (summaries exist, so B1 does not regrade). No fan-section `command_failed`.
+- **LAN-123 (Done)**: Merged on main as `e6ab7b8` (PR #51). Cockpit SQLite concurrency and read-model hardening. Do not treat PR #51 as an open merge.
+- **LAN-124 (Done)**: Merged on main as `27c8f92` (PR #53). Environment false-healthy fix and the LAN-121 Phase 2 follow-ups that landed in code. Open leftovers (F-4–F-9) are next-step notes, not an open ticket.
+- **LAN-121 (In Review)**: Parser field corrections and doc alignment completed. The 2026-10-10 read-only Phase 2 pass on the 02:30 artifacts returned FAIL; follow-ups landed in LAN-124 (`27c8f92`). The same-evening supplementary serial rerun returned CONDITIONAL PASS (22/22 basic and standard, report/registration/index/API agree, dev-14/dev-15 `env_fan_fault`, Eth-Trunk excluded from Huawei error sums). Missed-window scheduler catch-up was not exercised and is not claimed fixed. Ticket left open. Report: `docs/LAN-121-phase2-supplementary-2026-10-10.md`.
   - Phase 2 found no valid daily report for 2026-09-25 ~ 2026-10-08 (scheduler catch-up started all four jobs together; batches interrupted or failed; 10-08 report ran before data existed). Do NOT re-collect past dates (it would label today's device state with a past date). Optional report-only regeneration for 2026-10-08 awaits authorization.
   - Scheduled jobs (basic 02:30 -> standard 03:30 -> report 04:00 -> registration 04:15).
 
@@ -46,7 +39,7 @@
 
 ### Decisions (2026-10-11, LAN-125)
 - No summary for a profile → device row status comes from a readable `meta_<profile>.json`: `success is True` → `ok`, anything else → `fail` (existing `collect_fail` rule: core/critical P0, else P1). Summary rows still win when the summary exists, even if the meta is newer (single-device rerun not reflected; audit B7, open). Meta stating another `profile` or unreadable JSON is not used. `inspected[].basic_status_source` / `standard_status_source` = `summary` / `meta` / null. Replaces the LAN-108 "do not backfill device rows from meta" rule (user decision).
-- Standard parsers write `inputs` into `environment.json` (`power`/`fans`/`temperature`), `alarms.json` (`alarms`/`logs`) and `clock.json` (`ntp`): the logical command names (`meta.commands[].name`) each section reads. A test asserts every declared input exists in that vendor's command table. Only `meta_standard.success is True` devices are checked; old JSON without `inputs` emits nothing.
+- Standard parsers write `inputs` into `environment.json` (`power`/`fans`/`temperature`), `alarms.json` (`alarms`/`logs`) and `clock.json` (`ntp`): the logical command names (`meta.commands[].name`) each section reads, including a fallback only when the parser actually uses it. H3C fans read `fan` only (`environment` is temperature). H3C power reads `power`, then `power_supply`. Huawei temperature reads `temperature`, then `health`. DPtech power and fans read their own command, then `environment`. A test asserts every declared input exists in that vendor's command table, and warning tests assert `command_failed` itself (fallback success emits none; every real input failed emits the warning). Only `meta_standard.success is True` devices are checked; old JSON without `inputs` emits nothing.
 - `command_failed` (file `meta_standard.json`) fires when all inputs of a section that appear in meta are `ok=false` — visibility only, same outcome rules as other parse warnings. It is mutually exclusive with `environment_unparsed` (that one needs an ok command with output).
 - `filter_recent_lines` returns `RecentLogs` (newest first by parsed time). `recent_log_sample` = first 8 for display; new `recent_log_events` (cap 200) feeds `load_day` → `risk_engine`; `load_day` falls back to `recent_log_sample` for old JSON. Expect more `alarm_port_down` / optical rows on devices with more than 8 recent lines (especially H3C, whose logbuffer is oldest first).
 - Huawei S5720 `display fan` Status → `fans.items[].state`; S12700E rows have no status column and keep `state: null` (no guessing from Register/speed).
@@ -115,13 +108,13 @@
 
 ## 5. Next Steps
 
-1. Merge LAN-123 Pull Request #51.
+1. Leave LAN-125 PR #55 open for an independent review. Do not open a second PR. 2026-10-11 offline replay is recorded above.
 2. Decide on report-only regeneration for 2026-10-08 (LAN-121 Phase 2 plan); no historical re-collection.
-3. **LAN-124 remaining items**:
+3. **LAN-124 leftovers (ticket Done, not reopened)**:
    - F-4 parser coverage: S9810 `Fan-tray`/`PowerID` tables, S5120 `SlotNo` temperature, S5120-SI `hotspot` without slot column, AC6005 `Slot 0: Fan 0 is normal.`/`PWRI` row, USG9560 `Slotid`/`No Present mode State` tables, S5130S `PowerID` table — all currently guarded by `environment_unparsed`.
    - F-5 H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is counted as an active alarm and the column shift leaves `max_severity` null; risk scoring is unaffected (alarm_text still classifies the ERROR row).
    - F-6 `alarm_max_severity` is loaded but still unused by scoring.
    - F-8 scheduler catch-up (`StartWhenAvailable=True`) ran jobs concurrently; wrappers have no lock — needs an ops decision.
    - F-9 cockpit shows P1 as 中风险 while the report says HIGH — copy/mapping review pending.
    - Ops: physically inspect the dev-14/dev-15 FAN1 fault found by this fix.
-4. **LAN-125 follow-ups (not in scope)**: isolated replay of a recent production day before merge (expect new `command_failed` warnings and possibly extra log-based rows); devices an interrupted batch never reached have no `meta_<profile>.json` and still get no row status (needs inventory-based eligibility in analysis); single-device rerun vs summary (audit B7); trend `resolved` when today's source failed (B6); `alarm_text` power/fan "failed" keywords (B5, P-level decision); S12700E fan fault semantics and Huawei `NotSupply` meaning (need live raw / ops decision).
+4. **LAN-125 follow-ups (not in this fix)**: devices an interrupted batch never reached have no `meta_<profile>.json` and still get no row status (needs inventory-based eligibility in analysis); single-device rerun vs summary (audit B7); trend `resolved` when today's source failed (B6); `alarm_text` power/fan "failed" keywords (B5, P-level decision); S12700E fan fault semantics and Huawei `NotSupply` meaning (need live raw / ops decision). The 2026-10-11 replay is done and is not a merge.

@@ -339,6 +339,238 @@ class TestB2CommandFailedVisibility(unittest.TestCase):
         warnings = collect_parse_warnings(load_day(_DAY, root=root))
         self.assertNotIn("command_failed", [w["code"] for w in warnings])
 
+    def _collect(
+        self,
+        root: Path,
+        vendor: str,
+        outputs: dict[str, Any],
+    ) -> None:
+        inv = root / "inventory.json"
+        _write_json(
+            inv,
+            [
+                {
+                    **_device("sw-1", vendor=vendor),
+                    "model": "test",
+                    "username": "nmclaw",
+                    "ssh_port": 22,
+                    "ssh_key": "nmclaw_rsa",
+                }
+            ],
+        )
+        key = root / "dummy_key"
+        key.write_text("x", encoding="utf-8")
+
+        class _FakeClient:
+            def __init__(self, **_kwargs: object) -> None:
+                pass
+
+            def __enter__(self) -> "_FakeClient":
+                return self
+
+            def __exit__(self, *_exc: object) -> None:
+                return None
+
+            def run(self, command: str, timeout: float | None = None) -> str:
+                value = outputs.get(command, "")
+                if isinstance(value, Exception):
+                    raise value
+                return value
+
+        with (
+            patch("aion.collect.SSHClient", _FakeClient),
+            patch("aion.collect.resolve_device_ssh_key", return_value=key),
+        ):
+            result = collect_one(
+                "sw-1",
+                profile="standard",
+                inventory_path=inv,
+                settings={"ssh": {}},
+                day=_DAY,
+                project_root=root,
+            )
+        self.assertTrue(result.success)
+
+    def _ready(self, root: Path, vendor: str) -> Path:
+        _write_json(
+            root / "docs" / "device-inventory.json",
+            [_device("sw-1", vendor=vendor)],
+        )
+        day_dir = root / "data" / _DAY_ISO
+        _write_json(day_dir / "summary_basic.json", _summary("basic", [("sw-1", "ok")]))
+        _basic_ok(day_dir, "sw-1")
+        _write_json(
+            day_dir / "summary_standard.json",
+            _summary("standard", [("sw-1", "ok")]),
+        )
+        return day_dir
+
+    def _warnings(self, root: Path) -> list[dict[str, Any]]:
+        return [
+            w
+            for w in collect_parse_warnings(load_day(_DAY, root=root))
+            if w["code"] == "command_failed"
+        ]
+
+    def test_h3c_failed_fan_still_warns_when_environment_has_fan_text(self) -> None:
+        """``environment`` is not a fan input. A successful temperature command
+        must not hide a failed ``display fan``, even if that text contains a
+        line ``_parse_fans`` could read.
+        """
+        root = self._root()
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        self._collect(
+            root,
+            "H3C",
+            {
+                "display fan": timeout,
+                "display environment": (
+                    "Fan Frame 0 State: Normal\n"
+                    "0 hotspot 1 35 0 80 97\n"
+                ),
+                "display power": "Power 1 State: Normal\n",
+            },
+        )
+        day_dir = self._ready(root, "H3C")
+        env = json.loads(
+            (day_dir / "sw-1" / "environment.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(env["inputs"]["fans"], ["fan"])
+        self.assertEqual(env["fans"]["count"], 0)
+        self.assertIsNone(env["fans"]["source"])
+        fan_msgs = [w["message"] for w in self._warnings(root) if w["message"].startswith("风扇")]
+        self.assertEqual(len(fan_msgs), 1, fan_msgs)
+        self.assertIn("（fan", fan_msgs[0])
+        self.assertNotIn("environment", fan_msgs[0])
+        analysis = analyze_day(load_day(_DAY, root=root))
+        self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
+        self.assertEqual(analysis["health_score"], 100)
+        self.assertNotIn("env_fan_fault", _codes(analysis["risks"], "sw-1"))
+
+    def test_h3c_failed_fan_and_environment_warn_on_their_own_sections(self) -> None:
+        root = self._root()
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        self._collect(
+            root,
+            "H3C",
+            {"display fan": timeout, "display environment": timeout},
+        )
+        self._ready(root, "H3C")
+        messages = [w["message"] for w in self._warnings(root)]
+        fan_msgs = [m for m in messages if m.startswith("风扇")]
+        temp_msgs = [m for m in messages if m.startswith("温度")]
+        self.assertEqual(len(fan_msgs), 1, messages)
+        self.assertIn("（fan", fan_msgs[0])
+        self.assertNotIn("fan、environment", fan_msgs[0])
+        self.assertEqual(len(temp_msgs), 1, messages)
+        self.assertIn("environment", temp_msgs[0])
+
+    def test_h3c_power_supply_fallback_suppresses_power_warning(self) -> None:
+        root = self._root()
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        self._collect(
+            root,
+            "H3C",
+            {
+                "display power": timeout,
+                "display power-supply": "Power 1 State: Normal\n",
+                "display fan": "Fan Frame 0 State: Normal\n",
+                "display environment": "0 hotspot 1 35 0 80 97\n",
+            },
+        )
+        day_dir = self._ready(root, "H3C")
+        env = json.loads(
+            (day_dir / "sw-1" / "environment.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(env["power"]["source"], "power_supply")
+        self.assertEqual(env["power"]["count"], 1)
+        power_msgs = [w["message"] for w in self._warnings(root) if w["message"].startswith("电源")]
+        self.assertEqual(power_msgs, [])
+
+    def test_h3c_power_inputs_both_failed_still_warn(self) -> None:
+        root = self._root()
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        self._collect(
+            root,
+            "H3C",
+            {
+                "display power": timeout,
+                "display power-supply": timeout,
+                "display fan": "Fan Frame 0 State: Normal\n",
+            },
+        )
+        self._ready(root, "H3C")
+        power_msgs = [w["message"] for w in self._warnings(root) if w["message"].startswith("电源")]
+        self.assertEqual(len(power_msgs), 1, power_msgs)
+        self.assertIn("power、power_supply", power_msgs[0])
+
+    def test_dptech_environment_fan_fallback_suppresses_fan_warning(self) -> None:
+        root = self._root()
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        self._collect(
+            root,
+            "DPtech",
+            {
+                "show environment fan": timeout,
+                "show environment power": "Power[1] status: Normal\n",
+                "show environment": (
+                    "Fan[1] status: Normal\n"
+                    "1 board 40 41 42\n"
+                ),
+            },
+        )
+        day_dir = self._ready(root, "DPtech")
+        env = json.loads(
+            (day_dir / "sw-1" / "environment.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(env["inputs"]["fans"], ["fan", "environment"])
+        self.assertEqual(env["fans"]["source"], "environment")
+        self.assertGreaterEqual(env["fans"]["count"], 1)
+        fan_msgs = [w["message"] for w in self._warnings(root) if w["message"].startswith("风扇")]
+        self.assertEqual(fan_msgs, [])
+        analysis = analyze_day(load_day(_DAY, root=root))
+        self.assertEqual(analysis["health_score"], 100)
+        self.assertNotIn("env_fan_fault", _codes(analysis["risks"], "sw-1"))
+
+    def test_dptech_fan_and_environment_both_failed_still_warn(self) -> None:
+        root = self._root()
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        self._collect(
+            root,
+            "DPtech",
+            {
+                "show environment fan": timeout,
+                "show environment": timeout,
+                "show environment power": "Power[1] status: Normal\n",
+            },
+        )
+        self._ready(root, "DPtech")
+        fan_msgs = [w["message"] for w in self._warnings(root) if w["message"].startswith("风扇")]
+        self.assertEqual(len(fan_msgs), 1, fan_msgs)
+        self.assertIn("fan、environment", fan_msgs[0])
+
+    def test_huawei_health_fallback_suppresses_temperature_warning(self) -> None:
+        root = self._root()
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        self._collect(
+            root,
+            "Huawei",
+            {
+                "display temperature all": timeout,
+                "display health": "0 NA 1 Normal 35\n",
+                "display fan": "0 1 Present Normal 30% Auto\n",
+                "display power": "PWR1 Present AC Supply\n",
+            },
+        )
+        day_dir = self._ready(root, "Huawei")
+        env = json.loads(
+            (day_dir / "sw-1" / "environment.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(env["temperature"]["source"], "health")
+        self.assertGreaterEqual(env["temperature"]["count"], 1)
+        temp_msgs = [w["message"] for w in self._warnings(root) if w["message"].startswith("温度")]
+        self.assertEqual(temp_msgs, [])
+
 
 def _h3c_line(ts: datetime, body: str) -> str:
     return f"%{ts.strftime('%b')} {ts.day} {ts.strftime('%H:%M:%S')}:000 {ts.year} SW {body}"

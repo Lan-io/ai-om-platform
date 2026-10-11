@@ -121,7 +121,10 @@ HTML「巡检设备一览」备份列展示上述中文。登记表「配置备�
 - `risk_level`：有 P0 → `CRITICAL`；否则有 P1 → `HIGH`；否则有 P2 → `MEDIUM`；否则 `LOW`（含仅 P3 或无风险）。
 - `parse_warnings`：JSON 损坏、缺关键文件、日志时间戳全部解析失败、环境段（温度/电源/风扇）有命令输出但解析为 0 项（`environment_unparsed`），或
   standard 成功但某分区（告警/近期日志/电源/风扇/温度/NTP）在 `meta_standard.json` 中出现的输入命令全部失败（`command_failed`；分区读取哪些命令由
-  parser 写在各 JSON 的 `inputs` 里）时的提示；**不参与 P0–P2 扣分**，也不进入健康分公式。HTML 以 P3
+  parser 写在各 JSON 的 `inputs` 里，且必须是该分区实际读取的命令，含已经实现的回退）时的提示；**不参与 P0–P2 扣分**，也不进入健康分公式。
+  H3C 风扇只读 `fan`（`environment` 是温度表，不是风扇回退）。H3C 电源在 `power` 为空时读 `power_supply`。Huawei 温度在
+  `temperature` 为空时读 `health`。DPtech 电源/风扇在各自命令为空时读 `environment`。未读取的命令不得写入 `inputs`，否则一条成功的无关命令会压掉
+  `command_failed`。HTML 以 P3
   提示列出。登记表单独一列「解析提示」展示当日 `analysis.json` 中按 `device_id` 的短摘要；有内容标黄，无则空；**不并入风险/异常摘要，不改
   `risk_engine`**。仅有解析提示、无风险项的设备在 `inspected[].outcome` 记为 `parse_warning`（HTML 显示「解析待确认」），计入
   `counts.parse_warning_devices` 与 `charts.outcome` 的 `parse_warning` 切片，不计入 `ok_devices`；
