@@ -8,7 +8,7 @@
 
 ## 1. Current Status & Active Issues
 
-- **LAN-127 (In Review)**: Collection CLI `--date` must be the collector's local today (`date.today()`).
+- **LAN-127 (Done)**: PR #58. Collection CLI `--date` must be the collector's local today (`date.today()`).
   Omitted `--date` still passes `day=None`. A past or future date exits 2 in `main()` right after `parse_args`,
   before settings, license, inventory, SSH, and collect. No `--force-date` and no environment bypass.
   `collect_one` / `collect_batch` still accept a deterministic `day` for temp-root tests.
@@ -131,7 +131,11 @@
 
 ## 5. Next Steps
 
-1. LAN-127 is implemented on `fix/LAN-127`. Leave that PR open for review. Do not merge it and do not open a second PR.
+1. LAN-121 stays open and is not accepted. After the next normal scheduled collection writes a new day
+   (basic 02:30, then standard 03:30, then report 04:00, then registration 04:15),
+   re-check that day read-only under the existing Phase 2 plan.
+   Do not start the four jobs together. Do not re-collect past dates.
+   A missed-window catch-up is not acceptance. This step has no new collection result.
 2. Decide on report-only regeneration for 2026-10-08 (LAN-121 Phase 2 plan); no historical re-collection.
 3. **LAN-124 leftovers (ticket Done, not reopened)**:
    - F-4 parser coverage: S9810 `Fan-tray`/`PowerID` tables, S5120 `SlotNo` temperature, S5120-SI `hotspot` without slot column, AC6005 `Slot 0: Fan 0 is normal.`/`PWRI` row, USG9560 `Slotid`/`No Present mode State` tables, S5130S `PowerID` table — all currently guarded by `environment_unparsed`.
