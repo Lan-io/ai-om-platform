@@ -16,6 +16,9 @@ python scripts/generate_daily_report.py --date YYYY-MM-DD --no-markdown
 只读 `data/YYYY-MM-DD/` 与 `docs/device-inventory.json`。
 退出码：`0` 已写出正式文件（缺摘要/单机 JSON 则该段降级）/ `2` 参数错误或当日 `data/` 不存在。
 
+`generate_daily_report.py --date` 只根据已经落盘的 `data/YYYY-MM-DD/` 重出那一天的日报，不登录设备。
+采集入口 `scripts/collect.py` 的 `--date` 只能是采集机本机当天。不能用采集命令把此刻的设备状态写进过去或未来的日期目录。
+
 浏览器打开 HTML，可用系统打印为 PDF（CSS 按 **A4 纵向**；打印对话框可改横向）。
 
 ## 流水线

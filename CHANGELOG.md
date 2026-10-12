@@ -7,6 +7,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-127: Guard Collection CLI Against Historical/Future Dates (2026-10-12)
+- **Today-only collection CLI**: `aion.cli.main` accepts `--date` only when it equals local `date.today()`.
+  Omitting `--date` keeps the previous default (`day=None`; collect stores local today).
+  A past or future date prints an actionable `[error]` and exits 2 before settings, license, inventory, SSH,
+  or any `raw/` `data/` `backups/` write.
+  Invalid date text stays an argparse usage error. No `--force-date` and no environment-variable bypass.
+- **Lower layer unchanged**: `collect_one` / `collect_batch` still take an explicit `day` for tests and temp roots.
+  Rebuilding a historical report remains `generate_daily_report.py --date` against data already on disk.
+  That path does not open SSH.
+- **Docs**: CLI help, `docs/conventions.md`, `docs/reporting.md`, and the basic/standard Windows schedule docs
+  state that collection is today-only. Historical report generation is not historical device collection.
+- **Tests**: 13 tests in `tests/test_lan127_regression.py`.
+  Past and future dates are rejected on both `--device-id` and `--all` (exit 2; collect and SSH are not called).
+  An isolated temp root keeps `raw/` `data/` `backups/` byte-identical, including existing meta and summary files.
+  Explicit local today and an omitted `--date` still reach collect. 532 tests pass, pyright 0 errors.
+
 ### LAN-125: Close Remaining False-Healthy / Fail-Open Paths (2026-10-11)
 - **Incomplete-Batch Status Backfill (B1)**: `load_day` now resolves a device's profile status from a readable `meta_<profile>.json` when that profile has no summary (`success is True` → `ok`, otherwise `fail`), so the existing `collect_fail` rule applies. Previously a core device whose standard meta failed during an interrupted batch rendered `outcome=ok` in the report and `healthy` in the cockpit. `inspected[]` gains `basic_status_source` / `standard_status_source` (`summary` / `meta`); the HTML roster marks meta-sourced cells `批次未完成 · meta`. Summary rows still win when the summary exists. `docs/reporting.md` "批次缺 summary" rule updated (replaces the LAN-108 no-backfill rule).
 - **`command_failed` Parse Warning (B2)**: Huawei/H3C/DPtech standard parsers write `inputs` (logical command names per section) into `environment.json`, `alarms.json`, and `clock.json`. `load_day` cross-checks `meta_standard.json.commands[]` and emits a visibility-only `command_failed` warning when every attempted input of a section (alarms, logs, power, fans, temperature, NTP) failed. A timed-out or rejected optional command no longer reads as "no alarms" / "no fan info". No deduction.

@@ -9,6 +9,10 @@
 python scripts/collect.py --profile basic --all
 ```
 
+这条命令不带 `--date`。采集日就是采集机当天。不要追加 `--date` 去写历史或未来目录：
+过去或未来日期会在连设备之前以退出码 2 拒绝。
+已有 `data/` 要重出日报，用 `generate_daily_report.py --date`，那不是再采集一次。
+
 包装脚本优先用仓库 `.venv\Scripts\python.exe`（已验证的 3.11 全路径）。
 
 ## 文件
@@ -116,12 +120,12 @@ Unregister-ScheduledTask -TaskName "AI-OM-basic-daily" -Confirm:$false
 | LastTaskResult ≠ 0，日志无 collect SUMMARY | 包装脚本是否把 Python stderr 当成终止错误 | Windows PowerShell 5.1 上 `$ErrorActionPreference = Stop` 与原生 stderr 的 `2>&1` 管道会在 SUMMARY 和 `exit=` 之前打断脚本。日志只有 start、没有正文和 `exit=` 时先看这个，不要先归因到策略、脚本路径或工作目录。动作仍须 `-ExecutionPolicy Bypass`，工作目录仍是仓库根，入口仍是 `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_basic_all.ps1` |
 | 日志有 `[error] unexpected` / 找不到 python | `.venv` 被删或未装依赖 | 恢复 `.venv` 并 `pip install -r requirements.txt`；脚本回退的 `python` 须在该账户 PATH 上 |
 | `summary_basic.json` 的 `failed>0` | 单台 SSH / 命令失败，不是调度器假成功 | 看 `devices[].status=fail` 的 id 与 `message`；看当日 `data/YYYY-MM-DD/<id>/meta_basic.json`。环境/账号问题记失败 id，禁止改 required 伪装成功 |
-| 退出码 2 | 参数或清单错误（profile / inventory） | 确认动作未改成 `--profile standard`；`docs/device-inventory.json` 可读 |
+| 退出码 2 | 参数或清单错误（profile / inventory / `--date` 不是本机当天） | 确认动作未改成 `--profile standard`；`docs/device-inventory.json` 可读。`--date` 只能省略或等于本机当天。历史日报走 `generate_daily_report.py`，不要用采集命令补历史目录 |
 | 认证失败、读不到私钥 | 任务账户与 `~/.ssh` 不一致；`ssh_key` 不是文件名 | 私钥只放用户 `~/.ssh/<ssh_key>`；禁止在任务参数里写密钥或口令 |
 | 日志在但 `summary_basic.json` 没有 | 看日志是否写到别的盘符/旧工作目录 | 包装脚本用 `$PSScriptRoot` 定位仓库根；不要从别的目录复制一份脚本单独跑 |
 
-collect 退出码：`0` 应采全部成功 / `1` 至少一台采集失败 / `2` 参数或清单错误。  
-调度器 `LastTaskResult` 与包装脚本 exit 一致。
+collect 退出码：`0` 应采全部成功 / `1` 至少一台采集失败 / `2` 参数、清单或非当天 `--date`。  
+调度器 `LastTaskResult` 与包装脚本 exit 一致。包装脚本不传 `--date`。
 
 ## 离开办公网
 
@@ -135,7 +139,9 @@ collect 退出码：`0` 应采全部成功 / `1` 至少一台采集失败 / `2` 
 - 2026-09-25：失败记录已经在盘上。只补日报，再跑登记（登记会重建索引）。不要为这一天再登设备。
 - 2026-09-26 至 2026-09-28：采集被中断，没有 summary。按 basic、standard、日报、登记的顺序各跑完一轮。
 
-仍用现有包装脚本。不改触发时间，不提高并发。
+仍用现有包装脚本，不传 `--date`。采集写的是动手那一天的目录，不是上面列出的历史日期。
+不要给 `collect.py` 加 `--date 2026-09-26` 这类参数去补造原始数据。
+已落盘的日期要重出日报，用 `generate_daily_report.py --date`。不改触发时间，不提高并发。
 
 ## 禁止
 

@@ -8,17 +8,23 @@
 
 ## 1. Current Status & Active Issues
 
-- **LAN-125 (In Review, PR #55)**: Close the remaining false-healthy / fail-open paths found by the 2026-10-11 repo audit (B1–B4). Analysis/parser only; no P0–P3 or deduction change, no command-table change. PR stays open.
+- **LAN-127 (Done)**: PR #58. Collection CLI `--date` must be the collector's local today (`date.today()`).
+  Omitted `--date` still passes `day=None`. A past or future date exits 2 in `main()` right after `parse_args`,
+  before settings, license, inventory, SSH, and collect. No `--force-date` and no environment bypass.
+  `collect_one` / `collect_batch` still accept a deterministic `day` for temp-root tests.
+  Historical reports use `generate_daily_report.py` and do not re-collect devices.
+  532 tests pass (13 in `tests/test_lan127_regression.py`), pyright 0 errors.
+- **LAN-125 (Done)**: Merged on main as `8897656` (PR #55). No P0–P3, deduction, or command-table change.
   - B1 incomplete batch: a profile without summary backfills device status from `meta_<profile>.json` (core device with failed standard meta was `ok`/`healthy`, now `collect_fail` P0 / `collect_failed`).
   - B2 `command_failed` when the command the parser reads failed, including an ok command with no payload that falls through to a failed fallback. `inputs` lists only commands the parser actually reads.
   - B3 risk engine reads `recent_log_events` (all last-24h lines, newest first) instead of the 8-line display sample.
   - B4 Huawei S5720 fan Status kept as `state`, so `env_fan_fault` can fire for Huawei.
   - Review round 1: H3C `fans` stays `("fan",)`. `_parse_environment` does not read `environment` for fans (that output is the temperature table; 2026-10-11 `display environment` raw has no fan lines). Listing `environment` would hide a failed `display fan` whenever temperature collection succeeded. DPtech fan/power already fall back to `environment` and already declare it. H3C power falls back to `power_supply`. Huawei temperature falls back to `health`. Warning-level tests cover those paths.
-  - Review round 2 (PR #55 `CHANGES_REQUESTED`): an ok command with empty output (`bytes == 0`) no longer suppresses `command_failed` when the parser falls through to a failed fallback (H3C `power` then `power_supply`, Huawei `temperature` then `health`, DPtech power/fans then `environment`). Suppression follows the command the parser reads, or a recorded environment `source`. Successful empty output (logs, no-info notices, an empty command the parser actually read) stays silent. 508 tests pass (25 in `tests/test_lan125_regression.py`), pyright 0 errors. PR #55 stays open for re-review.
-  - Review round 3: whitespace-only success (`bytes > 0`, `text.strip()` empty) is the same fall-through. New command meta field `nonblank` is `bool(text.strip())`. `bytes` stays the raw UTF-8 length. Missing `nonblank` keeps the round-2 `bytes` rule so historical meta is not reclassified. PR #55 stays open.
-  - Isolated offline replay of production day 2026-10-11, re-run after review round 3 (re-parse ok raw only, then report; no SSH; production `raw/` `data/` `reports/` `backups/` SHA-256 unchanged). `main` @ `5563d8b` replay matches the on-disk report (health 53, 8 risks, 14 `environment_unparsed`). This branch: health 41, 12 risks (extra `alarm_port_down` on dev-08/12/20, one `alarm_optical_rx_low` on dev-07), same 14 unparsed warnings plus 5 `command_failed` on H3C `alarm` (dev-14/15/17/18/19). Round 3 adds no further report delta: stored meta has no `nonblank`, and 0 of 229 ok standard commands were whitespace-only. 515 tests pass (32 in `tests/test_lan125_regression.py`), pyright 0 errors. PR #55 stays open.
+  - Review round 2 (PR #55 `CHANGES_REQUESTED`): an ok command with empty output (`bytes == 0`) no longer suppresses `command_failed` when the parser falls through to a failed fallback (H3C `power` then `power_supply`, Huawei `temperature` then `health`, DPtech power/fans then `environment`). Suppression follows the command the parser reads, or a recorded environment `source`. Successful empty output (logs, no-info notices, an empty command the parser actually read) stays silent. 508 tests pass (25 in `tests/test_lan125_regression.py`), pyright 0 errors.
+  - Review round 3: whitespace-only success (`bytes > 0`, `text.strip()` empty) is the same fall-through. New command meta field `nonblank` is `bool(text.strip())`. `bytes` stays the raw UTF-8 length. Missing `nonblank` keeps the round-2 `bytes` rule so historical meta is not reclassified.
+  - Isolated offline replay of production day 2026-10-11, re-run after review round 3 (re-parse ok raw only, then report; no SSH; production `raw/` `data/` `reports/` `backups/` SHA-256 unchanged). `main` @ `5563d8b` replay matches the on-disk report (health 53, 8 risks, 14 `environment_unparsed`). This branch: health 41, 12 risks (extra `alarm_port_down` on dev-08/12/20, one `alarm_optical_rx_low` on dev-07), same 14 unparsed warnings plus 5 `command_failed` on H3C `alarm` (dev-14/15/17/18/19). Round 3 adds no further report delta: stored meta has no `nonblank`, and 0 of 229 ok standard commands were whitespace-only. 515 tests pass (32 in `tests/test_lan125_regression.py`), pyright 0 errors.
   - Review round 4: Huawei `_parse_alarms` reads `trapbuffer` into `trap_count`, but `_ALARM_INPUTS` did not declare it, so a failed `trapbuffer` stayed silent when `alarm_active` and `logbuffer` succeeded. `alarms.json` `inputs.traps` is now `["trapbuffer"]` alone (not a `logbuffer` fallback). `load_day` labels that section `Trap 缓冲`. Empty or whitespace-only success stays silent. Missing `nonblank` still uses the `bytes` rule. No command-table change, no P0–P3 or deduction change. H3C does not collect `trapbuffer` and does not declare it. 519 tests pass (36 in `tests/test_lan125_regression.py`), pyright 0 errors.
-  - Round 4 offline replay (no SSH; production `raw/` `data/` `reports/` `backups/` SHA-256 unchanged, 30805 files). Re-parsed ok standard raw for 2026-10-11 and 2026-10-12, then generated the report with and without `inputs.traps`. Both days are identical across that cut: 2026-10-11 stays health 41, 12 risks, 14 `environment_unparsed`, 5 H3C `alarm` `command_failed`; 2026-10-12 is health 53, 8 risks, the same 14 + 5 warnings. All 11 Huawei `trapbuffer` commands on each day are `ok` with payload, so this round adds no production warning. Stored meta has no Huawei `trapbuffer` failure on any collected day. A temp-only edit of dev-02 (siblings left `ok`; `trapbuffer` set `ok=false`) emits one `Trap 缓冲` `command_failed` on both the 2026-10-12 meta (`nonblank` present) and the 2026-10-11 meta (`nonblank` absent). PR #55 stays open.
+  - Round 4 offline replay (no SSH; production `raw/` `data/` `reports/` `backups/` SHA-256 unchanged, 30805 files). Re-parsed ok standard raw for 2026-10-11 and 2026-10-12, then generated the report with and without `inputs.traps`. Both days are identical across that cut: 2026-10-11 stays health 41, 12 risks, 14 `environment_unparsed`, 5 H3C `alarm` `command_failed`; 2026-10-12 is health 53, 8 risks, the same 14 + 5 warnings. All 11 Huawei `trapbuffer` commands on each day are `ok` with payload, so this round adds no production warning. Stored meta has no Huawei `trapbuffer` failure on any collected day. A temp-only edit of dev-02 (siblings left `ok`; `trapbuffer` set `ok=false`) emits one `Trap 缓冲` `command_failed` on both the 2026-10-12 meta (`nonblank` present) and the 2026-10-11 meta (`nonblank` absent).
 - **LAN-123 (Done)**: Merged on main as `e6ab7b8` (PR #51). Cockpit SQLite concurrency and read-model hardening. Do not treat PR #51 as an open merge.
 - **LAN-124 (Done)**: Merged on main as `27c8f92` (PR #53). Environment false-healthy fix and the LAN-121 Phase 2 follow-ups that landed in code. Open leftovers (F-4–F-9) are next-step notes, not an open ticket.
 - **LAN-121 (In Review)**: Parser field corrections and doc alignment completed. The 2026-10-10 read-only Phase 2 pass on the 02:30 artifacts returned FAIL; follow-ups landed in LAN-124 (`27c8f92`). The same-evening supplementary serial rerun returned CONDITIONAL PASS (22/22 basic and standard, report/registration/index/API agree, dev-14/dev-15 `env_fan_fault`, Eth-Trunk excluded from Huawei error sums). Missed-window scheduler catch-up was not exercised and is not claimed fixed. Ticket left open. Report: `docs/LAN-121-phase2-supplementary-2026-10-10.md`.
@@ -40,6 +46,19 @@
 ---
 
 ## 3. Active Decisions (Phase 6)
+
+### Decisions (2026-10-12, LAN-127)
+- Production collection (`scripts/collect.py` and `collect_basic.py`) accepts `--date` only when it equals local today.
+  The check is `date.today()` through `_local_today()`: local calendar day, not UTC, not the device clock.
+  Omitted `--date` still passes `day=None` into collect, which applies that same default.
+  Past and future dates exit 2 in `main()` immediately after `parse_args`,
+  before settings, license, inventory, SSH, and collect.
+  No `--force-date` and no environment bypass.
+- `collect_one` / `collect_batch` still accept an explicit `day` for a deterministic date under a temp root.
+  Do not backfill historical raw through the production CLI.
+  Rebuild a historical report with `generate_daily_report.py` from data already on disk.
+- Pitfall: `datetime.now(timezone.utc).date()` is the wrong clock near local midnight.
+  `datetime.date.today` is immutable on Python 3.11 and cannot be patched; tests replace `_local_today`.
 
 ### Decisions (2026-10-11, LAN-125)
 - No summary for a profile → device row status comes from a readable `meta_<profile>.json`: `success is True` → `ok`, anything else → `fail` (existing `collect_fail` rule: core/critical P0, else P1). Summary rows still win when the summary exists, even if the meta is newer (single-device rerun not reflected; audit B7, open). Meta stating another `profile` or unreadable JSON is not used. `inspected[].basic_status_source` / `standard_status_source` = `summary` / `meta` / null. Replaces the LAN-108 "do not backfill device rows from meta" rule (user decision).
@@ -112,7 +131,11 @@
 
 ## 5. Next Steps
 
-1. LAN-125 PR #55 review round 4 is addressed on `fix/LAN-125`. Leave the PR open for re-review. Do not open a second PR. Do not merge until that review passes. Do not start LAN-127.
+1. LAN-121 stays open and is not accepted. After the next normal scheduled collection writes a new day
+   (basic 02:30, then standard 03:30, then report 04:00, then registration 04:15),
+   re-check that day read-only under the existing Phase 2 plan.
+   Do not start the four jobs together. Do not re-collect past dates.
+   A missed-window catch-up is not acceptance. This step has no new collection result.
 2. Decide on report-only regeneration for 2026-10-08 (LAN-121 Phase 2 plan); no historical re-collection.
 3. **LAN-124 leftovers (ticket Done, not reopened)**:
    - F-4 parser coverage: S9810 `Fan-tray`/`PowerID` tables, S5120 `SlotNo` temperature, S5120-SI `hotspot` without slot column, AC6005 `Slot 0: Fan 0 is normal.`/`PWRI` row, USG9560 `Slotid`/`No Present mode State` tables, S5130S `PowerID` table — all currently guarded by `environment_unparsed`.

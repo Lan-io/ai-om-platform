@@ -9,6 +9,10 @@
 python scripts/collect.py --profile standard --all
 ```
 
+这条命令不带 `--date`。采集日就是采集机当天。不要追加 `--date` 去写历史或未来目录：
+过去或未来日期会在连设备之前以退出码 2 拒绝。
+已有 `data/` 要重出日报，用 `generate_daily_report.py --date`，那不是再采集一次。
+
 包装脚本优先用仓库 `.venv\Scripts\python.exe`。
 
 ## 文件
@@ -119,11 +123,11 @@ Unregister-ScheduledTask -TaskName "AI-OM-standard-daily" -Confirm:$false
 | LastTaskResult ≠ 0，无 SUMMARY | 包装脚本是否把 Python stderr 当成终止错误 | 日志只有 start、没有正文和 `exit=` 时，先看是不是 Windows PowerShell 5.1 把 stderr 当成终止错误，不要先归因到 ExecutionPolicy、工作目录或脚本路径。动作仍须 Bypass，工作目录仍是仓库根，脚本仍是 `run_standard_all.ps1` |
 | 找不到 python | `.venv` 缺失 | 恢复 venv 并安装 `requirements.txt` |
 | `summary_standard.json` failed>0 | 单台 SSH/命令失败 | 记失败 id；看 `meta_standard.json`；不改 required 伪装成功 |
-| 退出码 2 | 参数或清单 | 确认 `--profile standard`；inventory 可读 |
+| 退出码 2 | 参数、清单，或 `--date` 不是本机当天 | 确认 `--profile standard`；inventory 可读。`--date` 只能省略或等于本机当天。历史日报走 `generate_daily_report.py`，不要用采集命令补历史目录 |
 | 读不到私钥 | 任务账户与 `~/.ssh` 不一致 | 密钥只放 `~/.ssh/<ssh_key>` |
 | 写到 basic 日志或 basic 任务被改 | 注册时复制错任务名/脚本 | 本任务只用 `run_standard_all.ps1` 与 `standard-all-*.log` |
 
-collect 退出码：`0` 全部成功 / `1` 至少一台失败 / `2` 参数或清单错误。
+collect 退出码：`0` 全部成功 / `1` 至少一台失败 / `2` 参数、清单或非当天 `--date`。包装脚本不传 `--date`。
 
 ## 离开办公网
 
@@ -136,6 +140,8 @@ collect 退出码：`0` 全部成功 / `1` 至少一台失败 / `2` 参数或清
 
 - 2026-09-25：失败记录已经在盘上。只补日报，再跑登记（登记会重建索引）。不要为这一天再登设备。
 - 2026-09-26 至 2026-09-28：采集被中断，没有 summary。按 basic、standard、日报、登记的顺序各跑完一轮。
+  包装脚本不传 `--date`，写的是动手那一天，不是这些历史日期。不要用 `collect.py --date` 补造原始数据。
+  已落盘的日期要重出日报，用 `generate_daily_report.py --date`。
 
 仍用现有包装脚本。不改触发时间，不提高并发。
 

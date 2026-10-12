@@ -138,6 +138,11 @@ python scripts/serve_cockpit_api.py --port 8766
 - `--profile`：`basic` 或 `standard`；其它值退出码 2
 - `standard` 目前 Huawei + H3C + DPtech LSW（switch）+ ADX（loadbalancer）；其它厂商/类型单台 exit 2，批量 skip
 - `--device-id` 与 `--all` 互斥，必须具备其中之一
+- `--date`：可选，`YYYY-MM-DD`。省略时采集日是采集机本机当天（`date.today()`，本地日历日，不是 UTC，也不是设备时钟）。
+  显式传入只能等于本机当天。早于或晚于当天退出码 2，发生在读配置、许可检查、读 inventory、建立 SSH 之前，
+  也不调用 `collect_one` / `collect_batch`，不写 `raw/`、`data/`、`backups/`。没有 `--force-date`，也没有环境变量可以越过。
+  `collect_basic.py` 走同一个入口。历史日报用 `generate_daily_report.py --date` 读已经落盘的 `data/`，不是再登录设备补采。
+  日期字符串非法时仍是 argparse 用法错误（退出码 2）
 - 批量按 `docs/device-inventory.json` **数组顺序**、单进程顺序执行；单台失败默认继续
 - 批量只采集：`enabled: true` + 非空文件名 `ssh_key` + 已实现该 profile 的 vendor
 - 可选 `--fail-fast`：遇首台失败即停
