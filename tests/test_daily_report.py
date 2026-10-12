@@ -780,7 +780,11 @@ class TestDailyReportCli(unittest.TestCase):
             self.assertNotEqual(group["deduction"], info_finding.deduction)
 
     def test_meta_without_summary_is_incomplete_batch(self) -> None:
-        """LAN-108: written meta, missing summary → 批次未完成, counts from meta only."""
+        """LAN-108: written meta, missing summary → 批次未完成, counts from meta only.
+
+        LAN-125: the device row status is now backfilled from the same meta
+        (success → ok, otherwise fail → collect_fail), source ``meta``.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _write_json(
@@ -831,11 +835,18 @@ class TestDailyReportCli(unittest.TestCase):
             self.assertEqual(standard["eligible"], 0)
             self.assertEqual(standard["succeeded"], 0)
             by_id = {row["device_id"]: row for row in analysis["inspected"]}
-            self.assertEqual(by_id["dev-01"]["basic_status"], "data")
-            self.assertEqual(by_id["dev-02"]["basic_status"], "data")
-            self.assertEqual(by_id["dev-03"]["basic_status"], "data")
+            self.assertEqual(by_id["dev-01"]["basic_status"], "ok")
+            self.assertEqual(by_id["dev-02"]["basic_status"], "ok")
+            self.assertEqual(by_id["dev-03"]["basic_status"], "fail")
+            for device_id in ("dev-01", "dev-02", "dev-03"):
+                self.assertEqual(by_id[device_id]["basic_status_source"], "meta")
+                self.assertIsNone(by_id[device_id]["standard_status_source"])
             self.assertNotIn("dev-04", by_id)
-            self.assertNotIn("collect_fail", [r["code"] for r in analysis["risks"]])
+            fails = [r for r in analysis["risks"] if r["code"] == "collect_fail"]
+            self.assertEqual([r["device_id"] for r in fails], ["dev-03"])
+            self.assertEqual(fails[0]["severity"], "P1")
+            self.assertIn("One or more required commands failed", fails[0]["problem"])
+            self.assertIn("批次未完成 · meta", html)
             self.assertRegex(
                 html,
                 r"<td>basic</td>\s*<td>批次未完成</td>\s*<td>3</td>\s*<td>2</td>\s*<td>1</td>\s*<td>0</td>",

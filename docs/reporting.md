@@ -1,6 +1,6 @@
 # 日报与风险规则 — AI-OM-Platform
 
-正式交付：`reports/YYYY-MM-DD/analysis.json` + `reports/YYYY-MM-DD/daily_inspection.html`。  
+正式交付：`reports/YYYY-MM-DD/analysis.json` + `reports/YYYY-MM-DD/daily_inspection.html`。
 `daily_inspection.md` 仅为调试副本，默认仍生成，不是唯一交付。
 
 运行时不调用模型。不改采集命令表。
@@ -13,7 +13,7 @@ python scripts/generate_daily_report.py --date YYYY-MM-DD
 python scripts/generate_daily_report.py --date YYYY-MM-DD --no-markdown
 ```
 
-只读 `data/YYYY-MM-DD/` 与 `docs/device-inventory.json`。  
+只读 `data/YYYY-MM-DD/` 与 `docs/device-inventory.json`。
 退出码：`0` 已写出正式文件（缺摘要/单机 JSON 则该段降级）/ `2` 参数错误或当日 `data/` 不存在。
 
 浏览器打开 HTML，可用系统打印为 PDF（CSS 按 **A4 纵向**；打印对话框可改横向）。
@@ -34,8 +34,12 @@ python scripts/generate_daily_report.py --date YYYY-MM-DD --no-markdown
 
 没有这份汇总，但当日已有 `meta_<profile>.json`：该剖面标成「批次未完成」，文案不是「未采集 / 无该批次」。
 应采 / 成功 / 失败只数这些 meta（`success` 为 true 算成功，其余不算成功）。没有该剖面 meta 的设备不算成功，也不计入应采。
-跳过记 0（meta 里没有跳过清单，不拿清单台数去填）。设备一览里该剖面仍是 `data`
-（summary 没有 ok/fail/skipped，目录在）。不从 meta 补设备行状态，也不补写 summary 文件。
+跳过记 0（meta 里没有跳过清单，不拿清单台数去填）。
+
+设备行状态（LAN-125）：该剖面没有 summary 时，用该设备可读的 `meta_<profile>.json` 回填：`success` 为 true 记 `ok`，其余（false 或缺
+bool）记 `fail`，并沿用下文「任一批次 status=fail」的采集失败规则（核心/关键 P0，其余 P1）。`inspected[]` 的
+`basic_status_source` / `standard_status_source` 记 `summary` 或 `meta`，HTML 设备一览标「批次未完成 · meta」。summary 存在时仍以
+summary 设备行为准（即使 meta 更新）。meta 的 `profile` 写明是别的剖面、或 JSON 损坏时不回填（损坏另有解析提示）。不补写 summary 文件。
 
 summary 与该剖面的 `meta_<profile>.json` 都没有：仍是「未采集」，计数保持空（页面是破折号）。另一剖面的目录、`resources.json`，或最后一次的 `meta.json`，都不能证明这个剖面跑过。
 
@@ -43,7 +47,7 @@ summary 与该剖面的 `meta_<profile>.json` 都没有：仍是「未采集」�
 
 ## 风险规则
 
-判定用 inventory 的 `role` / `tags`，以及已有 JSON 字段。  
+判定用 inventory 的 `role` / `tags`，以及已有 JSON 字段。
 **不再**把「`active_count>0` → 一律 P1 / −10」当作规则。告警按原文级别与类型计分。
 
 | 等级 | 条件 | 扣分 |
@@ -63,7 +67,8 @@ summary 与该剖面的 `meta_<profile>.json` 都没有：仍是「未采集」�
 备份：**`config_backup.collected=true` 或当日非空 `backups/YYYY-MM-DD/<device-id>.cfg` 即为已备份**。standard-only
 目录只要盘上有当日 cfg，不算缺失。
 
-告警 `影响`/`建议` 按类型写死。来源仅为 `alarms.active_sample` 与 `recent_log_sample`（近期日志），不用接口表/配置快照判断 Up/Down。
+告警 `影响`/`建议` 按类型写死。来源仅为 `alarms.active_sample` 与 `recent_log_events`（近 24h 全部日志行，按解析时间倒序，上限 200；旧
+JSON 无该字段时回退 `recent_log_sample`），不用接口表/配置快照判断 Up/Down。`recent_log_sample` 是同一顺序的前 8 条，仅供展示（LAN-125）。
 
 计划内不记问题：
 
@@ -72,9 +77,9 @@ summary 与该剖面的 `meta_<profile>.json` 都没有：仍是「未采集」�
 - 接入交换机（`role=access`）半双工忽略；非接入角色仍记
 - 电源槽位空置（INFO `Power N is absent`）视为冗余空槽，不记故障；仅电源故障（faulty/ERROR）记问题
 
-同一设备同一类型多条告警合并为一条风险（扣一次该类型分；级别与扣分取组内最重一条，不取首条）。  
-同一设备同一端口当日多次 Up/Down 只计 **一条**、扣 **一次**，文案标明「当日 N 次 up/down」。  
-「网络健康」告警为通栏单列，展示完整原文。配置备份不单独成节、不做图，在「当日巡检成果」下用一句话说明覆盖情况。  
+同一设备同一类型多条告警合并为一条风险（扣一次该类型分；级别与扣分取组内最重一条，不取首条）。
+同一设备同一端口当日多次 Up/Down 只计 **一条**、扣 **一次**，文案标明「当日 N 次 up/down」。
+「网络健康」告警为通栏单列，展示完整原文。配置备份不单独成节、不做图，在「当日巡检成果」下用一句话说明覆盖情况。
 运维建议每条带 **主机名** 与 **管理地址**。
 
 未尝试采集、也无设备目录的清单行不参与备份缺失判定，也不列入「已巡检」。
@@ -114,7 +119,17 @@ HTML「巡检设备一览」备份列展示上述中文。登记表「配置备�
 
 - `health_score`：从 100 起，减去各风险行的 `deduction`，限制在 0–100。
 - `risk_level`：有 P0 → `CRITICAL`；否则有 P1 → `HIGH`；否则有 P2 → `MEDIUM`；否则 `LOW`（含仅 P3 或无风险）。
-- `parse_warnings`：JSON 损坏、缺关键文件、日志时间戳全部解析失败、或环境段（温度/电源/风扇）有命令输出但解析为 0 项（`environment_unparsed`）时的提示；**不参与 P0–P2 扣分**，也不进入健康分公式。HTML 以 P3
+- `parse_warnings`：JSON 损坏、缺关键文件、日志时间戳全部解析失败、环境段（温度/电源/风扇）有命令输出但解析为 0 项（`environment_unparsed`），或
+  standard 成功但某分区（告警/Trap 缓冲/近期日志/电源/风扇/温度/NTP）未被实际读到（`command_failed`；分区读取哪些命令由
+  parser 写在各 JSON 的 `inputs` 里，且必须是该分区实际读取的命令，含已经实现的回退）时的提示；**不参与 P0–P2 扣分**，也不进入健康分公式。
+  输入命令全部 `ok=false` 会提示。回退链上，前面的命令若被解析器当成空，不能挡住后面的失败：解析器会改读下一条，下一条失败则该分区未评估。新采集的 meta 用 `nonblank`（`bool(text.strip())`）表示有没有非空白输出；只有空白时 `nonblank` 为 false，即使 `bytes` 大于 0。`bytes` 仍是实际 UTF-8 字节数，含义不变。旧 meta 没有 `nonblank` 时不按空白重解释，仍只看 `bytes`（为 0 才算空）；没有 `bytes` 时 `ok` 仍视为可用输入。
+  解析器实际读到的命令若成功，即使输出为空或只有空白，也不提示（日志为空即无日志；空成功、仅空白，或 “There is no … information” 仍是无信息，不是失败）。
+  环境段已经写了 `source` 时只发 `environment_unparsed`，不重复发 `command_failed`。
+  H3C 风扇只读 `fan`（`environment` 是温度表，不是风扇回退）。H3C 电源在 `power` 为空时读 `power_supply`。Huawei 温度在
+  `temperature` 为空时读 `health`。DPtech 电源/风扇在各自命令为空时读 `environment`。Huawei `trapbuffer` 单独记为
+  `inputs.traps`，不是 `logbuffer` 或 `alarm_active` 的回退：这两条成功（包括输出为空）不能压掉 `trapbuffer` 失败；
+  `trapbuffer` 本身成功但输出为空或只有空白时不提示。未读取的命令不得写入 `inputs`，否则一条成功的无关命令会压掉
+  `command_failed`。HTML 以 P3
   提示列出。登记表单独一列「解析提示」展示当日 `analysis.json` 中按 `device_id` 的短摘要；有内容标黄，无则空；**不并入风险/异常摘要，不改
   `risk_engine`**。仅有解析提示、无风险项的设备在 `inspected[].outcome` 记为 `parse_warning`（HTML 显示「解析待确认」），计入
   `counts.parse_warning_devices` 与 `charts.outcome` 的 `parse_warning` 切片，不计入 `ok_devices`；
@@ -156,6 +171,6 @@ HTML「跨日趋势」节展示三类风险与资源变化；风险表可有「�
 
 ## HTML 呈现
 
-主列：主机名、管理地址、厂商、角色。`device_id` 仅作主机名下小字，不作表头主列。  
+主列：主机名、管理地址、厂商、角色。`device_id` 仅作主机名下小字，不作表头主列。
 含：当日成果饼图/柱状图（inline SVG）、全部已巡检设备一览、跨日趋势（无昨日则说明跳过）、风险表（新增 / 历史未恢复 / 连续 N
 天；设备记录时间或时钟不可靠）、网络健康（告警原文+扣分）。

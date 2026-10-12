@@ -1091,6 +1091,13 @@ class TestParseWarningsValidityAndContract(unittest.TestCase):
             dev_dir.mkdir(parents=True)
             _write_json(dev_dir / "meta_basic.json", {"profile": "basic", "success": True})
             _write_json(dev_dir / "device_status.json", {"hostname": "SW-01"})
+            _write_json(
+                dev_dir / "resources.json",
+                {
+                    "cpu": {"system_cpu_usage_percent": 5.0},
+                    "memory": {"memory_using_percent": 20.0},
+                },
+            )
             _write_json(dev_dir / "config_backup.json", {"collected": True})
             _write_json(dev_dir / "clock.json", {"ntp_synchronized": True})
             # Damaged alarms.json generates a device-level warning

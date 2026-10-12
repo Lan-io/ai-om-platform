@@ -17,7 +17,18 @@ from aion.parsers._common import (
     month_number,
     output_text as _text,
     resolve_reference,
+    section_inputs,
 )
+
+_ENV_INPUTS = {
+    "power": ("power", "power_supply"),
+    # ``display environment`` is the temperature table. Unlike DPtech, this
+    # parser does not read it when ``fan`` is empty, so it is not a fan input.
+    "fans": ("fan",),
+    "temperature": ("environment",),
+}
+_ALARM_INPUTS = {"alarms": ("alarm",), "logs": ("logbuffer",)}
+_CLOCK_INPUTS = {"ntp": ("ntp", "ntp_service")}
 
 # %Aug 14 08:43:20:084 2026 hostname MSG
 _H3C_LOG_TS_RE = re.compile(
@@ -158,6 +169,7 @@ def _parse_environment(outputs: dict[str, str]) -> dict[str, Any]:
             env_text,
             source=env_source(env_text, "environment", kind="temperature"),
         ),
+        "inputs": section_inputs(_ENV_INPUTS),
     }
 
 
@@ -312,14 +324,16 @@ def _parse_alarms(outputs: dict[str, str], *, ref: datetime) -> dict[str, Any]:
     def _ts(line: str) -> datetime | None:
         return parse_h3c_log_timestamp(line, default_tz)
 
-    time_filter, recent_count, sample, log_parsed = filter_recent_lines(
-        log_lines, _ts, ref
-    )
-    parsed_any = log_parsed or any(_ts(line) is not None for line in trap_lines)
-    if log_lines and not log_parsed:
+    recent = filter_recent_lines(log_lines, _ts, ref)
+    recent_count = recent.count
+    sample = recent.sample
+    events = recent.events
+    parsed_any = recent.parsed_any or any(_ts(line) is not None for line in trap_lines)
+    if log_lines and not recent.parsed_any:
         time_filter = "none"
         recent_count = 0
         sample = []
+        events = []
     else:
         time_filter = "parsed" if parsed_any else "none"
     return alarms_payload(
@@ -330,6 +344,8 @@ def _parse_alarms(outputs: dict[str, str], *, ref: datetime) -> dict[str, Any]:
         recent_count=recent_count,
         sample=sample,
         max_severity=_max_severity(active_lines),
+        events=events,
+        inputs=_ALARM_INPUTS,
     )
 
 
@@ -465,6 +481,7 @@ def _parse_clock(outputs: dict[str, str]) -> dict[str, Any]:
         "timezone": timezone_name,
         "ntp_synchronized": synced,
         "ntp_detail": detail,
+        "inputs": section_inputs(_CLOCK_INPUTS),
     }
 
 

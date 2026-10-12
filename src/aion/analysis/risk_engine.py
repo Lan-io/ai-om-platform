@@ -484,6 +484,8 @@ def _roster_row(record: DeviceRecord, device_risks: list[dict[str, Any]]) -> dic
         **_identity(record),
         "basic_status": _status_label(record, "basic"),
         "standard_status": _status_label(record, "standard"),
+        "basic_status_source": record.status_sources.get("basic"),
+        "standard_status_source": record.status_sources.get("standard"),
         "backup_present": record.backup_present,
         "backup_status": record.backup_status,
         "backup_status_label": status_label(record.backup_status),

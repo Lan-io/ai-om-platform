@@ -116,6 +116,11 @@ class CommandResult:
     raw_path: str | None = None
     error: str | None = None
     bytes: int = 0
+    # True when the payload ``str.strip()`` is non-empty. Independent of
+    # ``bytes``: whitespace-only output has a positive byte count and is
+    # still blank to the parsers. Failed commands record the fragment, not
+    # the ``[collect error]`` line (same split as ``bytes``).
+    nonblank: bool = False
 
 
 @dataclass
@@ -693,12 +698,18 @@ def _cap_idle_partial(text: str) -> tuple[str, bool]:
     return fragment, True
 
 
-def _idle_timeout_raw(exc: SSHError) -> tuple[str, int]:
-    """Raw file body for a failed command, plus kept-fragment byte count.
+def _payload_nonblank(text: str) -> bool:
+    """Whether parsers would keep ``text`` (they skip ``not text.strip()``)."""
+    return bool(text.strip())
+
+
+def _idle_timeout_raw(exc: SSHError) -> tuple[str, int, bool]:
+    """Raw file body, kept-fragment byte count, and fragment nonblank flag.
 
     Idle timeout carries ``exc.partial``. Other SSH errors do not, and stay
     error-line only with a zero byte count. The count is the fragment, not
     the error line, so an empty stall stays distinguishable from a large one.
+    ``nonblank`` uses the same fragment: the error line is not payload.
     """
     partial = exc.partial if isinstance(exc.partial, str) else ""
     fragment, truncated = _cap_idle_partial(partial) if partial else ("", False)
@@ -715,7 +726,7 @@ def _idle_timeout_raw(exc: SSHError) -> tuple[str, int]:
             f"(cap {_IDLE_TIMEOUT_RAW_CAP_BYTES})\n"
         )
     chunks.append(f"[collect error] {exc}\n")
-    return "".join(chunks), len(fragment.encode("utf-8"))
+    return "".join(chunks), len(fragment.encode("utf-8")), _payload_nonblank(fragment)
 
 
 def _run_one_command(
@@ -748,6 +759,7 @@ def _run_one_command(
                 raw_path=str(raw_path),
                 error=rejected,
                 bytes=len(output.encode("utf-8")),
+                nonblank=_payload_nonblank(output),
             )
         if item.is_config and output.strip():
             backup = backups_device_file(device_id, collect_day, root)
@@ -759,11 +771,12 @@ def _run_one_command(
             required=item.required,
             raw_path=str(raw_path),
             bytes=len(output.encode("utf-8")),
+            nonblank=_payload_nonblank(output),
         )
     except SSHError as exc:
         # Error line stays. An idle-timeout buffer is written beside it, capped.
         # Failed output never goes to backups/; that path is success + is_config.
-        body, kept_bytes = _idle_timeout_raw(exc)
+        body, kept_bytes, nonblank = _idle_timeout_raw(exc)
         write_raw(raw_path, body)
         return CommandResult(
             name=item.name,
@@ -773,6 +786,7 @@ def _run_one_command(
             raw_path=str(raw_path),
             error=str(exc),
             bytes=kept_bytes,
+            nonblank=nonblank,
         )
 
 
@@ -813,6 +827,7 @@ def _build_meta(
                 "required": r.required,
                 "raw_path": r.raw_path,
                 "bytes": r.bytes,
+                "nonblank": r.nonblank,
                 "error": r.error,
             }
             for r in cmd_results

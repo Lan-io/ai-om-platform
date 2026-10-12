@@ -51,6 +51,7 @@ class DeviceRecord:
     # True if any profile listed this device as ok or fail (attempted).
     attempted: bool = False
     statuses: dict[str, str | None] = field(default_factory=dict)
+    status_sources: dict[str, str] = field(default_factory=dict)
     fail_messages: dict[str, str] = field(default_factory=dict)
     cpu_percent: float | None = None
     memory_percent: float | None = None
@@ -191,6 +192,184 @@ def _env_fault_ids(section: Any) -> list[str]:
             chassis = item.get("chassis")
             out.append(f"{chassis}/{ident}" if chassis is not None else ident)
     return out
+
+
+_SECTION_LABELS = {
+    "power": "电源",
+    "fans": "风扇",
+    "temperature": "温度",
+    "alarms": "活跃告警",
+    "traps": "Trap 缓冲",
+    "logs": "近期日志",
+    "ntp": "NTP",
+}
+
+
+def _declared_inputs(*payloads: Any) -> list[tuple[str, list[str]]]:
+    out: list[tuple[str, list[str]]] = []
+    for payload in payloads:
+        if not isinstance(payload, dict):
+            continue
+        declared = payload.get("inputs")
+        if not isinstance(declared, dict):
+            continue
+        for key, names in declared.items():
+            if key not in _SECTION_LABELS or not isinstance(names, list):
+                continue
+            out.append(
+                (key, [str(n).strip() for n in names if isinstance(n, str) and n.strip()])
+            )
+    return out
+
+
+def _environment_sources(environment: Any) -> dict[str, str]:
+    """Section key → parser ``source`` when that section consumed real text."""
+    out: dict[str, str] = {}
+    if not isinstance(environment, dict):
+        return out
+    for key in ("power", "fans", "temperature"):
+        section = environment.get(key)
+        if not isinstance(section, dict):
+            continue
+        source = section.get("source")
+        if isinstance(source, str) and source.strip():
+            out[key] = source.strip()
+    return out
+
+
+def _command_nbytes(cmd: dict[str, Any]) -> int | None:
+    """Byte length from meta, or None when the field is absent (legacy JSON).
+
+    ``bool`` is an ``int`` subclass and is not a length. ``bytes`` stays the
+    raw UTF-8 length, including whitespace-only output.
+    """
+    raw = cmd.get("bytes")
+    if type(raw) is int:
+        return raw
+    return None
+
+
+def _command_nonblank(cmd: dict[str, Any]) -> bool | None:
+    """Collect-time ``bool(text.strip())``, or None when the field is absent.
+
+    Only a real bool counts. Old meta has no ``nonblank`` and must keep the
+    ``bytes`` rule instead of being re-read as whitespace.
+    """
+    raw = cmd.get("nonblank")
+    if type(raw) is bool:
+        return raw
+    return None
+
+
+def _command_has_payload(
+    ok: bool, nbytes: int | None, nonblank: bool | None
+) -> bool:
+    """Whether the parser would keep this command instead of falling through.
+
+    New meta: ``nonblank`` matches ``text.strip()``. Whitespace-only output
+    is not payload even when ``bytes > 0``. Old meta (field absent): ``bytes
+    != 0`` still counts, and missing ``bytes`` still counts, so a historical
+    ok row is not reclassified.
+    """
+    if not ok:
+        return False
+    if nonblank is not None:
+        return nonblank
+    return nbytes != 0
+
+
+def _fallback_is_covered(
+    tried: list[str],
+    results: dict[str, tuple[bool, str, int | None, bool | None]],
+) -> bool:
+    """Whether the command the parser actually reads succeeded.
+
+    Parsers walk ``inputs`` in order and keep the first ok command whose
+    text is non-blank. An ok command with no payload falls through and does
+    not cover a later failure. If every attempted command is blank, the last
+    one is what the parser reads: an ok result there is legitimate empty
+    output (no logs, a no-info notice is non-blank text and stops earlier),
+    not a failure.
+    """
+    chosen_ok = False
+    for name in tried:
+        ok, _error, nbytes, nonblank = results[name]
+        chosen_ok = ok
+        if _command_has_payload(ok, nbytes, nonblank):
+            return True
+    return chosen_ok
+
+
+def _command_failure_warnings(
+    warnings: list[dict[str, Any]],
+    meta: Any,
+    sections: list[tuple[str, list[str]]],
+    sources: dict[str, str] | None = None,
+) -> None:
+    """Section not evaluated: not the same as a successful empty command.
+
+    Collect hands only ok outputs to the parser, so a timed-out or rejected
+    optional command otherwise reads as "no alarms" / "no fan info". An
+    earlier ok command with blank output does not cover a failed fallback
+    the parser then selects. Blank means ``nonblank`` is false when that
+    field is present, else ``bytes == 0`` on old meta. A recorded environment
+    ``source`` means the parser consumed text (``environment_unparsed`` owns
+    that case).
+    """
+    if not isinstance(meta, dict) or meta.get("success") is not True:
+        return
+    commands = meta.get("commands")
+    if not isinstance(commands, list):
+        return
+    parsed_sources = sources or {}
+    results: dict[str, tuple[bool, str, int | None, bool | None]] = {}
+    for cmd in commands:
+        if not isinstance(cmd, dict):
+            continue
+        name = str(cmd.get("name") or "").strip()
+        if not name:
+            continue
+        ok = cmd.get("ok") is True
+        if name not in results or ok:
+            results[name] = (
+                ok,
+                str(cmd.get("error") or "").strip(),
+                _command_nbytes(cmd),
+                _command_nonblank(cmd),
+            )
+    for key, inputs in sections:
+        if parsed_sources.get(key):
+            continue
+        tried = [name for name in inputs if name in results]
+        if not tried or _fallback_is_covered(tried, results):
+            continue
+        label = _SECTION_LABELS[key]
+        failed = [name for name in tried if not results[name][0]]
+        empty_ok = [
+            name
+            for name in tried
+            if not _command_has_payload(results[name][0], results[name][2], results[name][3])
+            and results[name][0]
+        ]
+        error = next((results[name][1] for name in failed if results[name][1]), "")
+        detail = f"：{error[:80]}" if error else ""
+        if empty_ok and failed:
+            message = (
+                f"{label}采集无可用输出（{'、'.join(empty_ok)} 成功但为空，"
+                f"{'、'.join(failed)} 失败{detail}），"
+                f"{label}状态未评估，不得当作正常。"
+            )
+        else:
+            message = (
+                f"{label}采集命令全部失败（{'、'.join(tried)}{detail}），"
+                f"{label}状态未评估，不得当作正常。"
+            )
+        _append_parse_warning(
+            warnings,
+            code="command_failed",
+            file="meta_standard.json",
+            message=message,
+        )
 
 
 def _maybe_log_timestamp_warning(
@@ -399,6 +578,19 @@ def _summary_row(
     return None
 
 
+def _status_from_meta(meta: Any, profile: str) -> tuple[str, str]:
+    """No summary for this profile: a readable meta decides ok / fail (LAN-125)."""
+    if not isinstance(meta, dict):
+        return "", ""
+    stated = meta.get("profile")
+    if stated is not None and str(stated).strip() and str(stated).strip() != profile:
+        return "", ""
+    if meta.get("success") is True:
+        return "ok", ""
+    error = _first_text(meta.get("error")) or f"meta_{profile}.json 未记录成功（批次汇总未写出）"
+    return "fail", error
+
+
 def _cfg_on_disk(root: Path, day: date, device_id: str) -> bool:
     path = backups_device_file(device_id, day, root)
     try:
@@ -433,16 +625,25 @@ def _build_device(
         meta = meta_std
 
     statuses: dict[str, str | None] = {}
+    status_sources: dict[str, str] = {}
     fail_messages: dict[str, str] = {}
     attempted = False
+    metas = {"basic": meta_basic, "standard": meta_std}
     for profile in PROFILES:
         row = _summary_row(profiles, device_id, profile)
         status = str(row.get("status") or "").strip() if row else ""
+        message = str(row.get("message") or "").strip() if row else ""
+        source = "summary" if status else ""
+        if not status and not profiles[profile].present:
+            status, message = _status_from_meta(metas[profile], profile)
+            source = "meta" if status else ""
         statuses[profile] = status or None
+        if source:
+            status_sources[profile] = source
         if status in ("ok", "fail"):
             attempted = True
-        if row is not None and status == "fail":
-            fail_messages[profile] = str(row.get("message") or "").strip()
+        if status == "fail":
+            fail_messages[profile] = message
 
     summary_host = ""
     summary_vendor = ""
@@ -474,6 +675,7 @@ def _build_device(
         has_data_dir=has_dir,
         attempted=attempted,
         statuses=statuses,
+        status_sources=status_sources,
         fail_messages=fail_messages,
         backup_applicable=has_dir or attempted,
         backup_on_disk=_cfg_on_disk(root, day, device_id),
@@ -506,6 +708,7 @@ def _build_device(
         )
 
     alarms_path = device_dir / "alarms.json"
+    alarms: dict[str, Any] | None = None
     if alarms_path.is_file():
         alarms = _read_json_object(alarms_path, rec.parse_warnings)
         if isinstance(alarms, dict):
@@ -513,7 +716,8 @@ def _build_device(
             samples = alarms.get("active_sample") or []
             if isinstance(samples, list):
                 rec.alarm_samples = [str(s) for s in samples if str(s).strip()]
-            logs = alarms.get("recent_log_sample") or []
+            events = alarms.get("recent_log_events")
+            logs = events if isinstance(events, list) else alarms.get("recent_log_sample") or []
             if isinstance(logs, list):
                 rec.recent_logs = [str(s) for s in logs if str(s).strip()]
             max_sev = alarms.get("max_severity")
@@ -564,6 +768,13 @@ def _build_device(
         if isinstance(temperature, dict):
             rec.temperature_abnormal = as_int(temperature.get("abnormal"))
             rec.temperature_max_c = as_float(temperature.get("max_c"))
+
+    _command_failure_warnings(
+        rec.parse_warnings,
+        meta_std,
+        _declared_inputs(environment, alarms, clock),
+        _environment_sources(environment),
+    )
 
     backup = _read_json_object(device_dir / "config_backup.json", rec.parse_warnings)
     if isinstance(backup, dict):

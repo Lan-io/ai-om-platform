@@ -17,7 +17,22 @@ from aion.parsers._common import (
     output_text as _text,
     parse_tz_offset,
     resolve_reference,
+    section_inputs,
 )
+
+_ENV_INPUTS = {
+    "power": ("power",),
+    "fans": ("fan",),
+    "temperature": ("temperature", "health"),
+}
+# trapbuffer is its own read (trap_count). It is not a logbuffer fallback:
+# a successful alarm_active or logbuffer must not hide a failed trapbuffer.
+_ALARM_INPUTS = {
+    "alarms": ("alarm_active",),
+    "traps": ("trapbuffer",),
+    "logs": ("logbuffer",),
+}
+_CLOCK_INPUTS = {"ntp": ("ntp", "ntp_service")}
 
 # #Aug 15 2025 22:41:27+08:00  or  Aug 14 2026 14:31:23+08:00
 _LOG_TS_RE = re.compile(
@@ -207,6 +222,7 @@ def _parse_environment(outputs: dict[str, str]) -> dict[str, Any]:
             temp_text,
             source=env_source(temp_text, temp_source, kind="temperature"),
         ),
+        "inputs": section_inputs(_ENV_INPUTS),
     }
 
 
@@ -263,6 +279,7 @@ def _parse_fans(text: str) -> dict[str, Any]:
         mode_m = re.search(r"\b(AUTO|MANUAL)\b", line, re.I)
         if mode_m:
             mode = mode_m.group(1).upper()
+        state: str | None = None
         if m:
             fan_id = m.group("id").upper()
             online = m.group("online").capitalize()
@@ -274,6 +291,7 @@ def _parse_fans(text: str) -> dict[str, Any]:
             online = slot_m.group("online").capitalize()
             speed = slot_m.group("speed")
             fan_chassis = int(slot_m.group("slot"))
+            state = slot_m.group("status")
         items.append(
             {
                 "chassis": fan_chassis,
@@ -281,6 +299,7 @@ def _parse_fans(text: str) -> dict[str, Any]:
                 "online": online,
                 "speed": speed,
                 "mode": mode,
+                "state": state,
             }
         )
     present = sum(1 for i in items if i["online"] == "Present")
@@ -332,7 +351,7 @@ def _parse_alarms(outputs: dict[str, str], *, ref: datetime) -> dict[str, Any]:
     trap_lines = matching_lines(_text(outputs, "trapbuffer"), _LOG_TS_RE)
     log_lines = matching_lines(_text(outputs, "logbuffer"), _LOG_TS_RE)
     default_tz = ref.tzinfo or DEFAULT_TZ
-    time_filter, recent_count, sample, _parsed = filter_recent_lines(
+    recent = filter_recent_lines(
         log_lines,
         lambda line: _parse_log_timestamp(line, default_tz),
         ref,
@@ -341,10 +360,12 @@ def _parse_alarms(outputs: dict[str, str], *, ref: datetime) -> dict[str, Any]:
         active_lines=active_lines,
         trap_count=len(trap_lines),
         log_lines=log_lines,
-        time_filter=time_filter,
-        recent_count=recent_count,
-        sample=sample,
+        time_filter=recent.time_filter,
+        recent_count=recent.count,
+        sample=recent.sample,
         max_severity=_max_alarm_severity(active_lines),
+        events=recent.events,
+        inputs=_ALARM_INPUTS,
     )
 
 
@@ -462,4 +483,5 @@ def _parse_clock(outputs: dict[str, str]) -> dict[str, Any]:
         "timezone": timezone_name,
         "ntp_synchronized": synced,
         "ntp_detail": detail,
+        "inputs": section_inputs(_CLOCK_INPUTS),
     }
