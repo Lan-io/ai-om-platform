@@ -7,10 +7,17 @@ Examples:
   python scripts/collect.py --profile standard --device-id dev-02
   python scripts/collect.py --profile basic --all
 
+--date YYYY-MM-DD is optional and must be this machine's local today.
+Omit it on a normal run. A past or future date exits 2 before settings,
+license, inventory, SSH, or any raw/data/backups write. There is no
+override. A historical report is scripts/generate_daily_report.py --date
+against data already on disk, not another collection.
+
 Exit codes:
   0 — all targeted devices succeeded
   1 — at least one collection failure
   2 — argument / inventory / config / unsupported-profile error
+      (a --date other than the collector's local today is an argument error)
 """
 
 from __future__ import annotations

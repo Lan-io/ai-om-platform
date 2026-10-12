@@ -34,7 +34,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "AI-OM-Platform collector. Profiles: basic, standard (Huawei, H3C, DPtech LSW/ADX). "
-            "Single device or sequential --all (inventory array order)."
+            "Single device or sequential --all (inventory array order). "
+            "The collection day is the machine's local today only."
         ),
     )
     parser.add_argument(
@@ -74,7 +75,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--date",
         type=_parse_date,
         default=None,
-        help="Collection date directory YYYY-MM-DD (default: today)",
+        help=(
+            "Collection day directory YYYY-MM-DD. Only the collector's local "
+            "today is accepted; omit the flag to use that default. Past or "
+            "future dates are rejected. Rebuild a historical report with "
+            "generate_daily_report.py from data already on disk, not by "
+            "collecting again."
+        ),
     )
     return parser
 
@@ -215,9 +222,50 @@ def run_all(
     return int(batch.exit_hint)
 
 
+def _local_today() -> date:
+    """Collector calendar day: ``date.today()``, not UTC and not the device clock.
+
+    A module function so tests can substitute the clock. ``datetime.date.today``
+    cannot be patched on Python 3.11+. This is not a CLI override.
+    """
+    return date.today()
+
+
+def _guard_collection_date(requested: date | None) -> int | None:
+    """Reject a collection day that is not the collector's local today.
+
+    ``None`` means ``--date`` was omitted. Collect then keeps its existing
+    default, which is also the local today. Returns 2 when the CLI must stop,
+    or None when collection may continue.
+    """
+    if requested is None:
+        return None
+    today = _local_today()
+    if requested == today:
+        return None
+    when = "before" if requested < today else "after"
+    print(
+        (
+            f"[error] --date {requested.isoformat()} is {when} the collector's "
+            f"local today ({today.isoformat()}). "
+            "The collection CLI accepts only that local date. "
+            "Omit --date, or pass today's local date. "
+            "To rebuild a historical report, run "
+            "scripts/generate_daily_report.py --date on data already on disk. "
+            "Do not collect devices into a past or future directory."
+        ),
+        file=sys.stderr,
+    )
+    return 2
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    # Before profile checks, settings, license, inventory, SSH, and collect.
+    rejected = _guard_collection_date(args.date)
+    if rejected is not None:
+        return rejected
 
     try:
         profile = require_profile(args.profile)
