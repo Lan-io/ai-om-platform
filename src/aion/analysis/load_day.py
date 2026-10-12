@@ -199,6 +199,7 @@ _SECTION_LABELS = {
     "fans": "风扇",
     "temperature": "温度",
     "alarms": "活跃告警",
+    "traps": "Trap 缓冲",
     "logs": "近期日志",
     "ntp": "NTP",
 }

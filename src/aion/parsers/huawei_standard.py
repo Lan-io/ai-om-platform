@@ -25,7 +25,13 @@ _ENV_INPUTS = {
     "fans": ("fan",),
     "temperature": ("temperature", "health"),
 }
-_ALARM_INPUTS = {"alarms": ("alarm_active",), "logs": ("logbuffer",)}
+# trapbuffer is its own read (trap_count). It is not a logbuffer fallback:
+# a successful alarm_active or logbuffer must not hide a failed trapbuffer.
+_ALARM_INPUTS = {
+    "alarms": ("alarm_active",),
+    "traps": ("trapbuffer",),
+    "logs": ("logbuffer",),
+}
 _CLOCK_INPUTS = {"ntp": ("ntp", "ntp_service")}
 
 # #Aug 15 2025 22:41:27+08:00  or  Aug 14 2026 14:31:23+08:00

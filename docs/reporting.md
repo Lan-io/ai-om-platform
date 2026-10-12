@@ -120,13 +120,15 @@ HTML「巡检设备一览」备份列展示上述中文。登记表「配置备�
 - `health_score`：从 100 起，减去各风险行的 `deduction`，限制在 0–100。
 - `risk_level`：有 P0 → `CRITICAL`；否则有 P1 → `HIGH`；否则有 P2 → `MEDIUM`；否则 `LOW`（含仅 P3 或无风险）。
 - `parse_warnings`：JSON 损坏、缺关键文件、日志时间戳全部解析失败、环境段（温度/电源/风扇）有命令输出但解析为 0 项（`environment_unparsed`），或
-  standard 成功但某分区（告警/近期日志/电源/风扇/温度/NTP）未被实际读到（`command_failed`；分区读取哪些命令由
+  standard 成功但某分区（告警/Trap 缓冲/近期日志/电源/风扇/温度/NTP）未被实际读到（`command_failed`；分区读取哪些命令由
   parser 写在各 JSON 的 `inputs` 里，且必须是该分区实际读取的命令，含已经实现的回退）时的提示；**不参与 P0–P2 扣分**，也不进入健康分公式。
   输入命令全部 `ok=false` 会提示。回退链上，前面的命令若被解析器当成空，不能挡住后面的失败：解析器会改读下一条，下一条失败则该分区未评估。新采集的 meta 用 `nonblank`（`bool(text.strip())`）表示有没有非空白输出；只有空白时 `nonblank` 为 false，即使 `bytes` 大于 0。`bytes` 仍是实际 UTF-8 字节数，含义不变。旧 meta 没有 `nonblank` 时不按空白重解释，仍只看 `bytes`（为 0 才算空）；没有 `bytes` 时 `ok` 仍视为可用输入。
   解析器实际读到的命令若成功，即使输出为空或只有空白，也不提示（日志为空即无日志；空成功、仅空白，或 “There is no … information” 仍是无信息，不是失败）。
   环境段已经写了 `source` 时只发 `environment_unparsed`，不重复发 `command_failed`。
   H3C 风扇只读 `fan`（`environment` 是温度表，不是风扇回退）。H3C 电源在 `power` 为空时读 `power_supply`。Huawei 温度在
-  `temperature` 为空时读 `health`。DPtech 电源/风扇在各自命令为空时读 `environment`。未读取的命令不得写入 `inputs`，否则一条成功的无关命令会压掉
+  `temperature` 为空时读 `health`。DPtech 电源/风扇在各自命令为空时读 `environment`。Huawei `trapbuffer` 单独记为
+  `inputs.traps`，不是 `logbuffer` 或 `alarm_active` 的回退：这两条成功（包括输出为空）不能压掉 `trapbuffer` 失败；
+  `trapbuffer` 本身成功但输出为空或只有空白时不提示。未读取的命令不得写入 `inputs`，否则一条成功的无关命令会压掉
   `command_failed`。HTML 以 P3
   提示列出。登记表单独一列「解析提示」展示当日 `analysis.json` 中按 `device_id` 的短摘要；有内容标黄，无则空；**不并入风险/异常摘要，不改
   `risk_engine`**。仅有解析提示、无风险项的设备在 `inspected[].outcome` 记为 `parse_warning`（HTML 显示「解析待确认」），计入

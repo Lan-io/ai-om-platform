@@ -10,7 +10,8 @@
   fallback. Whitespace-only output is not payload even when ``bytes > 0``.
   Old meta without ``nonblank`` keeps the ``bytes`` rule. A successful
   empty command (no logs, a no-info notice, or a blank command the parser
-  did read) is not a failure. Visibility only, no deduction.
+  did read) is not a failure. Huawei ``trapbuffer`` is its own ``traps``
+  input, not a ``logbuffer`` fallback. Visibility only, no deduction.
 - B3: recent log lines are ordered newest first by parsed time and the full
   recent set (``recent_log_events``) feeds the risk engine; the 8-line
   ``recent_log_sample`` is display only.
@@ -20,7 +21,9 @@
 
 from __future__ import annotations
 
+import inspect
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -49,6 +52,25 @@ from aion.vendors import get_plugin  # noqa: E402
 _DAY = date(2026, 10, 10)
 _DAY_ISO = _DAY.isoformat()
 _FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+# ``_text(outputs, "name")`` in a standard parser. Completeness is checked
+# against this, not only "declared names exist in the command table".
+_PARSER_READ_RE = re.compile(
+    r"""_text\(\s*outputs\s*,\s*["']([A-Za-z0-9_]+)["']\s*\)"""
+)
+# Read for stack/HA/clock display. Not a command_failed section.
+_NOT_SECTION_INPUTS = frozenset(
+    {
+        "clock",
+        "css_status",
+        "device",
+        "ha",
+        "ha_config",
+        "irf",
+        "irf_configuration",
+        "stack",
+    }
+)
 
 
 def _write_json(path: Path, payload: object) -> None:
@@ -223,15 +245,36 @@ class TestB2CommandFailedVisibility(unittest.TestCase):
                 declared: dict[str, list[str]] = {}
                 for key in ("environment", "alarms", "clock"):
                     declared.update(parsed[key]["inputs"])
-                self.assertEqual(
-                    set(declared),
-                    {"power", "fans", "temperature", "alarms", "logs", "ntp"},
-                )
+                expected = {"power", "fans", "temperature", "alarms", "logs", "ntp"}
+                if vendor == "Huawei":
+                    expected.add("traps")
+                self.assertEqual(set(declared), expected)
+                if vendor == "Huawei":
+                    self.assertEqual(declared["traps"], ["trapbuffer"])
+                    self.assertNotIn("trapbuffer", declared["logs"])
+                    self.assertNotIn("trapbuffer", declared["alarms"])
+                covered = {name for inputs in declared.values() for name in inputs}
                 for section, inputs in declared.items():
                     self.assertTrue(
                         set(inputs) <= names,
                         f"{vendor}/{dtype} {section} inputs {inputs} not in {sorted(names)}",
                     )
+                module = inspect.getmodule(parse)
+                assert module is not None
+                reads = set(_PARSER_READ_RE.findall(inspect.getsource(module)))
+                required = (reads & names) - _NOT_SECTION_INPUTS
+                missing = required - covered
+                self.assertEqual(
+                    missing,
+                    set(),
+                    f"{vendor}/{dtype} parser reads {sorted(missing)} "
+                    "but inputs do not declare them",
+                )
+                self.assertTrue(
+                    covered <= reads,
+                    f"{vendor}/{dtype} declares {sorted(covered - reads)} "
+                    "without reading them",
+                )
 
     def _collect_standard(self, root: Path, outputs: dict[str, Any]) -> None:
         inv = root / "inventory.json"
@@ -1001,6 +1044,210 @@ class TestB2CommandFailedVisibility(unittest.TestCase):
         self.assertNotIn("wide", warned)
         self.assertIn("empty", warned)
         self.assertNotIn("legacy", warned)
+
+    def test_huawei_failed_trapbuffer_warns_when_alarm_and_log_succeed(self) -> None:
+        """``trapbuffer`` is not covered by a successful ``alarm_active`` or
+        ``logbuffer``, including when those two returned no text.
+        """
+        root = self._root()
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        self._collect(
+            root,
+            "Huawei",
+            {
+                "display alarm active": "",
+                "display logbuffer size 50": "",
+                "display trapbuffer size 50": timeout,
+                "display fan": "0 1 Present Normal 30% Auto\n",
+                "display power": "PWR1 Present AC Supply\n",
+            },
+        )
+        day_dir = self._ready(root, "Huawei")
+        alarms = json.loads(
+            (day_dir / "sw-1" / "alarms.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(alarms["inputs"]["traps"], ["trapbuffer"])
+        self.assertEqual(alarms["inputs"]["alarms"], ["alarm_active"])
+        self.assertEqual(alarms["inputs"]["logs"], ["logbuffer"])
+        self.assertEqual(alarms["trap_count"], 0)
+        trap_cmd = self._meta_commands(day_dir)["trapbuffer"]
+        self.assertFalse(trap_cmd["ok"])
+        warnings = self._warnings(root)
+        trap_msgs = [w["message"] for w in warnings if w["message"].startswith("Trap 缓冲")]
+        self.assertEqual(len(trap_msgs), 1, [w["message"] for w in warnings])
+        self.assertIn("trapbuffer", trap_msgs[0])
+        self.assertIn("idle-timed out", trap_msgs[0])
+        self.assertNotIn("alarm_active", trap_msgs[0])
+        self.assertNotIn("logbuffer", trap_msgs[0])
+        self.assertFalse(any(w["message"].startswith("活跃告警") for w in warnings))
+        self.assertFalse(any(w["message"].startswith("近期日志") for w in warnings))
+        analysis = analyze_day(load_day(_DAY, root=root))
+        self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
+        self.assertEqual(analysis["health_score"], 100)
+
+    def test_huawei_empty_or_blank_trapbuffer_success_is_silent(self) -> None:
+        """A successful empty or whitespace-only trapbuffer is no traps, not
+        a failed command. It also does not hide a failed sibling section.
+        """
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        cases = (
+            {"display trapbuffer size 50": "", "display alarm active": "", "display logbuffer size 50": ""},
+            {
+                "display trapbuffer size 50": "  \r\n",
+                "display alarm active": "NO alarm\n",
+                "display logbuffer size 50": "",
+            },
+            {
+                "display trapbuffer size 50": "",
+                "display alarm active": timeout,
+                "display logbuffer size 50": "",
+            },
+        )
+        for outputs in cases:
+            root = self._root()
+            self._collect(
+                root,
+                "Huawei",
+                {
+                    **outputs,
+                    "display fan": "0 1 Present Normal 30% Auto\n",
+                    "display power": "PWR1 Present AC Supply\n",
+                },
+            )
+            self._ready(root, "Huawei")
+            warnings = self._warnings(root)
+            trap_msgs = [w["message"] for w in warnings if w["message"].startswith("Trap 缓冲")]
+            self.assertEqual(trap_msgs, [], outputs)
+            alarm_failed = isinstance(outputs["display alarm active"], Exception)
+            alarm_msgs = [w["message"] for w in warnings if w["message"].startswith("活跃告警")]
+            if alarm_failed:
+                self.assertEqual(len(alarm_msgs), 1, [w["message"] for w in warnings])
+                self.assertIn("alarm_active", alarm_msgs[0])
+                self.assertNotIn("trapbuffer", alarm_msgs[0])
+            else:
+                self.assertEqual(alarm_msgs, [], outputs)
+
+    def test_huawei_trapbuffer_and_siblings_do_not_mask_each_other(self) -> None:
+        timeout = SSHError("Command idle-timed out after 60s without data", partial="")
+        trap_line = "#Aug 14 2026 14:31:23+08:00 SW %%01SNMP/4/TRAP: ok\n"
+        cases = (
+            (
+                "trap-and-alarm-fail",
+                {
+                    "display trapbuffer size 50": timeout,
+                    "display alarm active": timeout,
+                    "display logbuffer size 50": "",
+                },
+                {"Trap 缓冲", "活跃告警"},
+            ),
+            (
+                "trap-and-log-fail",
+                {
+                    "display trapbuffer size 50": timeout,
+                    "display alarm active": "",
+                    "display logbuffer size 50": timeout,
+                },
+                {"Trap 缓冲", "近期日志"},
+            ),
+            (
+                "trap-ok-alarm-fail",
+                {
+                    "display trapbuffer size 50": trap_line,
+                    "display alarm active": timeout,
+                    "display logbuffer size 50": "",
+                },
+                {"活跃告警"},
+            ),
+            (
+                "all-three-fail",
+                {
+                    "display trapbuffer size 50": timeout,
+                    "display alarm active": timeout,
+                    "display logbuffer size 50": timeout,
+                },
+                {"Trap 缓冲", "活跃告警", "近期日志"},
+            ),
+        )
+        for name, outputs, expected_prefixes in cases:
+            root = self._root()
+            self._collect(
+                root,
+                "Huawei",
+                {
+                    **outputs,
+                    "display fan": "0 1 Present Normal 30% Auto\n",
+                    "display power": "PWR1 Present AC Supply\n",
+                },
+            )
+            self._ready(root, "Huawei")
+            warnings = self._warnings(root)
+            prefixes = {w["message"].split("采集", 1)[0] for w in warnings}
+            self.assertEqual(prefixes, expected_prefixes, name)
+            for warning in warnings:
+                message = warning["message"]
+                if message.startswith("Trap 缓冲"):
+                    self.assertIn("trapbuffer", message)
+                    self.assertNotIn("alarm_active", message)
+                    self.assertNotIn("logbuffer", message)
+                elif message.startswith("活跃告警"):
+                    self.assertIn("alarm_active", message)
+                    self.assertNotIn("trapbuffer", message)
+                elif message.startswith("近期日志"):
+                    self.assertIn("logbuffer", message)
+                    self.assertNotIn("trapbuffer", message)
+
+    def test_huawei_trapbuffer_legacy_meta_without_nonblank(self) -> None:
+        """Missing ``nonblank`` keeps the bytes rule for the trap section.
+
+        ``bytes > 0`` still counts as payload. ``bytes == 0`` on an ok
+        command is an empty success, not a failure. ``ok=false`` still warns
+        when alarm and log succeeded.
+        """
+        root = self._root()
+        alarms = {
+            "active_count": 0,
+            "trap_count": 0,
+            "log_count": 0,
+            "inputs": {
+                "alarms": ["alarm_active"],
+                "traps": ["trapbuffer"],
+                "logs": ["logbuffer"],
+            },
+        }
+        devices = {
+            "payload": [("trapbuffer", True, 120), ("alarm_active", True, 0), ("logbuffer", True, 40)],
+            "empty": [("trapbuffer", True, 0), ("alarm_active", True, 8), ("logbuffer", True, 8)],
+            "failed": [("trapbuffer", False, 0), ("alarm_active", True, 8), ("logbuffer", True, 8)],
+        }
+        _write_json(
+            root / "docs" / "device-inventory.json",
+            [_device(device_id) for device_id in devices],
+        )
+        day_dir = root / "data" / _DAY_ISO
+        for device_id, rows in devices.items():
+            _write_json(
+                day_dir / device_id / "meta_standard.json",
+                {
+                    "profile": "standard",
+                    "success": True,
+                    "commands": [
+                        {"name": name, "ok": ok, "bytes": nbytes, "error": "" if ok else "timeout"}
+                        for name, ok, nbytes in rows
+                    ],
+                },
+            )
+            _write_json(day_dir / device_id / "alarms.json", alarms)
+        warned = {
+            w["device_id"]: w["message"]
+            for w in collect_parse_warnings(load_day(_DAY, root=root))
+            if w["code"] == "command_failed"
+        }
+        self.assertNotIn("payload", warned)
+        self.assertNotIn("empty", warned)
+        self.assertIn("failed", warned)
+        self.assertTrue(warned["failed"].startswith("Trap 缓冲"))
+        self.assertIn("trapbuffer", warned["failed"])
+        self.assertNotIn("alarm_active", warned["failed"])
 
 
 def _h3c_line(ts: datetime, body: str) -> str:
