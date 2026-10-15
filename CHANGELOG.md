@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-121 follow-up: isolated cockpit, missed catch-up, dev-05 record (2026-10-15)
+- **No code or production change**: Did not collect, did not start the four scheduled tasks, and did not rebuild production `data/cockpit.sqlite`. LAN-121 stays open.
+- **Cockpit on an isolated copy of 2026-10-14**: `run_cockpit_api.ps1` was not used because it rebuilds the production index. The copy was served with `AION_DATA_ROOT` on `127.0.0.1:8766`. Overview, day, history, device detail, the 13 risk rows, and html/xlsx export match `analysis.json`. dev-05 is `collect_failed` / P0 `collect_fail` plus P1 `backup_missing`. dev-14/dev-15 stay `env_fan_fault`. `/raw/` and `/backups/` return 404. Production sqlite hash unchanged.
+- **2026-10-15 miss**: At 16:46, Standard, report, and registration still had `NumberOfMissedRuns=1` after the 08:59 interactive logon. The machine was up at 03:30/04:00/04:15 with no interactive session. Daily triggers have no end boundary and no repetition, so `StartWhenAvailable` did not release them. The 2026-09-25, 2026-09-26, and 2026-10-08 same-second starts remain the overlap case (report exit 2, registration rebuilds before data exists). Proposal only: one serial recovery, predecessor guards, no four-task catch-up. Not applied.
+- **dev-05**: 2026-10-13 and 2026-10-14 `show running-config` idle timeouts are kept. 2026-10-15 succeeded in 11s. The other six basic commands match across the three days. No separate session log. Root cause not assigned.
+- **Report**: `docs/LAN-121-phase3-followup-2026-10-15.md`.
+
 ### LAN-121 Phase 3 natural-schedule validation (2026-10-15)
 - **Read-only, no code change**: Checked the 2026-10-14 unattended chain on main `8897656`. Basic 02:30 exit 1 (21/22; dev-05 required `show running-config` idle timeout), Standard 03:30 exit 0 (22/22), report 04:00 exit 0, registration 04:15 exit 0. No overlap. Health 18, 13 risk rows, `risk_total` 10 devices. dev-05 is P0 `collect_fail` / display `collect_failed`. dev-14/dev-15 `env_fan_fault` and Huawei Eth-Trunk exclusion still match the raw files. Registration, `day_index`, and the in-process read model match `analysis.json`.
 - **2026-10-15 gap**: Basic finished 22/22 at 02:34 before the Windows Update reboots at 02:59 and 03:01. Standard, report, and registration have no log. `StartWhenAvailable` did not catch them up. Not backfilled.
