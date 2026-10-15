@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-121 Phase 3 natural-schedule validation (2026-10-15)
+- **Read-only, no code change**: Checked the 2026-10-14 unattended chain on main `8897656`. Basic 02:30 exit 1 (21/22; dev-05 required `show running-config` idle timeout), Standard 03:30 exit 0 (22/22), report 04:00 exit 0, registration 04:15 exit 0. No overlap. Health 18, 13 risk rows, `risk_total` 10 devices. dev-05 is P0 `collect_fail` / display `collect_failed`. dev-14/dev-15 `env_fan_fault` and Huawei Eth-Trunk exclusion still match the raw files. Registration, `day_index`, and the in-process read model match `analysis.json`.
+- **2026-10-15 gap**: Basic finished 22/22 at 02:34 before the Windows Update reboots at 02:59 and 03:01. Standard, report, and registration have no log. `StartWhenAvailable` did not catch them up. Not backfilled.
+- **Verdict**: CONDITIONAL PASS. Cockpit HTTP was not verified. Missed-window recovery is still not claimed fixed. LAN-121 was not closed. Report: `docs/LAN-121-phase3-2026-10-14.md`.
+
 ### LAN-127: Guard Collection CLI Against Historical/Future Dates (2026-10-12)
 - **Today-only collection CLI**: `aion.cli.main` accepts `--date` only when it equals local `date.today()`.
   Omitting `--date` keeps the previous default (`day=None`; collect stores local today).

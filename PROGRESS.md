@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-12
+**Last Updated**: 2026-10-15
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -30,6 +30,7 @@
 - **LAN-121 (In Review)**: Parser field corrections and doc alignment completed. The 2026-10-10 read-only Phase 2 pass on the 02:30 artifacts returned FAIL; follow-ups landed in LAN-124 (`27c8f92`). The same-evening supplementary serial rerun returned CONDITIONAL PASS (22/22 basic and standard, report/registration/index/API agree, dev-14/dev-15 `env_fan_fault`, Eth-Trunk excluded from Huawei error sums). Missed-window scheduler catch-up was not exercised and is not claimed fixed. Ticket left open. Report: `docs/LAN-121-phase2-supplementary-2026-10-10.md`.
   - Phase 2 found no valid daily report for 2026-09-25 ~ 2026-10-08 (scheduler catch-up started all four jobs together; batches interrupted or failed; 10-08 report ran before data existed). Do NOT re-collect past dates (it would label today's device state with a past date). Optional report-only regeneration for 2026-10-08 awaits authorization.
   - Scheduled jobs (basic 02:30 -> standard 03:30 -> report 04:00 -> registration 04:15).
+  - Phase 3 (2026-10-15, read-only, no rerun) on main `8897656`: **CONDITIONAL PASS** for the 2026-10-14 natural chain. Order held with no overlap (Basic 02:30:01–02:39:05 exit 1, Standard 03:30:01–03:33:22 exit 0, report 04:00:01–04:00:03 exit 0, registration 04:15:01–04:15:02 exit 0). Basic 21/22 because dev-05 `show running-config` idle-timed out at 300s; the device is tag `critical`, so the report has P0 `collect_fail` plus P1 `backup_missing` and the read model status is `collect_failed`. Standard 22/22. Health 18, 13 risk rows, `risk_total` 10 devices. dev-14/dev-15 `env_fan_fault` and Huawei Eth-Trunk exclusion still hold. Registration, `day_index`, and `assemble_day` match `analysis.json`. Cockpit HTTP was not verified (`127.0.0.1:8766` was down; the API wrapper rebuilds the index, so it was not started). The 2026-10-15 Basic run finished 22/22 at 02:34:06, then Windows Update rebooted at 02:59 and 03:01; Standard, report, and registration did not run and `StartWhenAvailable` did not catch them up by 13:55. That gap was not backfilled. Ticket stays open. Report: `docs/LAN-121-phase3-2026-10-14.md`.
 
 ---
 
@@ -131,11 +132,10 @@
 
 ## 5. Next Steps
 
-1. LAN-121 stays open and is not accepted. After the next normal scheduled collection writes a new day
-   (basic 02:30, then standard 03:30, then report 04:00, then registration 04:15),
-   re-check that day read-only under the existing Phase 2 plan.
-   Do not start the four jobs together. Do not re-collect past dates.
-   A missed-window catch-up is not acceptance. This step has no new collection result.
+1. LAN-121 Phase 3 read of the 2026-10-14 natural chain is CONDITIONAL PASS
+   (`docs/LAN-121-phase3-2026-10-14.md`). Leave the ticket open.
+   Do not backfill 2026-10-15. Do not treat missed-window catch-up as fixed.
+   Cockpit HTTP was not verified on that read. Do not re-collect past dates.
 2. Decide on report-only regeneration for 2026-10-08 (LAN-121 Phase 2 plan); no historical re-collection.
 3. **LAN-124 leftovers (ticket Done, not reopened)**:
    - F-4 parser coverage: S9810 `Fan-tray`/`PowerID` tables, S5120 `SlotNo` temperature, S5120-SI `hotspot` without slot column, AC6005 `Slot 0: Fan 0 is normal.`/`PWRI` row, USG9560 `Slotid`/`No Present mode State` tables, S5130S `PowerID` table — all currently guarded by `environment_unparsed`.
