@@ -7,6 +7,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Repo Hygiene: Ignore Factory Droid Generated Workspaces (2026-10-16)
+- **Scope**: User-requested repo housekeeping, no Linear ticket. `.gitignore` only; no code, profile,
+  report, or task change.
+- **Added to `.gitignore`**: `.factory/settings.local.json`, `.factory/artifacts/`, and `.factory/video/`.
+  The 2026-10-15 Factory Droid wiki-video pass created a 1.2 GB build workspace under
+  `.factory/video/wiki/ai-om-platform/` (Kokoro TTS models ~160 MB, `node_modules/`, `.tts-venv/`,
+  per-scene wav files, rendered mp4). Nothing under `.factory/` was ever tracked, so no history
+  rewrite was needed.
+- **Deliberate scope**: `.factory/` itself is NOT ignored. Per Factory docs it is Droid's project-level
+  config home; team-shared `.factory/skills/*/SKILL.md`, `.factory/settings.json`, and
+  `.factory/output-styles/` are designed to be committed, while `settings.local.json` (machine-local)
+  and generated build workspaces stay local. GitHub's 100 MB per-file limit would reject the 108.8 MB
+  `kokoro-v1.1-zh.int8.onnx` regardless.
+
 ### LAN-121: dev-05 idle timeout cause, after the 2026-10-16 batch
 - **No code or task change**: Read stored `show running-config` partials only. No new SSH session, no scheduled-task edit, no historical re-collection.
 - **2026-10-16 natural chain**: basic 02:30:01–02:39:09 exit 1 (21/22, dev-05 only); standard 03:30:01–03:33:22 exit 0 (22/22, including dev-05); report 04:00:01–04:00:03 exit 0; registration 04:15:01–04:15:02 exit 0. Health 18, `CRITICAL`, 13 risk rows, 10 risk devices. dev-05 is P0 `collect_fail` and P1 `backup_missing`. One ed25519 signature exception on dev-03 was followed by a completed command set; the failure list is only dev-05.

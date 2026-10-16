@@ -48,3 +48,9 @@ Thumbs.db
 # Agent configurations that may contain secrets
 .agents/mcp_config.json
 .agents/mcp_servers.json
+
+# Factory Droid project folder: team-shared config (.factory/skills/, settings.json)
+# may be committed later; generated build workspaces and machine-local overrides stay local.
+.factory/settings.local.json
+.factory/artifacts/
+.factory/video/

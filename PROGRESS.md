@@ -51,6 +51,20 @@
 
 ## 3. Active Decisions (Phase 6)
 
+### Decisions (2026-10-16, repo housekeeping — no Linear ticket)
+- `.gitignore` now excludes `.factory/settings.local.json`, `.factory/artifacts/`, and `.factory/video/`
+  only. `.factory/` itself is NOT blanket-ignored: per Factory docs it is the project-level Droid
+  config home, and team-shared `.factory/skills/*/SKILL.md`, `.factory/settings.json`, and
+  `.factory/output-styles/` remain committable for future use.
+- The ignored paths cover the 2026-10-15 wiki-video build workspace
+  (`.factory/video/wiki/ai-om-platform/`: Kokoro TTS models ~160 MB, `node_modules/`, `.tts-venv/`,
+  wav/mp4 intermediates) plus machine-local settings overrides. Nothing under `.factory/` was ever
+  committed.
+- Pitfall: do not add `.factory/` as a whole to `.gitignore`; a future `.factory/skills/` or
+  `.factory/settings.json` would silently stay untracked.
+- The final rendered overview stays at `.factory/video/wiki/ai-om-platform/out/overview.mp4`; archive
+  it outside Git if needed. Wiki markdown pages remain committed under `droid-wiki/`.
+
 ### Decisions (2026-10-12, LAN-127)
 - Production collection (`scripts/collect.py` and `collect_basic.py`) accepts `--date` only when it equals local today.
   The check is `date.today()` through `_local_today()`: local calendar day, not UTC, not the device clock.
