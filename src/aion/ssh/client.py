@@ -727,6 +727,17 @@ class SSHClient:
         last_data_at = time.time()
         last_more_at = 0.0
         last_page_nudge_at = 0.0
+        # One visible screen for the current buffer. A quiet 20ms poll must not
+        # render the whole config again, and the pager and prompt checks share it.
+        cached_screen = ""
+        cached_for: str | None = None
+
+        def _screen() -> str:
+            nonlocal cached_screen, cached_for
+            if cached_for is not collected:
+                cached_screen = _terminal_visible(collected)
+                cached_for = collected
+            return cached_screen
 
         while True:
             now = time.time()
@@ -764,7 +775,8 @@ class SSHClient:
                     last_data_at = time.time()
                 collected += self._decode_incoming(chunk)
 
-            consumed = _consume_paging_more(collected)
+            screen = _screen()
+            consumed = _drop_active_pager(screen)
             if consumed is not None:
                 more_count += 1
                 if more_count > self.max_more_pages:
@@ -772,6 +784,8 @@ class SSHClient:
                         f"Exceeded max More pages ({self.max_more_pages}) on {self.host}"
                     )
                 collected = consumed
+                cached_screen = consumed
+                cached_for = collected
                 try:
                     self._send_bytes(b" ")
                 except SSHError:
@@ -783,7 +797,8 @@ class SSHClient:
                 last_page_nudge_at = last_data_at
                 continue
 
-            if _looks_like_prompt(collected) and not channel.recv_ready():
+            at_prompt = _prompt_on_screen(screen)
+            if at_prompt and not channel.recv_ready():
                 if time.time() - last_data_at >= 0.15:
                     return collected
 
@@ -797,7 +812,7 @@ class SSHClient:
                 and last_more_at > 0
                 and idle >= 0.6
                 and (time.time() - last_page_nudge_at) >= 0.6
-                and not _looks_like_prompt(collected)
+                and not at_prompt
                 and more_count < self.max_more_pages
             ):
                 try:
@@ -953,15 +968,12 @@ def _terminal_visible(text: str) -> str:
     return "\n".join("".join(row) for row in rows)
 
 
-def _consume_paging_more(buffer: str) -> str | None:
-    """Return the visible buffer with an active tail pager removed.
+def _drop_active_pager(visible: str) -> str | None:
+    """Return ``visible`` with an active tail pager removed.
 
-    ``None`` means the visible tail is not a pager. A marker the device has
-    already overwritten is not active, so the caller must not send a space.
-    Indices from ``_paging_more_span`` refer to this visible text, not to the
-    raw byte string.
+    ``None`` means the visible tail is not a pager. The argument is already a
+    screen from ``_terminal_visible``; this function does not render again.
     """
-    visible = _terminal_visible(buffer)
     span = _paging_more_span(visible)
     if span is None:
         return None
@@ -970,6 +982,16 @@ def _consume_paging_more(buffer: str) -> str | None:
     # Historical pager-echo scrub. Visible text has already applied CSI.
     out = out.replace("\x1b[42D", "").replace("\x1b[16D", "")
     return re.sub(r"[ \t]+\Z", "", out)
+
+
+def _consume_paging_more(buffer: str) -> str | None:
+    """Render ``buffer`` once and drop an active tail pager.
+
+    ``None`` means the visible tail is not a pager. A marker the device has
+    already overwritten is not active, so the caller must not send a space.
+    The read loop uses ``_drop_active_pager`` on a cached screen instead.
+    """
+    return _drop_active_pager(_terminal_visible(buffer))
 
 
 def _paging_more_span(buffer: str) -> tuple[int, int] | None:
@@ -1049,15 +1071,15 @@ def _is_prompt_line(line: str) -> bool:
     return False
 
 
-def _looks_like_prompt(buffer: str) -> bool:
-    if not buffer:
+def _prompt_on_screen(visible: str) -> bool:
+    """True when ``visible`` already shows a CLI prompt and no active pager.
+
+    Does not render. The raw line still contains pager text after DPtech erases
+    it; that check belongs to ``_terminal_visible``, before this function.
+    """
+    if not visible:
         return False
-    # Backspaces are applied first. The raw line still contains the pager text
-    # after DPtech erases it, and that text used to hide the redrawn prompt.
-    cleaned = _terminal_visible(buffer)
-    if not cleaned:
-        return False
-    lines = cleaned.split("\n")
+    lines = visible.split("\n")
     last = ""
     for line in reversed(lines):
         if line.strip():
@@ -1069,5 +1091,11 @@ def _looks_like_prompt(buffer: str) -> bool:
         return False
     if _is_prompt_line(last):
         return True
-    tail = cleaned[-_SCAN_WINDOW:] if len(cleaned) > _SCAN_WINDOW else cleaned
+    tail = visible[-_SCAN_WINDOW:] if len(visible) > _SCAN_WINDOW else visible
     return bool(_PROMPT_RE.search(tail))
+
+
+def _looks_like_prompt(buffer: str) -> bool:
+    if not buffer:
+        return False
+    return _prompt_on_screen(_terminal_visible(buffer))

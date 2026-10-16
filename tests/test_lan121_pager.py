@@ -258,6 +258,62 @@ class TestLan121PagerErase(unittest.TestCase):
                 self.assertIn("kept-line", cleaned)
                 self.assertNotIn(prompt, cleaned)
 
+    def test_quiet_wait_renders_the_screen_once(self) -> None:
+        """Unchanged buffer must not re-render on every 20ms poll."""
+        import aion.ssh.client as ssh_client
+
+        real = ssh_client._terminal_visible
+        calls = 0
+
+        def _counting(text: str) -> str:
+            nonlocal calls
+            calls += 1
+            return real(text)
+
+        channel = _FakeChannel([b"kept-line\n<LAB-SW>\n"])
+        client = _client(channel)
+        clock = _Clock()
+        with (
+            patch("aion.ssh.client._terminal_visible", _counting),
+            patch("aion.ssh.client.time.time", clock.time),
+            patch("aion.ssh.client.time.sleep", clock.sleep),
+        ):
+            result = client._read_until_prompt(timeout=1.0)
+        self.assertIn("kept-line", result)
+        self.assertGreaterEqual(clock.t, 0.15)
+        self.assertLess(clock.t, 1.0)
+        self.assertEqual(calls, 1)
+
+        calls = 0
+
+        class _LaterChunk(_FakeChannel):
+            def __init__(self, clock: _Clock) -> None:
+                super().__init__([b"part-one\n"])
+                self._clock = clock
+                self._queued = False
+
+            def recv_ready(self) -> bool:
+                if not self._queued and self._clock.t >= 0.20:
+                    self._chunks.append(b"part-two\n")
+                    self._queued = True
+                return bool(self._chunks)
+
+        later = _LaterChunk(clock)
+        clock.t = 0.0
+        later_client = _client(later)
+        with (
+            patch("aion.ssh.client._terminal_visible", _counting),
+            patch("aion.ssh.client.time.time", clock.time),
+            patch("aion.ssh.client.time.sleep", clock.sleep),
+        ):
+            with self.assertRaises(SSHError) as ctx:
+                later_client._read_until_prompt(timeout=0.30)
+        partial = ctx.exception.partial or ""
+        self.assertIn("part-one", partial)
+        self.assertIn("part-two", partial)
+        self.assertGreater(clock.t, 0.50)
+        self.assertEqual(calls, 2)
+
     def test_stall_without_prompt_still_returns_partial(self) -> None:
         channel = _FakeChannel([b"partial-without-prompt\n"])
         client = _client(channel)

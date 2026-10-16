@@ -21,8 +21,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Bytes already buffered are read before that decision. `_clean_output` uses the same screen,
   so the erased pager and the trailing prompt stay out of the command text when only padding
   or a final newline follows the prompt. Widening the 512-byte window is not the fix.
-- **Tests**: `tests/test_lan121_pager.py` (6). `python -m unittest discover -s tests` ran 545
-  tests, exit 0. `pyright src tests` reported 0 errors, exit 0.
+- **Review**: The read loop caches the visible screen for the current buffer. The pager
+  check and the prompt check share that screen. The cache is replaced only when new
+  bytes are appended or a pager is consumed, so a quiet 20ms poll does not render again.
+- **Tests**: `tests/test_lan121_pager.py` (7), including
+  `test_quiet_wait_renders_the_screen_once`. `python -m unittest discover -s tests` ran
+  546 tests, exit 0. `pyright src tests` reported 0 errors, exit 0.
 - **Not claimed**: dev-05 is not shown fixed on a live device. Missed-window recovery stays a
   separate design. LAN-121 stays open.
 

@@ -40,9 +40,11 @@
     Chunks already queued are drained first, so a split erase does not send a space. An active
     tail pager still sends one space. Idle timeout and the partial buffer are unchanged.
     Cleaning drops the erased pager and a trailing prompt that sits above pager padding.
-    No timeout, retry, PTY, profile, scheduler, or production-data change. Regression:
-    `tests/test_lan121_pager.py` (6 tests). Full suite 545 OK, exit 0. `pyright src tests`
-    0 errors, exit 0. Missed-window catch-up stays unverified. Live dev-05 is not claimed fixed.
+    No timeout, retry, PTY, profile, scheduler, or production-data change. The read loop
+    caches that screen for the current buffer; pager and prompt checks share it, and a
+    quiet poll does not render again. Regression: `tests/test_lan121_pager.py` (7 tests).
+    Full suite 546 OK, exit 0. `pyright src tests` 0 errors, exit 0. Missed-window
+    catch-up stays unverified. Live dev-05 is not claimed fixed.
 
 ---
 
