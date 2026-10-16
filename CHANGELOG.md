@@ -7,6 +7,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Scripts: Fix Frontmatter False Positive in Markdown Line-Length Check (2026-10-16)
+- **Scope**: Repo housekeeping, no Linear ticket. One lint helper script plus its regression tests;
+  no runtime code, profile, report, or task change.
+- **Bug**: `scripts/check_markdown_line_length.py` treated any `---` line as a YAML frontmatter
+  delimiter, so a leading horizontal rule (the section separators in `CHANGELOG.md` / `PROGRESS.md`)
+  opened a fake frontmatter block and every line up to the next `---` was skipped unchecked.
+- **Fix**: `_frontmatter_end` requires frontmatter to open with `---` on line 1 and close with a
+  matching `---`; any other `---` is a horizontal rule and the body around it is checked.
+  Code-block and table exemptions are unchanged.
+- **Effect**: Over the lint paths the checker now reports 308 over-limit lines (was 225): 83 hidden
+  violations surfaced, including 67 in `CHANGELOG.md` and 60 in `PROGRESS.md`. Re-wrapping them is
+  an optional follow-up; the lint stays a non-blocking gate per `docs/conventions.md`.
+- **Tests**: 7 tests in `tests/test_lint_markdown_line_length.py` (horizontal rule, missing close
+  delimiter, real frontmatter exemption, code/table exemption, empty file, CLI exit codes).
+  pyright 0 errors on both changed files.
+
 ### Repo Hygiene: Ignore Factory Droid Generated Workspaces (2026-10-16)
 - **Scope**: User-requested repo housekeeping, no Linear ticket. `.gitignore` only; no code, profile,
   report, or task change.

@@ -17,21 +17,29 @@ def iter_markdown_paths(paths: list[Path]) -> list[Path]:
     return out
 
 
+def _frontmatter_end(lines: list[str]) -> int:
+    """Return the first body line index, or 0 when the file has no frontmatter.
+
+    YAML frontmatter must open with ``---`` on line 1 and close with a matching
+    ``---``. A ``---`` anywhere else is a horizontal rule — CHANGELOG.md and
+    PROGRESS.md use them as section separators — so the lines around one must
+    still be checked.
+    """
+    if not lines or lines[0].strip() != "---":
+        return 0
+    for idx in range(1, len(lines)):
+        if lines[idx].strip() == "---":
+            return idx + 1
+    return 0
+
+
 def check_file(path: Path, width: int) -> list[str]:
     errors: list[str] = []
-    in_fm = False
-    fm_done = False
+    lines = path.read_text(encoding="utf-8").splitlines()
+    start = _frontmatter_end(lines)
     in_code = False
-    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+    for lineno, line in enumerate(lines[start:], start=start + 1):
         stripped = line.strip()
-        if not fm_done:
-            if stripped == "---":
-                in_fm = not in_fm
-                if not in_fm:
-                    fm_done = True
-                continue
-            if in_fm:
-                continue
         if stripped.startswith("```"):
             in_code = not in_code
             continue

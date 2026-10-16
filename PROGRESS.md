@@ -51,6 +51,16 @@
 
 ## 3. Active Decisions (Phase 6)
 
+### Decisions (2026-10-16, scripts housekeeping — no Linear ticket)
+- `scripts/check_markdown_line_length.py`: YAML frontmatter must open with `---` on line 1 and close
+  with a matching `---`; any other `---` is a horizontal rule and body lines around it are checked.
+  Previously a leading `---` rule opened a fake frontmatter block and hid every line up to the next
+  `---` (section separators in `CHANGELOG.md` / `PROGRESS.md`).
+- Effect at fix time: 308 over-limit lines over the lint paths, was 225; 83 hidden violations
+  surfaced (`CHANGELOG.md` 67, `PROGRESS.md` 60, `AGENTS.md` 3, `PROJECT.md` 2, `docs` 176).
+  Re-wrapping is an optional follow-up; the lint stays a non-blocking gate.
+- Regression: 7 tests in `tests/test_lint_markdown_line_length.py`; pyright 0 errors.
+
 ### Decisions (2026-10-16, repo housekeeping — no Linear ticket)
 - `.gitignore` now excludes `.factory/settings.local.json`, `.factory/artifacts/`, and `.factory/video/`
   only. `.factory/` itself is NOT blanket-ignored: per Factory docs it is the project-level Droid
