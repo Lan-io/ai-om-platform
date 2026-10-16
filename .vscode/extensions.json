@@ -1,9 +1,0 @@
-{
-  "recommendations": [
-    "ms-python.python",
-    "DavidAnson.vscode-markdownlint"
-  ],
-  "unwantedRecommendations": [
-    "ms-python.vscode-pylance"
-  ]
-}

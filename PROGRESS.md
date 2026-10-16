@@ -51,6 +51,19 @@
 
 ## 3. Active Decisions (Phase 6)
 
+### Decisions (2026-10-16, agent tooling cleanup — no Linear ticket)
+- Primary tool is Factory Droid. `.devin/config.json` and `.vscode/` are deleted from the repo and
+  fully gitignored; the repo keeps no shared IDE config. Type analysis stays on root
+  `pyrightconfig.json`; the interpreter is the program-root `.venv`.
+- `docs/conventions.md` section 4 rewritten for the Factory era: the ignore table now covers
+  `.gitignore` and `.markdownlintignore` only. `.cursorignore` / `.cursorindexingignore` were
+  deleted 2026-10-10; the AI-visibility guardrails are `.gitignore` + read-only account discipline
+  + Droid Shield.
+- Kept: `.agents/skills/verify-cockpit/` (Droid compatibility path, active in sessions) and the
+  markdownlint configs (`.markdownlint.json`, `.pymarkdown.json`, `.markdownlintignore`).
+- Pitfall: generated `droid-wiki/` pages still mention `.vscode`/`.devin` as a snapshot; regenerate
+  the wiki instead of hand-editing those pages.
+
 ### Decisions (2026-10-16, scripts housekeeping — no Linear ticket)
 - `scripts/check_markdown_line_length.py`: YAML frontmatter must open with `---` on line 1 and close
   with a matching `---`; any other `---` is a horizontal rule and body lines around it are checked.

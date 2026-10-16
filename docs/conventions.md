@@ -329,27 +329,26 @@ cast(Any, self.transport)._send_message(msg)
 
 ### 4. 编辑器与类型检查（建议，非阻断门禁）
 
-- 编辑器使用工作区解释器（见 `.vscode/settings.json`），确保能解析已安装的 `paramiko`
+- 当前主用 Factory Droid；仓库不再有共享 IDE 配置（`.vscode/`、`.devin/` 已于 2026-10-16 删除，
+  见 CHANGELOG）。编辑器/类型检查统一用程序根 `.venv` 解释器，确保能解析已安装的 `paramiko`
 - Markdown：根目录 `.markdownlint.json`（正文 120 列；代码块/表格不计 MD013）。校验：
   `powershell -File scripts/lint_markdown.ps1`。技能文件须 YAML frontmatter；见
   `.agents/skills/verify-cockpit/MARKDOWN.md`
-- 类型分析以仓库根 **`pyrightconfig.json`** 为准（`typeCheckingMode` / `extraPaths` 写在此文件，**不要**再写进
-  `.vscode/settings.json`，否则 Pylance 会报 settingsNotOverridable）
+- 类型分析以仓库根 **`pyrightconfig.json`** 为准（`typeCheckingMode` / `extraPaths` 写在此文件；
+  Pylance 与 pyright CLI 均读它，不要再造仓库级 IDE 配置重复这些开关）
 - 假阳性用局部 `cast` / `type: ignore`，不要全局关闭检查
 - CI 接入 pyright 作为后续增强，**当前阶段不强制**
 
-三套 ignore **职责不同，禁止抄成同一份**：
+ignore **职责**（2026-10-16 起 Factory 口径；`.cursorignore` / `.cursorindexingignore` 早在
+2026-10-10 已删除，表中不再出现）：
 
 | 文件 | 作用 | 放什么 |
 | --- | --- | --- |
-| `.gitignore` | 不进 Git | 运行时数据、`config/settings.yaml`、`config/license.json`、venv、`node_modules/`（`frontend/dist` 入库，LAN-79） |
-| `.cursorindexingignore` | 默认不进 AI 索引，**仍可 `@` / Read** | `raw/` `data/` `logs/` `temp/` `backups/` `reports/`、资料库 PDF；`资料库/**/*.md` 应保持可索引 |
-| `.cursorignore` | AI 尽量看不见（best-effort，不是密钥管理系统） | venv、`.env`、私钥、`config/settings.yaml`、`config/license.json` |
+| `.gitignore` | 不进 Git | 运行时数据、`config/settings.yaml`、`config/license.json`、venv、`node_modules/`（`frontend/dist` 入库，LAN-79）、`.factory/` 生成物、`.vscode/`、`.devin/`、`.pytest_cache/` |
+| `.markdownlintignore` | markdownlint 扩展/CLI 扫描跳过 | `.venv/`、`node_modules/`、`temp/`、`.pytest_cache/`、`资料库/` |
 
-不要把 `raw/`、`data/`、`reports/`、`资料库/` 放进 `.cursorignore`（调试日报与对照手册会断掉）。不要把源码模板（如
-`src/aion/report/templates/*.html`）用全局 `**/*.html` 排除出索引。2026-09-28：项目已迁到 Antigravity。这两个 ignore
-文件名保留，仍负责「默认不索引」和「尽量看不见」。不要把 `资料库/**/*.md` 排除掉。`config/license.json` 与
-`config/settings.yaml` 一样只留在本机。
+机密不入库由 `.gitignore` + 只读账号纪律 + Droid Shield 承担。`资料库/**/*.md` 保持可读、可 `@` 引用；
+`config/license.json` 与 `config/settings.yaml` 一样只留在本机。
 
 ### 5. 与“生成器”的关系
 

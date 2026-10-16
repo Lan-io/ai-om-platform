@@ -7,6 +7,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Agent Tooling Cleanup: Remove Devin and VS Code Config (2026-10-16)
+- **Scope**: User-approved housekeeping, no Linear ticket. Factory Droid is the primary tool;
+  no runtime code, profile, report, or task change.
+- **Removed**: `.devin/config.json` (Devin permission rules; Factory never reads it) and the whole
+  `.vscode/` folder (`settings.json`, `extensions.json` were tracked; local-only `keybindings.json`
+  and `settings.example.json` went with it). The Devin-era pylance-unwanted rationale no longer
+  applies. The repo now keeps no shared IDE config; type analysis stays on root `pyrightconfig.json`
+  and the interpreter is the program-root `.venv`.
+- **`.gitignore`**: `.vscode/` and `.devin/` are now fully ignored (recreated local editor config
+  stays out of Git) and `.pytest_cache/` was added (previously only in `.markdownlintignore`).
+- **`docs/conventions.md`**: Section 4 rewritten for the Factory era. The ignore-responsibility table
+  no longer describes the deleted `.cursorignore` / `.cursorindexingignore`; durable rules kept
+  (`资料库/**/*.md` stays readable, `config/license.json` local-only).
+- **Kept**: `.agents/skills/verify-cockpit/` (Droid compatibility path, loads in current sessions),
+  `.markdownlint.json` / `.pymarkdown.json` / `.markdownlintignore` (lint tooling),
+  `pyrightconfig.json` (editor-agnostic). Generated `droid-wiki/` pages still mention `.vscode` /
+  `.devin`; regenerate the wiki to refresh them.
+
 ### Scripts: Fix Frontmatter False Positive in Markdown Line-Length Check (2026-10-16)
 - **Scope**: Repo housekeeping, no Linear ticket. One lint helper script plus its regression tests;
   no runtime code, profile, report, or task change.

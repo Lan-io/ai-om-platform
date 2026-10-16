@@ -33,17 +33,15 @@ venv/
 .env
 node_modules/
 
-# IDE / OS
+# IDE / OS (2026-10-16: .vscode/ and .devin/ removed; Factory Droid is the primary tool
+# and the repo keeps no shared IDE config. Recreated local editor config stays out of Git.)
 .idea/
 *.swp
 .DS_Store
 Thumbs.db
-# Shared VS Code: only commit project-wide editor/analysis + recommended extensions.
-# Do NOT put machine-specific keys (terminal fonts, local paths) in .vscode/settings.json
-# or office/home will keep conflicting. Personal terminal font lives in User settings.
-.vscode/*
-!.vscode/settings.json
-!.vscode/extensions.json
+.vscode/
+.devin/
+.pytest_cache/
 
 # Agent configurations that may contain secrets
 .agents/mcp_config.json
