@@ -386,3 +386,15 @@ dev-05 is again P0 `collect_fail` and P1 `backup_missing`. The basic log printed
 The 2026-10-15 file is the cleaned success output. It has no More token and no backspaces, so it cannot show this trailer. That command finished in about 11 seconds.
 
 The idle timeout is the reader missing a finished DPtech prompt. The device had already erased the pager line and drawn the shell prompt. The other six basic commands on the failure days succeeded. No timeout, paging, or command-table change is applied here. Missed-window catch-up remains unverified. LAN-121 stays open.
+
+## 11. Reader fix after this addendum
+
+Section 10 recorded the cause and did not change code. A later change renders the terminal
+screen before the pager and prompt checks (`_terminal_visible` in `src/aion/ssh/client.py`).
+Backspace moves the cursor, and later characters overwrite, so the 595-byte erase-and-redraw
+sequence is a finished prompt and not an active pager. A marker that is still the visible tail
+still gets one page-continue space. Chunks already queued are read before that decision.
+
+The regression is `tests/test_lan121_pager.py`. It does not open a device session. This note
+does not claim a live dev-05 success. The next natural basic collection is the device check.
+Missed-window catch-up is still unverified. LAN-121 stays open.

@@ -7,6 +7,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-121: Recognize a finished prompt after a DPtech pager erase
+- **Scope**: SSH reader (`src/aion/ssh/client.py`) and `tests/test_lan121_pager.py` only.
+  No basic command table, timeout, retry, PTY size, paging cap, host-key check, scheduler,
+  or production `raw/` `data/` `reports/` `backups/` change. No device session was opened.
+- **Cause**: After `--More(CTRL+C break)--` the device sends 24 backspaces, 24 spaces, and
+  24 backspaces, then the angle-bracket prompt padded to 200 columns. The trailer is 595
+  bytes, so the marker sits outside the 512-byte tail window. The raw line still contains
+  the marker. `_looks_like_prompt` rejected it because backspaces were not applied, and the
+  read idle-timed out at 300s.
+- **Fix**: Render backspace, DEL, CR, and CSI cursor motion before deciding. An overwritten
+  pager is not active and does not get a space. A visible tail pager still gets one space.
+  Bytes already buffered are read before that decision. `_clean_output` uses the same screen,
+  so the erased pager and the trailing prompt stay out of the command text when only padding
+  or a final newline follows the prompt. Widening the 512-byte window is not the fix.
+- **Tests**: `tests/test_lan121_pager.py` (6). `python -m unittest discover -s tests` ran 545
+  tests, exit 0. `pyright src tests` reported 0 errors, exit 0.
+- **Not claimed**: dev-05 is not shown fixed on a live device. Missed-window recovery stays a
+  separate design. LAN-121 stays open.
+
 ### Repo Cleanup: Placeholder Dirs, Dead Script, Wiki Ticket Refs (2026-10-16)
 - **Scope**: User-approved housekeeping, no Linear ticket. No `aion` runtime code change; one
   unreferenced script removed and 33 wiki pages plus `.wiki-meta.json` hand-curated.

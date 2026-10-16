@@ -116,8 +116,10 @@ _PROMPT_RE = re.compile(
     r"(?:^|\n)\s*(?:<[^>\r\n]+>|\[[^\]\r\n]+\])\s*$",
     re.MULTILINE,
 )
-# Tail window for live prompt / paging-More detection. Full-buffer regex on
-# large configs (e.g. display current-configuration) is O(n²) per recv loop.
+# Tail window for an active paging marker after the screen is rendered.
+# Full-buffer regex on large configs is O(n²) per recv loop. Prompt detection
+# uses the last non-empty visible line, not this window: a marker can sit
+# outside the window after the device has already erased it.
 _SCAN_WINDOW = 512
 _SEND_DEADLINE_S = 10.0
 # Interactive PTY width in get_pty; used to recognize wrapped command echo.
@@ -741,17 +743,35 @@ class SSHClient:
                     partial=collected,
                 )
 
-            more_span = _paging_more_span(collected)
-            if more_span is not None:
+            # Read every chunk the channel already has before deciding. A pager
+            # erase split after the More token must not send a space when the
+            # redrawn prompt is already buffered in the next chunk.
+            while channel.recv_ready():
+                try:
+                    chunk = channel.recv(65535)
+                except socket.timeout:
+                    chunk = b""
+                if not chunk:
+                    if channel.exit_status_ready() and not channel.recv_ready():
+                        raise SSHError(
+                            f"SSH channel closed unexpectedly on {self.host}"
+                        )
+                    break
+                # Body growth refreshes the idle timer. Paging echo (controls,
+                # the echoed page-continue space, bytes erased by backspace in
+                # this same chunk) does not.
+                if _recv_advances_body(chunk):
+                    last_data_at = time.time()
+                collected += self._decode_incoming(chunk)
+
+            consumed = _consume_paging_more(collected)
+            if consumed is not None:
                 more_count += 1
                 if more_count > self.max_more_pages:
                     raise SSHError(
                         f"Exceeded max More pages ({self.max_more_pages}) on {self.host}"
                     )
-                start, end = more_span
-                collected = collected[:start] + collected[end:]
-                collected = collected.replace("\x1b[42D", "").replace("\x1b[16D", "")
-                collected = re.sub(r"[ \t]+\Z", "", collected)
+                collected = consumed
                 try:
                     self._send_bytes(b" ")
                 except SSHError:
@@ -761,59 +781,41 @@ class SSHClient:
                 last_data_at = time.time()
                 last_more_at = last_data_at
                 last_page_nudge_at = last_data_at
+                continue
 
-            if (
-                more_span is None
-                and _looks_like_prompt(collected)
-                and not channel.recv_ready()
-            ):
+            if _looks_like_prompt(collected) and not channel.recv_ready():
                 if time.time() - last_data_at >= 0.15:
                     return collected
 
-            if channel.recv_ready():
+            # DPtech: after a More page-continue, the device may clear the
+            # prompt with backspaces and then stall until another space.
+            # If we recently handled More and stay quiet without a prompt,
+            # nudge with an extra space (bounded).
+            idle = time.time() - last_data_at
+            if (
+                more_count > 0
+                and last_more_at > 0
+                and idle >= 0.6
+                and (time.time() - last_page_nudge_at) >= 0.6
+                and not _looks_like_prompt(collected)
+                and more_count < self.max_more_pages
+            ):
                 try:
-                    chunk = channel.recv(65535)
-                except socket.timeout:
-                    chunk = b""
-                if not chunk:
-                    if channel.exit_status_ready() and not channel.recv_ready():
-                        raise SSHError(f"SSH channel closed unexpectedly on {self.host}")
-                    time.sleep(0.02)
-                    continue
-                # Body growth refreshes the idle timer. Paging echo (controls,
-                # the echoed page-continue space, bytes erased by backspace in
-                # this same chunk) does not.
-                if _recv_advances_body(chunk):
-                    last_data_at = time.time()
-                collected += self._decode_incoming(chunk)
-            else:
-                # DPtech: after a More page-continue, the device may clear the
-                # prompt with backspaces and then stall until another space.
-                # If we recently handled More and stay quiet without a prompt,
-                # nudge with an extra space (bounded).
-                idle = time.time() - last_data_at
-                if (
-                    more_count > 0
-                    and last_more_at > 0
-                    and idle >= 0.6
-                    and (time.time() - last_page_nudge_at) >= 0.6
-                    and not _looks_like_prompt(collected)
-                    and more_count < self.max_more_pages
-                ):
-                    try:
-                        self._send_bytes(b" ")
-                    except SSHError:
-                        raise
-                    except Exception as exc:  # noqa: BLE001
-                        raise SSHError(
-                            f"Failed to send page-nudge space: {exc}"
-                        ) from exc
-                    more_count += 1
-                    last_page_nudge_at = time.time()
-                time.sleep(0.02)
+                    self._send_bytes(b" ")
+                except SSHError:
+                    raise
+                except Exception as exc:  # noqa: BLE001
+                    raise SSHError(
+                        f"Failed to send page-nudge space: {exc}"
+                    ) from exc
+                more_count += 1
+                last_page_nudge_at = time.time()
+            time.sleep(0.02)
 
     def _clean_output(self, raw: str, command: str) -> str:
-        text = raw.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")
+        # Render first so an erased pager and its backspaces cannot survive as
+        # configuration text, and so the redrawn prompt is one trailing line.
+        text = _terminal_visible(raw)
         text = _strip_tail_paging_more(text)
         # Strip ANSI escape sequences (basic)
         text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", text)
@@ -824,15 +826,17 @@ class SSHClient:
         lines = text.split("\n")
         lines = _strip_echoed_command(lines, command)
 
-        # Drop trailing prompt line(s)
-        while lines and _is_prompt_line(lines[-1]):
-            lines.pop()
-
-        # Trim leading/trailing empty lines
-        while lines and not lines[0].strip():
-            lines.pop(0)
+        # Padding after a redrawn prompt is whitespace-only lines. Drop those
+        # before the prompt, or the prompt stays in the command text.
         while lines and not lines[-1].strip():
             lines.pop()
+        while lines and _is_prompt_line(lines[-1]):
+            lines.pop()
+        while lines and not lines[-1].strip():
+            lines.pop()
+
+        while lines and not lines[0].strip():
+            lines.pop(0)
 
         return "\n".join(lines) + ("\n" if lines else "")
 
@@ -871,6 +875,101 @@ def _recv_advances_body(chunk: bytes) -> bool:
         pending += 1
         i += 1
     return pending > 0
+
+
+def _csi_count(params: str) -> int:
+    """VT100 count for CSI cursor motion. Zero and empty mean one step."""
+    part = params.split(";", 1)[0]
+    digits = "".join(ch for ch in part if ch.isdigit())[:6]
+    if not digits:
+        return 1
+    value = int(digits)
+    if value <= 0:
+        return 1
+    return min(value, _PTY_WIDTH)
+
+
+def _terminal_visible(text: str) -> str:
+    """Reduce backspace, CR, DEL, and CSI cursor motion to the visible screen.
+
+    A backspace only moves the cursor left. Later characters overwrite. That is
+    how a DPtech pager line disappears: the ``--More--`` field, 24 backspaces,
+    24 spaces, 24 backspaces, then the CLI prompt drawn on the same columns.
+    Deleting the backspace characters without overwriting leaves the pager text
+    in the line and the prompt check rejects it.
+    """
+    if not text:
+        return ""
+    rows: list[list[str]] = [[]]
+    col = 0
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == "\x1b":
+            if i + 1 < n and text[i + 1] == "[":
+                i += 2
+                params_at = i
+                while i < n and "\x20" <= text[i] <= "\x3f":
+                    i += 1
+                params = text[params_at:i]
+                final = text[i] if i < n and "\x40" <= text[i] <= "\x7e" else ""
+                if final:
+                    i += 1
+                if final == "D":
+                    col = max(0, col - _csi_count(params))
+                elif final == "C":
+                    col = min(_PTY_WIDTH * 4, col + _csi_count(params))
+                elif final == "K" and col < len(rows[-1]):
+                    del rows[-1][col:]
+            else:
+                i += 2 if i + 1 < n else 1
+            continue
+        if ch in ("\x08", "\x7f"):
+            col = max(0, col - 1)
+            i += 1
+            continue
+        if ch == "\r":
+            col = 0
+            i += 1
+            continue
+        if ch == "\n":
+            rows.append([])
+            col = 0
+            i += 1
+            continue
+        if ch == "\x00":
+            i += 1
+            continue
+        row = rows[-1]
+        if col > len(row):
+            row.extend(" " * (col - len(row)))
+        if col == len(row):
+            row.append(ch)
+        else:
+            row[col] = ch
+        col += 1
+        i += 1
+    return "\n".join("".join(row) for row in rows)
+
+
+def _consume_paging_more(buffer: str) -> str | None:
+    """Return the visible buffer with an active tail pager removed.
+
+    ``None`` means the visible tail is not a pager. A marker the device has
+    already overwritten is not active, so the caller must not send a space.
+    Indices from ``_paging_more_span`` refer to this visible text, not to the
+    raw byte string.
+    """
+    visible = _terminal_visible(buffer)
+    span = _paging_more_span(visible)
+    if span is None:
+        return None
+    start, end = span
+    out = visible[:start] + visible[end:]
+    # Historical pager-echo scrub. Visible text has already applied CSI.
+    out = out.replace("\x1b[42D", "").replace("\x1b[16D", "")
+    return re.sub(r"[ \t]+\Z", "", out)
 
 
 def _paging_more_span(buffer: str) -> tuple[int, int] | None:
@@ -953,8 +1052,11 @@ def _is_prompt_line(line: str) -> bool:
 def _looks_like_prompt(buffer: str) -> bool:
     if not buffer:
         return False
-    # Examine the last non-empty line
-    cleaned = buffer.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")
+    # Backspaces are applied first. The raw line still contains the pager text
+    # after DPtech erases it, and that text used to hide the redrawn prompt.
+    cleaned = _terminal_visible(buffer)
+    if not cleaned:
+        return False
     lines = cleaned.split("\n")
     last = ""
     for line in reversed(lines):
@@ -965,5 +1067,7 @@ def _looks_like_prompt(buffer: str) -> bool:
         return False
     if _MORE_RE.search(last):
         return False
+    if _is_prompt_line(last):
+        return True
     tail = cleaned[-_SCAN_WINDOW:] if len(cleaned) > _SCAN_WINDOW else cleaned
-    return _is_prompt_line(last) or bool(_PROMPT_RE.search(tail))
+    return bool(_PROMPT_RE.search(tail))
