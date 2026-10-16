@@ -24,7 +24,7 @@ Active contributors: LanPZ, Lan-io
 
 1. `summary_<profile>.json`, source name `summary_<profile>.json`.
 2. A legacy `summary.json` whose `profile` field matches.
-3. `_batch_from_device_meta`, which counts each device's `meta_<profile>.json` (LAN-125).
+3. `_batch_from_device_meta`, which counts each device's `meta_<profile>.json`.
 
 The third path is the missing-summary rule. It counts `success is True` as succeeded and anything else as failed. It sets `present = False` and `incomplete = True`. It does not invent summary device rows. If no meta file exists either, the batch is absent and counts are zero. A meta file with a different `profile` value is skipped. An unreadable meta file counts as seen but is not a success.
 

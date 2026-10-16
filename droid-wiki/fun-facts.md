@@ -1,6 +1,6 @@
 # Fun facts
 
-Small things in the repo that are odd, a little surprising, or just good stories. For the longer history, see [lore](lore.md). For counts and sizes, see [by the numbers](by-the-numbers.md).
+Small things in the repo that are odd, a little surprising, or just good stories. For counts and sizes, see [by the numbers](by-the-numbers.md).
 
 ## One dependency pin carries a whole story
 
@@ -40,7 +40,3 @@ The cockpit UI is a React and TypeScript app. The server behind it is Python's s
 `BIND_HOST` is the constant `"127.0.0.1"`. The CLI help in `src/aion/cockpit/serve.py` says the port can change, but "host is always 127.0.0.1". There is no host option to forget to lock down.
 
 The built frontend is committed too. `git ls-files frontend/dist` lists three files: `index.html`, one JS bundle and one CSS file. `docs/conventions.md` explains why: the collector machine pulls code, uses the `.venv` and starts the cockpit. It never installs Node or runs npm. See [architecture](overview/architecture.md).
-
-## Ghost directories
-
-`topology/` and `dashboard/` sit at the repo root and each holds a single `.gitkeep`. Topology was removed from project scope. The dashboard is the leftover of a first prototype: the changelog records "Revoked obsolete LAN-45/LAN-46 prototype via LAN-47". The React cockpit replaced it later.

@@ -72,7 +72,7 @@ The server answers `GET` only. Other methods get 405. It sets `nosniff`, `X-Fram
 
 ## License is an expiry check, not authentication
 
-`src/aion/license.py` is an offline hook (LAN-74). It reads `config/license.json` from the program root. When `license.required` is true, it denies a missing, illegal or expired file. It compares `expires` with the local date. By default `required` is false.
+`src/aion/license.py` is an offline hook. It reads `config/license.json` from the program root. When `license.required` is true, it denies a missing, illegal or expired file. It compares `expires` with the local date. By default `required` is false.
 
 It has no signature verification, no online activation and no hardware binding. This is a design choice. Anyone who can edit the file can change the date, so do not treat it as access control. Access control is the OS account on the single machine.
 

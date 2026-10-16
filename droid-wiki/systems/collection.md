@@ -95,7 +95,7 @@ Skipped devices are recorded, not attempted. A per-device `InventoryError` or un
 
 `main` in `src/aion/cli.py` validates in this order. Every failure here is exit 2.
 
-1. `--date` must equal the collector's local `date.today()` (LAN-127). A past or future date exits 2 before profile check, settings, license, inventory, SSH or any write. Omitting the flag uses local today. There is no override. Historical reports come from `scripts/generate_daily_report.py --date` on data already on disk.
+1. `--date` must equal the collector's local `date.today()`. A past or future date exits 2 before profile check, settings, license, inventory, SSH or any write. Omitting the flag uses local today. There is no override. Historical reports come from `scripts/generate_daily_report.py --date` on data already on disk.
 2. `--profile` must be supported.
 3. Exactly one of `--device-id` or `--all`.
 4. Settings, license, inventory errors (`InventoryError`, `ConfigError`, `FileNotFoundError`).

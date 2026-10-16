@@ -49,7 +49,7 @@ Each entry in `meta_<profile>.json` `commands[]` has `name`, `command`, `ok`, `r
 
 `bytes` is the raw UTF-8 length, including whitespace-only output. `nonblank` tells apart a command that returned nothing from one that returned text. Success is derived from required commands only.
 
-Section JSON files may declare `inputs`: a map from a section (`power`, `fans`, `temperature`, `alarms`, `traps`, `logs`, `ntp`) to the command names that fed it. Analysis uses this (LAN-125) to tell "device had no data" from "we did not parse it".
+Section JSON files may declare `inputs`: a map from a section (`power`, `fans`, `temperature`, `alarms`, `traps`, `logs`, `ntp`) to the command names that fed it. Analysis uses this to tell "device had no data" from "we did not parse it".
 
 ### Section files
 

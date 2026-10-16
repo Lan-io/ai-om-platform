@@ -4,7 +4,7 @@ Active contributors: LanPZ, Lan-io
 
 ## Purpose
 
-Two small mechanisms control where the platform runs and where it writes. The offline license hook (LAN-74) can stop a process from starting when a license file is missing or expired. The data root separation (LAN-72) lets the program tree and the runtime data tree live in different places. Both exist to make machine migration simple. Neither adds network calls.
+Two small mechanisms control where the platform runs and where it writes. The offline license hook can stop a process from starting when a license file is missing or expired. The data root separation lets the program tree and the runtime data tree live in different places. Both exist to make machine migration simple. Neither adds network calls.
 
 The full migration runbook is `docs/ops-windows-migrate.md`. The [deployment](../deployment.md) page gives the wider picture.
 

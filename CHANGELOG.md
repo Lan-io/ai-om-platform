@@ -7,6 +7,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Repo Cleanup: Placeholder Dirs, Dead Script, Wiki Ticket Refs (2026-10-16)
+- **Scope**: User-approved housekeeping, no Linear ticket. No `aion` runtime code change; one
+  unreferenced script removed and 33 wiki pages plus `.wiki-meta.json` hand-curated.
+- **Removed from the repo**: empty placeholder dirs `dashboard/` and `topology/` (only a `.gitkeep`
+  each; zero references in code, tests, or docs; `docs/conventions.md` never listed them), and
+  `scripts/cloud-agent-install.sh` (zero references anywhere; Linux `.venv/bin/` paths that do not
+  exist on this Windows deployment; leftover of the abandoned platform-server design).
+- **Wiki curation (`droid-wiki/`)**: the wiki is architecture-focused now. Deleted `lore.md`
+  (the 105-line ticket chronicle) and synced `.wiki-meta.json` to 58 pages. Stripped every
+  specific `LAN-NNN` / `PR #NN` citation (~150 across 25 pages), rewriting sentences so behavior
+  statements stand on their own; commit-subject examples keep a generic `LAN-NNN` placeholder.
+  `background/design-decisions.md` Record cells now cite durable docs only. Removed stale rows
+  for deleted items (`.vscode/settings.json`, `topology/`, `dashboard/`, `cloud-agent-install.sh`);
+  `how-to-contribute/tooling.md` states the post-cleanup tooling (`pyrightconfig.json` is the only
+  type-analysis config; no `.vscode/` or `.devin/`).
+- **Validation**: `rg 'LAN-\d+|PR #\d+'` and `rg -i lore` return nothing under `droid-wiki/`;
+  `.wiki-meta.json` is consistent (pageCount 58 equals pageOrder length). No tests run because
+  no `aion` code changed.
+
 ### Agent Tooling Cleanup: Remove Devin and VS Code Config (2026-10-16)
 - **Scope**: User-approved housekeeping, no Linear ticket. Factory Droid is the primary tool;
   no runtime code, profile, report, or task change.

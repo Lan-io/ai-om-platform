@@ -12,7 +12,7 @@ Terms used across the code, docs, and this wiki. Chinese terms appear because th
 - **nmclaw** — the read-only SSH account used for every collection.
 - **TOFU** — Trust On First Use. Unknown SSH host keys are appended to `~/.ssh/known_hosts` on first connect; later mismatches are rejected. Never bypassed.
 - **CLI reject phrases** — device error banners ("too many parameters" etc.) that mark a command as failed even though the session stayed open; shared list in `src/aion/cli_reject.py`.
-- **Idle timeout / pagination echo** — prompt-seeking reads where ANSI/CSI padding bytes do not refresh the idle timer, so slow `display current-configuration` streams survive (LAN-107). Partial buffers are kept on timeout (LAN-109).
+- **Idle timeout / pagination echo** — prompt-seeking reads where ANSI/CSI padding bytes do not refresh the idle timer, so slow `display current-configuration` streams survive. Partial buffers are kept on timeout.
 
 ## Data files
 
@@ -20,7 +20,7 @@ Terms used across the code, docs, and this wiki. Chinese terms appear because th
 - **summary_<profile>.json** — per-day batch truth written at the end of a `--all` run. `summary.json` is the legacy alias.
 - **analysis.json** — `reports/YYYY-MM-DD/analysis.json`, the day's analysis truth consumed by the cockpit and registration.
 - **Parse warnings** — visibility-only signals that a parser could not use something: `environment_unparsed` (environment output parsed to 0 items) and `command_failed` (every input command for a section failed). Never deducted from the health score.
-- **inputs** — field inside `environment.json` / `alarms.json` / `clock.json` naming which commands each section actually read, including fallbacks (LAN-125).
+- **inputs** — field inside `environment.json` / `alarms.json` / `clock.json` naming which commands each section actually read, including fallbacks.
 - **nonblank** — `bool(text.strip())` on a command's output; whitespace-only output is not payload even if byte count is positive.
 
 ## Risk and scoring
@@ -38,7 +38,7 @@ Terms used across the code, docs, and this wiki. Chinese terms appear because th
 - **Cockpit** — the offline read-only web workbench at `http://127.0.0.1:8766/`. React + ECharts UI (`frontend/src/`), served by `scripts/serve_cockpit_api.py`.
 - **Index** — `data/cockpit.sqlite`, a derived read cache rebuilt by `scripts/rebuild_cockpit_index.py`. Never a second source of truth.
 - **Read model** — `src/aion/cockpit/read_model.py`, the validated projection from index rows to API JSON.
-- **V1 → V2 migration** — non-destructive `ALTER TABLE ADD COLUMN` index schema upgrade (LAN-123).
+- **V1 → V2 migration** — non-destructive `ALTER TABLE ADD COLUMN` index schema upgrade.
 
 ## Stacking and HA (per vendor)
 
@@ -52,9 +52,9 @@ Terms used across the code, docs, and this wiki. Chinese terms appear because th
 ## Operations
 
 - **Day batch** — the four scheduled tasks: basic 02:30, standard 03:30, report 04:00, registration 04:15 (which ends with an index rebuild).
-- **Program root vs data root** — repository location vs the tree holding `raw/`, `data/`, `reports/`, `backups/`, `logs/`. Resolved by `resolve_data_root` in `src/aion/config.py` from `AION_DATA_ROOT`, then `paths.data_root`, then the repo root (LAN-72).
-- **Offline license** — optional `config/license.json` expiry check (`expires >= today`), no online activation (LAN-74).
+- **Program root vs data root** — repository location vs the tree holding `raw/`, `data/`, `reports/`, `backups/`, `logs/`. Resolved by `resolve_data_root` in `src/aion/config.py` from `AION_DATA_ROOT`, then `paths.data_root`, then the repo root.
+- **Offline license** — optional `config/license.json` expiry check (`expires >= today`), no online activation.
 - **资料库** — the local vendor manual library (PDFs and command references) kept outside indexing; parsers consult it during development, never at runtime.
 - **LAN-XXX** — Linear ticket numbers. The repo's history is organized around them: commits, regression tests (`tests/test_lanXXX_regression.py`), and doc sections all cite ticket IDs.
 - **Zero-model runtime** — the invariant that no scheduled job calls an LLM at runtime.
-- **verify-cockpit** — the read-only acceptance skill (`.agents/skills/verify-cockpit/`) used to validate the live cockpit against the LAN-67 acceptance criteria.
+- **verify-cockpit** — the read-only acceptance skill (`.agents/skills/verify-cockpit/`) used to validate the live cockpit against its six acceptance items.

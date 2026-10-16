@@ -51,6 +51,19 @@
 
 ## 3. Active Decisions (Phase 6)
 
+### Decisions (2026-10-16, repo cleanup & wiki curation — no Linear ticket)
+- Removed: empty `dashboard/` and `topology/` placeholder dirs (`.gitkeep` only, zero references;
+  `docs/conventions.md` never listed them) and `scripts/cloud-agent-install.sh` (zero references,
+  Linux `.venv/bin/` paths, abandoned platform-server design). No `aion` code changed.
+- `droid-wiki/` is hand-curated to be architecture-focused: `lore.md` deleted (ticket chronicle);
+  every specific `LAN-NNN` / `PR #NN` citation stripped from the remaining pages with the behavior
+  statements kept; `background/design-decisions.md` Record cells cite durable docs only; stale
+  rows for deleted files removed. `.wiki-meta.json` consistent at 58 pages. Commit-subject
+  examples use a generic `LAN-NNN` placeholder.
+- Pitfall: a future `/wiki` regeneration may re-introduce the lore section and ticket citations;
+  re-apply this curation afterwards. The committed `droid-wiki/video/` files stay a snapshot of
+  the pre-curation wiki.
+
 ### Decisions (2026-10-16, agent tooling cleanup — no Linear ticket)
 - Primary tool is Factory Droid. `.devin/config.json` and `.vscode/` are deleted from the repo and
   fully gitignored; the repo keeps no shared IDE config. Type analysis stays on root

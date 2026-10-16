@@ -45,7 +45,7 @@ IRF is mapped into the shared stack shape with `stack_type: "irf"`. `irf_configu
 
 ### Clock
 
-`display clock` first line like `16:38:34 bj Fri 08/14/2026` plus `Time Zone : bj add 08:00:00`. Commit `9c81ee1` (LAN-122) fixed `minus` zones: before it, only `add` was matched, so a `minus` zone line was ignored and the clock fell back to UTC+08:00. Now both `add` and `minus` produce the right sign, and the zone name is written as `bj+08:00` or `name-HH:MM`. Without a zone line, UTC+08:00 is assumed. NTP uses `ntp` then `ntp_service`.
+`display clock` first line like `16:38:34 bj Fri 08/14/2026` plus `Time Zone : bj add 08:00:00`. Both `add` and `minus` produce the right sign, and the zone name is written as `bj+08:00` or `name-HH:MM`. Without a zone line, UTC+08:00 is assumed. NTP uses `ntp` then `ntp_service`.
 
 ## Integration points
 

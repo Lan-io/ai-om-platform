@@ -26,7 +26,7 @@ The `scripts/run_*.ps1` wrappers (basic, standard, report, registration, cleanup
 `AI-OM-basic-daily` and `AI-OM-standard-daily`. Check them with `Get-ScheduledTaskInfo -TaskName ...` (last run time and
 last result) and the Task Scheduler history. The per-task setup docs are `docs/ops-windows-*-schedule.md`.
 
-The wrappers return the Python exit code. The LAN-112 change stopped non-fatal stderr from killing the whole batch under
+The wrappers return the Python exit code. Non-fatal stderr does not kill the whole batch under
 Windows PowerShell 5.1, so a noisy stderr line does not mean the batch died; read the `exit=` footer.
 
 ## Exit codes
@@ -36,14 +36,14 @@ From `docs/conventions.md`:
 - `0`: success (collection: every targeted device succeeded; report: files written, missing sections degraded).
 - `1`: collection only, at least one device failed.
 - `2`: argument, inventory or config error. This includes a missing `ssh_key`, invalid inventory JSON, a non-today
-  collection date (LAN-127), and a license failure. A license failure exits 2 before any device connection.
+  collection date, and a license failure. A license failure exits 2 before any device connection.
 
 ## Ground truth for the report
 
 `reports/YYYY-MM-DD/analysis.json` is what analysis actually saw: per-device status, risks, health score, warnings
 (`environment_unparsed`, `command_failed`). If the HTML disagrees with your expectation, read this file before blaming
 the template. A day-level summary missing from the batch makes the report mark devices that have a meta file as batch
-incomplete (LAN-108) instead of silently healthy. Missing single-device JSON degrades that section, the exit code stays 0.
+incomplete instead of silently healthy. Missing single-device JSON degrades that section, the exit code stays 0.
 See [Day loading](../systems/analysis/day-loading.md) and [Risk engine](../systems/analysis/risk-engine.md).
 
 ## Collection issues
@@ -56,8 +56,8 @@ days may lack the `nonblank` field. See [Collection](../systems/collection.md).
 
 ## SSH failure modes
 
-- **Idle timeout.** The timer is idle, not wall-clock: new body data refreshes it, paging echo does not (LAN-107). The
-  default is 300 seconds. On timeout the buffer already read is written to the raw file (LAN-109), so check the partial
+- **Idle timeout.** The timer is idle, not wall-clock: new body data refreshes it, paging echo does not. The
+  default is 300 seconds. On timeout the buffer already read is written to the raw file, so check the partial
   text.
 - **Host key mismatch.** The connection is rejected. Never bypass it. Procedure in `docs/ops-ssh-hostkeys.md`.
 - **Legacy KEX.** Old switches such as S5720 only offer SHA-1 key exchange, which is why `paramiko` is pinned to `<4`.
@@ -69,12 +69,12 @@ Full detail: [SSH session](../systems/ssh-session.md).
 ## Cockpit issues
 
 - **`database is locked` or busy.** Transient. The index connection retries and does not delete anything. Only confirmed
-  corruption triggers removal of the SQLite files, after which the index is rebuilt from the file truth (LAN-123).
+  corruption triggers removal of the SQLite files, after which the index is rebuilt from the file truth.
   If you suspect corruption, run `scripts/rebuild_cockpit_index.py`. The index is derived and safe to rebuild.
-- **Blank page and a `frontend_missing` response.** `frontend/dist` is absent. Run `git pull` (dist is committed,
-  LAN-79). Do not install Node on the collection machine. The API does not return 500 for this.
+- **Blank page and a `frontend_missing` response.** `frontend/dist` is absent. Run `git pull` (dist is committed).
+  Do not install Node on the collection machine. The API does not return 500 for this.
 - **A day with no data.** Counts come back null. It is not a 500.
-- **Acceptance check.** The skill in `.agents/skills/verify-cockpit/` runs the LAN-67 six-point check against
+- **Acceptance check.** The skill in `.agents/skills/verify-cockpit/` runs the six-point cockpit acceptance check against
   `127.0.0.1:8766`, read-only, with a browser or CDP and HTTP. If it disagrees with the real source files, mark FAIL. Do
   not rewrite the standard to match a bad state.
 
@@ -90,5 +90,5 @@ To test a theory about the report without SSH:
 3. Run `scripts/generate_daily_report.py` and compare to the original `analysis.json`.
 4. Never run it against the production tree, and check production hashes are unchanged afterwards if you worked near it.
 
-LAN-125 used this on production days 2026-10-11 and 2026-10-12. See
+See
 [Development workflow](development-workflow.md) and [Testing](testing.md).

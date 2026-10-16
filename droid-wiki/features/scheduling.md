@@ -22,7 +22,7 @@ The cockpit is not a task. `scripts/run_cockpit_api.ps1` is started by hand, on 
 
 **Order matters.** The report needs `data/` from the collection tasks, and registration needs the report. The gaps between start times (one hour, 30 minutes, 15 minutes) are buffers. The report exits with code 2 if `data/YYYY-MM-DD/` does not exist yet.
 
-**Wrapper design (LAN-112).** Windows PowerShell 5.1 treats native stderr inside a `2>&1` pipeline as a terminating `NativeCommandError` when `$ErrorActionPreference = "Stop"`. That used to kill a batch before the summary and the `exit=` line. Each wrapper now:
+**Wrapper design.** Windows PowerShell 5.1 treats native stderr inside a `2>&1` pipeline as a terminating `NativeCommandError` when `$ErrorActionPreference = "Stop"`. That used to kill a batch before the summary and the `exit=` line. Each wrapper now:
 
 - sets error action to `Continue` for the Python call only, and turns off `PSNativeCommandUseErrorActionPreference` where present;
 - runs `python -u` so progress flushes while the process is alive;
@@ -34,7 +34,7 @@ The wrapper prefers `.venv\Scripts\python.exe`, changes to the program root from
 
 **Registration wrapper.** It runs registration then `scripts/rebuild_cockpit_index.py`. The rebuild is an extra step inside the task, not another task.
 
-### Caveats from LAN-121 Phase 3 (2026-10-15)
+### Caveats from Phase 3 (2026-10-15)
 
 These are open. Do not describe them as fixed.
 

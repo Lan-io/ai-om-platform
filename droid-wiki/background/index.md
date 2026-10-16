@@ -10,14 +10,14 @@ This section records why AI-OM-Platform is built the way it is, and where it has
 
 | Page | What it covers |
 | --- | --- |
-| [Design decisions](design-decisions.md) | The major choices (single Windows box, filesystem as truth, no models at runtime, no Netmiko, frozen basic profile, and others) with the ticket and date that recorded each one. |
+| [Design decisions](design-decisions.md) | The major choices (single Windows box, filesystem as truth, no models at runtime, no Netmiko, frozen basic profile, and others) with the doc that records each one. |
 | [Pitfalls](pitfalls.md) | Danger zones: scheduler concurrency, same-day overwrite, silent parser failures, dead signals, clock traps, SQLite rules, doc/code conflicts, and open items. |
 
 ## How to use this section
 
 - Read [design decisions](design-decisions.md) before proposing a change to architecture, dependencies or the profile tables. Several of these choices are closed on purpose. `AGENTS.md` lists the dependency bans as hard rules.
 - Read [pitfalls](pitfalls.md) before touching the scheduler, rerunning collection, or adding a parser section.
-- For the system as built, start at [architecture](../overview/architecture.md). For the story of how the project got here, see [lore](../lore.md). For scheduled-job behavior, see [scheduling](../features/scheduling.md).
+- For the system as built, start at [architecture](../overview/architecture.md). For scheduled-job behavior, see [scheduling](../features/scheduling.md).
 
 ## Source of truth
 

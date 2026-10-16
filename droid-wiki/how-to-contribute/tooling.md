@@ -22,8 +22,10 @@ The tools a contributor uses, and the ones that are deliberately missing. Most g
 
 ## pyright
 
-Config lives in `pyrightconfig.json` at the repo root. Do not put `typeCheckingMode` or `extraPaths` in
-`.vscode/settings.json`: Pylance reports `settingsNotOverridable`. The suite is expected to show 0 errors. Rules from
+Config lives in `pyrightconfig.json` at the repo root. It is the only type-analysis configuration: both Pylance and the
+pyright CLI read it. The repo has no `.vscode/` or `.devin/` directory (removed 2026-10-16), so there is no editor
+settings file to keep in sync. The interpreter is the program-root `.venv`. The suite is expected to show 0 errors.
+Rules from
 `docs/conventions.md` and `AGENTS.md`:
 
 - Paramiko internals (for example `Transport._preferred_kex`, `_send_message`, `AuthHandler._client_handler_table`) are
@@ -59,7 +61,7 @@ npm ci
 npm run build
 ```
 
-`frontend/dist` is committed (LAN-79), so the collection machine pulls code and does not need Node. If `dist` is
+`frontend/dist` is committed, so the collection machine pulls code and does not need Node. If `dist` is
 missing the cockpit serves a `frontend_missing` page. `node_modules/` stays out of Git. Offline policy: no Node, no
 external network at runtime. See [Cockpit workbench](../features/cockpit-workbench.md).
 

@@ -1,8 +1,8 @@
 # By the numbers
 
-Data collected on 2026-10-15.
+Data collected on 2026-10-15; churn table updated 2026-10-16.
 
-A quick quantitative picture of AI-OM-Platform (package `aion`): how big it is, how fast it has changed, and where the code is densest. Counts exclude `__pycache__`. For design context see [Architecture](overview/architecture.md). For the story behind the numbers see [Lore](lore.md).
+A quick quantitative picture of AI-OM-Platform (package `aion`): how big it is, how fast it has changed, and where the code is densest. Counts exclude `__pycache__`. For design context see [Architecture](overview/architecture.md).
 
 ## Size
 
@@ -78,7 +78,6 @@ File touches since 2026-07-17, from `git log --name-only`:
 | 22 | `src/aion/collect.py` |
 | 19 | `docs/profiles.md` |
 | 17 | `docs/reporting.md` |
-| 17 | `.vscode/settings.json` |
 | 15 | `src/aion/ssh/client.py` |
 | 12 | `tests/test_daily_report.py` |
 | 11 | `src/aion/analysis/risk_engine.py` |

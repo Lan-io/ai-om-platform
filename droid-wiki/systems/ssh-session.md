@@ -98,7 +98,7 @@ One correction to a common assumption: the code does not write `cast(Any, parami
 - **Decoding.** One incremental UTF-8 decoder lives for the session, so a multibyte character split across recvs is not damaged. CRLF is normalized and NUL removed.
 - **Prompt detection.** Only a 512 character tail is scanned, to avoid quadratic regex cost on large configs. A prompt (`<host>`, `[host]`, `host#`, `host>`) counts when no More marker is pending, no data is waiting, and 0.15 seconds have passed.
 - **Paging.** `_paging_more_span` matches Huawei/H3C `---- More ----` and DPtech `--More(CTRL+C break)--`, but only at the buffer tail. A marker in the middle of body text is left alone. On a match the loop removes it and sends a space. After more than `max_more_pages` (default 5000) it raises. For DPtech, which can go quiet after clearing the prompt, the loop sends an extra space after 0.6 seconds of silence.
-- **Idle timeout.** The timeout is idle-based, not wall-clock. `_recv_advances_body` returns true only if a chunk still holds body bytes after removing CSI and other ESC sequences, C0 controls, DEL, spaces, and bytes erased by a backspace in the same chunk. Only then is the timer refreshed. Since LAN-107, the page-continue space and its echo no longer extend the wait. The only paging event that refreshes the timer is the loop's own space send. There is no minimum byte count and no size cap.
+- **Idle timeout.** The timeout is idle-based, not wall-clock. `_recv_advances_body` returns true only if a chunk still holds body bytes after removing CSI and other ESC sequences, C0 controls, DEL, spaces, and bytes erased by a backspace in the same chunk. Only then is the timer refreshed. The page-continue space and its echo no longer extend the wait. The only paging event that refreshes the timer is the loop's own space send. There is no minimum byte count and no size cap.
 - **Timeout value.** `run(timeout=None)` uses `command_timeout`. Collect passes `config_command_timeout` (default 300 seconds, `_config_command_timeout` in `src/aion/collect.py`) for config commands and for names in the profile's `long_timeout_names`.
 - **Cleanup.** `_clean_output` strips tail More markers, ANSI sequences, backspaces, the echoed command (including lines wrapped near PTY width 200) and trailing prompt lines.
 
@@ -106,7 +106,7 @@ One correction to a common assumption: the code does not write `cast(Any, parami
 
 `src/aion/cli_reject.py` holds `CLI_REJECT_PHRASES` (for example `unrecognized command`, `invalid input`, `wrong parameter`). `cli_rejected_message` only fires when the output is 800 characters or shorter, so a real config that mentions these words is not flagged. Collect uses it after `run()` to mark a command `ok=false`. The paging-disable check uses a broader set including bare `invalid`, so a wrong-vendor attempt skips quietly and never kills the session.
 
-### Idle-timeout partial buffer (LAN-109)
+### Idle-timeout partial buffer
 
 On idle timeout `_read_until_prompt` raises `SSHError` with `partial` set to everything read so far. Other errors leave `partial` as `None`. In `_run_one_command` (`src/aion/collect.py`), `_idle_timeout_raw` caps the fragment at 65536 UTF-8 bytes (`_IDLE_TIMEOUT_RAW_CAP_BYTES`), dropping a split character at the cut. The raw file then contains the fragment, an optional `[collect truncated] kept N of M bytes` line, and a `[collect error]` line. `CommandResult.bytes` counts the fragment only, not the error line. Failed output is never written to `backups/`.
 

@@ -51,7 +51,7 @@ This reads `docs/device-inventory.json`, connects with that device's `ssh_key`, 
 - `data/YYYY-MM-DD/dev-01/*.json` (parsed sections plus `meta_basic.json`)
 - `backups/YYYY-MM-DD/dev-01.cfg` (running config)
 
-Exit codes: `0` success, `1` collection failure, `2` argument/inventory/config error. Collection only accepts `--date` when it equals the collector's local today; past or future dates exit 2 (LAN-127).
+Exit codes: `0` success, `1` collection failure, `2` argument/inventory/config error. Collection only accepts `--date` when it equals the collector's local today; past or future dates exit 2.
 
 ## Run the analysis chain
 
@@ -67,7 +67,7 @@ The report and registration read only `data/YYYY-MM-DD/` plus inventory; they ne
 
 ## Run everything the way the nightly schedule does
 
-The four Task Scheduler wrappers in `scripts/` (`run_basic_all.ps1`, `run_standard_all.ps1`, `run_report_daily.ps1`, `run_registration_daily.ps1`) plus the weekly `run_cleanup.ps1` and the manual `run_cockpit_api.ps1` exist so PowerShell 5.1 stderr handling cannot kill a batch (LAN-112). Registration is the last daily step and ends with a cockpit index rebuild. Registration docs for the scheduled tasks are in `docs/ops-windows-basic-schedule.md`, `docs/ops-windows-standard-schedule.md`, `docs/ops-windows-report-schedule.md`, and `docs/ops-windows-registration-schedule.md`.
+The four Task Scheduler wrappers in `scripts/` (`run_basic_all.ps1`, `run_standard_all.ps1`, `run_report_daily.ps1`, `run_registration_daily.ps1`) plus the weekly `run_cleanup.ps1` and the manual `run_cockpit_api.ps1` exist so PowerShell 5.1 stderr handling cannot kill a batch. Registration is the last daily step and ends with a cockpit index rebuild. Registration docs for the scheduled tasks are in `docs/ops-windows-basic-schedule.md`, `docs/ops-windows-standard-schedule.md`, `docs/ops-windows-report-schedule.md`, and `docs/ops-windows-registration-schedule.md`.
 
 Batch collection (`--all`) runs devices in inventory order, single-process, sequentially. Do not run the four daily tasks together or enable catch-up without an ops decision; see [Scheduling](../features/scheduling.md) for the reasoning.
 
@@ -81,7 +81,7 @@ npm ci
 npm run build     # tsc --noEmit + vite build, writes dist/
 ```
 
-Commit the rebuilt `dist` together with the source change (LAN-79). The collection machine never runs npm.
+Commit the rebuilt `dist` together with the source change. The collection machine never runs npm.
 
 ## Where to go next
 

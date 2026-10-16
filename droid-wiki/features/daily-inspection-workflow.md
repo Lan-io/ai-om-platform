@@ -42,7 +42,7 @@ The steps run in order, and each one needs the one before it.
 4. **Registration and index (04:15).** `scripts/run_registration_daily.ps1` runs `scripts/generate_registration.py` for `registration.xlsx`, then `scripts/rebuild_cockpit_index.py`. A registration failure (exit 1) still rebuilds the index. Exit 2 means a bad argument or config, and the rebuild is skipped.
 5. **Cleanup (Sunday 05:00, optional).** See [Data retention and cleanup](data-retention.md).
 
-### Today-only collection (LAN-127)
+### Today-only collection
 
 `collect.py` has no way to write a past or future date. Without `--date`, the collection day is the machine's date today. A `--date` that is not today is rejected with exit code 2 before any device connection. This stops the platform from labeling today's device state with an old date.
 

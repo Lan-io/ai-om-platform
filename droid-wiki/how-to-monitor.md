@@ -26,7 +26,7 @@ What a log looks like:
 - First line: `[YYYY-MM-DD HH:MM:SS] start python=... cwd=... <what ran>`.
 - Body: Python output. The wrappers call `python -u`, so output is unbuffered and you can read a run while it is still going.
 - Last line: `[YYYY-MM-DD HH:MM:SS] exit=<code>`.
-- A start line with no body and no `exit=` means the wrapper broke before Python finished. The runbooks say to check first whether Windows PowerShell 5.1 turned Python's stderr into a terminating error. The wrappers now run the Python call with `ErrorActionPreference` set to Continue (LAN-112) and exit with Python's own exit code.
+- A start line with no body and no `exit=` means the wrapper broke before Python finished. The runbooks say to check first whether Windows PowerShell 5.1 turned Python's stderr into a terminating error. The wrappers now run the Python call with `ErrorActionPreference` set to Continue and exit with Python's own exit code.
 - `[error]` lines come from the scripts for config and license problems. If `license.required` is true and `config/license.json` is missing, bad or expired, the collect, report, registration and cockpit scripts exit 2 with an `[error]` line. Cleanup does not check the license. See [features/licensing-and-data-root.md](features/licensing-and-data-root.md).
 
 Exit codes:
@@ -63,7 +63,7 @@ Do this in order. It takes a few minutes.
 
 ## Reading a failed batch
 
-The LAN-121 Phase 3 validation (`docs/LAN-121-phase3-2026-10-14.md`) read the natural run of 2026-10-14. Each wrapper log held one start line and one exit line.
+In a healthy natural run, each wrapper log holds one start line and one exit line.
 
 | Task | Start | End | Exit |
 | --- | --- | --- | --- |
@@ -97,7 +97,7 @@ In the 2026-10-14 validation, health was 18, there were 13 risk rows and `risk_t
 
 ## Periodic manual validation
 
-The repo has an acceptance skill for the cockpit at `.agents/skills/verify-cockpit/` (`SKILL.md`). It checks the six LAN-67 acceptance items against `http://127.0.0.1:8766/` using a browser over CDP and HTTP, read-only. It does not use Playwright, does not touch devices and does not change files. When the page, API or sqlite disagrees with the files on disk, the feature is marked FAIL, and the skill does not treat the current page as the standard. Run it after cockpit changes or when a rendered day looks wrong.
+The repo has an acceptance skill for the cockpit at `.agents/skills/verify-cockpit/` (`SKILL.md`). It checks the six acceptance items against `http://127.0.0.1:8766/` using a browser over CDP and HTTP, read-only. It does not use Playwright, does not touch devices and does not change files. When the page, API or sqlite disagrees with the files on disk, the feature is marked FAIL, and the skill does not treat the current page as the standard. Run it after cockpit changes or when a rendered day looks wrong.
 
 ## What monitoring is not
 
@@ -119,8 +119,6 @@ The repo has an acceptance skill for the cockpit at `.agents/skills/verify-cockp
 | `scripts/run_cockpit_api.ps1` | Manual cockpit launcher |
 | `docs/ops-windows-basic-schedule.md` | Failure table for the collect tasks |
 | `docs/ops-windows-report-schedule.md` | Report exit codes and troubleshooting |
-| `docs/LAN-121-phase3-2026-10-14.md` | Natural-chain validation with timestamps |
-| `docs/LAN-121-phase3-followup-2026-10-15.md` | Cockpit check and missed-run follow-up |
 | `docs/reporting.md` | Health score and risk rules |
 | `.agents/skills/verify-cockpit/SKILL.md` | Cockpit acceptance skill |
-| `PROGRESS.md` | LAN-121 status and open caveats |
+| `PROGRESS.md` | Current status and open caveats |

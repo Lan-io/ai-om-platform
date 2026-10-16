@@ -12,7 +12,7 @@ records what the history shows, not an ideal. The rules behind it are in `AGENTS
 
 1. **Ticket first.** Find or create the Linear ticket. Read `PROGRESS.md` and the domain doc for the task
    (see the table in `AGENTS.md` "Session Start").
-2. **Branch.** Use a branch such as `fix/LAN-124` for anything non-trivial. Tooling-only `chore:` commits have gone
+2. **Branch.** Use a branch such as `fix/LAN-NNN` for anything non-trivial. Tooling-only `chore:` commits have gone
    straight to `main` in the past.
 3. **Reproduce.** For a bug, write the test that fails first. `AGENTS.md`: "修 bug 优先补能复现问题的测试".
 4. **Code.** Smallest change that fixes it. Keep vendor differences in the vendor registry and parsers, not in
@@ -73,31 +73,25 @@ checks. See [SSH session](../systems/ssh-session.md).
 
 ## Commit messages
 
-Observed subjects:
-
-- `Fixes LAN-125: close remaining false-healthy paths`
-- `Fixes LAN-127: reject non-today collection dates`
-- `Fixes LAN-124: review round 1 - parse-pending outcome and scoped no-info notices`
-- `LAN-121: record Phase 3 natural-schedule validation` (docs-only validation record)
-- Earlier style: `LAN-109: ...` with a Chinese description of the behavior
+Subjects look like `Fixes LAN-NNN: <what changed>`, or `LAN-NNN: <record-keeping change>` for a docs-only validation
+record. Review follow-ups say so in the subject.
 
 Use `Fixes LAN-NNN:` when the commit closes the ticket's problem and `LAN-NNN:` for partial or record-keeping commits.
 Put the cause and the boundary in the body: what changed, what did not (for example "No P0-P3, deduction, or
-command-table change", as LAN-125 states in `PROGRESS.md`). Prefix `chore:` and `docs:` are used for non-ticket
+command-table change"). Prefix `chore:` and `docs:` are used for non-ticket
 housekeeping.
 
 ## Offline replay validation
 
 For a behavior change in analysis or reporting, run it against real production days without touching a device.
-LAN-125 is the model case:
+The procedure:
 
 1. Copy the data root to an isolated location and point `AION_DATA_ROOT` at the copy.
 2. Re-parse the `ok` raw files only. No SSH.
 3. Generate the report and compare with the one on disk and with `main`.
 4. Confirm the production `raw/`, `data/`, `reports/` and `backups/` hashes did not change.
 
-For 2026-10-11 the replay showed health 53 with 8 risks on `main` and health 41 with 12 risks on the branch, with the
-extra risks explained. That comparison is recorded in `PROGRESS.md`. Re-run the replay after each review round that
+Record the comparison in `PROGRESS.md`. Re-run the replay after each review round that
 could move the report. More in [Debugging](debugging.md) and
 [Daily inspection workflow](../features/daily-inspection-workflow.md).
 

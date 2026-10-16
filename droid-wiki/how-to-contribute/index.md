@@ -15,7 +15,7 @@ Every change starts from a Linear ticket (`LAN-XXX`). The ticket is the task spe
 directly: "任务规格以 Linear 为准，不以 Notion 为准". The commit subject, the regression test file and the
 `PROGRESS.md` entry all cite the same ticket number.
 
-`AGENTS.md` names the tickets that are active at the moment (LAN-121 and LAN-125 at the time of writing). The current
+`AGENTS.md` names the ticket that is active at the moment. The current
 phase is Phase 6: hardening, stability and delivery. Before you start, read `PROGRESS.md` for the phase and the
 decision log, then only the domain doc that matches your task (`docs/profiles.md`, `docs/reporting.md`,
 `docs/conventions.md`, `docs/ops-ssh-hostkeys.md`). `AGENTS.md` has a "Session start" table that maps task types to
@@ -26,27 +26,16 @@ truth, but a conflict is a finding for the ticket.
 
 ## The pull request process
 
-Recent merged pull requests give the typical shape:
+Branches follow `fix/LAN-NNN` where a branch is used. Merges are normal GitHub pull request merges. Direct pushes to
+`main` and unticketed `chore:` commits exist for tooling only. Product changes carry a ticket.
 
-| PR | Branch | Ticket | Content |
-| --- | --- | --- | --- |
-| #53 | `fix/LAN-124` | LAN-124 | Environment false-healthy fix, plus review round 1 follow-up commit |
-| #55 | (LAN-125 line) | LAN-125 | Close false-healthy paths in the daily report (merged as `8897656`) |
-| #58 | (LAN-127 line) | LAN-127 | Reject non-today collection dates (`8d3f6b3`) |
-
-Branches follow `fix/LAN-NNN` where a branch is used. Merges are normal GitHub pull request merges (`Merge pull request
-#53 from Lan-io/fix/LAN-124`). Older history also has direct pushes to `main` and a few unticketed `chore:` commits for
-tooling. Product changes carry a ticket.
-
-Commit subjects look like `Fixes LAN-124: stop environment false-healthy and close LAN-121 Phase 2 gaps` or
-`LAN-121: record Phase 3 natural-schedule validation`. Review follow-ups say so: `Fixes LAN-124: review round 1 -
-parse-pending outcome and scoped no-info notices`. See [Development workflow](development-workflow.md) for the full
-cycle.
+Commit subjects look like `Fixes LAN-NNN: <what changed>` or `LAN-NNN: <record-keeping change>`. See
+[Development workflow](development-workflow.md) for the full cycle.
 
 ## Review expectations
 
-Review is multi-round and that is normal. LAN-125 went through four rounds. Each round got its own fix and its own
-entry in `PROGRESS.md`, and the offline replay of production days was re-run after rounds 3 and 4. Expect reviewers to
+Review is multi-round and that is normal. Each round gets its own fix and its own entry in `PROGRESS.md`, and the
+offline replay of production days is re-run after rounds that could move the report. Expect reviewers to
 ask:
 
 - Does a regression test reproduce the bug without the fix? (`AGENTS.md`: for a bug, add the reproducing test first.)

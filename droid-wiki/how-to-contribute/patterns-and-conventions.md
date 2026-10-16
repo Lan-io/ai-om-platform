@@ -12,7 +12,7 @@ Every CLI entrypoint returns one of three codes, and callers (PowerShell wrapper
 | `1` | Partial failure — at least one device failed in a batch; the batch continued |
 | `2` | Argument, inventory, settings, license, or config error — nothing was collected or written |
 
-Argument errors exit 2 before any side effect: for example, `scripts/collect.py --date` validation happens in `main()` right after `parse_args`, before settings, license, inventory, or SSH (LAN-127). When adding an entrypoint, keep this ordering: validate args, then config, then do work.
+Argument errors exit 2 before any side effect: for example, `scripts/collect.py --date` validation happens in `main()` right after `parse_args`, before settings, license, inventory, or SSH. When adding an entrypoint, keep this ordering: validate args, then config, then do work.
 
 ## Layer responsibilities
 
@@ -59,18 +59,18 @@ No scheduled code path calls a model, hits the network beyond SSH to the devices
 
 ## "Today" is the collector's local day
 
-`--date` on collection must equal `date.today()` on the collector (local calendar day, not UTC, not the device clock). Historical reports are rebuilt from data already on disk with `scripts/generate_daily_report.py --date`, never by re-collecting into a past directory. Tests patch `aion.cli._local_today` because `datetime.date.today` cannot be monkeypatched (LAN-127).
+`--date` on collection must equal `date.today()` on the collector (local calendar day, not UTC, not the device clock). Historical reports are rebuilt from data already on disk with `scripts/generate_daily_report.py --date`, never by re-collecting into a past directory. Tests patch `aion.cli._local_today` because `datetime.date.today` cannot be monkeypatched.
 
 ## Error handling style
 
 - Modules raise typed errors for config problems (`ConfigError` in `src/aion/config.py`), surfaced as exit 2 by CLIs.
 - Collection failures are recorded, not raised: per-command `ok=false` plus `error` in `meta_<profile>.json`, per-batch status in `summary_<profile>.json`, and the report derives risks from those files. An interrupted batch is visible as "incomplete" rather than crashing the report.
-- The cockpit treats malformed inputs as invalid, falls back to filesystem truth, and returns structured JSON for missing days instead of 500s (LAN-123). SQLite lock contention is retried (`busy_timeout=5000`); only confirmed corruption triggers destructive index recovery.
+- The cockpit treats malformed inputs as invalid, falls back to filesystem truth, and returns structured JSON for missing days instead of 500s. SQLite lock contention is retried (`busy_timeout=5000`); only confirmed corruption triggers destructive index recovery.
 - Cautious parsing: an empty-but-accepted CLI output ("no alarm information") is a successful `count=0`, never a failure. Unknown output shapes become parse warnings, visible in the report without deduction.
 
 ## Documentation sync
 
-Every task that changes the repo must, before merge, record concise technical English entries in `PROGRESS.md` (current state, decisions, pitfalls) and `CHANGELOG.md` (Keep a Changelog format), citing the Linear ticket id. Tests must pass 100% before a task closes. Commits usually carry the ticket id in the subject (`Fixes LAN-125: ...`).
+Every task that changes the repo must, before merge, record concise technical English entries in `PROGRESS.md` (current state, decisions, pitfalls) and `CHANGELOG.md` (Keep a Changelog format), citing the Linear ticket id. Tests must pass 100% before a task closes. Commits usually carry the ticket id in the subject (`Fixes LAN-NNN: ...`).
 
 ## Naming
 

@@ -38,9 +38,9 @@ Others: `tests/test_vendor_registry.py`, `tests/test_inventory_config.py`, `test
 
 Hardening tickets get their own file named after the ticket: `tests/test_lan123_regression.py`,
 `tests/test_lan124_regression.py`, `tests/test_lan125_regression.py`, `tests/test_lan127_regression.py`. Each pins the
-cases found in review: for example LAN-123 covers transient SQLite lock versus confirmed corruption, readonly mode and
-schema migration; LAN-125 covers false-healthy paths in the report. When you fix a bug in a ticket's area, add the case
-to that file or start a new `test_lanNNN_regression.py`. See [Risk engine](../systems/analysis/risk-engine.md) and
+cases found in review: for example `test_lan123_regression.py` covers transient SQLite lock versus confirmed corruption,
+readonly mode and schema migration; `test_lan125_regression.py` covers false-healthy paths in the report. When you fix
+a bug in one of those areas, add the case to the matching file or start a new `test_lanNNN_regression.py`. See [Risk engine](../systems/analysis/risk-engine.md) and
 [SQLite index](../systems/cockpit/sqlite-index.md).
 
 ## Fixture-driven parser tests
@@ -58,14 +58,14 @@ See [Parsers](../systems/parsers/index.md).
 ## Frontend: source-assertion tests
 
 The built frontend is not tested with a browser. `tests/test_cockpit_frontend.py` and `tests/test_cockpit_behavior.py`
-assert on the frontend source and built output (LAN-69). Playwright is banned as a dependency. Real-browser acceptance is
+assert on the frontend source and built output. Playwright is banned as a dependency. Real-browser acceptance is
 the manual `verify-cockpit` skill, see [Debugging](debugging.md) and
 [Cockpit workbench](../features/cockpit-workbench.md).
 
 ## Deterministic dates and temp roots
 
 Tests build their data under a temporary root and never touch the real data tree. Collection entry points
-(`collect_one`, `collect_batch`) take an explicit day. Since LAN-127 an explicit day must equal the local today, so
+(`collect_one`, `collect_batch`) take an explicit day. An explicit day must equal the local today, so
 tests that need a fixed day patch `aion.cli._local_today`. Patching `datetime.date.today` does not work (the built-in
 type cannot be patched), which is why the helper exists. See `tests/test_lan127_regression.py`.
 

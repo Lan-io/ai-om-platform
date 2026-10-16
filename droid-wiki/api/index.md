@@ -45,7 +45,7 @@ Errors are JSON with `error` and `message`, plus context fields.
 
 `serve_frontend` resolves paths inside `frontend/dist` only. It rejects anything that escapes the directory. URL prefixes `raw`, `data`, `backups`, `reports`, `logs` and `temp` always return 404. An unknown path with a known asset suffix (`.js`, `.css`, `.png` and so on) returns 404. Other unknown paths return `index.html`, so client-side routes work.
 
-If `frontend/dist` or its `index.html` is missing, the server returns a structured JSON body with `error: "frontend_missing"` and a hint to run `git pull`. The status is 200, not 500. The JSON API keeps working. The collector never installs Node. The dist folder is committed (LAN-79).
+If `frontend/dist` or its `index.html` is missing, the server returns a structured JSON body with `error: "frontend_missing"` and a hint to run `git pull`. The status is 200, not 500. The JSON API keeps working. The collector never installs Node. The dist folder is committed.
 
 ### Exports
 

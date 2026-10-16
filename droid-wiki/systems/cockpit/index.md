@@ -60,7 +60,7 @@ Otherwise it reads `analysis.json` straight from `reports/<day>/` and runs it th
 
 Only `GET` is supported. Static hosting refuses URL prefixes `raw`, `data`, `backups`, `reports`, `logs` and `temp`. The two export routes only return `daily_inspection.html` or `registration.xlsx` from the matching `reports/<day>/` folder. Serving logs go through the wrapper described in [How to monitor](../../how-to-monitor.md).
 
-### Hardening summary (LAN-123)
+### Hardening summary
 
 | Concern | Behavior |
 | --- | --- |

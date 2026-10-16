@@ -37,7 +37,7 @@ A parser takes a dict of logical name to text and returns plain dicts. It must n
 - `resolve_reference()` uses an explicit `now` (tests), else the parsed device clock, else local time.
 - `alarms_payload()` always writes the same keys: `active_count`, `max_severity`, `active_sample`, `trap_count`, `log_count`, `recent_log_last_24h_count`, `recent_log_sample`, `recent_log_events`, `time_filter`, `inputs`.
 
-### Inputs declaration (LAN-125)
+### Inputs declaration
 
 Each standard parser has module-level tables such as `_ENV_INPUTS`, `_ALARM_INPUTS` and `_CLOCK_INPUTS`. They list, per JSON section, the logical command names the parser actually reads, in fallback order. They are written into each section as `inputs`.
 
@@ -91,7 +91,7 @@ Tests parse real device output stored under `tests/fixtures/`. There are 13 dire
 ## Entry points for modification
 
 - New vendor: add `<vendor>_basic.py` and `<vendor>_standard.py`, then register them in `src/aion/vendors/`. Do not branch on hostname or IP.
-- New command read by a parser: add it to the vendor table in `src/aion/profiles/standard.py` and to the parser's `*_INPUTS` table. The LAN-125 test will fail otherwise.
+- New command read by a parser: add it to the vendor table in `src/aion/profiles/standard.py` and to the parser's `*_INPUTS` table. The declaration-completeness regression test will fail otherwise.
 - Changing a command table or the frozen `basic` profile: see `docs/profiles.md`.
 - Adding a shared time or log helper: `src/aion/parsers/_common.py`. Keep vendor syntax out of it.
 

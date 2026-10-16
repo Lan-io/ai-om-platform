@@ -57,7 +57,7 @@ Notes from those runbooks:
 
 ### StartWhenAvailable
 
-The registration snippets in the five runbooks pass `-StartWhenAvailable`, and on the live machine all four daily tasks carry `StartWhenAvailable=True` (verified with `Get-ScheduledTask` on 2026-10-15). The flag is stored, but it did not release the missed runs: per the LAN-121 Phase 3 follow-up, the property only queues catch-ups for time-based triggers that have an end boundary or an infinite repetition, and these four daily triggers have neither. So the runbook sentence "错过则开机后补跑" (catch up after boot) overstates what was observed: after the 2026-10-15 reboot the three missed tasks stayed missed (`NumberOfMissedRuns=1` eight hours after logon), while on 2026-10-08 the same catch-up path did start all four jobs together. Making the flag effective (for example by adding a far `EndBoundary`) would release Standard, report and registration at the same moment and repeat that overlap. The schedule notes were not edited when this was discovered; the recorded decision is to leave the triggers as they are, keep normal-night clock triggers, and recover missed windows with one serial run of the wrappers in order (Basic, Standard, report, registration). Do not change the setting without an ops decision.
+The registration snippets in the five runbooks pass `-StartWhenAvailable`, and on the live machine all four daily tasks carry `StartWhenAvailable=True` (verified with `Get-ScheduledTask` on 2026-10-15). The flag is stored, but it did not release the missed runs: per the Phase 3 follow-up in `PROGRESS.md`, the property only queues catch-ups for time-based triggers that have an end boundary or an infinite repetition, and these four daily triggers have neither. So the runbook sentence "错过则开机后补跑" (catch up after boot) overstates what was observed: after the 2026-10-15 reboot the three missed tasks stayed missed (`NumberOfMissedRuns=1` eight hours after logon), while on 2026-10-08 the same catch-up path did start all four jobs together. Making the flag effective (for example by adding a far `EndBoundary`) would release Standard, report and registration at the same moment and repeat that overlap. The schedule notes were not edited when this was discovered; the recorded decision is to leave the triggers as they are, keep normal-night clock triggers, and recover missed windows with one serial run of the wrappers in order (Basic, Standard, report, registration). Do not change the setting without an ops decision.
 
 ## Starting the cockpit
 
@@ -117,7 +117,7 @@ The git repository does not contain `raw/`, `data/`, `logs/`, `backups/` or `rep
 
 ## Open scheduler cautions
 
-These come from LAN-121 Phase 3 (2026-10-15) in `PROGRESS.md`. They are not fixed.
+These come from Phase 3 (2026-10-15) in `PROGRESS.md`. They are not fixed.
 
 - With `StartWhenAvailable`, a catch-up once started all the jobs at the same moment. The runbooks say the four daily tasks would run together after a wake.
 - The wrappers have no lock, so overlapping runs are not prevented.
