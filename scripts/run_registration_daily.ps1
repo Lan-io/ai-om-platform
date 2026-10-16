@@ -88,6 +88,20 @@ function Invoke-AionWrapperStep {
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $RepoRoot
 
+# Pipeline lock before any stage Python and before the start line.
+# Conflict exits 3 with skip=lock. The registration/rebuild steps below are unchanged.
+. (Join-Path $PSScriptRoot "_pipeline_lock.ps1")
+$PipelineLock = Enter-AionExclusiveLock -Path (Join-Path $RepoRoot "temp\recovery\pipeline.lock")
+if ($PipelineLock -eq "error") {
+    Write-AionLockSkip -RepoRoot $RepoRoot -Stage "registration" -LogPrefix "registration" -Reason "lock_error"
+    exit 4
+}
+if ($null -eq $PipelineLock) {
+    Write-AionLockSkip -RepoRoot $RepoRoot -Stage "registration" -LogPrefix "registration" -Reason "pipeline_busy"
+    exit 3
+}
+
+try {
 $VenvPython = Join-Path $RepoRoot ".venv\Scripts\python.exe"
 if (Test-Path -LiteralPath $VenvPython) {
     $Python = $VenvPython
@@ -129,3 +143,6 @@ if ($RebuildCode -gt $Code) {
 $Footer = "[{0}] exit={1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Code
 Add-Content -LiteralPath $LogFile -Value $Footer -Encoding utf8
 exit $Code
+} finally {
+    Close-AionExclusiveLock -Lock $PipelineLock
+}

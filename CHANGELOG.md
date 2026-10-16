@@ -7,6 +7,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-130: Fail-Closed Serial Recovery Coordinator (2026-10-16)
+- **Scope**: Implementation, contract tests, and ops notes for independent review. Not deployed.
+  No Task Scheduler registration or edit. No production `raw/` `data/` `reports/` `backups/` change.
+  No historical backfill. Not `READY_FOR_PRODUCTION`. Does not close LAN-121 and does not patch dev-05.
+- **Locks**: Program-root `temp/recovery/pipeline.lock` is an inheritable exclusive file handle shared by
+  `run_basic_all.ps1`, `run_standard_all.ps1`, `run_report_daily.ps1`, `run_registration_daily.ps1`,
+  and the coordinator while a stage runs. `temp/recovery/coordinator.lock` is a separate singleton.
+  A conflict exits 3 with `skip=lock` before the normal `start` line and before stage Python.
+  Exit 4 is fail-closed. A PID note is not consulted. There is no timed lock steal.
+  The coordinator runs stage scripts in-process and does not call the wrappers.
+- **State machine**: Each check re-reads the collector-local today. Stages stay at 02:30 / 03:30 / 04:00 / 04:15.
+  Exit 1 with a consistent full summary (including 21/22) is complete and is not collected again.
+  An open start, a second collection start, meta without summary, or a summary/log contradiction does not
+  auto-run a full collect. Report and registration may be repaired once. A date change between stages stops.
+  Stage commands do not pass a historical date or an all-days switch. `--watch` defaults to 300 seconds and 48 checks.
+- **Probe**: `config/recovery.example.yaml` is unapproved and empty. `config/recovery.yaml` is gitignored.
+  Missing or unapproved rules refuse every stage start and do not call the probe. No office address is committed.
+- **Docs**: `docs/ops-windows-recovery.md` records the two locks, exit 0 / 1 / 3 / 4, the state machine,
+  why collection is not auto-rerun, and the deploy and rollback steps that still need an operator.
+  Short pointers are in `docs/conventions.md` and the four daily schedule docs. Task times are unchanged.
+- **Tests**: 564 tests pass (25 in `tests/test_lan130_recovery.py`). pyright `src tests`: 0 errors.
+- **Still needs the operator**: which host and port to probe, and whether a fallback target is allowed;
+  registering one interactive logon task for the same user (`IgnoreNew`, bounded watch inside the script,
+  no four-task catch-up, no `EndBoundary`); rollback by unregistering that task if it was ever registered
+  and removing the lock calls. Do not delete the 2026-10-15 basic artifacts.
+
 ### Repo Cleanup: Placeholder Dirs, Dead Script, Wiki Ticket Refs (2026-10-16)
 - **Scope**: User-approved housekeeping, no Linear ticket. No `aion` runtime code change; one
   unreferenced script removed and 33 wiki pages plus `.wiki-meta.json` hand-curated.

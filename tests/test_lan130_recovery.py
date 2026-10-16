@@ -1,0 +1,907 @@
+"""LAN-130 recovery coordinator. Temp roots, fake runners, no SSH, no --all."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+_SRC = _ROOT / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+from aion.recovery.coordinator import (  # noqa: E402
+    EXIT_CLOSED,
+    EXIT_LOCK,
+    EXIT_OK,
+    Clock,
+    RecoveryEnv,
+    run_check,
+    run_watch,
+)
+from aion.recovery.lock import (  # noqa: E402
+    ExclusiveFileLock,
+    LockReentryError,
+    coordinator_lock_path,
+    pipeline_lock_path,
+)
+from aion.recovery.probe import evaluate, load_rules, tcp_probe  # noqa: E402
+from aion.recovery.run import (  # noqa: E402
+    CommandRejected,
+    assert_allowed,
+    run_commands,
+    stage_commands,
+)
+from aion.recovery.state import classify_stage, stage_log_path  # noqa: E402
+
+_DAY = "2026-10-16"
+_PAST = "2026-10-15"
+_PY = Path(sys.executable)
+
+
+class FakeClock(Clock):
+    def __init__(self, moment: datetime) -> None:
+        self.moment = moment
+        self.slept: list[float] = []
+        self.on_sleep: Callable[[FakeClock], None] | None = None
+
+    def now(self) -> datetime:
+        return self.moment
+
+    def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        self.moment = self.moment + timedelta(seconds=seconds)
+        if self.on_sleep is not None:
+            self.on_sleep(self)
+
+
+def _stamp(moment: datetime) -> str:
+    return moment.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _devices(count: int, failed: int) -> list[dict[str, str]]:
+    rows: list[dict[str, str]] = []
+    for index in range(1, count + 1):
+        status = "fail" if index <= failed else "ok"
+        rows.append(
+            {
+                "device_id": f"dev-{index:02d}",
+                "hostname": f"host-{index}",
+                "vendor": "huawei",
+                "management_ip": "192.0.2.10",
+                "status": status,
+                "message": "",
+            }
+        )
+    return rows
+
+
+def _write_json(path: Path, payload: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+
+def _touch(path: Path, moment: datetime) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        path.write_text("x", encoding="utf-8")
+    epoch = moment.timestamp()
+    os.utime(path, (epoch, epoch))
+
+
+def _summary(
+    root: Path,
+    profile: str,
+    *,
+    moment: datetime,
+    eligible: int = 22,
+    failed: int = 0,
+    day: str = _DAY,
+) -> None:
+    succeeded = eligible - failed
+    started = moment - timedelta(minutes=9)
+    payload = {
+        "profile": profile,
+        "mode": "all",
+        "collection_date": day,
+        "started_at": _stamp(started),
+        "finished_at": _stamp(moment),
+        "fail_fast": False,
+        "eligible_count": eligible,
+        "attempted_count": eligible,
+        "succeeded_count": succeeded,
+        "failed_count": failed,
+        "skipped_count": 0,
+        "not_attempted_count": 0,
+        "success": failed == 0,
+        "devices": _devices(eligible, failed),
+    }
+    _write_json(root / "data" / day / f"summary_{profile}.json", payload)
+
+
+def _log(
+    root: Path,
+    stage: str,
+    *,
+    start: datetime,
+    end: datetime,
+    code: int,
+    day: str = _DAY,
+    extra_start: datetime | None = None,
+    open_start: bool = False,
+) -> None:
+    lines = [f"[{_stamp(start)}] start python=py cwd=repo profile={stage}"]
+    if not open_start:
+        lines.append(f"[{_stamp(end)}] exit={code}")
+    if extra_start is not None:
+        lines.append(f"[{_stamp(extra_start)}] start python=py cwd=repo again")
+        lines.append(f"[{_stamp(extra_start)}] exit={code}")
+    path = stage_log_path(root, stage, day)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _report_files(root: Path, generated: datetime, basic_done: datetime, standard_done: datetime) -> None:
+    payload = {
+        "date": _DAY,
+        "generated_at": _stamp(generated),
+        "inspected": [],
+        "risks": [],
+        "profiles": {
+            "basic": {
+                "present": True,
+                "incomplete": False,
+                "finished_at": _stamp(basic_done),
+            },
+            "standard": {
+                "present": True,
+                "incomplete": False,
+                "finished_at": _stamp(standard_done),
+            },
+        },
+    }
+    analysis = root / "reports" / _DAY / "analysis.json"
+    html = root / "reports" / _DAY / "daily_inspection.html"
+    _write_json(analysis, payload)
+    html.write_text("<html></html>", encoding="utf-8")
+    _touch(analysis, generated)
+    _touch(html, generated)
+
+
+def _index(
+    root: Path,
+    *,
+    rebuilt: datetime,
+    basic_failed: int = 0,
+    has_analysis: int = 1,
+    day: str = _DAY,
+) -> None:
+    path = root / "data" / "cockpit.sqlite"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    conn.execute(
+        """
+        CREATE TABLE day_index (
+          day TEXT PRIMARY KEY,
+          has_analysis_json INTEGER,
+          has_daily_inspection_html INTEGER,
+          has_registration_xlsx INTEGER,
+          rebuilt_at TEXT,
+          basic_eligible INTEGER,
+          basic_attempted INTEGER,
+          basic_succeeded INTEGER,
+          basic_failed INTEGER,
+          standard_eligible INTEGER,
+          standard_attempted INTEGER,
+          standard_succeeded INTEGER,
+          standard_failed INTEGER
+        )
+        """
+    )
+    conn.execute(
+        """
+        INSERT INTO day_index VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            day,
+            has_analysis,
+            1,
+            1,
+            _stamp(rebuilt),
+            22,
+            22,
+            22 - basic_failed,
+            basic_failed,
+            22,
+            22,
+            22,
+            0,
+        ),
+    )
+    conn.commit()
+    conn.close()
+
+
+def _xlsx(root: Path, moment: datetime) -> None:
+    path = root / "reports" / _DAY / "registration.xlsx"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"PK-synthetic")
+    _touch(path, moment)
+
+
+def _approved(path: Path) -> None:
+    path.write_text(
+        "approved: true\nallow_fallback: false\ntimeout_seconds: 1\n"
+        "targets:\n  - host: probe.invalid\n    port: 9\n",
+        encoding="utf-8",
+    )
+
+
+def _env(root: Path, clock: FakeClock, runner, *, rules_path: Path | None = None) -> RecoveryEnv:
+    if rules_path is None:
+        rules_path = root / "recovery.yaml"
+        _approved(rules_path)
+    return RecoveryEnv(
+        repo=root,
+        root=root,
+        clock=clock,
+        rules=load_rules(rules_path),
+        probe=lambda host, port, timeout: True,
+        runner=runner,
+        interval_seconds=3600,
+        max_checks=12,
+    )
+
+
+def _no_date(commands: list[list[str]]) -> None:
+    flat = [arg for argv in commands for arg in argv]
+    if "--date" in flat or "--all-days" in flat or any(arg.startswith("--date=") for arg in flat):
+        raise AssertionError(flat)
+
+
+class TestLocks(unittest.TestCase):
+    def test_second_open_fails_and_same_object_does_not_wait(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        path = pipeline_lock_path(root)
+        first = ExclusiveFileLock(path)
+        second = ExclusiveFileLock(path)
+        token = first.try_acquire()
+        self.assertIsNotNone(token)
+        assert token is not None
+        started = datetime.now()
+        self.assertIsNone(second.try_acquire())
+        self.assertLess((datetime.now() - started).total_seconds(), 2)
+        with self.assertRaises(LockReentryError):
+            first.try_acquire()
+        note = path.with_name(path.name + ".note.json")
+        note.write_text(json.dumps({"pid": 4}), encoding="utf-8")
+        self.assertIsNone(second.try_acquire())
+        token.release()
+        note.write_text(json.dumps({"pid": os.getpid()}), encoding="utf-8")
+        again = second.try_acquire()
+        self.assertIsNotNone(again)
+        assert again is not None
+        again.release()
+
+    def test_child_keeps_lock_after_parent_releases(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        path = pipeline_lock_path(root)
+        ready = root / "ready"
+        stop = root / "stop"
+        child = root / "child.py"
+        child.write_text(
+            "import pathlib,sys,time\n"
+            "pathlib.Path(sys.argv[1]).write_text('ready')\n"
+            "stop=pathlib.Path(sys.argv[2])\n"
+            "for _ in range(200):\n"
+            "    if stop.exists():\n"
+            "        break\n"
+            "    time.sleep(0.05)\n",
+            encoding="utf-8",
+        )
+        holder = ExclusiveFileLock(path)
+        token = holder.try_acquire()
+        self.assertIsNotNone(token)
+        assert token is not None
+        proc = subprocess.Popen(
+            [sys.executable, str(child), str(ready), str(stop)],
+            close_fds=False,
+        )
+        try:
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline and not ready.exists():
+                time.sleep(0.05)
+            self.assertTrue(ready.exists())
+            token.release()
+            self.assertIsNone(ExclusiveFileLock(path).try_acquire())
+            stop.write_text("x", encoding="utf-8")
+            proc.wait(timeout=5)
+            released = ExclusiveFileLock(path).try_acquire()
+            self.assertIsNotNone(released)
+            assert released is not None
+            released.release()
+        finally:
+            stop.write_text("x", encoding="utf-8")
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+
+    def test_coordinator_lock_is_a_different_file(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        self.assertNotEqual(pipeline_lock_path(root), coordinator_lock_path(root))
+        pipeline = ExclusiveFileLock(pipeline_lock_path(root))
+        coord = ExclusiveFileLock(coordinator_lock_path(root))
+        held = pipeline.try_acquire()
+        self.assertIsNotNone(held)
+        other = coord.try_acquire()
+        self.assertIsNotNone(other)
+        assert held is not None and other is not None
+        held.release()
+        other.release()
+
+
+class TestProbe(unittest.TestCase):
+    def test_missing_and_unapproved_do_not_call_probe(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        missing = load_rules(root / "nope.yaml")
+        called = {"n": 0}
+
+        def boom(host: str, port: int, timeout: float) -> bool:
+            called["n"] += 1
+            raise AssertionError("probe called")
+
+        self.assertFalse(evaluate(missing, boom).ok)
+        self.assertEqual(evaluate(missing, boom).reason, "probe_unconfigured")
+        example = load_rules(_ROOT / "config" / "recovery.example.yaml")
+        self.assertFalse(evaluate(example, boom).ok)
+        self.assertEqual(called["n"], 0)
+
+    def test_fallback_is_off_unless_allowed(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        path = root / "recovery.yaml"
+        path.write_text(
+            "approved: true\nallow_fallback: false\ntimeout_seconds: 1\n"
+            "targets:\n  - {host: first.invalid, port: 9}\n  - {host: second.invalid, port: 9}\n",
+            encoding="utf-8",
+        )
+        seen: list[str] = []
+
+        def probe(host: str, port: int, timeout: float) -> bool:
+            seen.append(host)
+            return False
+
+        result = evaluate(load_rules(path), probe)
+        self.assertFalse(result.ok)
+        self.assertEqual(seen, ["first.invalid"])
+        path.write_text(
+            "approved: true\nallow_fallback: true\ntimeout_seconds: 1\n"
+            "targets:\n  - {host: first.invalid, port: 9}\n  - {host: second.invalid, port: 9}\n",
+            encoding="utf-8",
+        )
+
+        def second(host: str, port: int, timeout: float) -> bool:
+            seen.append(host)
+            return host == "second.invalid"
+
+        seen.clear()
+        self.assertTrue(evaluate(load_rules(path), second).ok)
+        self.assertEqual(seen, ["first.invalid", "second.invalid"])
+
+    def test_tcp_probe_uses_a_local_listener_only(self) -> None:
+        import socket
+
+        server = socket.socket()
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        port = server.getsockname()[1]
+        try:
+            self.assertTrue(tcp_probe("127.0.0.1", port, 1))
+        finally:
+            server.close()
+
+
+class TestStateMachine(unittest.TestCase):
+    def test_exit_1_full_batch_is_complete(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        done = datetime(2026, 10, 16, 2, 39, 0)
+        _summary(root, "basic", moment=done, failed=1)
+        _log(root, "basic", start=done - timedelta(minutes=9), end=done, code=1)
+        decision = classify_stage(root, _DAY, "basic")
+        self.assertEqual(decision.kind, "complete")
+        self.assertEqual(decision.reason, "batch_complete")
+
+    def test_ambiguous_collection_shapes(self) -> None:
+        done = datetime(2026, 10, 16, 2, 39, 0)
+        extra = datetime(2026, 10, 16, 2, 50, 0)
+        cases: tuple[tuple[str, bool, datetime | None, str], ...] = (
+            ("open", True, None, "start_without_exit"),
+            ("twice", False, extra, "duplicate_start"),
+        )
+        for name, open_start, extra_start, reason in cases:
+            with self.subTest(name=name):
+                root = Path(tempfile.mkdtemp())
+                _summary(root, "basic", moment=done, failed=1)
+                _log(
+                    root,
+                    "basic",
+                    start=done - timedelta(minutes=9),
+                    end=done,
+                    code=1,
+                    open_start=open_start,
+                    extra_start=extra_start,
+                )
+                decision = classify_stage(root, _DAY, "basic")
+                self.assertEqual(decision.kind, "ambiguous")
+                self.assertEqual(decision.reason, reason)
+
+    def test_meta_without_summary_is_ambiguous(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        meta = root / "data" / _DAY / "dev-01" / "meta_standard.json"
+        _write_json(meta, {"profile": "standard", "success": True})
+        decision = classify_stage(root, _DAY, "standard")
+        self.assertEqual((decision.kind, decision.reason), ("ambiguous", "meta_without_summary"))
+
+    def test_partial_summary_is_ambiguous(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        _summary(root, "basic", moment=datetime(2026, 10, 16, 2, 39, 0))
+        path = root / "data" / _DAY / "summary_basic.json"
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload["attempted_count"] = 21
+        payload["not_attempted_count"] = 1
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        decision = classify_stage(root, _DAY, "basic")
+        self.assertEqual(decision.kind, "ambiguous")
+
+    def test_exit_disagrees_with_summary(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        done = datetime(2026, 10, 16, 2, 39, 0)
+        _summary(root, "basic", moment=done, failed=1)
+        _log(root, "basic", start=done - timedelta(minutes=9), end=done, code=0)
+        decision = classify_stage(root, _DAY, "basic")
+        self.assertEqual(decision.reason, "exit_summary_conflict")
+
+
+class TestCoordinator(unittest.TestCase):
+    def _runner(self, root: Path, clock: FakeClock, calls: list[list[list[str]]]):
+        def runner(commands: list[list[str]]) -> int:
+            _no_date(commands)
+            calls.append(commands)
+            moment = clock.now()
+            blob = " ".join(commands[0])
+            if "--profile basic" in blob:
+                _summary(root, "basic", moment=moment, failed=1)
+                return 1
+            if "--profile standard" in blob:
+                _summary(root, "standard", moment=moment)
+                return 0
+            if "generate_daily_report.py" in blob:
+                basic_done = _finished(root, "basic")
+                standard_done = _finished(root, "standard")
+                _report_files(root, moment, basic_done, standard_done)
+                _log_pair_already_written = True
+                del _log_pair_already_written
+                return 0
+            if "generate_registration.py" in commands[0][1]:
+                _xlsx(root, moment)
+                basic = _load_counts(root, "basic")
+                _index(root, rebuilt=moment, basic_failed=basic)
+                return 0
+            raise AssertionError(commands)
+
+        return runner
+
+    def test_chain_after_standard_was_locked_then_released(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        clock = FakeClock(datetime(2026, 10, 16, 3, 0, 0))
+        calls: list[list[list[str]]] = []
+        state = {"phase": 0, "held": None}
+
+        def on_sleep(active: FakeClock) -> None:
+            if state["phase"] == 0:
+                state["held"] = ExclusiveFileLock(pipeline_lock_path(root)).try_acquire()
+                state["phase"] = 1
+            elif state["phase"] == 1:
+                held = state["held"]
+                assert held is not None
+                held.release()
+                state["phase"] = 2
+
+        clock.on_sleep = on_sleep
+        env = _env(root, clock, self._runner(root, clock, calls))
+        outcome = run_watch(env)
+        self.assertEqual(outcome.code, EXIT_OK)
+        self.assertEqual(outcome.action, "noop")
+        kinds = [_kind(call) for call in calls]
+        self.assertEqual(kinds, ["basic", "standard", "report", "registration"])
+        self.assertGreaterEqual(state["phase"], 2)
+        self.assertTrue(all("--date" not in arg for call in calls for argv in call for arg in argv))
+        self.assertTrue(all("--all-days" not in arg for call in calls for argv in call for arg in argv))
+
+    def test_coordinator_lock_conflict_can_be_retried(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        clock = FakeClock(datetime(2026, 10, 16, 10, 0, 0))
+        calls: list[list[list[str]]] = []
+        held = ExclusiveFileLock(coordinator_lock_path(root)).try_acquire()
+        self.assertIsNotNone(held)
+        env = _env(root, clock, self._runner(root, clock, calls))
+        blocked = run_check(env)
+        self.assertEqual(blocked.code, EXIT_LOCK)
+        self.assertEqual(blocked.reason, "coordinator_busy")
+        self.assertEqual(calls, [])
+        assert held is not None
+        held.release()
+        outcome = run_check(env)
+        self.assertEqual(outcome.action, "noop")
+        self.assertEqual([_kind(call) for call in calls], ["basic", "standard", "report", "registration"])
+
+    def test_two_coordinators_one_enters(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        clock = FakeClock(datetime(2026, 10, 16, 1, 0, 0))
+        entered: list[str] = []
+        gate = threading.Event()
+
+        def runner(commands: list[list[str]]) -> int:
+            entered.append("run")
+            return 0
+
+        env = _env(root, clock, runner)
+        first = ExclusiveFileLock(coordinator_lock_path(root))
+        token = first.try_acquire()
+        self.assertIsNotNone(token)
+
+        def other() -> None:
+            result = run_check(env)
+            entered.append(f"code={result.code}")
+            gate.set()
+
+        thread = threading.Thread(target=other)
+        thread.start()
+        self.assertTrue(gate.wait(2))
+        thread.join(2)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(entered, ["code=3"])
+        assert token is not None
+        token.release()
+
+    def test_pipeline_busy_does_not_run_the_stage_or_deadlock(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        clock = FakeClock(datetime(2026, 10, 16, 10, 0, 0))
+        calls: list[list[list[str]]] = []
+        held = ExclusiveFileLock(pipeline_lock_path(root)).try_acquire()
+        env = _env(root, clock, self._runner(root, clock, calls))
+        started = datetime.now()
+        outcome = run_check(env)
+        self.assertLess((datetime.now() - started).total_seconds(), 2)
+        self.assertEqual(outcome.code, EXIT_LOCK)
+        self.assertEqual(outcome.reason, "pipeline_busy")
+        self.assertEqual(calls, [])
+        log = stage_log_path(root, "basic", _DAY).read_text(encoding="utf-8")
+        self.assertIn("skip=lock reason=pipeline_busy", log)
+        self.assertNotIn("] start ", log)
+        assert held is not None
+        held.release()
+
+    def test_basic_21_of_22_is_not_collected_again(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        done = datetime(2026, 10, 16, 2, 39, 0)
+        _summary(root, "basic", moment=done, failed=1)
+        _log(root, "basic", start=done - timedelta(minutes=9), end=done, code=1)
+        clock = FakeClock(datetime(2026, 10, 16, 10, 0, 0))
+        calls: list[list[list[str]]] = []
+        env = _env(root, clock, self._runner(root, clock, calls))
+        outcome = run_check(env)
+        self.assertEqual(outcome.code, EXIT_OK)
+        self.assertNotIn("basic", [_kind(call) for call in calls])
+        self.assertEqual([_kind(call) for call in calls][0], "standard")
+
+    def test_ambiguous_stops_without_a_stage(self) -> None:
+        specs = (
+            "open",
+            "meta",
+            "twice",
+            "early-report",
+            "index",
+        )
+        for spec in specs:
+            with self.subTest(spec=spec):
+                root = Path(tempfile.mkdtemp())
+                done = datetime(2026, 10, 16, 2, 39, 0)
+                later = datetime(2026, 10, 16, 3, 33, 0)
+                report_at = datetime(2026, 10, 16, 4, 0, 3)
+                if spec == "meta":
+                    _write_json(root / "data" / _DAY / "dev-01" / "meta_basic.json", {"success": False})
+                else:
+                    _summary(root, "basic", moment=done, failed=1)
+                    if spec == "open":
+                        _log(root, "basic", start=done - timedelta(minutes=9), end=done, code=1, open_start=True)
+                    elif spec == "twice":
+                        _log(
+                            root,
+                            "basic",
+                            start=done - timedelta(minutes=9),
+                            end=done,
+                            code=1,
+                            extra_start=done + timedelta(minutes=5),
+                        )
+                    else:
+                        _log(root, "basic", start=done - timedelta(minutes=9), end=done, code=1)
+                        _summary(root, "standard", moment=later)
+                        _log(root, "standard", start=later - timedelta(minutes=3), end=later, code=0)
+                        if spec == "early-report":
+                            _report_files(root, done - timedelta(hours=1), done, later)
+                            _log(root, "report", start=report_at, end=report_at, code=0)
+                        if spec == "index":
+                            _report_files(root, report_at, done, later)
+                            _log(root, "report", start=report_at, end=report_at, code=0)
+                            _xlsx(root, report_at + timedelta(minutes=15))
+                            _index(root, rebuilt=report_at + timedelta(minutes=15), basic_failed=1, has_analysis=0)
+                clock = FakeClock(datetime(2026, 10, 16, 10, 0, 0))
+                calls: list[list[list[str]]] = []
+
+                def runner(commands: list[list[str]]) -> int:
+                    _no_date(commands)
+                    calls.append(commands)
+                    return 0
+
+                env = _env(root, clock, runner)
+                outcome = run_check(env)
+                if spec == "early-report":
+                    self.assertEqual([_kind(call) for call in calls], ["report"])
+                    self.assertEqual(outcome.code, EXIT_CLOSED)
+                    self.assertNotIn("registration", [_kind(call) for call in calls])
+                elif spec == "index":
+                    self.assertEqual([_kind(call) for call in calls], ["registration"])
+                    self.assertEqual(outcome.code, EXIT_CLOSED)
+                    flat = [arg for call in calls for argv in call for arg in argv]
+                    self.assertNotIn("--all-days", flat)
+                    self.assertNotIn("--date", flat)
+                else:
+                    self.assertEqual(calls, [])
+                    self.assertEqual(outcome.code, EXIT_CLOSED)
+
+    def test_complete_day_is_a_noop(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        basic_done = datetime(2026, 10, 16, 2, 39, 0)
+        standard_done = datetime(2026, 10, 16, 3, 33, 0)
+        report_at = datetime(2026, 10, 16, 4, 0, 3)
+        registered = datetime(2026, 10, 16, 4, 15, 2)
+        _summary(root, "basic", moment=basic_done, failed=1)
+        _log(root, "basic", start=basic_done - timedelta(minutes=9), end=basic_done, code=1)
+        _summary(root, "standard", moment=standard_done)
+        _log(root, "standard", start=standard_done - timedelta(minutes=3), end=standard_done, code=0)
+        _report_files(root, report_at, basic_done, standard_done)
+        _log(root, "report", start=report_at, end=report_at, code=0)
+        _xlsx(root, registered)
+        _index(root, rebuilt=registered, basic_failed=1)
+        _log(root, "registration", start=registered, end=registered, code=0)
+        sentinel = root / "data" / _DAY / "summary_basic.json"
+        before = hashlib.sha256(sentinel.read_bytes()).hexdigest()
+        clock = FakeClock(datetime(2026, 10, 16, 12, 0, 0))
+        calls: list[list[list[str]]] = []
+        env = _env(root, clock, self._runner(root, clock, calls))
+        first = run_check(env)
+        second = run_check(env)
+        self.assertEqual(first.action, "noop")
+        self.assertEqual(second.action, "noop")
+        self.assertEqual(calls, [])
+        self.assertEqual(hashlib.sha256(sentinel.read_bytes()).hexdigest(), before)
+        self.assertFalse((root / "data" / "cockpit.sqlite-wal").exists())
+
+    def test_midnight_stops_and_does_not_touch_the_previous_day(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        past = root / "data" / _PAST / "summary_standard.json"
+        _write_json(past, {"profile": "standard", "mode": "all"})
+        digest = hashlib.sha256(past.read_bytes()).hexdigest()
+        clock = FakeClock(datetime(2026, 10, 16, 23, 50, 0))
+
+        def runner(commands: list[list[str]]) -> int:
+            _no_date(commands)
+            clock.moment = datetime(2026, 10, 17, 0, 10, 0)
+            _summary(root, "basic", moment=datetime(2026, 10, 16, 23, 50, 0), failed=0)
+            return 0
+
+        env = _env(root, clock, runner)
+        outcome = run_check(env)
+        self.assertEqual(outcome.code, EXIT_CLOSED)
+        self.assertEqual(outcome.reason, "date_changed")
+        self.assertEqual(outcome.ran, ("basic",))
+        self.assertEqual(hashlib.sha256(past.read_bytes()).hexdigest(), digest)
+        self.assertTrue(all("--date" not in arg for argv in outcome.commands for arg in argv))
+
+    def test_not_due_does_not_start_standard(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        done = datetime(2026, 10, 16, 2, 39, 0)
+        _summary(root, "basic", moment=done, failed=1)
+        _log(root, "basic", start=done - timedelta(minutes=9), end=done, code=1)
+        clock = FakeClock(datetime(2026, 10, 16, 3, 0, 0))
+        calls: list[list[list[str]]] = []
+        env = _env(root, clock, self._runner(root, clock, calls))
+        outcome = run_check(env)
+        self.assertEqual(outcome.action, "wait")
+        self.assertEqual(outcome.stage, "standard")
+        self.assertEqual(calls, [])
+
+    def test_unconfigured_probe_refuses_before_runner(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        clock = FakeClock(datetime(2026, 10, 16, 10, 0, 0))
+        calls: list[list[list[str]]] = []
+
+        def boom(host: str, port: int, timeout: float) -> bool:
+            raise AssertionError("probe called")
+
+        env = RecoveryEnv(
+            repo=root,
+            root=root,
+            clock=clock,
+            rules=load_rules(root / "missing.yaml"),
+            probe=boom,
+            runner=lambda commands: calls.append(commands) or 0,
+        )
+        outcome = run_check(env)
+        self.assertEqual(outcome.code, EXIT_CLOSED)
+        self.assertEqual(outcome.reason, "probe_unconfigured")
+        self.assertEqual(calls, [])
+        log = (root / "logs" / f"recovery-{_DAY}.log").read_text(encoding="utf-8")
+        self.assertIn("probe_unconfigured", log)
+
+    def test_commands_have_no_date_and_registration_skips_rebuild_on_exit_2(self) -> None:
+        repo = _ROOT
+        for stage in ("basic", "standard", "report", "registration"):
+            commands = stage_commands(repo, stage)
+            assert_allowed(commands)
+            flat = [arg for argv in commands for arg in argv]
+            self.assertNotIn("--date", flat)
+            self.assertNotIn("--all-days", flat)
+        self.assertIn("--all", stage_commands(repo, "basic")[0])
+        self.assertIn("--no-markdown", stage_commands(repo, "report")[0])
+        with self.assertRaises(CommandRejected):
+            assert_allowed([[sys.executable, "collect.py", "--date", _PAST]])
+        tmp = Path(tempfile.mkdtemp())
+        scripts = tmp / "scripts"
+        scripts.mkdir()
+        marker = tmp / "rebuilt"
+        (scripts / "generate_registration.py").write_text("import sys\nsys.exit(2)\n", encoding="utf-8")
+        (scripts / "rebuild_cockpit_index.py").write_text(
+            "from pathlib import Path\nPath(r'%s').write_text('x')\n" % marker,
+            encoding="utf-8",
+        )
+        code = run_commands(
+            [
+                [sys.executable, str(scripts / "generate_registration.py")],
+                [sys.executable, str(scripts / "rebuild_cockpit_index.py")],
+            ],
+            repo=tmp,
+        )
+        self.assertEqual(code, 2)
+        self.assertFalse(marker.exists())
+
+    def test_cli_rejects_date_flags(self) -> None:
+        from aion.recovery import coordinator as coordinator_mod
+
+        script = _ROOT / "scripts" / "recovery_check.py"
+        text = script.read_text(encoding="utf-8")
+        self.assertNotIn("--date", text)
+        self.assertNotIn("--all-days", text)
+        proc = subprocess.run(
+            [sys.executable, str(script), "--date", _PAST],
+            cwd=str(_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 2)
+        proc_days = subprocess.run(
+            [sys.executable, str(script), "--all-days"],
+            cwd=str(_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc_days.returncode, 2)
+        self.assertIn("run_check", coordinator_mod.__dict__)
+
+
+class TestWrappers(unittest.TestCase):
+    def test_wrappers_lock_before_start_and_do_not_pass_date(self) -> None:
+        scripts = _ROOT / "scripts"
+        expected = {
+            "run_basic_all.ps1": "basic-all",
+            "run_standard_all.ps1": "standard-all",
+            "run_report_daily.ps1": "report-daily",
+            "run_registration_daily.ps1": "registration",
+        }
+        for name, prefix in expected.items():
+            text = (scripts / name).read_text(encoding="utf-8")
+            self.assertLess(text.index("Enter-AionExclusiveLock"), text.index("start python="), name)
+            self.assertLess(text.index("exit 3"), text.index("start python="), name)
+            self.assertIn("skip=lock", (scripts / "_pipeline_lock.ps1").read_text(encoding="utf-8"))
+            self.assertNotIn("--date", text, name)
+            self.assertNotIn("--all-days", text, name)
+            self.assertIn(prefix, text, name)
+            self.assertIn("Get-AionDataRoot", text, name)
+        recovery = (scripts / "run_recovery_check.ps1").read_text(encoding="utf-8")
+        self.assertNotIn("Register-ScheduledTask", recovery)
+        self.assertNotIn("--date", recovery)
+        self.assertNotIn("--all-days", recovery)
+        registration = (scripts / "run_registration_daily.ps1").read_text(encoding="utf-8")
+        self.assertLess(
+            registration.index("generate_registration.py"),
+            registration.index("rebuild_cockpit_index.py"),
+        )
+        self.assertIn("$RegCode -eq 2", registration)
+        self.assertNotIn("collect.py", registration)
+
+    def test_held_pipeline_lock_skips_wrapper_before_python_stage(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        lock = ExclusiveFileLock(pipeline_lock_path(_ROOT))
+        token = lock.try_acquire()
+        self.assertIsNotNone(token)
+        env = os.environ.copy()
+        env["AION_DATA_ROOT"] = str(root)
+        prod_log = _ROOT / "logs" / f"basic-all-{datetime.now():%Y-%m-%d}.log"
+        before = hashlib.sha256(prod_log.read_bytes()).hexdigest() if prod_log.is_file() else None
+        try:
+            proc = subprocess.run(
+                [
+                    "powershell.exe",
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    str(_ROOT / "scripts" / "run_basic_all.ps1"),
+                ],
+                cwd=str(_ROOT),
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+        finally:
+            assert token is not None
+            token.release()
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        stage_log = root / "logs" / f"basic-all-{datetime.now():%Y-%m-%d}.log"
+        text = stage_log.read_text(encoding="utf-8-sig")
+        self.assertIn("skip=lock reason=pipeline_busy stage=basic", text)
+        self.assertNotIn("] start ", text)
+        if before is not None:
+            self.assertEqual(hashlib.sha256(prod_log.read_bytes()).hexdigest(), before)
+
+
+def _finished(root: Path, profile: str) -> datetime:
+    payload = json.loads((root / "data" / _DAY / f"summary_{profile}.json").read_text(encoding="utf-8"))
+    return datetime.strptime(payload["finished_at"], "%Y-%m-%d %H:%M:%S")
+
+
+def _load_counts(root: Path, profile: str) -> int:
+    payload = json.loads((root / "data" / _DAY / f"summary_{profile}.json").read_text(encoding="utf-8"))
+    return int(payload["failed_count"])
+
+
+def _kind(commands: list[list[str]]) -> str:
+    blob = " ".join(commands[0])
+    if "--profile basic" in blob:
+        return "basic"
+    if "--profile standard" in blob:
+        return "standard"
+    if "generate_daily_report.py" in blob:
+        return "report"
+    if "generate_registration.py" in blob:
+        return "registration"
+    return blob
+
+
+if __name__ == "__main__":
+    unittest.main()

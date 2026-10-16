@@ -129,6 +129,10 @@ Unregister-ScheduledTask -TaskName "AI-OM-standard-daily" -Confirm:$false
 
 collect 退出码：`0` 全部成功 / `1` 至少一台失败 / `2` 参数、清单或非当天 `--date`。包装脚本不传 `--date`。
 
+四个日批包装在写 `start` 之前共用程序根 `temp/recovery/pipeline.lock`。锁被占用则退出码 3，日志含
+`skip=lock`，此时还不启动 Python。退出码 3 不是设备失败（1），也不是完成（0）。打不开锁是退出码 4。
+漏窗补齐见 `docs/ops-windows-recovery.md`。该协调器尚未部署，不改 03:30，也不另开第五个日批任务。
+
 ## 离开办公网
 
 采集机不在办公网时不要采集。四个日批都开了 StartWhenAvailable，

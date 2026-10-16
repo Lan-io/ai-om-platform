@@ -8,6 +8,23 @@
 
 ## 1. Current Status & Active Issues
 
+- **LAN-130 (In Review, not Done)**: Serial recovery coordinator is code and tests only.
+  Not deployed. No Task Scheduler task was registered or edited. The four daily names,
+  02:30 / 03:30 / 04:00 / 04:15, time limits, and `StartWhenAvailable` are unchanged.
+  Probe rules are unapproved (`config/recovery.example.yaml`, `approved: false`, empty targets).
+  2026-10-15 was not backfilled. Not `READY_FOR_PRODUCTION`. Does not fix dev-05 and does not close LAN-121.
+  - Shared OS lock: program-root `temp/recovery/pipeline.lock` is an inheritable `CreateFileW` exclusive handle.
+    The four wrappers and the coordinator (only while it runs one stage, in-process) use that file.
+    `temp/recovery/coordinator.lock` is a separate singleton so two coordinators cannot both orchestrate.
+    A lock conflict exits 3 before the normal `start` line and before stage Python. Exit 4 is fail-closed
+    (lock error, local date change, probe, ambiguous artifacts, or still incomplete after a run).
+    Exit 1 with a consistent full summary stays a complete batch and is not collected again.
+    The PID note is diagnostic only. There is no 4-hour lock steal.
+  - An open collection start, a second collection start, or meta without summary does not auto-run `--all`.
+    Report and registration may be repaired once when the log has no open start and fewer than two prior starts.
+    Stage commands do not pass a historical date or an all-days switch. `--watch` is bounded (300 seconds, 48 checks).
+  - 564 tests pass (25 in `tests/test_lan130_recovery.py`). pyright `src tests`: 0 errors.
+    Ops notes: `docs/ops-windows-recovery.md`.
 - **LAN-127 (Done)**: Merged on main as `8d3f6b3` (PR #58). Collection CLI `--date` must be the collector's local today (`date.today()`).
   Omitted `--date` still passes `day=None`. A past or future date exits 2 in `main()` right after `parse_args`,
   before settings, license, inventory, SSH, and collect. No `--force-date` and no environment bypass.
@@ -50,6 +67,26 @@
 ---
 
 ## 3. Active Decisions (Phase 6)
+
+### Decisions (2026-10-16, LAN-130)
+- The pipeline mutex is a kernel exclusive file handle at program-root `temp/recovery/pipeline.lock`,
+  shared by the four daily wrappers and by the recovery runner. The coordinator singleton is a different file,
+  `temp/recovery/coordinator.lock`. This replaces the LAN-129 idea of stealing a PID file after 4 hours.
+  The handle is inheritable, so a live Python child keeps the lock after the PowerShell parent exits.
+- The coordinator does not spawn the wrappers. That would try to take the same lock and deadlock.
+  It holds the pipeline lock, re-reads the day, and runs the stage scripts in-process. If the artifacts
+  are already complete it skips. If they are ambiguous it stops.
+- A second collection `start` is always ambiguous, because `--all` would overwrite that day's `raw/` and `data/`.
+  Report and registration only rewrite derived files, so one repair is allowed when every earlier start
+  already has an exit and there has not already been a second start. After that run, reclassify and stop
+  if the stage is still not complete.
+- `config/recovery.yaml` is gitignored. The committed example is unapproved and has no targets.
+  Missing or unapproved rules fail closed and do not call the probe function. No office address is stored in Git.
+  A waiting check and an already-complete check do not probe.
+- Not registered with Task Scheduler. Do not enable catch-up on the four daily tasks. Do not add `EndBoundary`.
+  Do not backfill 2026-10-15. Not `READY_FOR_PRODUCTION`. LAN-121 stays open.
+- Pitfall: a wrapper test must hold `pipeline.lock` and set `AION_DATA_ROOT` to a temp directory.
+  Otherwise `run_basic_all.ps1` starts a real `--all`.
 
 ### Decisions (2026-10-16, repo cleanup & wiki curation — no Linear ticket)
 - Removed: empty `dashboard/` and `topology/` placeholder dirs (`.gitkeep` only, zero references;
