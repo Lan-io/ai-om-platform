@@ -7,6 +7,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-121: dev-05 idle timeout cause, after the 2026-10-16 batch
+- **No code or task change**: Read stored `show running-config` partials only. No new SSH session, no scheduled-task edit, no historical re-collection.
+- **2026-10-16 natural chain**: basic 02:30:01–02:39:09 exit 1 (21/22, dev-05 only); standard 03:30:01–03:33:22 exit 0 (22/22, including dev-05); report 04:00:01–04:00:03 exit 0; registration 04:15:01–04:15:02 exit 0. Health 18, `CRITICAL`, 13 risk rows, 10 risk devices. dev-05 is P0 `collect_fail` and P1 `backup_missing`. One ed25519 signature exception on dev-03 was followed by a completed command set; the failure list is only dev-05.
+- **Cause**: On 2026-10-13, 2026-10-14, and 2026-10-16 the partial ends with the same 595-byte trailer after `--More(CTRL+C break)--`: 24 backspaces, 24 spaces, 24 backspaces, then the angle-bracket prompt padded to the 200-column PTY. `_paging_more_span` looks only at the last 512 bytes, so it does not send a page-continue space. `_looks_like_prompt` rejects the line while the More text remains, because backspaces are applied too late. Applying them makes the prompt check succeed. Forty-eight earlier 24-backspace runs show that previous pages were consumed. The 2026-10-15 success file is cleaned and does not keep the trailer. The 300s idle timeout is this miss. Not patched.
+- **Record**: `docs/LAN-121-phase4-followup-2026-10-16.md` section 10. LAN-121 stays open. Missed-window catch-up is still not claimed fixed.
+
+### LAN-121 Phase 4: isolated HTTP, missed-batch evidence, dev-05 record (2026-10-16)
+- **No code or production change**: Did not collect, did not start the four scheduled tasks, did not rebuild production `data/cockpit.sqlite`, and did not edit task definitions. LAN-121 stays open.
+- **Cockpit HTTP on a fresh isolate of 2026-10-14**: `serve_cockpit_api.py --root` on `127.0.0.1:8767`, copied sqlite, no index rebuild. Overview, day, history, device detail, the 13 risk rows (`risk_total` 10 devices), and html/xlsx export match `analysis.json`. dev-05 stays `collect_failed` / P0 `collect_fail` plus P1 `backup_missing`. dev-14/dev-15 stay `env_fan_fault`. Forbidden static paths and traversal return 404. Headless Chrome rendered the home, day, and device pages. The numeric health score is the API field and the exported HTML label. Production sqlite hash unchanged.
+- **2026-10-15 miss**: Still Basic-only. At 2026-10-16 00:23, Standard, report, and registration still had `NumberOfMissedRuns=1` after the 08:59 logon. The operational log is disabled. A temporary one-shot task with `StartWhenAvailable` did not start and was removed. That test does not reproduce the reboot-then-later-logon case. Proposal only: one serial recovery with predecessor checks. Not applied.
+- **dev-05**: 2026-10-13 and 2026-10-14 `show running-config` idle timeouts are kept (about 11.9 KB buffered, 300s). 2026-10-15 succeeded in about 11s. That pass did not assign a cause. The later same-day entry does.
+- **Verdict**: CONDITIONAL PASS. Report: `docs/LAN-121-phase4-followup-2026-10-16.md`.
+
 ### LAN-121 follow-up: isolated cockpit, missed catch-up, dev-05 record (2026-10-15)
 - **No code or production change**: Did not collect, did not start the four scheduled tasks, and did not rebuild production `data/cockpit.sqlite`. LAN-121 stays open.
 - **Cockpit on an isolated copy of 2026-10-14**: `run_cockpit_api.ps1` was not used because it rebuilds the production index. The copy was served with `AION_DATA_ROOT` on `127.0.0.1:8766`. Overview, day, history, device detail, the 13 risk rows, and html/xlsx export match `analysis.json`. dev-05 is `collect_failed` / P0 `collect_fail` plus P1 `backup_missing`. dev-14/dev-15 stay `env_fan_fault`. `/raw/` and `/backups/` return 404. Production sqlite hash unchanged.

@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-15
+**Last Updated**: 2026-10-16
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -8,7 +8,7 @@
 
 ## 1. Current Status & Active Issues
 
-- **LAN-127 (Done)**: PR #58. Collection CLI `--date` must be the collector's local today (`date.today()`).
+- **LAN-127 (Done)**: Merged on main as `8d3f6b3` (PR #58). Collection CLI `--date` must be the collector's local today (`date.today()`).
   Omitted `--date` still passes `day=None`. A past or future date exits 2 in `main()` right after `parse_args`,
   before settings, license, inventory, SSH, and collect. No `--force-date` and no environment bypass.
   `collect_one` / `collect_batch` still accept a deterministic `day` for temp-root tests.
@@ -32,6 +32,8 @@
   - Scheduled jobs (basic 02:30 -> standard 03:30 -> report 04:00 -> registration 04:15).
   - Phase 3 (2026-10-15, read-only, no rerun) on main `8897656`: **CONDITIONAL PASS** for the 2026-10-14 natural chain. Order held with no overlap (Basic 02:30:01–02:39:05 exit 1, Standard 03:30:01–03:33:22 exit 0, report 04:00:01–04:00:03 exit 0, registration 04:15:01–04:15:02 exit 0). Basic 21/22 because dev-05 `show running-config` idle-timed out at 300s; the device is tag `critical`, so the report has P0 `collect_fail` plus P1 `backup_missing` and the read model status is `collect_failed`. Standard 22/22. Health 18, 13 risk rows, `risk_total` 10 devices. dev-14/dev-15 `env_fan_fault` and Huawei Eth-Trunk exclusion still hold. Registration, `day_index`, and `assemble_day` match `analysis.json`. Cockpit HTTP was not opened in that pass (`127.0.0.1:8766` was down; the API wrapper rebuilds the index, so it was not started). The 2026-10-15 Basic run finished 22/22 at 02:34:06, then Windows Update rebooted at 02:59 and 03:01; Standard, report, and registration did not run and `StartWhenAvailable` did not catch them up by 13:55. That gap was not backfilled. Ticket stays open. Report: `docs/LAN-121-phase3-2026-10-14.md`.
   - Follow-up the same day, still no code, task, or production-data change (`docs/LAN-121-phase3-followup-2026-10-15.md`). Cockpit API and rendered pages for 2026-10-14 were checked on an isolated copy (`AION_DATA_ROOT` under `temp/`, not `run_cockpit_api.ps1`). Overview, day, history, device detail, risk rows, and html/xlsx export match `analysis.json`. dev-05 stays `collect_failed` / P0. Production `data/cockpit.sqlite` hash unchanged. At 16:46 the three missed tasks still had `NumberOfMissedRuns=1` after the 08:59 logon; their daily triggers have no end boundary and no repetition. Do not enable catch-up on all four tasks. dev-05's 2026-10-13 and 2026-10-14 idle timeouts are kept; the success on 2026-10-15 does not identify the cause.
+  - Phase 4 (2026-10-16, diagnosis only; no code, task, or production-data change). Report: `docs/LAN-121-phase4-followup-2026-10-16.md`. Overall **CONDITIONAL PASS**. Isolated HTTP on `127.0.0.1:8767` (`--root` under `temp/`, copied sqlite, no index rebuild) and a headless Chrome render of 2026-10-14 match `analysis.json`: health 18, `risk_total` 10 devices, 13 risk rows, dev-05 `collect_failed` / P0 `collect_fail` plus P1 `backup_missing`, dev-14/dev-15 `env_fan_fault`. Production sqlite SHA-256 unchanged (`a454747ee3f6f7faa70ab476a8c23e026785e57ca7997c9402521a7b350ca5be`). 2026-10-15 stays Basic-only. Standard, report, and registration still have `NumberOfMissedRuns=1` at 2026-10-16 00:23, after the 08:59 logon. A temporary one-shot task (`AI-OM-LAN121-TEST-20261016`) did not start and was removed; that test is not the reboot-then-later-logon case. That pass left the dev-05 cause unresolved. Serial recovery was not run. Ticket stays open.
+  - Same-day addendum, still no code or task change (`docs/LAN-121-phase4-followup-2026-10-16.md` section 10). The 2026-10-16 natural chain ran after that check: basic 02:30:01–02:39:09 exit 1 (21/22, dev-05 only), standard 03:30:01–03:33:22 exit 0 (22/22, including dev-05), report 04:00:01–04:00:03 exit 0, registration 04:15:01–04:15:02 exit 0. Report health 18, `CRITICAL`, 13 risk rows, `risk_devices` 10; dev-05 is again P0 `collect_fail` plus P1 `backup_missing`. The basic log also printed one ed25519 signature exception on dev-03; that device's commands then completed, and the batch failure list contains only dev-05. Stored `show running-config` partials for 2026-10-13, 2026-10-14, and 2026-10-16 share one 595-byte trailer after `--More(CTRL+C break)--`. The trailer is 24 backspaces, 24 spaces, 24 backspaces, then the angle-bracket prompt padded to the 200-column PTY width. `_paging_more_span` only inspects the last 512 bytes, and this token ends 595 bytes before the buffer end, so no page-continue space is sent. `_looks_like_prompt` rejects the line while the More text is still present, because backspaces are not applied before the check. Applying those backspaces makes the prompt check true. Earlier pages did advance: each failure buffer has 48 backspace runs of length 24 whose More tokens were already stripped. The 2026-10-15 success file is cleaned output and does not keep this trailer. No new SSH session. The idle timeout is this recognition miss. The bug is not patched. Do not re-collect past dates.
 
 ---
 
@@ -133,14 +135,14 @@
 
 ## 5. Next Steps
 
-1. LAN-121 Phase 3 read of the 2026-10-14 natural chain is CONDITIONAL PASS
-   (`docs/LAN-121-phase3-2026-10-14.md`). The same-day follow-up
-   (`docs/LAN-121-phase3-followup-2026-10-15.md`) checked cockpit HTTP on an
-   isolated copy and left the ticket open. Do not backfill 2026-10-15.
-   Do not treat missed-window catch-up as fixed, and do not turn
-   `StartWhenAvailable` on for all four daily triggers. The dev-05 idle
-   timeout is still an open device/session record, not a code verdict.
-   Do not re-collect past dates.
+1. LAN-121 Phase 4 is CONDITIONAL PASS
+   (`docs/LAN-121-phase4-followup-2026-10-16.md`). Isolated cockpit HTTP and
+   the rendered pages for 2026-10-14 pass. Section 10 identifies the dev-05
+   idle timeout: the DPtech pager erase is not treated as a finished prompt.
+   That bug is not patched. Do not backfill 2026-10-15. Do not treat
+   missed-window catch-up as fixed, and do not turn `StartWhenAvailable`
+   on for all four daily triggers. Serial recovery was not run.
+   Do not re-collect past dates. Ticket stays open.
 2. Decide on report-only regeneration for 2026-10-08 (LAN-121 Phase 2 plan); no historical re-collection.
 3. **LAN-124 leftovers (ticket Done, not reopened)**:
    - F-4 parser coverage: S9810 `Fan-tray`/`PowerID` tables, S5120 `SlotNo` temperature, S5120-SI `hotspot` without slot column, AC6005 `Slot 0: Fan 0 is normal.`/`PWRI` row, USG9560 `Slotid`/`No Present mode State` tables, S5130S `PowerID` table — all currently guarded by `environment_unparsed`.
