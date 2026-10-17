@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-16
+**Last Updated**: 2026-10-17
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -8,6 +8,46 @@
 
 ## 1. Current Status & Active Issues
 
+- **LAN-130 (In Review, not Done)**: Serial recovery coordinator is code and tests only.
+  Not deployed. No Task Scheduler task was registered or edited. The four daily names,
+  02:30 / 03:30 / 04:00 / 04:15, time limits, and `StartWhenAvailable` are unchanged.
+  Probe rules are unapproved (`config/recovery.example.yaml`, `approved: false`, empty targets).
+  2026-10-15 was not backfilled. Not `READY_FOR_PRODUCTION`. Does not fix dev-05 and does not close LAN-121.
+  - Shared OS lock: program-root `temp/recovery/pipeline.lock` is an inheritable `CreateFileW` exclusive handle.
+    The four wrappers and the coordinator (only while it runs one stage, in-process) use that file.
+    `temp/recovery/coordinator.lock` is a separate singleton so two coordinators cannot both orchestrate.
+    A lock conflict exits 3 before the normal `start` line and before stage Python. Exit 4 is fail-closed
+    (lock error, local date change, probe, ambiguous artifacts, or still incomplete after a run).
+    Exit 1 with a consistent full summary stays a complete batch and is not collected again.
+    The PID note is diagnostic only. There is no 4-hour lock steal.
+  - An open collection start, a second collection start, or meta without summary does not auto-run `--all`.
+    Report and registration may be repaired once when the log has no open start and fewer than two prior starts.
+    Stage commands do not pass a historical date or an all-days switch. `--watch` is bounded (300 seconds, 72 checks).
+  - Review round 1 (PR #62, REQUEST_CHANGES) — P1: `run_watch` never returns exit 0 when the check
+    budget runs out with stages pending. The default 72 x 300 s covers a 00:00 start through the 04:15
+    registration with lock-retry margin. The last budget check never sleeps toward a target and then
+    exits; every sleep is followed by a state check. Lock-exhaustion stays exit 3 `retries_exhausted`;
+    any other pending work at exhaustion is exit 4 `checks_exhausted` with `pending_until` logged.
+    Midnight still stops immediately (`date_changed`).
+  - Review round 1 — P2: recovery stage runs persist stdout/stderr per stage in
+    `logs/recovery-{stage}-{day}.log` (recovery begin/end lines plus the stage output), kept separate
+    from the wrapper marker log the state machine parses; the coordinator log links them with
+    `stage_output stage=... file=...`. An unopenable output log stops before the run
+    (`stage_log_open_error`, no `start` marker, stage stays not_started); post-run log write failures
+    record `stage_log_error` and stage completion still comes from artifact classification, so a log
+    problem never marks an unfinished stage complete. Exit codes and exceptions pass through untouched.
+  - Review round 2 (PR #62, REQUEST_CHANGES on head 1ff8063) — three blockers fixed. (1) An open
+    `start` is no longer an unconditional permanent ambiguity: when another process holds the
+    pipeline lock the stage is live, so the coordinator returns retryable exit 3 `stage_running`
+    (a `skip=lock` line before any marker, watch sleeps an interval and re-reads); with the lock
+    free the same open start is an orphaned crash and still stops exit 4 `start_without_exit`.
+    (2) A stage log that exists but cannot be read (exclusive handle, bad encoding) is ambiguous
+    `log_unreadable` for collection/report/registration, never an empty log, so a self-consistent
+    stale summary can no longer make a stage look complete. (3) After taking the pipeline lock and
+    before the `start` line or runner, the frozen business day is re-validated; a probe or lock
+    window crossing local midnight stops `date_changed` without invoking the runner.
+  - 582 tests pass (43 in `tests/test_lan130_recovery.py`). pyright `src tests`: 0 errors.
+    Ops notes: `docs/ops-windows-recovery.md`.
 - **LAN-127 (Done)**: Merged on main as `8d3f6b3` (PR #58). Collection CLI `--date` must be the collector's local today (`date.today()`).
   Omitted `--date` still passes `day=None`. A past or future date exits 2 in `main()` right after `parse_args`,
   before settings, license, inventory, SSH, and collect. No `--force-date` and no environment bypass.
@@ -50,6 +90,26 @@
 ---
 
 ## 3. Active Decisions (Phase 6)
+
+### Decisions (2026-10-16, LAN-130)
+- The pipeline mutex is a kernel exclusive file handle at program-root `temp/recovery/pipeline.lock`,
+  shared by the four daily wrappers and by the recovery runner. The coordinator singleton is a different file,
+  `temp/recovery/coordinator.lock`. This replaces the LAN-129 idea of stealing a PID file after 4 hours.
+  The handle is inheritable, so a live Python child keeps the lock after the PowerShell parent exits.
+- The coordinator does not spawn the wrappers. That would try to take the same lock and deadlock.
+  It holds the pipeline lock, re-reads the day, and runs the stage scripts in-process. If the artifacts
+  are already complete it skips. If they are ambiguous it stops.
+- A second collection `start` is always ambiguous, because `--all` would overwrite that day's `raw/` and `data/`.
+  Report and registration only rewrite derived files, so one repair is allowed when every earlier start
+  already has an exit and there has not already been a second start. After that run, reclassify and stop
+  if the stage is still not complete.
+- `config/recovery.yaml` is gitignored. The committed example is unapproved and has no targets.
+  Missing or unapproved rules fail closed and do not call the probe function. No office address is stored in Git.
+  A waiting check and an already-complete check do not probe.
+- Not registered with Task Scheduler. Do not enable catch-up on the four daily tasks. Do not add `EndBoundary`.
+  Do not backfill 2026-10-15. Not `READY_FOR_PRODUCTION`. LAN-121 stays open.
+- Pitfall: a wrapper test must hold `pipeline.lock` and set `AION_DATA_ROOT` to a temp directory.
+  Otherwise `run_basic_all.ps1` starts a real `--all`.
 
 ### Decisions (2026-10-16, repo cleanup & wiki curation — no Linear ticket)
 - Removed: empty `dashboard/` and `topology/` placeholder dirs (`.gitkeep` only, zero references;

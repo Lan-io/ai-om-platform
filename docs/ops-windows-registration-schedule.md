@@ -160,6 +160,10 @@ rebuild 退出码：`0` 已写出 / `2` 参数错误。
 包装脚本：登记表失败也要 rebuild；只有 exit 2 且还没跑生成才跳过 rebuild。最终 exit 取两者较重（2 > 1 > 0）。  
 调度器 `LastTaskResult` 与包装脚本 exit 一致。包装脚本若拿不到 `$LASTEXITCODE` 则按 `1` 退出。
 
+四个日批包装在写 `start` 之前共用程序根 `temp/recovery/pipeline.lock`。锁被占用则退出码 3，日志含
+`skip=lock`，此时还不启动 Python。退出码 3 不是登记失败，也不是完成（0）。打不开锁是退出码 4。
+漏窗补齐见 `docs/ops-windows-recovery.md`。该协调器尚未部署，不改 04:15，也不另开第五个日批任务。
+
 ## 离开办公网
 
 采集机不在办公网时不要采集。四个日批都开了 StartWhenAvailable，

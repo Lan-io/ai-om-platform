@@ -7,6 +7,84 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-130: Fail-Closed Serial Recovery Coordinator (2026-10-16)
+- **Scope**: Implementation, contract tests, and ops notes for independent review. Not deployed.
+  No Task Scheduler registration or edit. No production `raw/` `data/` `reports/` `backups/` change.
+  No historical backfill. Not `READY_FOR_PRODUCTION`. Does not close LAN-121 and does not patch dev-05.
+- **Locks**: Program-root `temp/recovery/pipeline.lock` is an inheritable exclusive file handle shared by
+  `run_basic_all.ps1`, `run_standard_all.ps1`, `run_report_daily.ps1`, `run_registration_daily.ps1`,
+  and the coordinator while a stage runs. `temp/recovery/coordinator.lock` is a separate singleton.
+  A conflict exits 3 with `skip=lock` before the normal `start` line and before stage Python.
+  Exit 4 is fail-closed. A PID note is not consulted. There is no timed lock steal.
+  The coordinator runs stage scripts in-process and does not call the wrappers.
+- **State machine**: Each check re-reads the collector-local today. Stages stay at 02:30 / 03:30 / 04:00 / 04:15.
+  Exit 1 with a consistent full summary (including 21/22) is complete and is not collected again.
+  An open start, a second collection start, meta without summary, or a summary/log contradiction does not
+  auto-run a full collect. Report and registration may be repaired once. A date change between stages stops.
+  Stage commands do not pass a historical date or an all-days switch. `--watch` defaults to 300 seconds and 72 checks.
+- **Probe**: `config/recovery.example.yaml` is unapproved and empty. `config/recovery.yaml` is gitignored.
+  Missing or unapproved rules refuse every stage start and do not call the probe. No office address is committed.
+- **Docs**: `docs/ops-windows-recovery.md` records the two locks, exit 0 / 1 / 3 / 4, the state machine,
+  why collection is not auto-rerun, and the deploy and rollback steps that still need an operator.
+  Short pointers are in `docs/conventions.md` and the four daily schedule docs. Task times are unchanged.
+- **Tests**: 564 tests pass (25 in `tests/test_lan130_recovery.py`). pyright `src tests`: 0 errors.
+- **Still needs the operator**: which host and port to probe, and whether a fallback target is allowed;
+  registering one interactive logon task for the same user (`IgnoreNew`, bounded watch inside the script,
+  no four-task catch-up, no `EndBoundary`); rollback by unregistering that task if it was ever registered
+  and removing the lock calls. Do not delete the 2026-10-15 basic artifacts.
+
+### LAN-130 Review Round 1: Watch Budget Exhaustion and Stage Output Logs (2026-10-17)
+- **Scope**: Fixes the two REQUEST_CHANGES items from the independent review of PR #62, plus their fake-clock
+  and fake-runner tests. Still PR-only and not deployed; no Task Scheduler, SSH, probe, or production-data change.
+- **Fixed (P1 — `run_watch` budget exhaustion)**: an exhausted check budget with pending stages no longer
+  returns exit 0. The default budget is 72 checks x 300 s, covering a 00:00 start through the 04:15
+  registration with lock-retry margin. The last budget check never sleeps toward a target and then exits;
+  every sleep is followed by a state re-read. Lock-exhaustion stays exit 3 `retries_exhausted` (retryable);
+  any other pending work at exhaustion is exit 4 `checks_exhausted` with `pending_until` logged. A watch
+  that runs zero checks also fails closed. The midnight stop (`date_changed`) is unchanged.
+- **Fixed (P2 — recovery stage output persistence)**: coordinator-run stages persist stdout/stderr per stage
+  in `logs/recovery-{stage}-{day}.log` (`recovery begin stage=... day=...` line, both streams, then a
+  `recovery end stage=... exit=N` line), separate from the wrapper marker log the state machine parses, so
+  raw stage output cannot be misread as extra `start` records. The coordinator log links the two with
+  `stage_output stage=... file=...` alongside the existing start/exit/stop records. An unopenable output log
+  stops before the run (`stage_log_open_error`, exit 4, no `start` marker, stage stays not_started);
+  post-run log write failures record `stage_log_error` without swallowing exceptions or rewriting exit codes,
+  and stage completion is still judged from artifacts, so a log problem never fakes completion.
+- **Docs**: `docs/ops-windows-recovery.md` — the 72-check watch bounds, `checks_exhausted` /
+  `retries_exhausted` exhaustion semantics, exit-4 reasons, and the new recovery stage output log section.
+- **Tests**: 574 tests pass (35 in `tests/test_lan130_recovery.py`, +10 for P1/P2: early 00:05 start
+  traversing all four stage times, complete-day no-op watch, wait-exhaustion non-success, last-check
+  boundary without a trailing sleep, sleep-to-target followed by a real check, lock-exhaustion retryable,
+  midnight stop during a lock sleep, stdout/stderr persistence and marker-log separation, unopenable output
+  log stop, runner-error exit/output recording). pyright `src tests`: 0 errors.
+
+### LAN-130 Review Round 2: Live Open Start, Unreadable Logs, Midnight Re-check (2026-10-17)
+- **Scope**: Fixes the three REQUEST_CHANGES items from the second independent review of PR #62
+  (head `1ff8063`). Still PR-only and not deployed; no Task Scheduler, SSH, probe, or production-data
+  change. No historical backfill. Not `READY_FOR_PRODUCTION`.
+- **Fixed (P1 — live open start)**: an open `start` in a stage marker log is no longer judged as a
+  permanent ambiguity before the pipeline lock is checked. When the lock is held by another process
+  the stage is live, so the coordinator returns retryable exit 3 `stage_running` (a `skip=lock` line
+  before any marker in both the stage log and the recovery log; a watch sleeps an interval and
+  re-reads). When the lock is free the same open start is an orphaned crash and stays fail-closed
+  exit 4 `start_without_exit`.
+- **Fixed (P1 — unreadable stage logs)**: `parse_wrapper_log()` now reports a distinct read-error
+  state (`LogParse.error`) when a log exists but `read_text` fails (exclusive handle, permissions, or
+  broken encoding). Collection, report, and registration all classify that as ambiguous
+  `log_unreadable` instead of an empty log, so a self-consistent stale summary can no longer make an
+  unread stage look complete and let the day advance to report/registration.
+- **Fixed (P2 — midnight re-check)**: after taking the pipeline lock and before writing the `start`
+  line or invoking the runner, `_execute_stage()` re-validates the frozen business day. A probe or
+  lock window that crosses local midnight stops with `date_changed` and no runner call, no start
+  marker, and no stage output log.
+- **Docs**: `docs/ops-windows-recovery.md` — exit-3 `stage_running` semantics, `log_unreadable`
+  ambiguity for all three artifact kinds, and the post-lock date re-validation.
+- **Tests**: 582 tests pass (43 in `tests/test_lan130_recovery.py`, +8: live open start is
+  retryable; a watch waits out a live wrapper then finishes standard/report/registration without
+  re-collecting the complete basic batch; parse read-error state; unreadable collection/report/
+  registration logs ambiguous despite current artifacts; coordinator stops on an unreadable log;
+  probe crossing midnight stops before the stage runs). pyright `src tests`: 0 errors.
+
 ### Repo Cleanup: Placeholder Dirs, Dead Script, Wiki Ticket Refs (2026-10-16)
 - **Scope**: User-approved housekeeping, no Linear ticket. No `aion` runtime code change; one
   unreferenced script removed and 33 wiki pages plus `.wiki-meta.json` hand-curated.

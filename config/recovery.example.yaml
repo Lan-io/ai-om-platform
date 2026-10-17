@@ -1,0 +1,8 @@
+# Office-network probe for scripts/recovery_check.py.
+# Copy to config/recovery.yaml (gitignored) only after the operator names a
+# target. approved must be true and targets must be non-empty or the
+# coordinator refuses to start a stage. Do not put a guessed address here.
+approved: false
+targets: []
+timeout_seconds: 2
+allow_fallback: false
