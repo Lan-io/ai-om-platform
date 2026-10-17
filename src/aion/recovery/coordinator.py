@@ -2,7 +2,8 @@
 
 Each check reads the day's artifacts again. It does not start a stage before
 that stage's existing clock time. After every stage is current, a check is a
-no-op. A lock conflict returns exit 3 so a later check can try again. Ambiguous
+no-op. A lock conflict returns exit 3 so a later check can try again; that
+includes an open start whose pipeline lock is held by a live stage. Ambiguous
 artifacts return exit 4 and do not run ``--all``.
 """
 
@@ -226,6 +227,27 @@ def _check_body(env: RecoveryEnv) -> Outcome:
                 commands=tuple(env._commands),
             )
         if action == "stop":
+            assert stage is not None
+            if reason == "start_without_exit" and _stage_lock_busy(env):
+                # The open start belongs to a live stage run: another process
+                # holds the pipeline lock and has not written its exit yet.
+                # That is a retryable lock conflict, not a permanent ambiguity;
+                # a later check re-reads the artifacts after the exit appears.
+                # An orphaned open start with a free lock still stops below.
+                _log(env, f"skip=lock reason=stage_running stage={stage}")
+                _append(
+                    stage_log_path(env.root, stage, env.day),
+                    env,
+                    f"skip=lock reason=stage_running stage={stage}",
+                )
+                return Outcome(
+                    EXIT_LOCK,
+                    "lock",
+                    stage=stage,
+                    reason="stage_running",
+                    ran=tuple(env._ran),
+                    commands=tuple(env._commands),
+                )
             _log(env, f"action=stop stage={stage} reason={reason}")
             return _closed(env, reason, stage)
         if action == "wait":
@@ -291,6 +313,12 @@ def _execute_stage(env: RecoveryEnv, stage: str) -> Outcome:
             commands=tuple(env._commands),
         )
     try:
+        if env.clock.now().date().isoformat() != env.day:
+            # The probe or the lock window may have crossed local midnight:
+            # the stage would write the new business day while this check still
+            # classifies the frozen old one. Stop before any start line or run.
+            _log(env, f"action=stop stage={stage} reason=date_changed day={env.day}")
+            return _closed(env, "date_changed", stage)
         decision = classify_stage(env.root, env.day, stage)
         if decision.kind != "not_started":
             _log(env, f"action=skip stage={stage} reason={decision.reason}")
@@ -356,6 +384,25 @@ def _execute_stage(env: RecoveryEnv, stage: str) -> Outcome:
 
 def _probe(env: RecoveryEnv) -> ProbeResult:
     return evaluate(env.rules, env.probe)
+
+
+def _stage_lock_busy(env: RecoveryEnv) -> bool:
+    """Is another process running a stage under the pipeline lock right now?
+
+    The only evidence is the kernel lock itself, probed by acquiring and
+    immediately releasing it. A lock file that cannot even be opened proves
+    nothing, so an open start then stays fail-closed.
+    """
+    lock = ExclusiveFileLock(pipeline_lock_path(env.repo))
+    try:
+        token = lock.try_acquire()
+    except LockError as exc:
+        _log(env, f"lock_probe_error winerror={exc.winerror}")
+        return False
+    if token is None:
+        return True
+    token.release()
+    return False
 
 
 def _acquire(lock: ExclusiveFileLock):

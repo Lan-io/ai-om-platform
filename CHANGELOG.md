@@ -58,6 +58,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   midnight stop during a lock sleep, stdout/stderr persistence and marker-log separation, unopenable output
   log stop, runner-error exit/output recording). pyright `src tests`: 0 errors.
 
+### LAN-130 Review Round 2: Live Open Start, Unreadable Logs, Midnight Re-check (2026-10-17)
+- **Scope**: Fixes the three REQUEST_CHANGES items from the second independent review of PR #62
+  (head `1ff8063`). Still PR-only and not deployed; no Task Scheduler, SSH, probe, or production-data
+  change. No historical backfill. Not `READY_FOR_PRODUCTION`.
+- **Fixed (P1 — live open start)**: an open `start` in a stage marker log is no longer judged as a
+  permanent ambiguity before the pipeline lock is checked. When the lock is held by another process
+  the stage is live, so the coordinator returns retryable exit 3 `stage_running` (a `skip=lock` line
+  before any marker in both the stage log and the recovery log; a watch sleeps an interval and
+  re-reads). When the lock is free the same open start is an orphaned crash and stays fail-closed
+  exit 4 `start_without_exit`.
+- **Fixed (P1 — unreadable stage logs)**: `parse_wrapper_log()` now reports a distinct read-error
+  state (`LogParse.error`) when a log exists but `read_text` fails (exclusive handle, permissions, or
+  broken encoding). Collection, report, and registration all classify that as ambiguous
+  `log_unreadable` instead of an empty log, so a self-consistent stale summary can no longer make an
+  unread stage look complete and let the day advance to report/registration.
+- **Fixed (P2 — midnight re-check)**: after taking the pipeline lock and before writing the `start`
+  line or invoking the runner, `_execute_stage()` re-validates the frozen business day. A probe or
+  lock window that crosses local midnight stops with `date_changed` and no runner call, no start
+  marker, and no stage output log.
+- **Docs**: `docs/ops-windows-recovery.md` — exit-3 `stage_running` semantics, `log_unreadable`
+  ambiguity for all three artifact kinds, and the post-lock date re-validation.
+- **Tests**: 582 tests pass (43 in `tests/test_lan130_recovery.py`, +8: live open start is
+  retryable; a watch waits out a live wrapper then finishes standard/report/registration without
+  re-collecting the complete basic batch; parse read-error state; unreadable collection/report/
+  registration logs ambiguous despite current artifacts; coordinator stops on an unreadable log;
+  probe crossing midnight stops before the stage runs). pyright `src tests`: 0 errors.
+
 ### Repo Cleanup: Placeholder Dirs, Dead Script, Wiki Ticket Refs (2026-10-16)
 - **Scope**: User-approved housekeeping, no Linear ticket. No `aion` runtime code change; one
   unreferenced script removed and 33 wiki pages plus `.wiki-meta.json` hand-curated.

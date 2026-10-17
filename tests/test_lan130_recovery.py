@@ -44,7 +44,7 @@ from aion.recovery.run import (  # noqa: E402
     run_commands,
     stage_commands,
 )
-from aion.recovery.state import classify_stage, stage_log_path  # noqa: E402
+from aion.recovery.state import classify_stage, parse_wrapper_log, stage_log_path  # noqa: E402
 
 _DAY = "2026-10-16"
 _PAST = "2026-10-15"
@@ -481,6 +481,102 @@ class TestStateMachine(unittest.TestCase):
         self.assertEqual(decision.reason, "exit_summary_conflict")
 
 
+class TestUnreadableLogs(unittest.TestCase):
+    """P1: a stage log that exists but cannot be read is never an empty log."""
+
+    def _complete_day(self, root: Path) -> None:
+        basic_done = datetime(2026, 10, 16, 2, 39, 0)
+        standard_done = datetime(2026, 10, 16, 3, 33, 0)
+        report_at = datetime(2026, 10, 16, 4, 0, 3)
+        registered = datetime(2026, 10, 16, 4, 15, 2)
+        _summary(root, "basic", moment=basic_done, failed=1)
+        _log(root, "basic", start=basic_done - timedelta(minutes=9), end=basic_done, code=1)
+        _summary(root, "standard", moment=standard_done)
+        _log(root, "standard", start=standard_done - timedelta(minutes=3), end=standard_done, code=0)
+        _report_files(root, report_at, basic_done, standard_done)
+        _log(root, "report", start=report_at, end=report_at, code=0)
+        _xlsx(root, registered)
+        _index(root, rebuilt=registered, basic_failed=1)
+        _log(root, "registration", start=registered, end=registered, code=0)
+
+    def test_parse_wrapper_log_reports_read_errors(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        path = stage_log_path(root, "basic", _DAY)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("[2026-10-16 02:30:00] start python=py cwd=repo\n", encoding="utf-8")
+        holder = ExclusiveFileLock(path).try_acquire()
+        self.assertIsNotNone(holder)
+        parse = parse_wrapper_log(path)
+        self.assertFalse(parse.missing)
+        self.assertTrue(parse.error)
+        self.assertEqual(parse.starts, ())
+        self.assertEqual(parse.exits, ())
+        assert holder is not None
+        holder.release()
+        clean = parse_wrapper_log(path)
+        self.assertFalse(clean.error)
+        self.assertEqual(len(clean.starts), 1)
+        # Broken encoding is a read error too, not an empty log.
+        path.write_bytes(b"\xff\xfe not utf-8\n")
+        broken = parse_wrapper_log(path)
+        self.assertTrue(broken.error)
+        self.assertFalse(broken.missing)
+
+    def test_unreadable_collection_log_is_ambiguous_despite_a_valid_summary(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        done = datetime(2026, 10, 16, 2, 39, 0)
+        _summary(root, "basic", moment=done, failed=1)
+        _log(root, "basic", start=done - timedelta(minutes=9), end=done, code=1)
+        holder = ExclusiveFileLock(stage_log_path(root, "basic", _DAY)).try_acquire()
+        self.assertIsNotNone(holder)
+        decision = classify_stage(root, _DAY, "basic")
+        assert holder is not None
+        holder.release()
+        self.assertEqual((decision.kind, decision.reason), ("ambiguous", "log_unreadable"))
+        # Readable again, the same artifacts classify as complete.
+        self.assertEqual(classify_stage(root, _DAY, "basic").kind, "complete")
+
+    def test_unreadable_report_log_is_ambiguous(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        self._complete_day(root)
+        holder = ExclusiveFileLock(stage_log_path(root, "report", _DAY)).try_acquire()
+        self.assertIsNotNone(holder)
+        decision = classify_stage(root, _DAY, "report")
+        assert holder is not None
+        holder.release()
+        self.assertEqual((decision.kind, decision.reason), ("ambiguous", "log_unreadable"))
+        self.assertEqual(classify_stage(root, _DAY, "report").kind, "complete")
+
+    def test_unreadable_registration_log_is_ambiguous(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        self._complete_day(root)
+        holder = ExclusiveFileLock(stage_log_path(root, "registration", _DAY)).try_acquire()
+        self.assertIsNotNone(holder)
+        decision = classify_stage(root, _DAY, "registration")
+        assert holder is not None
+        holder.release()
+        self.assertEqual((decision.kind, decision.reason), ("ambiguous", "log_unreadable"))
+        self.assertEqual(classify_stage(root, _DAY, "registration").kind, "complete")
+
+    def test_coordinator_stops_on_an_unreadable_collection_log(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        done = datetime(2026, 10, 16, 2, 39, 0)
+        _summary(root, "basic", moment=done, failed=1)
+        _log(root, "basic", start=done - timedelta(minutes=9), end=done, code=1)
+        clock = FakeClock(datetime(2026, 10, 16, 10, 0, 0))
+        calls: list[list[list[str]]] = []
+        holder = ExclusiveFileLock(stage_log_path(root, "basic", _DAY)).try_acquire()
+        self.assertIsNotNone(holder)
+        env = _env(root, clock, lambda commands: calls.append(commands) or 0)
+        outcome = run_check(env)
+        assert holder is not None
+        holder.release()
+        self.assertEqual(outcome.code, EXIT_CLOSED)
+        self.assertEqual(outcome.reason, "log_unreadable")
+        self.assertEqual(outcome.stage, "basic")
+        self.assertEqual(calls, [])
+
+
 def _chain_runner(root: Path, clock: FakeClock, calls: list[list[list[str]]]):
     """A fake runner that completes the stage it is asked to run."""
 
@@ -823,6 +919,137 @@ class TestCoordinator(unittest.TestCase):
         )
         self.assertEqual(proc_days.returncode, 2)
         self.assertIn("run_check", coordinator_mod.__dict__)
+
+
+class TestLiveOpenStart(unittest.TestCase):
+    """P1: an open start under a held pipeline lock is live, not an orphan."""
+
+    def _write_open_start(self, root: Path) -> Path:
+        running = datetime(2026, 10, 16, 2, 30, 5)
+        log_path = stage_log_path(root, "basic", _DAY)
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_path.write_text(
+            f"[{_stamp(running)}] start python=py cwd=repo profile=basic --all\n",
+            encoding="utf-8",
+        )
+        return log_path
+
+    def test_open_start_with_a_live_stage_is_retryable(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        clock = FakeClock(datetime(2026, 10, 16, 3, 0, 0))
+        calls: list[list[list[str]]] = []
+        log_path = self._write_open_start(root)
+        held = ExclusiveFileLock(pipeline_lock_path(root)).try_acquire()
+        self.assertIsNotNone(held)
+        env = _env(root, clock, _chain_runner(root, clock, calls))
+        outcome = run_check(env)
+        self.assertEqual(outcome.code, EXIT_LOCK)
+        self.assertEqual(outcome.action, "lock")
+        self.assertEqual(outcome.stage, "basic")
+        self.assertEqual(outcome.reason, "stage_running")
+        self.assertEqual(calls, [])
+        text = log_path.read_text(encoding="utf-8")
+        self.assertIn("skip=lock reason=stage_running stage=basic", text)
+        self.assertNotIn("] exit=", text)
+        recovery = (root / "logs" / f"recovery-{_DAY}.log").read_text(encoding="utf-8")
+        self.assertIn("skip=lock reason=stage_running stage=basic", recovery)
+        # The wrapper finishes: summary, exit line, then the lock goes free.
+        _summary(root, "basic", moment=clock.now(), failed=1)
+        with log_path.open("a", encoding="utf-8") as handle:
+            handle.write(f"[{_stamp(clock.now())}] exit=1\n")
+        assert held is not None
+        held.release()
+        later = run_check(env)
+        self.assertEqual(later.code, EXIT_OK)
+        self.assertEqual(later.action, "wait")
+        self.assertEqual(later.stage, "standard")
+        self.assertEqual(calls, [])
+        self.assertEqual(later.ran, ())
+        # The complete batch was never re-collected: still exactly one start.
+        final = log_path.read_text(encoding="utf-8")
+        self.assertEqual(final.count("] start "), 1)
+        self.assertIn("] exit=1", final)
+
+    def test_watch_waits_out_a_live_wrapper_then_finishes_the_rest(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        clock = FakeClock(datetime(2026, 10, 16, 3, 0, 0))
+        calls: list[list[list[str]]] = []
+        log_path = self._write_open_start(root)
+        state = {"phase": 0, "held": None}
+
+        def on_sleep(active: FakeClock) -> None:
+            if state["phase"] == 0:
+                state["phase"] = 1
+                # The live wrapper completes while the coordinator waits.
+                _summary(root, "basic", moment=active.now(), failed=1)
+                with log_path.open("a", encoding="utf-8") as handle:
+                    handle.write(f"[{_stamp(active.now())}] exit=1\n")
+                held = state["held"]
+                assert held is not None
+                held.release()
+
+        clock.on_sleep = on_sleep
+        state["held"] = ExclusiveFileLock(pipeline_lock_path(root)).try_acquire()
+        env = _env(
+            root,
+            clock,
+            _chain_runner(root, clock, calls),
+            interval_seconds=300,
+            max_checks=30,
+        )
+        outcome = run_watch(env)
+        self.assertEqual(outcome.code, EXIT_OK)
+        self.assertEqual(outcome.action, "noop")
+        self.assertEqual([_kind(call) for call in calls], ["standard", "report", "registration"])
+        self.assertEqual(outcome.ran, ("standard", "report", "registration"))
+        self.assertEqual(state["phase"], 1)
+        self.assertEqual(clock.now(), datetime(2026, 10, 16, 4, 15, 0))
+        # The coordinator never re-collected the wrapper's basic batch.
+        final = log_path.read_text(encoding="utf-8")
+        self.assertEqual(final.count("] start "), 1)
+        recovery = (root / "logs" / f"recovery-{_DAY}.log").read_text(encoding="utf-8")
+        self.assertIn("skip=lock reason=stage_running stage=basic", recovery)
+
+
+class TestDateBoundaryAfterLock(unittest.TestCase):
+    """P2: the frozen business day is re-validated after the pipeline lock."""
+
+    def test_probe_crossing_midnight_stops_before_the_stage_runs(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        clock = FakeClock(datetime(2026, 10, 16, 23, 58, 0))
+        calls: list[list[list[str]]] = []
+
+        def probe(host: str, port: int, timeout: float) -> bool:
+            clock.moment = datetime(2026, 10, 17, 0, 1, 0)
+            return True
+
+        def runner(commands: list[list[str]]) -> int:
+            _no_date(commands)
+            calls.append(commands)
+            return 0
+
+        rules_path = root / "recovery.yaml"
+        _approved(rules_path)
+        env = RecoveryEnv(
+            repo=root,
+            root=root,
+            clock=clock,
+            rules=load_rules(rules_path),
+            probe=probe,
+            runner=runner,
+        )
+        outcome = run_check(env)
+        self.assertEqual(outcome.code, EXIT_CLOSED)
+        self.assertEqual(outcome.reason, "date_changed")
+        self.assertEqual(outcome.stage, "basic")
+        self.assertEqual(calls, [])
+        # Nothing was written for the frozen day: no start marker, no output log.
+        self.assertFalse(stage_log_path(root, "basic", _DAY).exists())
+        self.assertFalse((root / "logs" / f"recovery-basic-{_DAY}.log").exists())
+        self.assertEqual(classify_stage(root, _DAY, "basic").kind, "not_started")
+        recovery = (root / "logs" / f"recovery-{_DAY}.log").read_text(encoding="utf-8")
+        self.assertIn("action=stop stage=basic reason=date_changed", recovery)
+        self.assertFalse((root / "logs" / "recovery-2026-10-17.log").exists())
 
 
 class TestWatchBudget(unittest.TestCase):

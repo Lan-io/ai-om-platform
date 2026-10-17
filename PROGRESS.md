@@ -36,7 +36,17 @@
     (`stage_log_open_error`, no `start` marker, stage stays not_started); post-run log write failures
     record `stage_log_error` and stage completion still comes from artifact classification, so a log
     problem never marks an unfinished stage complete. Exit codes and exceptions pass through untouched.
-  - 574 tests pass (35 in `tests/test_lan130_recovery.py`). pyright `src tests`: 0 errors.
+  - Review round 2 (PR #62, REQUEST_CHANGES on head 1ff8063) — three blockers fixed. (1) An open
+    `start` is no longer an unconditional permanent ambiguity: when another process holds the
+    pipeline lock the stage is live, so the coordinator returns retryable exit 3 `stage_running`
+    (a `skip=lock` line before any marker, watch sleeps an interval and re-reads); with the lock
+    free the same open start is an orphaned crash and still stops exit 4 `start_without_exit`.
+    (2) A stage log that exists but cannot be read (exclusive handle, bad encoding) is ambiguous
+    `log_unreadable` for collection/report/registration, never an empty log, so a self-consistent
+    stale summary can no longer make a stage look complete. (3) After taking the pipeline lock and
+    before the `start` line or runner, the frozen business day is re-validated; a probe or lock
+    window crossing local midnight stops `date_changed` without invoking the runner.
+  - 582 tests pass (43 in `tests/test_lan130_recovery.py`). pyright `src tests`: 0 errors.
     Ops notes: `docs/ops-windows-recovery.md`.
 - **LAN-127 (Done)**: Merged on main as `8d3f6b3` (PR #58). Collection CLI `--date` must be the collector's local today (`date.today()`).
   Omitted `--date` still passes `day=None`. A past or future date exits 2 in `main()` right after `parse_args`,

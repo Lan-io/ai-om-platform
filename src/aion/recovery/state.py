@@ -4,7 +4,9 @@ Collection completeness follows the on-disk summary, not the exit code alone.
 A batch with ``exit=1`` and matching device counts is complete and must not
 be collected again. An open start, meta without a summary, a second collection
 start, or a summary that disagrees with the log is ambiguous: the coordinator
-stops instead of running ``--all`` over that day.
+stops instead of running ``--all`` over that day. A stage log that exists but
+cannot be read is ambiguous too, never an empty log: a stale summary must not
+masquerade as a finished run.
 
 Report and registration may be stale after an earlier exit. One later repair
 is allowed only when every previous start already has an exit. A second stale
@@ -45,6 +47,7 @@ class LogParse:
     starts: tuple[datetime, ...]
     exits: tuple[tuple[datetime, int], ...]
     missing: bool
+    error: bool = False
 
 
 def classify_stage(root: Path, day: str, stage: str) -> Decision:
@@ -75,8 +78,11 @@ def parse_wrapper_log(path: Path) -> LogParse:
         return LogParse((), (), True)
     try:
         text = path.read_text(encoding="utf-8-sig")
-    except OSError:
-        return LogParse((), (), False)
+    except (OSError, UnicodeError):
+        # The file exists but cannot be read. That is a read error, not an
+        # empty log: callers must fail closed instead of judging the day from
+        # a summary that may be stale or half-written.
+        return LogParse((), (), False, error=True)
     starts: list[datetime] = []
     exits: list[tuple[datetime, int]] = []
     for raw in text.splitlines():
@@ -100,6 +106,8 @@ def parse_wrapper_log(path: Path) -> LogParse:
 
 def _classify_collection(root: Path, day: str, profile: str) -> Decision:
     log = parse_wrapper_log(stage_log_path(root, profile, day))
+    if log.error:
+        return Decision("ambiguous", "log_unreadable")
     problem = _pairing(log, strict_single=True)
     if problem:
         return Decision("ambiguous", problem)
@@ -131,6 +139,8 @@ def _classify_report(root: Path, day: str) -> Decision:
     if basic.kind != "complete" or standard.kind != "complete":
         return Decision("blocked", "collection_incomplete")
     log = parse_wrapper_log(stage_log_path(root, "report", day))
+    if log.error:
+        return Decision("ambiguous", "log_unreadable")
     problem = _pairing(log, strict_single=False)
     if problem:
         return Decision("ambiguous", problem)
@@ -155,6 +165,8 @@ def _classify_registration(root: Path, day: str) -> Decision:
     if report.kind != "complete":
         return Decision("blocked", "report_incomplete")
     log = parse_wrapper_log(stage_log_path(root, "registration", day))
+    if log.error:
+        return Decision("ambiguous", "log_unreadable")
     problem = _pairing(log, strict_single=False)
     if problem:
         return Decision("ambiguous", problem)
