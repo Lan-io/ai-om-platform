@@ -25,6 +25,7 @@ from aion.recovery.coordinator import (  # noqa: E402
     EXIT_CLOSED,
     EXIT_LOCK,
     EXIT_OK,
+    DEFAULT_MAX_CHECKS,
     Clock,
     RecoveryEnv,
     run_check,
@@ -248,7 +249,15 @@ def _approved(path: Path) -> None:
     )
 
 
-def _env(root: Path, clock: FakeClock, runner, *, rules_path: Path | None = None) -> RecoveryEnv:
+def _env(
+    root: Path,
+    clock: FakeClock,
+    runner,
+    *,
+    rules_path: Path | None = None,
+    interval_seconds: float = 3600,
+    max_checks: int = 12,
+) -> RecoveryEnv:
     if rules_path is None:
         rules_path = root / "recovery.yaml"
         _approved(rules_path)
@@ -259,8 +268,8 @@ def _env(root: Path, clock: FakeClock, runner, *, rules_path: Path | None = None
         rules=load_rules(rules_path),
         probe=lambda host, port, timeout: True,
         runner=runner,
-        interval_seconds=3600,
-        max_checks=12,
+        interval_seconds=interval_seconds,
+        max_checks=max_checks,
     )
 
 
@@ -472,34 +481,38 @@ class TestStateMachine(unittest.TestCase):
         self.assertEqual(decision.reason, "exit_summary_conflict")
 
 
+def _chain_runner(root: Path, clock: FakeClock, calls: list[list[list[str]]]):
+    """A fake runner that completes the stage it is asked to run."""
+
+    def runner(commands: list[list[str]]) -> int:
+        _no_date(commands)
+        calls.append(commands)
+        moment = clock.now()
+        blob = " ".join(commands[0])
+        if "--profile basic" in blob:
+            _summary(root, "basic", moment=moment, failed=1)
+            return 1
+        if "--profile standard" in blob:
+            _summary(root, "standard", moment=moment)
+            return 0
+        if "generate_daily_report.py" in blob:
+            basic_done = _finished(root, "basic")
+            standard_done = _finished(root, "standard")
+            _report_files(root, moment, basic_done, standard_done)
+            return 0
+        if "generate_registration.py" in commands[0][1]:
+            _xlsx(root, moment)
+            basic = _load_counts(root, "basic")
+            _index(root, rebuilt=moment, basic_failed=basic)
+            return 0
+        raise AssertionError(commands)
+
+    return runner
+
+
 class TestCoordinator(unittest.TestCase):
     def _runner(self, root: Path, clock: FakeClock, calls: list[list[list[str]]]):
-        def runner(commands: list[list[str]]) -> int:
-            _no_date(commands)
-            calls.append(commands)
-            moment = clock.now()
-            blob = " ".join(commands[0])
-            if "--profile basic" in blob:
-                _summary(root, "basic", moment=moment, failed=1)
-                return 1
-            if "--profile standard" in blob:
-                _summary(root, "standard", moment=moment)
-                return 0
-            if "generate_daily_report.py" in blob:
-                basic_done = _finished(root, "basic")
-                standard_done = _finished(root, "standard")
-                _report_files(root, moment, basic_done, standard_done)
-                _log_pair_already_written = True
-                del _log_pair_already_written
-                return 0
-            if "generate_registration.py" in commands[0][1]:
-                _xlsx(root, moment)
-                basic = _load_counts(root, "basic")
-                _index(root, rebuilt=moment, basic_failed=basic)
-                return 0
-            raise AssertionError(commands)
-
-        return runner
+        return _chain_runner(root, clock, calls)
 
     def test_chain_after_standard_was_locked_then_released(self) -> None:
         root = Path(tempfile.mkdtemp())
@@ -810,6 +823,255 @@ class TestCoordinator(unittest.TestCase):
         )
         self.assertEqual(proc_days.returncode, 2)
         self.assertIn("run_check", coordinator_mod.__dict__)
+
+
+class TestWatchBudget(unittest.TestCase):
+    """P1: an exhausted budget with pending stages must not fake success."""
+
+    def test_early_start_covers_all_four_stage_times(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        clock = FakeClock(datetime(2026, 10, 16, 0, 5, 0))
+        calls: list[list[list[str]]] = []
+        env = _env(
+            root,
+            clock,
+            _chain_runner(root, clock, calls),
+            interval_seconds=300,
+            max_checks=DEFAULT_MAX_CHECKS,
+        )
+        outcome = run_watch(env)
+        self.assertEqual(outcome.code, EXIT_OK)
+        self.assertEqual(outcome.action, "noop")
+        self.assertEqual(outcome.reason, "complete")
+        self.assertEqual([_kind(call) for call in calls], ["basic", "standard", "report", "registration"])
+        self.assertEqual(outcome.ran, ("basic", "standard", "report", "registration"))
+        self.assertGreaterEqual(clock.now(), datetime(2026, 10, 16, 4, 15, 0))
+        for stage in ("basic", "standard", "report", "registration"):
+            text = (root / "logs" / f"recovery-{stage}-{_DAY}.log").read_text(encoding="utf-8")
+            self.assertIn(f"recovery begin stage={stage} day={_DAY}", text, stage)
+            self.assertIn(f"recovery end stage={stage}", text, stage)
+
+    def test_watch_on_a_complete_day_is_noop(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        basic_done = datetime(2026, 10, 16, 2, 39, 0)
+        standard_done = datetime(2026, 10, 16, 3, 33, 0)
+        report_at = datetime(2026, 10, 16, 4, 0, 3)
+        registered = datetime(2026, 10, 16, 4, 15, 2)
+        _summary(root, "basic", moment=basic_done, failed=1)
+        _log(root, "basic", start=basic_done - timedelta(minutes=9), end=basic_done, code=1)
+        _summary(root, "standard", moment=standard_done)
+        _log(root, "standard", start=standard_done - timedelta(minutes=3), end=standard_done, code=0)
+        _report_files(root, report_at, basic_done, standard_done)
+        _log(root, "report", start=report_at, end=report_at, code=0)
+        _xlsx(root, registered)
+        _index(root, rebuilt=registered, basic_failed=1)
+        _log(root, "registration", start=registered, end=registered, code=0)
+        clock = FakeClock(datetime(2026, 10, 16, 12, 0, 0))
+        calls: list[list[list[str]]] = []
+        env = _env(root, clock, lambda commands: calls.append(commands) or 0, max_checks=5)
+        outcome = run_watch(env)
+        self.assertEqual(outcome.code, EXIT_OK)
+        self.assertEqual(outcome.action, "noop")
+        self.assertEqual(calls, [])
+        self.assertEqual(clock.slept, [])
+
+    def test_exhausted_budget_in_wait_returns_non_success(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        clock = FakeClock(datetime(2026, 10, 16, 0, 0, 0))
+        calls: list[list[list[str]]] = []
+        env = _env(
+            root,
+            clock,
+            lambda commands: calls.append(commands) or 0,
+            interval_seconds=300,
+            max_checks=3,
+        )
+        outcome = run_watch(env)
+        self.assertEqual(outcome.code, EXIT_CLOSED)
+        self.assertEqual(outcome.action, "stop")
+        self.assertEqual(outcome.reason, "checks_exhausted")
+        self.assertEqual(outcome.stage, "basic")
+        self.assertEqual(calls, [])
+        # The final check does not sleep toward 02:30 and then exit.
+        self.assertEqual(len(clock.slept), 2)
+        log = (root / "logs" / f"recovery-{_DAY}.log").read_text(encoding="utf-8")
+        self.assertIn("action=stop stage=basic reason=checks_exhausted pending_until=02:30", log)
+
+    def test_last_check_does_not_sleep_into_the_target(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        clock = FakeClock(datetime(2026, 10, 16, 2, 29, 0))
+        calls: list[list[list[str]]] = []
+        env = _env(
+            root,
+            clock,
+            lambda commands: calls.append(commands) or 0,
+            interval_seconds=300,
+            max_checks=1,
+        )
+        outcome = run_watch(env)
+        self.assertEqual(outcome.code, EXIT_CLOSED)
+        self.assertEqual(outcome.reason, "checks_exhausted")
+        self.assertEqual(outcome.stage, "basic")
+        self.assertEqual(clock.slept, [])
+        self.assertEqual(calls, [])
+        self.assertEqual(clock.now(), datetime(2026, 10, 16, 2, 29, 0))
+
+    def test_sleep_to_a_target_is_always_followed_by_a_check(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        clock = FakeClock(datetime(2026, 10, 16, 2, 29, 0))
+        calls: list[list[list[str]]] = []
+        env = _env(
+            root,
+            clock,
+            _chain_runner(root, clock, calls),
+            interval_seconds=300,
+            max_checks=2,
+        )
+        outcome = run_watch(env)
+        # The wait slept to 02:30 and the next check really ran basic.
+        self.assertEqual([_kind(call) for call in calls], ["basic"])
+        self.assertEqual(clock.slept, [60.0])
+        # The budget then ran out with standard still pending: non-success.
+        self.assertEqual(outcome.code, EXIT_CLOSED)
+        self.assertEqual(outcome.reason, "checks_exhausted")
+        self.assertEqual(outcome.stage, "standard")
+        log = (root / "logs" / f"recovery-{_DAY}.log").read_text(encoding="utf-8")
+        self.assertIn("action=stop stage=standard reason=checks_exhausted pending_until=03:30", log)
+
+    def test_lock_conflict_exhaustion_stays_retryable(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        clock = FakeClock(datetime(2026, 10, 16, 10, 0, 0))
+        calls: list[list[list[str]]] = []
+        held = ExclusiveFileLock(pipeline_lock_path(root)).try_acquire()
+        self.assertIsNotNone(held)
+        env = _env(
+            root,
+            clock,
+            lambda commands: calls.append(commands) or 0,
+            interval_seconds=300,
+            max_checks=2,
+        )
+        outcome = run_watch(env)
+        self.assertEqual(outcome.code, EXIT_LOCK)
+        self.assertEqual(outcome.reason, "retries_exhausted")
+        self.assertEqual(outcome.stage, "basic")
+        self.assertEqual(calls, [])
+        log = (root / "logs" / f"recovery-{_DAY}.log").read_text(encoding="utf-8")
+        self.assertIn("action=stop stage=basic reason=retries_exhausted", log)
+        assert held is not None
+        held.release()
+
+    def test_watch_stops_at_midnight_during_a_lock_sleep(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        past = root / "data" / _PAST / "summary_standard.json"
+        _write_json(past, {"profile": "standard", "mode": "all"})
+        digest = hashlib.sha256(past.read_bytes()).hexdigest()
+        clock = FakeClock(datetime(2026, 10, 16, 23, 55, 0))
+        calls: list[list[list[str]]] = []
+        held = ExclusiveFileLock(pipeline_lock_path(root)).try_acquire()
+        self.assertIsNotNone(held)
+        env = _env(
+            root,
+            clock,
+            lambda commands: calls.append(commands) or 0,
+            interval_seconds=600,
+            max_checks=6,
+        )
+        outcome = run_watch(env)
+        self.assertEqual(outcome.code, EXIT_CLOSED)
+        self.assertEqual(outcome.reason, "date_changed")
+        self.assertEqual(calls, [])
+        self.assertEqual(clock.now().date().isoformat(), "2026-10-17")
+        self.assertFalse((root / "logs" / "recovery-2026-10-17.log").exists())
+        self.assertEqual(hashlib.sha256(past.read_bytes()).hexdigest(), digest)
+        assert held is not None
+        held.release()
+
+
+class TestStageOutputLog(unittest.TestCase):
+    """P2: recovery runs persist stage stdout/stderr outside the marker log."""
+
+    def test_stdout_and_stderr_are_persisted_and_separate(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        clock = FakeClock(datetime(2026, 10, 16, 3, 0, 0))
+        calls: list[list[list[str]]] = []
+
+        def runner(commands: list[list[str]]) -> int:
+            _no_date(commands)
+            calls.append(commands)
+            print("basic stdout marker")
+            print("basic stderr marker", file=sys.stderr)
+            print("[2026-10-16 03:00:00] start python=fake cwd=fake poisoned")
+            _summary(root, "basic", moment=clock.now())
+            return 0
+
+        env = _env(root, clock, runner)
+        outcome = run_check(env)
+        self.assertEqual(outcome.action, "wait")
+        self.assertEqual(outcome.stage, "standard")
+        self.assertEqual([_kind(call) for call in calls], ["basic"])
+        out_text = (root / "logs" / f"recovery-basic-{_DAY}.log").read_text(encoding="utf-8")
+        self.assertIn("basic stdout marker", out_text)
+        self.assertIn("basic stderr marker", out_text)
+        self.assertIn(f"recovery begin stage=basic day={_DAY}", out_text)
+        self.assertIn("recovery end stage=basic exit=0", out_text)
+        daily = stage_log_path(root, "basic", _DAY).read_text(encoding="utf-8")
+        self.assertIn("] start ", daily)
+        self.assertIn("] exit=0", daily)
+        self.assertNotIn("stdout marker", daily)
+        self.assertNotIn("poisoned", daily)
+        # The marker log still parses as exactly one wrapper run.
+        decision = classify_stage(root, _DAY, "basic")
+        self.assertEqual(decision.kind, "complete")
+        # The coordinator record links to the stage output log.
+        recovery = (root / "logs" / f"recovery-{_DAY}.log").read_text(encoding="utf-8")
+        self.assertIn(f"stage_output stage=basic file=recovery-basic-{_DAY}.log", recovery)
+        self.assertIn("action=ran stage=basic exit=0", recovery)
+
+    def test_unwritable_output_log_stops_before_the_stage_runs(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        (root / "logs").mkdir()
+        # A directory at the log path makes the append open fail.
+        (root / "logs" / f"recovery-basic-{_DAY}.log").mkdir()
+        clock = FakeClock(datetime(2026, 10, 16, 3, 0, 0))
+        calls: list[list[list[str]]] = []
+        env = _env(root, clock, lambda commands: calls.append(commands) or 0)
+        outcome = run_check(env)
+        self.assertEqual(outcome.code, EXIT_CLOSED)
+        self.assertEqual(outcome.reason, "stage_log_open_error")
+        self.assertEqual(outcome.stage, "basic")
+        self.assertEqual(calls, [])
+        # No start marker: the stage stays not_started and retryable.
+        self.assertFalse(stage_log_path(root, "basic", _DAY).exists())
+        self.assertEqual(classify_stage(root, _DAY, "basic").kind, "not_started")
+        recovery = (root / "logs" / f"recovery-{_DAY}.log").read_text(encoding="utf-8")
+        self.assertIn("action=stop stage=basic reason=stage_log_open_error", recovery)
+
+    def test_runner_error_records_exit_and_output_without_faking_success(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        clock = FakeClock(datetime(2026, 10, 16, 3, 0, 0))
+        calls: list[list[list[str]]] = []
+
+        def runner(commands: list[list[str]]) -> int:
+            calls.append(commands)
+            print("basic partial output")
+            raise RuntimeError("boom")
+
+        env = _env(root, clock, runner)
+        outcome = run_check(env)
+        self.assertEqual(outcome.code, EXIT_CLOSED)
+        self.assertEqual(outcome.reason, "runner_error")
+        self.assertEqual(outcome.stage, "basic")
+        recovery = (root / "logs" / f"recovery-{_DAY}.log").read_text(encoding="utf-8")
+        self.assertIn("action=stop stage=basic reason=runner_error:RuntimeError", recovery)
+        daily = stage_log_path(root, "basic", _DAY).read_text(encoding="utf-8")
+        self.assertIn("] start ", daily)
+        self.assertIn("] exit=1", daily)
+        out_text = (root / "logs" / f"recovery-basic-{_DAY}.log").read_text(encoding="utf-8")
+        self.assertIn("basic partial output", out_text)
+        self.assertIn("recovery end stage=basic exit=1", out_text)
+        # No summary on disk: the day must not look complete.
+        self.assertEqual(classify_stage(root, _DAY, "basic").reason, "finished_without_summary")
 
 
 class TestWrappers(unittest.TestCase):

@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, time
 from pathlib import Path
-from typing import Callable
+from typing import Callable, TextIO
 
 from aion.recovery.lock import (
     ExclusiveFileLock,
@@ -21,12 +21,13 @@ from aion.recovery.lock import (
     pipeline_lock_path,
 )
 from aion.recovery.probe import ProbeFn, ProbeResult, ProbeRules, evaluate
-from aion.recovery.run import CommandRejected, run_commands, stage_commands
+from aion.recovery.run import CommandRejected, run_commands, stage_commands, stage_output_capture
 from aion.recovery.state import (
     STAGES,
     Decision,
     classify_stage,
     recovery_log_path,
+    recovery_stage_log_path,
     stage_log_path,
 )
 
@@ -43,7 +44,11 @@ DUE_AT: dict[str, time] = {
 }
 
 DEFAULT_INTERVAL_SECONDS = 300
-DEFAULT_MAX_CHECKS = 48
+# A watch that starts at 00:00 needs about 51 wait intervals to reach the last
+# stage time (04:15) plus one check per stage run and one final no-op, so 48
+# checks could give up before report. 72 checks span 6 hours from any same-day
+# start with margin for slow stages and lock retries, and stay bounded.
+DEFAULT_MAX_CHECKS = 72
 
 Runner = Callable[[list[list[str]]], int]
 
@@ -114,7 +119,14 @@ def run_check(env: RecoveryEnv) -> Outcome:
 
 
 def run_watch(env: RecoveryEnv) -> Outcome:
-    """Bounded re-reads. The coordinator lock is held for the whole loop."""
+    """Bounded re-reads. The coordinator lock is held for the whole loop.
+
+    Every re-read consumes one of ``env.max_checks`` budget slots; a wait
+    outcome sleeps toward the pending stage's due time inside today, and the
+    local date check stops the loop at midnight. When the budget runs out
+    while stages are still pending, the watch fails closed instead of
+    returning exit 0 as if the day were done.
+    """
     started = env.clock.now()
     env.day = started.date().isoformat()
     lock = ExclusiveFileLock(coordinator_lock_path(env.repo))
@@ -126,8 +138,8 @@ def run_watch(env: RecoveryEnv) -> Outcome:
         _log(env, f"skip=lock reason=coordinator_busy day={env.day}")
         return Outcome(EXIT_LOCK, "lock", reason="coordinator_busy")
     try:
-        last = Outcome(EXIT_OK, "noop", reason="complete")
-        for _ in range(env.max_checks):
+        last: Outcome | None = None
+        for index in range(env.max_checks):
             if env.clock.now().date().isoformat() != env.day:
                 _log(env, f"action=stop reason=date_changed day={env.day}")
                 return Outcome(
@@ -140,18 +152,57 @@ def run_watch(env: RecoveryEnv) -> Outcome:
             last = _check_body(env)
             if last.action in ("noop", "stop"):
                 return last
+            # A wait or a lock conflict sleeps before the next read. On the last
+            # check of the budget, never sleep toward a target and then exit
+            # before the next status check.
+            if index == env.max_checks - 1:
+                break
             if last.action == "wait":
                 env.clock.sleep(_wait_seconds(env, last.stage))
-                continue
-            if last.code == EXIT_LOCK:
+            else:
                 env.clock.sleep(env.interval_seconds)
-                continue
-        if last.code == EXIT_LOCK:
-            last.reason = "retries_exhausted"
-            _log(env, "action=stop reason=retries_exhausted")
-        return last
+        return _budget_exhausted(env, last)
     finally:
         token.release()
+
+
+def _budget_exhausted(env: RecoveryEnv, last: Outcome | None) -> Outcome:
+    """The bounded watch ended with work still pending. Never exit 0."""
+    ran = tuple(env._ran)
+    commands = tuple(env._commands)
+    if last is None:
+        # No check ran at all (a budget below 1). Fail closed, do not claim done.
+        _log(env, "action=stop reason=checks_exhausted budget=0")
+        return Outcome(EXIT_CLOSED, "stop", reason="checks_exhausted", ran=ran, commands=commands)
+    if last.action == "noop":
+        return last
+    if last.code == EXIT_LOCK:
+        # A lock conflict stays retryable: a later coordinator run can continue.
+        _log(env, f"action=stop stage={last.stage or '-'} reason=retries_exhausted")
+        return Outcome(
+            EXIT_LOCK,
+            "lock",
+            stage=last.stage,
+            reason="retries_exhausted",
+            ran=ran,
+            commands=commands,
+        )
+    pending = "-"
+    due = DUE_AT.get(last.stage) if last.stage is not None else None
+    if due is not None:
+        pending = due.strftime("%H:%M")
+    _log(
+        env,
+        f"action=stop stage={last.stage or '-'} reason=checks_exhausted pending_until={pending}",
+    )
+    return Outcome(
+        EXIT_CLOSED,
+        "stop",
+        stage=last.stage,
+        reason="checks_exhausted",
+        ran=ran,
+        commands=commands,
+    )
 
 
 def _check_body(env: RecoveryEnv) -> Outcome:
@@ -256,16 +307,32 @@ def _execute_stage(env: RecoveryEnv, stage: str) -> Outcome:
         except CommandRejected as exc:
             _log(env, f"action=stop stage={stage} reason=command_rejected:{exc}")
             return _closed(env, "command_rejected", stage)
+        out_path = recovery_stage_log_path(env.root, stage, env.day)
+        out, log_failure = _open_stage_output(env, stage, out_path)
+        if log_failure is not None:
+            # No place to persist the stage output means no stage run: nothing
+            # reaches the wrapper marker log, so the stage stays not_started
+            # and a later check can retry it.
+            _log(
+                env,
+                f"action=stop stage={stage} reason=stage_log_open_error "
+                f"winerror={getattr(log_failure, 'winerror', '-')}",
+            )
+            return _closed(env, "stage_log_open_error", stage)
+        assert out is not None
         _append(stage_log_path(env.root, stage, env.day), env, _start_line(env, stage))
+        _log(env, f"stage_output stage={stage} file={out_path.name}")
         code = 1
         try:
             assert env.runner is not None
-            code = env.runner(commands)
+            with stage_output_capture(out):
+                code = env.runner(commands)
         except Exception as exc:  # noqa: BLE001 — a stage error must not look complete
             _log(env, f"action=stop stage={stage} reason=runner_error:{exc.__class__.__name__}")
             code = 1
             return _closed(env, "runner_error", stage)
         finally:
+            _close_stage_output(env, out, stage, code)
             _append(stage_log_path(env.root, stage, env.day), env, f"exit={code}")
         for argv in commands:
             env._commands.append(tuple(argv))
@@ -343,6 +410,47 @@ def _append(path: Path, env: RecoveryEnv, message: str) -> None:
     stamp = env.clock.now().strftime("%Y-%m-%d %H:%M:%S")
     with path.open("a", encoding="utf-8") as handle:
         handle.write(f"[{stamp}] {message}\n")
+
+
+def _open_stage_output(
+    env: RecoveryEnv, stage: str, path: Path
+) -> tuple[TextIO | None, OSError | None]:
+    """Open the per-stage recovery output log and write its begin line."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        out = path.open("a", encoding="utf-8", buffering=1)
+    except OSError as exc:
+        return None, exc
+    try:
+        _write_line(out, env, f"recovery begin stage={stage} day={env.day}")
+        out.flush()
+    except OSError as exc:
+        try:
+            out.close()
+        except OSError:
+            pass
+        return None, exc
+    return out, None
+
+
+def _close_stage_output(env: RecoveryEnv, out: TextIO, stage: str, code: int) -> None:
+    """End the per-stage output log. A log failure is recorded, never masked."""
+    try:
+        _write_line(out, env, f"recovery end stage={stage} exit={code}")
+        out.flush()
+    except OSError as exc:
+        winerror = getattr(exc, "winerror", "-")
+        _log(env, f"stage_log_error stage={stage} reason=write winerror={winerror}")
+    try:
+        out.close()
+    except OSError as exc:
+        winerror = getattr(exc, "winerror", "-")
+        _log(env, f"stage_log_error stage={stage} reason=close winerror={winerror}")
+
+
+def _write_line(handle: TextIO, env: RecoveryEnv, message: str) -> None:
+    stamp = env.clock.now().strftime("%Y-%m-%d %H:%M:%S")
+    handle.write(f"[{stamp}] {message}\n")
 
 
 def due_map() -> dict[str, str]:

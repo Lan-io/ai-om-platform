@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-16
+**Last Updated**: 2026-10-17
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -22,8 +22,21 @@
     The PID note is diagnostic only. There is no 4-hour lock steal.
   - An open collection start, a second collection start, or meta without summary does not auto-run `--all`.
     Report and registration may be repaired once when the log has no open start and fewer than two prior starts.
-    Stage commands do not pass a historical date or an all-days switch. `--watch` is bounded (300 seconds, 48 checks).
-  - 564 tests pass (25 in `tests/test_lan130_recovery.py`). pyright `src tests`: 0 errors.
+    Stage commands do not pass a historical date or an all-days switch. `--watch` is bounded (300 seconds, 72 checks).
+  - Review round 1 (PR #62, REQUEST_CHANGES) — P1: `run_watch` never returns exit 0 when the check
+    budget runs out with stages pending. The default 72 x 300 s covers a 00:00 start through the 04:15
+    registration with lock-retry margin. The last budget check never sleeps toward a target and then
+    exits; every sleep is followed by a state check. Lock-exhaustion stays exit 3 `retries_exhausted`;
+    any other pending work at exhaustion is exit 4 `checks_exhausted` with `pending_until` logged.
+    Midnight still stops immediately (`date_changed`).
+  - Review round 1 — P2: recovery stage runs persist stdout/stderr per stage in
+    `logs/recovery-{stage}-{day}.log` (recovery begin/end lines plus the stage output), kept separate
+    from the wrapper marker log the state machine parses; the coordinator log links them with
+    `stage_output stage=... file=...`. An unopenable output log stops before the run
+    (`stage_log_open_error`, no `start` marker, stage stays not_started); post-run log write failures
+    record `stage_log_error` and stage completion still comes from artifact classification, so a log
+    problem never marks an unfinished stage complete. Exit codes and exceptions pass through untouched.
+  - 574 tests pass (35 in `tests/test_lan130_recovery.py`). pyright `src tests`: 0 errors.
     Ops notes: `docs/ops-windows-recovery.md`.
 - **LAN-127 (Done)**: Merged on main as `8d3f6b3` (PR #58). Collection CLI `--date` must be the collector's local today (`date.today()`).
   Omitted `--date` still passes `day=None`. A past or future date exits 2 in `main()` right after `parse_args`,

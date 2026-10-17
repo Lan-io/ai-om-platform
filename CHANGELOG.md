@@ -21,7 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Exit 1 with a consistent full summary (including 21/22) is complete and is not collected again.
   An open start, a second collection start, meta without summary, or a summary/log contradiction does not
   auto-run a full collect. Report and registration may be repaired once. A date change between stages stops.
-  Stage commands do not pass a historical date or an all-days switch. `--watch` defaults to 300 seconds and 48 checks.
+  Stage commands do not pass a historical date or an all-days switch. `--watch` defaults to 300 seconds and 72 checks.
 - **Probe**: `config/recovery.example.yaml` is unapproved and empty. `config/recovery.yaml` is gitignored.
   Missing or unapproved rules refuse every stage start and do not call the probe. No office address is committed.
 - **Docs**: `docs/ops-windows-recovery.md` records the two locks, exit 0 / 1 / 3 / 4, the state machine,
@@ -32,6 +32,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   registering one interactive logon task for the same user (`IgnoreNew`, bounded watch inside the script,
   no four-task catch-up, no `EndBoundary`); rollback by unregistering that task if it was ever registered
   and removing the lock calls. Do not delete the 2026-10-15 basic artifacts.
+
+### LAN-130 Review Round 1: Watch Budget Exhaustion and Stage Output Logs (2026-10-17)
+- **Scope**: Fixes the two REQUEST_CHANGES items from the independent review of PR #62, plus their fake-clock
+  and fake-runner tests. Still PR-only and not deployed; no Task Scheduler, SSH, probe, or production-data change.
+- **Fixed (P1 — `run_watch` budget exhaustion)**: an exhausted check budget with pending stages no longer
+  returns exit 0. The default budget is 72 checks x 300 s, covering a 00:00 start through the 04:15
+  registration with lock-retry margin. The last budget check never sleeps toward a target and then exits;
+  every sleep is followed by a state re-read. Lock-exhaustion stays exit 3 `retries_exhausted` (retryable);
+  any other pending work at exhaustion is exit 4 `checks_exhausted` with `pending_until` logged. A watch
+  that runs zero checks also fails closed. The midnight stop (`date_changed`) is unchanged.
+- **Fixed (P2 — recovery stage output persistence)**: coordinator-run stages persist stdout/stderr per stage
+  in `logs/recovery-{stage}-{day}.log` (`recovery begin stage=... day=...` line, both streams, then a
+  `recovery end stage=... exit=N` line), separate from the wrapper marker log the state machine parses, so
+  raw stage output cannot be misread as extra `start` records. The coordinator log links the two with
+  `stage_output stage=... file=...` alongside the existing start/exit/stop records. An unopenable output log
+  stops before the run (`stage_log_open_error`, exit 4, no `start` marker, stage stays not_started);
+  post-run log write failures record `stage_log_error` without swallowing exceptions or rewriting exit codes,
+  and stage completion is still judged from artifacts, so a log problem never fakes completion.
+- **Docs**: `docs/ops-windows-recovery.md` — the 72-check watch bounds, `checks_exhausted` /
+  `retries_exhausted` exhaustion semantics, exit-4 reasons, and the new recovery stage output log section.
+- **Tests**: 574 tests pass (35 in `tests/test_lan130_recovery.py`, +10 for P1/P2: early 00:05 start
+  traversing all four stage times, complete-day no-op watch, wait-exhaustion non-success, last-check
+  boundary without a trailing sleep, sleep-to-target followed by a real check, lock-exhaustion retryable,
+  midnight stop during a lock sleep, stdout/stderr persistence and marker-log separation, unopenable output
+  log stop, runner-error exit/output recording). pyright `src tests`: 0 errors.
 
 ### Repo Cleanup: Placeholder Dirs, Dead Script, Wiki Ticket Refs (2026-10-16)
 - **Scope**: User-approved housekeeping, no Linear ticket. No `aion` runtime code change; one

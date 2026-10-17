@@ -3,6 +3,12 @@
 The argv lists are the daily commands with no ``--date`` and no ``--all-days``.
 The coordinator runs them in this process after it holds the pipeline lock.
 It does not start the PowerShell wrappers, which take that same lock themselves.
+
+The wrapper equivalent appends the stage Python output to the daily wrapper log
+(``python -u ... 2>&1``). For the recovery path the coordinator wires
+:func:`stage_output_capture` around the runner so each stage's stdout/stderr
+lands in a per-stage recovery log instead of the marker log the state machine
+parses.
 """
 
 from __future__ import annotations
@@ -10,7 +16,10 @@ from __future__ import annotations
 import os
 import runpy
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from typing import TextIO
 
 _BANNED = ("--date", "--all-days")
 
@@ -45,6 +54,26 @@ def assert_allowed(commands: list[list[str]]) -> None:
         for arg in argv:
             if arg in _BANNED or arg.startswith("--date=") or arg.startswith("--all-days="):
                 raise CommandRejected(arg)
+
+
+@contextmanager
+def stage_output_capture(handle: TextIO) -> Iterator[None]:
+    """Point process stdout/stderr at ``handle`` for one in-process stage run.
+
+    This is the in-process equivalent of the wrapper's ``python -u ... 2>&1``
+    pipeline: both streams land in one line-buffered log. Writes that bypass
+    ``sys.stdout`` / ``sys.stderr`` (raw file descriptors) are not captured;
+    the stage scripts print. Exit codes and exceptions pass through untouched.
+    """
+    old_out = sys.stdout
+    old_err = sys.stderr
+    sys.stdout = handle
+    sys.stderr = handle
+    try:
+        yield
+    finally:
+        sys.stdout = old_out
+        sys.stderr = old_err
 
 
 def run_commands(commands: list[list[str]], *, repo: Path) -> int:

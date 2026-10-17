@@ -65,6 +65,11 @@ def recovery_log_path(root: Path, day: str) -> Path:
     return Path(root) / "logs" / f"recovery-{day}.log"
 
 
+def recovery_stage_log_path(root: Path, stage: str, day: str) -> Path:
+    """Recovery-run stdout/stderr log. Kept out of the wrapper marker log."""
+    return Path(root) / "logs" / f"recovery-{stage}-{day}.log"
+
+
 def parse_wrapper_log(path: Path) -> LogParse:
     if not path.is_file():
         return LogParse((), (), True)
