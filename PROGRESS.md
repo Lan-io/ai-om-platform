@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-17
+**Last Updated**: 2026-10-18
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -8,6 +8,18 @@
 
 ## 1. Current Status & Active Issues
 
+- **LAN-131 (In Review, not Done)**: The wrapper lock regression copies `run_basic_all.ps1` and
+  `_pipeline_lock.ps1` into a temp repo and launches that copy. It holds `<temp>/temp/recovery/pipeline.lock`
+  and leaves `AION_DATA_ROOT` unset. Exit 3, `pipeline_busy`, and the absence of a `start` marker are
+  still required, and the collector canary stays uncalled. Skip and stage logs must resolve inside the
+  temp root and outside the source tree. Production wrappers are unchanged: repo root is still the parent
+  of `$PSScriptRoot`, the lock path is still `temp/recovery/pipeline.lock`, exit 3 / 4 are unchanged,
+  and there is no new path parameter. No Task Scheduler edit. `config/recovery.yaml` was not created.
+  LAN-121 stays open. The coordinator stays undeployed. dev-05 is untouched.
+  - `pytest tests`: 582 passed, 0 failed, 0 deselected, 15 subtests passed
+    (43 passed, 7 subtests in `tests/test_lan130_recovery.py`). pyright `src tests`: 0 errors.
+  - Source `temp/recovery/pipeline-skips.log` SHA-256 stayed
+    `306f64ad36b997cf5996cca69b85a2cd8904312de8fe818638a68912a53b3b10` through those runs.
 - **LAN-130 (In Review, not Done)**: Serial recovery coordinator is code and tests only.
   Not deployed. No Task Scheduler task was registered or edited. The four daily names,
   02:30 / 03:30 / 04:00 / 04:15, time limits, and `StartWhenAvailable` are unchanged.
@@ -108,8 +120,10 @@
   A waiting check and an already-complete check do not probe.
 - Not registered with Task Scheduler. Do not enable catch-up on the four daily tasks. Do not add `EndBoundary`.
   Do not backfill 2026-10-15. Not `READY_FOR_PRODUCTION`. LAN-121 stays open.
-- Pitfall: a wrapper test must hold `pipeline.lock` and set `AION_DATA_ROOT` to a temp directory.
-  Otherwise `run_basic_all.ps1` starts a real `--all`.
+- Pitfall: a wrapper lock test must copy `run_basic_all.ps1` and `_pipeline_lock.ps1` into a temp
+  repo and hold that repo's `temp/recovery/pipeline.lock`. Leave `AION_DATA_ROOT` unset for the child.
+  Executing source-tree `scripts/run_*.ps1`, or holding source-tree `temp/recovery/pipeline.lock`,
+  can make a real daily stage exit 3 and append source-tree `temp/recovery/pipeline-skips.log`.
 
 ### Decisions (2026-10-16, repo cleanup & wiki curation — no Linear ticket)
 - Removed: empty `dashboard/` and `topology/` placeholder dirs (`.gitkeep` only, zero references;
