@@ -727,37 +727,34 @@ class SSHClient:
         last_data_at = time.time()
         last_more_at = 0.0
         last_page_nudge_at = 0.0
-        # One visible screen for the current buffer. A quiet 20ms poll must not
-        # render the whole config again, and the pager and prompt checks share it.
-        cached_screen = ""
-        cached_for: str | None = None
+        # Cells update only with new text. A quiet poll reuses the tail.
+        screen = _Screen()
+        if collected:
+            screen.feed(collected)
 
-        def _screen() -> str:
-            nonlocal cached_screen, cached_for
-            if cached_for is not collected:
-                cached_screen = _terminal_visible(collected)
-                cached_for = collected
-            return cached_screen
-
-        while True:
-            now = time.time()
-            # Idle timeout, not a wall clock. Command body refreshes the wait so
-            # a slow but still-growing config can finish. Paging echo does not:
-            # CSI/C0 controls and the page-continue space must not reset
-            # config_command_timeout, or each nudge echo runs the read out to
-            # max_more_pages. No minimum byte count — one surviving body byte
-            # is enough.
-            if now - last_data_at > timeout:
+        def _check_idle() -> None:
+            if time.time() - last_data_at > timeout:
                 raise SSHError(
                     f"Command idle-timed out after {timeout}s without data "
                     f"(host={self.host}, buffered={len(collected)} bytes)",
                     partial=collected,
                 )
 
+        while True:
+            # Idle timeout, not a wall clock. Command body refreshes the wait so
+            # a slow but still-growing config can finish. Paging echo does not:
+            # CSI/C0 controls and the page-continue space must not reset
+            # config_command_timeout, or each nudge echo runs the read out to
+            # max_more_pages. No minimum byte count — one surviving body byte
+            # is enough. The same deadline is checked while draining, so a
+            # channel that stays ready with control-only echoes cannot run past it.
+            _check_idle()
+
             # Read every chunk the channel already has before deciding. A pager
             # erase split after the More token must not send a space when the
             # redrawn prompt is already buffered in the next chunk.
             while channel.recv_ready():
+                _check_idle()
                 try:
                     chunk = channel.recv(65535)
                 except socket.timeout:
@@ -771,12 +768,20 @@ class SSHClient:
                 # Body growth refreshes the idle timer. Paging echo (controls,
                 # the echoed page-continue space, bytes erased by backspace in
                 # this same chunk) does not.
+                decoded = self._decode_incoming(chunk)
                 if _recv_advances_body(chunk):
                     last_data_at = time.time()
-                collected += self._decode_incoming(chunk)
+                collected += decoded
+                if decoded:
+                    screen.feed(decoded)
+            _check_idle()
 
-            screen = _screen()
-            consumed = _drop_active_pager(screen)
+            tail = screen.tail(_SCAN_WINDOW)
+            consumed = (
+                _drop_active_pager(screen.render())
+                if _paging_more_span(tail) is not None
+                else None
+            )
             if consumed is not None:
                 more_count += 1
                 if more_count > self.max_more_pages:
@@ -784,8 +789,7 @@ class SSHClient:
                         f"Exceeded max More pages ({self.max_more_pages}) on {self.host}"
                     )
                 collected = consumed
-                cached_screen = consumed
-                cached_for = collected
+                screen.reset_from_visible(collected)
                 try:
                     self._send_bytes(b" ")
                 except SSHError:
@@ -797,7 +801,7 @@ class SSHClient:
                 last_page_nudge_at = last_data_at
                 continue
 
-            at_prompt = _prompt_on_screen(screen)
+            at_prompt = _prompt_from_parts(screen.last_nonempty_line(), tail)
             if at_prompt and not channel.recv_ready():
                 if time.time() - last_data_at >= 0.15:
                     return collected
@@ -904,68 +908,170 @@ def _csi_count(params: str) -> int:
     return min(value, _PTY_WIDTH)
 
 
-def _terminal_visible(text: str) -> str:
-    """Reduce backspace, CR, DEL, and CSI cursor motion to the visible screen.
+class _Screen:
+    """Visible terminal cells. ``feed`` applies only the new text.
 
-    A backspace only moves the cursor left. Later characters overwrite. That is
-    how a DPtech pager line disappears: the ``--More--`` field, 24 backspaces,
-    24 spaces, 24 backspaces, then the CLI prompt drawn on the same columns.
-    Deleting the backspace characters without overwriting leaves the pager text
-    in the line and the prompt check rejects it.
+    The cursor and any unfinished ESC sequence survive across chunks. A quiet
+    poll reuses the cached tail and the last line; it does not walk the buffer
+    again. Rendering the whole screen is reserved for a one-shot call and for
+    removing an active pager.
     """
-    if not text:
-        return ""
-    rows: list[list[str]] = [[]]
-    col = 0
-    i = 0
-    n = len(text)
-    while i < n:
-        ch = text[i]
-        if ch == "\x1b":
-            if i + 1 < n and text[i + 1] == "[":
-                i += 2
-                params_at = i
-                while i < n and "\x20" <= text[i] <= "\x3f":
-                    i += 1
-                params = text[params_at:i]
-                final = text[i] if i < n and "\x40" <= text[i] <= "\x7e" else ""
-                if final:
-                    i += 1
+
+    def __init__(self) -> None:
+        self.rows: list[list[str]] = [[]]
+        self.col = 0
+        self._pending = ""
+        self._tail: str | None = None
+        self._tail_limit = -1
+        self._last_line: str | None = None
+        self._visible: str | None = None
+
+    def feed(self, text: str) -> None:
+        if not text and not self._pending:
+            return
+        data = self._pending + text
+        self._pending = ""
+        self._apply(data)
+        self._invalidate()
+
+    def reset_from_visible(self, text: str) -> None:
+        """Replace cells with text that is already a rendered screen."""
+        self.rows = [list(line) for line in text.split("\n")] or [[]]
+        self.col = len(self.rows[-1])
+        self._pending = ""
+        self._invalidate()
+        self._visible = text
+
+    def render(self) -> str:
+        if self._visible is None:
+            self._visible = "\n".join("".join(row) for row in self.rows)
+        return self._visible
+
+    def tail(self, limit: int) -> str:
+        if self._tail is not None and self._tail_limit == limit:
+            return self._tail
+        self._tail = self._build_tail(limit)
+        self._tail_limit = limit
+        return self._tail
+
+    def last_nonempty_line(self) -> str:
+        if self._last_line is not None:
+            return self._last_line
+        found = ""
+        for row in reversed(self.rows):
+            text = "".join(row)
+            if text.strip():
+                found = text
+                break
+        self._last_line = found
+        return found
+
+    def _invalidate(self) -> None:
+        self._tail = None
+        self._tail_limit = -1
+        self._last_line = None
+        self._visible = None
+
+    def _build_tail(self, limit: int) -> str:
+        if limit <= 0:
+            return ""
+        parts: list[str] = []
+        need = limit
+        for index in range(len(self.rows) - 1, -1, -1):
+            row = self.rows[index]
+            if len(row) >= need:
+                parts.append("".join(row[-need:]))
+                break
+            parts.append("".join(row))
+            need -= len(row)
+            if need <= 0 or index == 0:
+                break
+            parts.append("\n")
+            need -= 1
+            if need <= 0:
+                break
+        parts.reverse()
+        return "".join(parts)
+
+    def _apply(self, text: str) -> None:
+        rows = self.rows
+        col = self.col
+        i = 0
+        n = len(text)
+        while i < n:
+            ch = text[i]
+            if ch == "\x1b":
+                if i + 1 >= n:
+                    self._pending = text[i:]
+                    self.col = col
+                    return
+                if text[i + 1] != "[":
+                    i += 2
+                    continue
+                j = i + 2
+                while j < n and "\x20" <= text[j] <= "\x3f":
+                    j += 1
+                if j >= n:
+                    self._pending = text[i:]
+                    self.col = col
+                    return
+                if not ("\x40" <= text[j] <= "\x7e"):
+                    # Drop the ESC [ parameters and reprocess this character.
+                    i = j
+                    continue
+                params = text[i + 2 : j]
+                final = text[j]
+                i = j + 1
                 if final == "D":
                     col = max(0, col - _csi_count(params))
                 elif final == "C":
                     col = min(_PTY_WIDTH * 4, col + _csi_count(params))
                 elif final == "K" and col < len(rows[-1]):
                     del rows[-1][col:]
+                continue
+            if ch in ("\x08", "\x7f"):
+                col = max(0, col - 1)
+                i += 1
+                continue
+            if ch == "\r":
+                col = 0
+                i += 1
+                continue
+            if ch == "\n":
+                rows.append([])
+                col = 0
+                i += 1
+                continue
+            if ch == "\x00":
+                i += 1
+                continue
+            row = rows[-1]
+            if col > len(row):
+                row.extend(" " * (col - len(row)))
+            if col == len(row):
+                row.append(ch)
             else:
-                i += 2 if i + 1 < n else 1
-            continue
-        if ch in ("\x08", "\x7f"):
-            col = max(0, col - 1)
+                row[col] = ch
+            col += 1
             i += 1
-            continue
-        if ch == "\r":
-            col = 0
-            i += 1
-            continue
-        if ch == "\n":
-            rows.append([])
-            col = 0
-            i += 1
-            continue
-        if ch == "\x00":
-            i += 1
-            continue
-        row = rows[-1]
-        if col > len(row):
-            row.extend(" " * (col - len(row)))
-        if col == len(row):
-            row.append(ch)
-        else:
-            row[col] = ch
-        col += 1
-        i += 1
-    return "\n".join("".join(row) for row in rows)
+        self.col = col
+
+
+def _terminal_visible(text: str) -> str:
+    """Reduce backspace, CR, DEL, and CSI cursor motion to the visible screen.
+
+    A backspace only moves the cursor left. Later characters overwrite. That is
+    how a pager line disappears: the ``--More--`` field, 24 backspaces, 24
+    spaces, 24 backspaces, then the CLI prompt drawn on the same columns.
+    Deleting the backspace characters without overwriting leaves the pager text
+    in the line and the prompt check rejects it. ``_Screen.feed`` applies the
+    same rules to one new chunk.
+    """
+    if not text:
+        return ""
+    screen = _Screen()
+    screen.feed(text)
+    return screen.render()
 
 
 def _drop_active_pager(visible: str) -> str | None:
@@ -1071,11 +1177,27 @@ def _is_prompt_line(line: str) -> bool:
     return False
 
 
+def _prompt_from_parts(last_line: str, tail: str) -> bool:
+    """True when the visible tail is a CLI prompt and not an active pager.
+
+    ``last_line`` is the last non-empty visible line. ``tail`` is the last
+    ``_SCAN_WINDOW`` visible characters. Neither argument is rendered here.
+    """
+    if not last_line and not tail:
+        return False
+    if last_line:
+        if _MORE_RE.search(last_line):
+            return False
+        if _is_prompt_line(last_line):
+            return True
+    return bool(_PROMPT_RE.search(tail)) if tail else False
+
+
 def _prompt_on_screen(visible: str) -> bool:
     """True when ``visible`` already shows a CLI prompt and no active pager.
 
-    Does not render. The raw line still contains pager text after DPtech erases
-    it; that check belongs to ``_terminal_visible``, before this function.
+    Does not render. The raw line still contains pager text after a pager erase;
+    that check belongs to ``_terminal_visible``, before this function.
     """
     if not visible:
         return False
@@ -1085,14 +1207,8 @@ def _prompt_on_screen(visible: str) -> bool:
         if line.strip():
             last = line
             break
-    if not last:
-        return False
-    if _MORE_RE.search(last):
-        return False
-    if _is_prompt_line(last):
-        return True
     tail = visible[-_SCAN_WINDOW:] if len(visible) > _SCAN_WINDOW else visible
-    return bool(_PROMPT_RE.search(tail))
+    return _prompt_from_parts(last, tail)
 
 
 def _looks_like_prompt(buffer: str) -> bool:

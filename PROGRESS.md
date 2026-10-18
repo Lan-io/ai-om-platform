@@ -20,8 +20,13 @@
   branch. `config_command_timeout`, `max_more_pages`, command tables, inventory, daily wrappers,
   and Task Scheduler are unchanged. No production `--all`, no device SSH, and no production
   artifact change. Does not close LAN-121. Synthetic tests do not prove the live device.
-  - `pytest tests`: 593 passed, 0 failed, 21 subtests passed
-    (11 passed, 6 subtests in `tests/test_lan132_pager.py`). pyright `src tests`: 0 errors.
+  - Review round 1 (PR #66, REQUEST_CHANGES): the ready-chunk drain re-checks the idle
+    deadline before every chunk and again before the prompt decision. A channel that stays
+    ready with control-only echoes cannot run past the idle timeout or hold the pipeline lock
+    on that account. The visible screen is incremental: each new chunk is applied once, a quiet
+    poll reuses the cached tail, and a full render happens when an active pager is removed.
+  - `pytest tests`: 596 passed, 0 failed, 0 skipped, 21 subtests passed
+    (14 passed, 6 subtests in `tests/test_lan132_pager.py`). pyright `src tests`: 0 errors.
 - **LAN-131 (Done)**: Merged on main as `727fc05` (PR #64). The wrapper lock regression copies `run_basic_all.ps1` and
   `_pipeline_lock.ps1` into a temp repo and launches that copy. It holds `<temp>/temp/recovery/pipeline.lock`
   and leaves `AION_DATA_ROOT` unset. Exit 3, `pipeline_busy`, and the absence of a `start` marker are
@@ -121,8 +126,11 @@
 - Pager and prompt checks share one visible screen from `_terminal_visible`. Do not widen
   `_SCAN_WINDOW` to hide a marker the device has already erased. Deleting backspace characters
   leaves the More text on the line, so the prompt check still fails; the cells have to be overwritten.
-- The read loop caches that screen for the current buffer. A quiet 20ms poll does not render again.
-  The cache is replaced when new bytes are appended or an active pager is consumed.
+- The read loop applies each new chunk to the existing screen. A quiet 20ms poll reuses the
+  cached tail and does not walk the buffer again. Removing an active pager is the read-loop
+  path that materializes the whole screen.
+- The idle deadline is checked inside the ready-chunk drain. Control-only echoes do not refresh
+  the timer and must not keep the drain running past it.
 - No hostname, address, or device branch. Do not change `config_command_timeout` or `max_more_pages`.
   Passing the synthetic reader tests does not close LAN-121 and does not prove the live device.
 

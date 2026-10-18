@@ -25,10 +25,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   erase-only read still returns the raw buffer. `_clean_output` renders the same screen, then
   drops a trailing prompt. Whitespace-only lines after a redrawn prompt do not keep that prompt
   in the command text.
-- **Tests**: `pytest tests` — 593 passed, 0 failed, 21 subtests passed.
-  `tests/test_lan132_pager.py` — 11 passed, 6 subtests passed (erased 595-byte trailer finishes
+- **Review round 1 (PR #66)**: The ready-chunk drain re-checks the idle deadline on every chunk
+  and before the prompt decision, so control-only echoes that keep the channel ready cannot run
+  past the idle timeout. Each new chunk is applied to the existing screen once. A quiet poll
+  reuses the cached tail. A full render in the read loop is limited to removing an active pager.
+- **Tests**: `pytest tests` — 596 passed, 0 failed, 0 skipped, 21 subtests passed.
+  `tests/test_lan132_pager.py` — 14 passed, 6 subtests passed (erased 595-byte trailer finishes
   with no space; a visible More still pages; several pages finish; a long body and a slow-growing
-  body wait for the real prompt). `tests/test_ssh_client.py` passed in the same run.
+  body wait for the real prompt; a control-only flood still idle-times out; many slow chunks feed
+  only the new text). `tests/test_ssh_client.py` passed in the same run.
   pyright `src tests`: 0 errors.
 
 ### LAN-131: Isolate the Wrapper Lock Regression from the Production Tree (2026-10-18)

@@ -33,6 +33,7 @@ if str(_SRC) not in sys.path:
 from aion.ssh.client import (  # noqa: E402
     SSHClient,
     SSHError,
+    _Screen,
     _consume_paging_more,
     _looks_like_prompt,
     _paging_more_span,
@@ -117,6 +118,33 @@ class _FakeChannel:
 
     def exit_status_ready(self) -> bool:
         return not self._chunks
+
+
+class _ControlFlood(_FakeChannel):
+    """Control-only echoes stay ready. Each recv advances the fake clock.
+
+    Past one second the recv raises, so a drain that ignores the idle deadline
+    fails the test instead of hanging.
+    """
+
+    def __init__(self, clock: _Clock, step: float) -> None:
+        super().__init__([])
+        self._clock = clock
+        self._step = step
+        self.reads = 0
+
+    def recv_ready(self) -> bool:
+        return True
+
+    def recv(self, _nbytes: int) -> bytes:
+        self.reads += 1
+        self._clock.t += self._step
+        if self._clock.t > 1.0:
+            raise RuntimeError("idle drain did not stop")
+        return b"\x08\x08\x1b[16D \r"
+
+    def exit_status_ready(self) -> bool:
+        return False
 
 
 class _ScheduledChannel(_FakeChannel):
@@ -376,23 +404,22 @@ class TestLan132PagerErase(unittest.TestCase):
                 self.assertIn("kept-line", cleaned)
                 self.assertNotIn(prompt, cleaned)
 
-    def test_quiet_wait_renders_the_screen_once(self) -> None:
-        """Unchanged buffer must not re-render on every 20ms poll."""
+    def test_quiet_wait_does_not_refeed_the_screen(self) -> None:
+        """Unchanged buffer must not be applied again on every 20ms poll."""
         import aion.ssh.client as ssh_client
 
-        real = ssh_client._terminal_visible
-        calls = 0
+        real = ssh_client._Screen.feed
+        lengths: list[int] = []
 
-        def _counting(text: str) -> str:
-            nonlocal calls
-            calls += 1
-            return real(text)
+        def _counting(this: _Screen, text: str) -> None:
+            lengths.append(len(text))
+            real(this, text)
 
         channel = _FakeChannel([b"kept-line\n<LAB-SW>\n"])
         client = _client(channel)
         clock = _Clock()
         with (
-            patch("aion.ssh.client._terminal_visible", _counting),
+            patch.object(ssh_client._Screen, "feed", _counting),
             patch("aion.ssh.client.time.time", clock.time),
             patch("aion.ssh.client.time.sleep", clock.sleep),
         ):
@@ -400,9 +427,9 @@ class TestLan132PagerErase(unittest.TestCase):
         self.assertIn("kept-line", result)
         self.assertGreaterEqual(clock.t, 0.15)
         self.assertLess(clock.t, 1.0)
-        self.assertEqual(calls, 1)
+        self.assertEqual(lengths, [len("kept-line\n<LAB-SW>\n")])
 
-        calls = 0
+        lengths.clear()
 
         class _LaterChunk(_FakeChannel):
             def __init__(self, clock: _Clock) -> None:
@@ -420,7 +447,7 @@ class TestLan132PagerErase(unittest.TestCase):
         clock.t = 0.0
         later_client = _client(later)
         with (
-            patch("aion.ssh.client._terminal_visible", _counting),
+            patch.object(ssh_client._Screen, "feed", _counting),
             patch("aion.ssh.client.time.time", clock.time),
             patch("aion.ssh.client.time.sleep", clock.sleep),
         ):
@@ -430,7 +457,80 @@ class TestLan132PagerErase(unittest.TestCase):
         self.assertIn("part-one", partial)
         self.assertIn("part-two", partial)
         self.assertGreater(clock.t, 0.50)
-        self.assertEqual(calls, 2)
+        self.assertEqual(lengths, [len("part-one\n"), len("part-two\n")])
+
+    def test_control_flood_still_hits_the_idle_timeout(self) -> None:
+        clock = _Clock()
+        channel = _ControlFlood(clock, 0.05)
+        client = _client(channel)
+        with (
+            patch("aion.ssh.client.time.time", clock.time),
+            patch("aion.ssh.client.time.sleep", clock.sleep),
+        ):
+            with self.assertRaises(SSHError) as ctx:
+                client._read_until_prompt(timeout=0.25)
+        self.assertIn("idle-timed out", str(ctx.exception))
+        self.assertIsNotNone(ctx.exception.partial)
+        self.assertGreater(clock.t, 0.25)
+        self.assertLess(clock.t, 1.0)
+        self.assertLess(channel.reads, 40)
+        self.assertEqual(channel.sent, [])
+
+    def test_split_feeds_match_one_render(self) -> None:
+        parts = ["AB", "CD\b\bXY", "\n", "\x1b", "[4D", "abcd", "\r", "Z"]
+        screen = _Screen()
+        for part in parts:
+            screen.feed(part)
+        self.assertEqual(screen.render(), _terminal_visible("".join(parts)))
+        self.assertEqual(_terminal_visible("ABCD\b\bXY"), "ABXY")
+
+    def test_many_slow_chunks_feed_only_the_new_text(self) -> None:
+        import aion.ssh.client as ssh_client
+
+        pieces: list[str] = []
+        for i in range(30):
+            if i == 7:
+                pieces.append("abcd\b\bXY\n")
+            else:
+                pieces.append(f"marker-{i:02d} " + ("x" * 60) + "\n")
+        pieces.append("<LAB-SW>\n")
+        payload = "".join(pieces)
+        gap = 0.05
+        timeout = 0.40
+        events = [
+            (index * gap, piece.encode("utf-8")) for index, piece in enumerate(pieces)
+        ]
+        self.assertGreater(events[-1][0], timeout)
+        self.assertLess(gap, timeout)
+
+        walked = 0
+        real_feed = ssh_client._Screen.feed
+
+        def _counting(this: _Screen, text: str) -> None:
+            nonlocal walked
+            walked += len(text)
+            real_feed(this, text)
+
+        clock = _Clock()
+        channel = _ScheduledChannel(clock, events)
+        client = _client(channel)
+        with (
+            patch.object(ssh_client._Screen, "feed", _counting),
+            patch("aion.ssh.client.time.time", clock.time),
+            patch("aion.ssh.client.time.sleep", clock.sleep),
+        ):
+            result = client._read_until_prompt(timeout=timeout)
+        self.assertGreater(clock.t, events[-1][0])
+        self.assertLess(clock.t, events[-1][0] + 1.0)
+        self.assertEqual(channel.sent, [])
+        self.assertIn("marker-00", result)
+        self.assertIn("marker-29", result)
+        self.assertIn("<LAB-SW>", result)
+        self.assertLessEqual(walked, len(payload) + 8)
+        self.assertGreater(len(payload) * len(pieces) / 4, walked)
+        cleaned = client._clean_output(result, "display current-configuration")
+        self.assertIn("abXY", cleaned)
+        self.assertNotIn("abcd", cleaned)
 
     def test_stall_without_prompt_still_returns_partial(self) -> None:
         channel = _FakeChannel([b"partial-without-prompt\n"])
