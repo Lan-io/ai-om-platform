@@ -7,6 +7,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-131: Isolate the Wrapper Lock Regression from the Production Tree (2026-10-18)
+- **Scope**: Test isolation only. The four daily wrappers, `_pipeline_lock.ps1`, exit 3 / 4,
+  and stage order are unchanged. No Task Scheduler edit, no `config/recovery.yaml`, no collection,
+  no SSH, and no recovery deployment. LAN-121 stays open. The coordinator stays undeployed.
+  dev-05 is untouched.
+- **Before**: `TestWrappers.test_held_pipeline_lock_skips_wrapper_before_python_stage` launched
+  source-tree `scripts/run_basic_all.ps1` with cwd at the source root, held source-tree
+  `temp/recovery/pipeline.lock`, and set `AION_DATA_ROOT` to a temp directory. The skip writer
+  uses the script parent as the repo root, so `temp/recovery/pipeline-skips.log` was appended in
+  the source tree. The stage log went to the temp `AION_DATA_ROOT`.
+- **After**: The test copies `run_basic_all.ps1` and `_pipeline_lock.ps1` into a temp repo outside
+  the source tree and launches that copy. It holds `<temp>/temp/recovery/pipeline.lock`, leaves
+  `AION_DATA_ROOT` unset, and requires exit 3 with `pipeline_busy`, no `start` marker, and no
+  collector stage. `<temp>/temp/recovery/pipeline-skips.log` and `<temp>/logs/basic-all-<day>.log`
+  must resolve inside the temp root and outside the source repo. The production lock expression
+  remains `Join-Path $RepoRoot "temp\recovery\pipeline.lock"` with no new wrapper parameter.
+- **Evidence**: Source `temp/recovery/pipeline-skips.log` SHA-256 stayed
+  `306f64ad36b997cf5996cca69b85a2cd8904312de8fe818638a68912a53b3b10` (729 bytes) across the
+  isolated test, `tests/test_lan130_recovery.py`, and full `pytest tests`. Today's four stage logs,
+  `temp/recovery/pipeline.lock`, and `data/cockpit.sqlite`
+  (`10f5a57bdbc673c51a309ea1a9987669a0118ab1e42905d8020b32f64470a51f`) were unchanged.
+  `config/recovery.yaml` is still absent. `raw/` `data/` `reports/` `backups/` `logs/` `temp/`
+  file counts and byte sizes were unchanged.
+- **Tests**: `pytest tests` — 582 passed, 0 failed, 0 deselected, 15 subtests passed.
+  `tests/test_lan130_recovery.py` — 43 passed, 7 subtests passed. pyright `src tests`: 0 errors.
+- **Other tests**: No other test executes a source-tree `run_*.ps1`. Static reads of wrapper text,
+  `recovery_check.py` usage rejects, and `_print_data_root.py` stay as they were.
+
 ### LAN-130: Fail-Closed Serial Recovery Coordinator (2026-10-16)
 - **Scope**: Implementation, contract tests, and ops notes for independent review. Not deployed.
   No Task Scheduler registration or edit. No production `raw/` `data/` `reports/` `backups/` change.

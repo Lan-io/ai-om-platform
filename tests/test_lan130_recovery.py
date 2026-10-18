@@ -1,10 +1,15 @@
-"""LAN-130 recovery coordinator. Temp roots, fake runners, no SSH, no --all."""
+"""LAN-130 recovery coordinator. Temp roots, fake runners, no SSH, no --all.
+
+The wrapper lock test copies the real scripts into a temp repo. It does not
+execute ``scripts/run_*.ps1`` from this source tree.
+"""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -1301,6 +1306,34 @@ class TestStageOutputLog(unittest.TestCase):
         self.assertEqual(classify_stage(root, _DAY, "basic").reason, "finished_without_summary")
 
 
+def _within(path: Path, root: Path) -> bool:
+    resolved = path.resolve()
+    base = root.resolve()
+    return resolved == base or base in resolved.parents
+
+
+def _sha256_file(path: Path) -> str | None:
+    if not path.is_file():
+        return None
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _source_wrapper_fingerprints(day: str) -> dict[str, str | None]:
+    """Hashes of the source-tree files a wrapper lock skip would touch."""
+    recovery = _ROOT / "temp" / "recovery"
+    logs = _ROOT / "logs"
+    paths = (
+        recovery / "pipeline-skips.log",
+        recovery / "pipeline.lock",
+        recovery / "coordinator.lock",
+        logs / f"basic-all-{day}.log",
+        logs / f"standard-all-{day}.log",
+        logs / f"report-daily-{day}.log",
+        logs / f"registration-{day}.log",
+    )
+    return {str(path): _sha256_file(path) for path in paths}
+
+
 class TestWrappers(unittest.TestCase):
     def test_wrappers_lock_before_start_and_do_not_pass_date(self) -> None:
         scripts = _ROOT / "scripts"
@@ -1310,10 +1343,12 @@ class TestWrappers(unittest.TestCase):
             "run_report_daily.ps1": "report-daily",
             "run_registration_daily.ps1": "registration",
         }
+        lock_expr = 'Join-Path $RepoRoot "temp\\recovery\\pipeline.lock"'
         for name, prefix in expected.items():
             text = (scripts / name).read_text(encoding="utf-8")
             self.assertLess(text.index("Enter-AionExclusiveLock"), text.index("start python="), name)
             self.assertLess(text.index("exit 3"), text.index("start python="), name)
+            self.assertIn(lock_expr, text, name)
             self.assertIn("skip=lock", (scripts / "_pipeline_lock.ps1").read_text(encoding="utf-8"))
             self.assertNotIn("--date", text, name)
             self.assertNotIn("--all-days", text, name)
@@ -1332,25 +1367,53 @@ class TestWrappers(unittest.TestCase):
         self.assertNotIn("collect.py", registration)
 
     def test_held_pipeline_lock_skips_wrapper_before_python_stage(self) -> None:
-        root = Path(tempfile.mkdtemp())
-        lock = ExclusiveFileLock(pipeline_lock_path(_ROOT))
+        # $PSScriptRoot's parent is the repo root. Copy the real wrapper into a
+        # temp repo so the lock, skip log, and stage log cannot land in this tree.
+        root = Path(tempfile.mkdtemp(prefix="lan131-wrapper-"))
+        self.assertFalse(_within(root, _ROOT), root)
+        scripts = root / "scripts"
+        scripts.mkdir()
+        source_scripts = _ROOT / "scripts"
+        for name in ("run_basic_all.ps1", "_pipeline_lock.ps1"):
+            shutil.copyfile(source_scripts / name, scripts / name)
+        wrapper = scripts / "run_basic_all.ps1"
+        prod_wrapper = source_scripts / "run_basic_all.ps1"
+        self.assertEqual(wrapper.read_bytes(), prod_wrapper.read_bytes())
+        self.assertTrue(_within(wrapper, root))
+        self.assertFalse(_within(wrapper, _ROOT))
+        self.assertNotEqual(wrapper.resolve(), prod_wrapper.resolve())
+        # Reached only after the lock and the start line. Must stay uncalled.
+        invoked = root / "collector-stage-invoked"
+        (scripts / "collect.py").write_text(
+            "import pathlib, sys\n"
+            f"pathlib.Path({str(invoked)!r}).write_text('called', encoding='utf-8')\n"
+            "raise SystemExit(0)\n",
+            encoding="utf-8",
+        )
+        day = datetime.now().strftime("%Y-%m-%d")
+        before = _source_wrapper_fingerprints(day)
+        held = pipeline_lock_path(root)
+        self.assertTrue(_within(held, root))
+        self.assertFalse(_within(held, _ROOT))
+        lock = ExclusiveFileLock(held)
         token = lock.try_acquire()
         self.assertIsNotNone(token)
         env = os.environ.copy()
-        env["AION_DATA_ROOT"] = str(root)
-        prod_log = _ROOT / "logs" / f"basic-all-{datetime.now():%Y-%m-%d}.log"
-        before = hashlib.sha256(prod_log.read_bytes()).hexdigest() if prod_log.is_file() else None
+        env.pop("AION_DATA_ROOT", None)
+        command = [
+            "powershell.exe",
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(wrapper),
+        ]
+        self.assertNotIn(str(source_scripts), "\n".join(command))
         try:
             proc = subprocess.run(
-                [
-                    "powershell.exe",
-                    "-NoProfile",
-                    "-ExecutionPolicy",
-                    "Bypass",
-                    "-File",
-                    str(_ROOT / "scripts" / "run_basic_all.ps1"),
-                ],
-                cwd=str(_ROOT),
+                command,
+                cwd=str(root),
                 env=env,
                 capture_output=True,
                 text=True,
@@ -1361,12 +1424,27 @@ class TestWrappers(unittest.TestCase):
             assert token is not None
             token.release()
         self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
-        stage_log = root / "logs" / f"basic-all-{datetime.now():%Y-%m-%d}.log"
-        text = stage_log.read_text(encoding="utf-8-sig")
-        self.assertIn("skip=lock reason=pipeline_busy stage=basic", text)
-        self.assertNotIn("] start ", text)
-        if before is not None:
-            self.assertEqual(hashlib.sha256(prod_log.read_bytes()).hexdigest(), before)
+        self.assertIn("pipeline_busy", proc.stdout)
+        self.assertIn("skip=lock reason=pipeline_busy stage=basic", proc.stdout)
+        self.assertNotIn("] start ", proc.stdout)
+        skip_log = root / "temp" / "recovery" / "pipeline-skips.log"
+        stage_log = root / "logs" / f"basic-all-{day}.log"
+        prod_skip = _ROOT / "temp" / "recovery" / "pipeline-skips.log"
+        prod_stage = _ROOT / "logs" / f"basic-all-{day}.log"
+        self.assertNotEqual(skip_log.resolve(), prod_skip.resolve())
+        self.assertNotEqual(stage_log.resolve(), prod_stage.resolve())
+        for path in (skip_log, stage_log, held):
+            self.assertTrue(path.is_file(), path)
+            self.assertTrue(_within(path, root), path)
+            self.assertFalse(_within(path, _ROOT), path)
+        skip_text = skip_log.read_text(encoding="utf-8-sig")
+        stage_text = stage_log.read_text(encoding="utf-8-sig")
+        self.assertIn("skip=lock reason=pipeline_busy stage=basic", skip_text)
+        self.assertIn("skip=lock reason=pipeline_busy stage=basic", stage_text)
+        self.assertNotIn("] start ", stage_text)
+        self.assertFalse(invoked.exists())
+        self.assertFalse((root / "scripts" / "_data_root.ps1").exists())
+        self.assertEqual(_source_wrapper_fingerprints(day), before)
 
 
 def _finished(root: Path, profile: str) -> datetime:
