@@ -7,6 +7,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-132: Judge the Pager and the Prompt on the Visible Screen (2026-10-18)
+- **Scope**: SSH read loop only (`src/aion/ssh/client.py`). No change to `config_command_timeout`,
+  `max_more_pages`, command tables, inventory, daily wrappers, or Task Scheduler. No hostname,
+  address, or device branch. No production `--all`, no device SSH, and no production artifact
+  change. Does not close LAN-121. Synthetic tests do not prove the live device.
+- **Misread**: The raw tail can still hold a More token about 595 bytes before the end: 24
+  backspaces, 24 spaces, 24 backspaces, then the prompt padded to the 200-column PTY.
+  `_paging_more_span` scans only the last 512 raw bytes, so it does not send a space.
+  `_looks_like_prompt` used to read that raw line, still saw the More text, and rejected the
+  prompt. The read then hit the idle timeout. Deleting the backspace characters leaves the More
+  text in place. Widening the 512 window does not apply the overwrite.
+- **Fix**: `_terminal_visible` applies backspace, DEL, CR, and CSI cursor motion. The pager check
+  and the prompt check share that screen, cached until the buffer changes or an active pager is
+  consumed. An erased marker is not active and does not get a space. A marker that is still
+  visible at the tail still gets one space. Queued bytes are read before the decision. An
+  erase-only read still returns the raw buffer. `_clean_output` renders the same screen, then
+  drops a trailing prompt. Whitespace-only lines after a redrawn prompt do not keep that prompt
+  in the command text.
+- **Review round 1 (PR #66)**: The ready-chunk drain re-checks the idle deadline on every chunk
+  and before the prompt decision, so control-only echoes that keep the channel ready cannot run
+  past the idle timeout. Each new chunk is applied to the existing screen once. A quiet poll
+  reuses the cached tail. A full render in the read loop is limited to removing an active pager.
+- **Tests**: `pytest tests` — 596 passed, 0 failed, 0 skipped, 21 subtests passed.
+  `tests/test_lan132_pager.py` — 14 passed, 6 subtests passed (erased 595-byte trailer finishes
+  with no space; a visible More still pages; several pages finish; a long body and a slow-growing
+  body wait for the real prompt; a control-only flood still idle-times out; many slow chunks feed
+  only the new text). `tests/test_ssh_client.py` passed in the same run.
+  pyright `src tests`: 0 errors.
+
 ### LAN-131: Isolate the Wrapper Lock Regression from the Production Tree (2026-10-18)
 - **Scope**: Test isolation only. The four daily wrappers, `_pipeline_lock.ps1`, exit 3 / 4,
   and stage order are unchanged. No Task Scheduler edit, no `config/recovery.yaml`, no collection,
@@ -183,7 +212,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### LAN-121: dev-05 idle timeout cause, after the 2026-10-16 batch
 - **No code or task change**: Read stored `show running-config` partials only. No new SSH session, no scheduled-task edit, no historical re-collection.
 - **2026-10-16 natural chain**: basic 02:30:01–02:39:09 exit 1 (21/22, dev-05 only); standard 03:30:01–03:33:22 exit 0 (22/22, including dev-05); report 04:00:01–04:00:03 exit 0; registration 04:15:01–04:15:02 exit 0. Health 18, `CRITICAL`, 13 risk rows, 10 risk devices. dev-05 is P0 `collect_fail` and P1 `backup_missing`. One ed25519 signature exception on dev-03 was followed by a completed command set; the failure list is only dev-05.
-- **Cause**: On 2026-10-13, 2026-10-14, and 2026-10-16 the partial ends with the same 595-byte trailer after `--More(CTRL+C break)--`: 24 backspaces, 24 spaces, 24 backspaces, then the angle-bracket prompt padded to the 200-column PTY. `_paging_more_span` looks only at the last 512 bytes, so it does not send a page-continue space. `_looks_like_prompt` rejects the line while the More text remains, because backspaces are applied too late. Applying them makes the prompt check succeed. Forty-eight earlier 24-backspace runs show that previous pages were consumed. The 2026-10-15 success file is cleaned and does not keep the trailer. The 300s idle timeout is this miss. Not patched.
+- **Cause**: On 2026-10-13, 2026-10-14, and 2026-10-16 the partial ends with the same 595-byte trailer after `--More(CTRL+C break)--`: 24 backspaces, 24 spaces, 24 backspaces, then the angle-bracket prompt padded to the 200-column PTY. `_paging_more_span` looks only at the last 512 bytes, so it does not send a page-continue space. `_looks_like_prompt` rejects the line while the More text remains, because backspaces are applied too late. Applying them makes the prompt check succeed. Forty-eight earlier 24-backspace runs show that previous pages were consumed. The 2026-10-15 success file is cleaned and does not keep the trailer. The 300s idle timeout is this miss. The reader change is LAN-132. This entry stays the field record. LAN-121 stays open.
 - **Record**: `docs/LAN-121-phase4-followup-2026-10-16.md` section 10. LAN-121 stays open. Missed-window catch-up is still not claimed fixed.
 
 ### LAN-121 Phase 4: isolated HTTP, missed-batch evidence, dev-05 record (2026-10-16)

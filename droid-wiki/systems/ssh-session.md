@@ -96,11 +96,11 @@ One correction to a common assumption: the code does not write `cast(Any, parami
 `run()` drains stale bytes, sends the command with a trailing newline through `_send_bytes` (retries on `socket.timeout` up to 10 seconds), then calls `_read_until_prompt`. Details:
 
 - **Decoding.** One incremental UTF-8 decoder lives for the session, so a multibyte character split across recvs is not damaged. CRLF is normalized and NUL removed.
-- **Prompt detection.** Only a 512 character tail is scanned, to avoid quadratic regex cost on large configs. A prompt (`<host>`, `[host]`, `host#`, `host>`) counts when no More marker is pending, no data is waiting, and 0.15 seconds have passed.
-- **Paging.** `_paging_more_span` matches Huawei/H3C `---- More ----` and DPtech `--More(CTRL+C break)--`, but only at the buffer tail. A marker in the middle of body text is left alone. On a match the loop removes it and sends a space. After more than `max_more_pages` (default 5000) it raises. For DPtech, which can go quiet after clearing the prompt, the loop sends an extra space after 0.6 seconds of silence.
-- **Idle timeout.** The timeout is idle-based, not wall-clock. `_recv_advances_body` returns true only if a chunk still holds body bytes after removing CSI and other ESC sequences, C0 controls, DEL, spaces, and bytes erased by a backspace in the same chunk. Only then is the timer refreshed. The page-continue space and its echo no longer extend the wait. The only paging event that refreshes the timer is the loop's own space send. There is no minimum byte count and no size cap.
+- **Prompt detection.** `_terminal_visible` applies backspace, DEL, CR, and CSI cursor motion before the check. The read loop keeps that screen and applies only the new chunk. A quiet poll reuses the cached tail and the last non-empty line. A prompt (`<host>`, `[host]`, `host#`, `host>`) is that last line. It counts when no More marker is still visible, no data is waiting, and 0.15 seconds have passed. The 512-character window is only for the active-pager regex, not for this line check.
+- **Paging.** A marker is active only when it remains on the visible screen and only whitespace follows it. `_paging_more_span` matches Huawei/H3C `---- More ----` and DPtech `--More(CTRL+C break)--` inside the last 512 visible characters. Body text that merely contains `More` is left alone. An erased pager (backspaces, spaces, then a redrawn prompt) is not active and does not get a space. On an active match the loop removes it and sends a space. Bytes already queued are read before that decision. After more than `max_more_pages` (default 5000) it raises. For DPtech, which can go quiet after clearing the prompt, the loop sends an extra space after 0.6 seconds of silence.
+- **Idle timeout.** The timeout is idle-based, not wall-clock. `_recv_advances_body` returns true only if a chunk still holds body bytes after removing CSI and other ESC sequences, C0 controls, DEL, spaces, and bytes erased by a backspace in the same chunk. Only then is the timer refreshed. The same deadline is checked while already-ready chunks are drained, so a stream of control-only echoes cannot hold the read open. The page-continue space and its echo no longer extend the wait. The only paging event that refreshes the timer is the loop's own space send. There is no minimum byte count and no size cap.
 - **Timeout value.** `run(timeout=None)` uses `command_timeout`. Collect passes `config_command_timeout` (default 300 seconds, `_config_command_timeout` in `src/aion/collect.py`) for config commands and for names in the profile's `long_timeout_names`.
-- **Cleanup.** `_clean_output` strips tail More markers, ANSI sequences, backspaces, the echoed command (including lines wrapped near PTY width 200) and trailing prompt lines.
+- **Cleanup.** `_clean_output` renders the same screen, then strips a tail More marker, ANSI sequences, the echoed command (including lines wrapped near PTY width 200), and a trailing prompt. Whitespace-only lines after a redrawn prompt do not keep that prompt in the command text.
 
 ### Reject phrases
 
@@ -120,12 +120,12 @@ On idle timeout `_read_until_prompt` raises `SSHError` with `partial` set to eve
 
 ## Entry points for modification
 
-- New paging marker: `_MORE_RE` and `_paging_more_span`. Add a case to `TestSessionLayerP2`.
+- New paging marker: `_MORE_RE` and `_paging_more_span`, reached after `_terminal_visible`. Add a case to `TestSessionLayerP2`.
 - New prompt shape: `_PROMPT_RE`, `_is_prompt_line`, `_looks_like_prompt`.
 - Idle-timer behavior: `_recv_advances_body`. Keep paging echo from refreshing the timer.
 - Algorithm policy: `_LEGACY_KEX`, `apply_ssh_algorithm_policy`. Do not bypass host key verification or touch Transport class attributes.
 - Reject phrases: `src/aion/cli_reject.py`. Keep the collect set narrow.
-- Regression scope for any change here: `tests/test_ssh_client.py`.
+- Regression scope for any change here: `tests/test_ssh_client.py` and `tests/test_lan132_pager.py`.
 
 ## Key source files
 
