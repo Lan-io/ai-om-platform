@@ -8,7 +8,21 @@
 
 ## 1. Current Status & Active Issues
 
-- **LAN-131 (In Review, not Done)**: The wrapper lock regression copies `run_basic_all.ps1` and
+- **LAN-132 (READY_FOR_REVIEW, not merged)**: The SSH read loop judges an active pager and the
+  prompt on one visible screen. `_terminal_visible` applies backspace, DEL, CR, and CSI cursor
+  motion before either check. The 512-character window still limits only that active-pager scan.
+  A More token about 595 raw bytes before the buffer end, followed by 24 backspaces, 24 spaces,
+  24 backspaces, and a prompt padded to the 200-column PTY, is not active: no page-continue space
+  is sent, and the redrawn prompt ends the read inside the idle limit. A marker that is still
+  visible at the tail still gets one space. Bytes already queued are read before that decision.
+  When the pager was only erased, `_read_until_prompt` still returns the raw buffer; `_clean_output`
+  renders the same screen and then drops the trailing prompt. No hostname, address, or device
+  branch. `config_command_timeout`, `max_more_pages`, command tables, inventory, daily wrappers,
+  and Task Scheduler are unchanged. No production `--all`, no device SSH, and no production
+  artifact change. Does not close LAN-121. Synthetic tests do not prove the live device.
+  - `pytest tests`: 593 passed, 0 failed, 21 subtests passed
+    (11 passed, 6 subtests in `tests/test_lan132_pager.py`). pyright `src tests`: 0 errors.
+- **LAN-131 (Done)**: Merged on main as `727fc05` (PR #64). The wrapper lock regression copies `run_basic_all.ps1` and
   `_pipeline_lock.ps1` into a temp repo and launches that copy. It holds `<temp>/temp/recovery/pipeline.lock`
   and leaves `AION_DATA_ROOT` unset. Exit 3, `pipeline_busy`, and the absence of a `start` marker are
   still required, and the collector canary stays uncalled. Skip and stage logs must resolve inside the
@@ -102,6 +116,15 @@
 ---
 
 ## 3. Active Decisions (Phase 6)
+
+### Decisions (2026-10-18, LAN-132)
+- Pager and prompt checks share one visible screen from `_terminal_visible`. Do not widen
+  `_SCAN_WINDOW` to hide a marker the device has already erased. Deleting backspace characters
+  leaves the More text on the line, so the prompt check still fails; the cells have to be overwritten.
+- The read loop caches that screen for the current buffer. A quiet 20ms poll does not render again.
+  The cache is replaced when new bytes are appended or an active pager is consumed.
+- No hostname, address, or device branch. Do not change `config_command_timeout` or `max_more_pages`.
+  Passing the synthetic reader tests does not close LAN-121 and does not prove the live device.
 
 ### Decisions (2026-10-16, LAN-130)
 - The pipeline mutex is a kernel exclusive file handle at program-root `temp/recovery/pipeline.lock`,
@@ -262,8 +285,10 @@
 1. LAN-121 Phase 4 is CONDITIONAL PASS
    (`docs/LAN-121-phase4-followup-2026-10-16.md`). Isolated cockpit HTTP and
    the rendered pages for 2026-10-14 pass. Section 10 identifies the dev-05
-   idle timeout: the DPtech pager erase is not treated as a finished prompt.
-   That bug is not patched. Do not backfill 2026-10-15. Do not treat
+   idle timeout: the pager erase was not treated as a finished prompt.
+   LAN-132 renders the visible screen before that decision. Synthetic tests
+   do not prove the live device and do not close LAN-121. Do not backfill
+   2026-10-15. Do not treat
    missed-window catch-up as fixed, and do not turn `StartWhenAvailable`
    on for all four daily triggers. Serial recovery was not run.
    Do not re-collect past dates. Ticket stays open.
