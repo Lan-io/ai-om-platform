@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-18
+**Last Updated**: 2026-10-19
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -8,7 +8,19 @@
 
 ## 1. Current Status & Active Issues
 
-- **LAN-132 (READY_FOR_REVIEW, not merged)**: The SSH read loop judges an active pager and the
+- **LAN-143**: Documentation only. The Windows daily schedule notes no longer say that
+  `StartWhenAvailable` catches the four tasks up in order after a wake. Recovery status is:
+  LAN-130 code is on main and is not registered; the 2026-10-19 LAN-142 preflight is
+  `READY_FOR_OPERATOR_DECISION` with no approved office-network anchor; `config/recovery.yaml`
+  is not created; LAN-121 is not finally accepted. No runtime change. Not a deploy approval.
+  Not authorization to register a recovery task, edit Task Scheduler, recollect, or backfill
+  2026-10-15.
+- **LAN-142 (Done)**: Read-only preflight before any recovery deployment. Accepted 2026-10-19 as
+  `READY_FOR_OPERATOR_DECISION`. The report is the collector desktop file
+  `LAN-130-deployment-preflight.md` (not in git). No recovery task. `config/recovery.yaml` was
+  absent. Settings, `config/recovery.example.yaml`, and the inventory gave no safe anchor.
+  Not a production deploy approval. Does not close LAN-121. Does not backfill 2026-10-15.
+- **LAN-132 (Done)**: Merged on main as `ad25ff4` (PR #66). The SSH read loop judges an active pager and the
   prompt on one visible screen. `_terminal_visible` applies backspace, DEL, CR, and CSI cursor
   motion before either check. The 512-character window still limits only that active-pager scan.
   A More token about 595 raw bytes before the buffer end, followed by 24 backspaces, 24 spaces,
@@ -39,11 +51,15 @@
     (43 passed, 7 subtests in `tests/test_lan130_recovery.py`). pyright `src tests`: 0 errors.
   - Source `temp/recovery/pipeline-skips.log` SHA-256 stayed
     `306f64ad36b997cf5996cca69b85a2cd8904312de8fe818638a68912a53b3b10` through those runs.
-- **LAN-130 (In Review, not Done)**: Serial recovery coordinator is code and tests only.
-  Not deployed. No Task Scheduler task was registered or edited. The four daily names,
+- **LAN-130 (Done)**: Merged on main as `78b48d7` (PR #62). Serial recovery coordinator is code and tests on main.
+  Not deployed and not registered. No Task Scheduler task was registered or edited. The four daily names,
   02:30 / 03:30 / 04:00 / 04:15, time limits, and `StartWhenAvailable` are unchanged.
-  Probe rules are unapproved (`config/recovery.example.yaml`, `approved: false`, empty targets).
-  2026-10-15 was not backfilled. Not `READY_FOR_PRODUCTION`. Does not fix dev-05 and does not close LAN-121.
+  Probe rules are unapproved. `config/recovery.example.yaml` has `approved: false` and empty targets.
+  `config/recovery.yaml` does not exist and is not approved.
+  LAN-142 (2026-10-19) was accepted as `READY_FOR_OPERATOR_DECISION`. Host, port, timeout, and
+  fallback are not approved. That preflight is not a deploy approval.
+  2026-10-15 was not backfilled. Not `READY_FOR_PRODUCTION`. Does not close LAN-121.
+  The reader fix on main does not prove the live dev-05 pager miss is gone.
   - Shared OS lock: program-root `temp/recovery/pipeline.lock` is an inheritable `CreateFileW` exclusive handle.
     The four wrappers and the coordinator (only while it runs one stage, in-process) use that file.
     `temp/recovery/coordinator.lock` is a separate singleton so two coordinators cannot both orchestrate.
@@ -121,6 +137,22 @@
 ---
 
 ## 3. Active Decisions (Phase 6)
+
+### Decisions (2026-10-19, LAN-143)
+
+- LAN-130 is on main at `78b48d7` (PR #62). LAN-131 is `727fc05` (PR #64). LAN-132 is `ad25ff4`
+  (PR #66). Those three are merged. LAN-121 stays open. The LAN-132 reader tests do not prove
+  the live dev-05 pager miss is gone.
+- `StartWhenAvailable` on the four daily triggers is not safe serial recovery and does not promise
+  an ordered catch-up. The 2026-10-15 standard, report, and registration stages stayed missed.
+  The Task Scheduler operational log was disabled, so no event states an engine reason.
+  Do not write the empty `EndBoundary` as a proven skip cause.
+  Same-second starts on 2026-09-25, 2026-09-26, and 2026-10-08 are the overlap record.
+  Those starts predate the pipeline lock.
+- A lock conflict exits 3 and skips that stage. It does not queue the stage to run next.
+- The coordinator is not registered. `config/recovery.yaml` is not created and not approved.
+  LAN-142 found no safe office anchor. This documentation change does not authorize registration,
+  a Task Scheduler edit, a manual recollection, or a 2026-10-15 backfill.
 
 ### Decisions (2026-10-18, LAN-132)
 - Pager and prompt checks share one visible screen from `_terminal_visible`. Do not widen
@@ -229,7 +261,10 @@
 ### Decisions (2026-10-10, LAN-121 supplementary validation)
 - A same-day production rerun overwrites that date under `raw/`, `data/`, `reports/`, and `backups/`. Copy and hash the morning artifacts first (`temp/lan121-phase2-supp/morning-20261010/`, 694 files). Do not recollect past dates.
 - `day_index.risk_total` counts devices with a P0–P3 rollup, not risk rows. On this run: 9 risk rows, 6 devices, health 50.
-- Manual serial wrappers do not prove `StartWhenAvailable` catch-up. The four tasks still have no lock. Do not start them together, and do not mark that risk fixed without a separate ops decision.
+- Manual serial wrappers do not prove `StartWhenAvailable` catch-up. On this date the four tasks had no lock.
+  Do not start them together, and do not mark that risk fixed without a separate ops decision.
+  The pipeline lock landed later (`78b48d7`); a conflict skips the stage (exit 3) and is not ordered recovery.
+  See the 2026-10-19 note.
 
 ### Decisions (2026-10-10, LAN-124)
 - Environment power/fan items with state Fault/Fail/Abnormal/Error emit `env_power_fault` / `env_fan_fault` risk rows (P1, deduction 8). `Absent` state/online is excluded; `env_power_fault` is suppressed when the same device already has `alarm_power_fault`. This consumes `environment.power`/`environment.fans`, which previously had no downstream consumer (dev-14/15 showed `healthy` for 42 days with `State : Fault`).
@@ -294,18 +329,22 @@
    (`docs/LAN-121-phase4-followup-2026-10-16.md`). Isolated cockpit HTTP and
    the rendered pages for 2026-10-14 pass. Section 10 identifies the dev-05
    idle timeout: the pager erase was not treated as a finished prompt.
-   LAN-132 renders the visible screen before that decision. Synthetic tests
+   LAN-132 is on main and renders the visible screen before that decision. Synthetic tests
    do not prove the live device and do not close LAN-121. Do not backfill
-   2026-10-15. Do not treat
-   missed-window catch-up as fixed, and do not turn `StartWhenAvailable`
-   on for all four daily triggers. Serial recovery was not run.
+   2026-10-15. Do not treat missed-window catch-up as fixed.
+   `StartWhenAvailable` is already set on the four daily tasks and is not ordered recovery.
+   Do not add `EndBoundary` to force a release. The recovery coordinator is on main and is
+   not registered. Serial recovery was not run.
    Do not re-collect past dates. Ticket stays open.
 2. Decide on report-only regeneration for 2026-10-08 (LAN-121 Phase 2 plan); no historical re-collection.
 3. **LAN-124 leftovers (ticket Done, not reopened)**:
    - F-4 parser coverage: S9810 `Fan-tray`/`PowerID` tables, S5120 `SlotNo` temperature, S5120-SI `hotspot` without slot column, AC6005 `Slot 0: Fan 0 is normal.`/`PWRI` row, USG9560 `Slotid`/`No Present mode State` tables, S5130S `PowerID` table — all currently guarded by `environment_unparsed`.
    - F-5 H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is counted as an active alarm and the column shift leaves `max_severity` null; risk scoring is unaffected (alarm_text still classifies the ERROR row).
    - F-6 `alarm_max_severity` is loaded but still unused by scoring.
-   - F-8 scheduler catch-up (`StartWhenAvailable=True`) ran jobs concurrently; wrappers have no lock — needs an ops decision.
+   - F-8: `StartWhenAvailable=True` is set. Same-second starts on 2026-09-25, 2026-09-26, and 2026-10-08
+     overlapped, and those starts predate the pipeline lock. The four wrappers now take
+     `temp/recovery/pipeline.lock` and exit 3 on conflict. That skip is not ordered recovery.
+     The coordinator is not deployed. Do not add `EndBoundary`. This note is not approval to catch up.
    - F-9 cockpit shows P1 as 中风险 while the report says HIGH — copy/mapping review pending.
    - Ops: physically inspect the dev-14/dev-15 FAN1 fault found by this fix.
 4. **LAN-125 follow-ups (not in this fix)**: devices an interrupted batch never reached have no `meta_<profile>.json` and still get no row status (needs inventory-based eligibility in analysis); single-device rerun vs summary (audit B7); trend `resolved` when today's source failed (B6); `alarm_text` power/fan "failed" keywords (B5, P-level decision); S12700E fan fault semantics and Huawei `NotSupply` meaning (need live raw / ops decision). The 2026-10-11 replay is done and is not a merge.

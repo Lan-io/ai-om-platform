@@ -7,6 +7,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-143: Correct Missed-Window and Recovery Ops Notes (2026-10-19)
+- **Scope**: Documentation only. No Python, PowerShell, tests, config templates, `.gitignore`,
+  or other runtime files. No Task Scheduler edit. `config/recovery.yaml` was not created.
+  No collection, no device SSH, no network probe, and no rewrite of production
+  `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Not a deploy approval.
+  Does not close LAN-121. Does not authorize a recovery-task registration, a scheduler edit,
+  a manual recollection, or a 2026-10-15 backfill.
+- **Merge facts**: On current `main`, LAN-130 is squash `78b48d7` (PR #62), LAN-131 is squash
+  `727fc05` (PR #64), and LAN-132 is squash `ad25ff4` (PR #66). `PROGRESS.md` had still called
+  LAN-130 In Review / not Done and LAN-132 READY_FOR_REVIEW / not merged. Those status lines
+  now say Done and cite those commits. LAN-131's Done line was already correct.
+- **StartWhenAvailable**: The four daily runbooks no longer say a missed window is caught up
+  after boot, and no longer say the four tasks start together in the same second after a wake.
+  The flag is not safe serial recovery and does not promise dependency order. Recorded facts:
+  on 2026-10-15, standard, report, and registration had no wrapper log and
+  `NumberOfMissedRuns` stayed 1 at 16:46 and at 2026-10-16 00:23; the operational log was
+  disabled, so no event states an engine reason. Same-second starts on 2026-09-25,
+  2026-09-26, and 2026-10-08 are the overlap record and predate the pipeline lock.
+  A lock conflict now exits 3 and skips the stage. That skip is not a queue.
+- **Recovery status**: LAN-130 code is on main and is not registered. The 2026-10-19 LAN-142
+  preflight stays `READY_FOR_OPERATOR_DECISION`. No safe office-network anchor was recommended.
+  Host, port, timeout, and fallback are not approved. `config/recovery.yaml` is absent.
+  LAN-121 is not finally accepted. `docs/ops-windows-recovery.md`, `docs/conventions.md`,
+  the five Windows schedule notes, and the wiki pages that still said the wrappers had no lock
+  use this same wording.
+- **Not claimed**: That Task Scheduler skipped the 2026-10-15 stages because the triggers have
+  an empty `EndBoundary`. The Microsoft remark and the task XML are consistent with that
+  reading. The operational log does not say it.
+
 ### LAN-132: Judge the Pager and the Prompt on the Visible Screen (2026-10-18)
 - **Scope**: SSH read loop only (`src/aion/ssh/client.py`). No change to `config_command_timeout`,
   `max_more_pages`, command tables, inventory, daily wrappers, or Task Scheduler. No hostname,

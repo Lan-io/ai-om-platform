@@ -57,7 +57,26 @@ Notes from those runbooks:
 
 ### StartWhenAvailable
 
-The registration snippets in the five runbooks pass `-StartWhenAvailable`, and on the live machine all four daily tasks carry `StartWhenAvailable=True` (verified with `Get-ScheduledTask` on 2026-10-15). The flag is stored, but it did not release the missed runs: per the Phase 3 follow-up in `PROGRESS.md`, the property only queues catch-ups for time-based triggers that have an end boundary or an infinite repetition, and these four daily triggers have neither. So the runbook sentence "错过则开机后补跑" (catch up after boot) overstates what was observed: after the 2026-10-15 reboot the three missed tasks stayed missed (`NumberOfMissedRuns=1` eight hours after logon), while on 2026-10-08 the same catch-up path did start all four jobs together. Making the flag effective (for example by adding a far `EndBoundary`) would release Standard, report and registration at the same moment and repeat that overlap. The schedule notes were not edited when this was discovered; the recorded decision is to leave the triggers as they are, keep normal-night clock triggers, and recover missed windows with one serial run of the wrappers in order (Basic, Standard, report, registration). Do not change the setting without an ops decision.
+The registration snippets pass `-StartWhenAvailable`. On 2026-10-15 the four daily tasks had
+`StartWhenAvailable=True`. The 2026-10-19 read-only preflight still saw the flag set, with an empty
+end boundary and an empty repetition interval.
+
+The flag is not ordered catch-up. After the 2026-10-15 reboot, standard, report, and registration
+stayed missed (`NumberOfMissedRuns=1` at 16:46, and still at 2026-10-16 00:23). The Task Scheduler
+operational log was disabled, so no event states why the engine left them queued. Do not treat the
+empty end boundary as a proven cause. Do not add an end boundary to release the four tasks together.
+
+Same-second starts on 2026-09-25, 2026-09-26, and 2026-10-08 ran jobs together and left the report
+or the index out of order. Those starts predate the pipeline lock. The four wrappers now take
+`temp/recovery/pipeline.lock` before `start`. A busy lock exits 3 and skips that stage. A skip is
+not a queue and is not serial recovery.
+
+The schedule notes state this boundary. They are not approval to register a recovery task, edit
+Task Scheduler, recollect by hand, or backfill 2026-10-15.
+
+The recovery coordinator code is on main and is not registered. `config/recovery.yaml` is not
+present and is not approved. There is no approved office-network probe anchor. See
+`docs/ops-windows-recovery.md`.
 
 ## Starting the cockpit
 
@@ -117,13 +136,22 @@ The git repository does not contain `raw/`, `data/`, `logs/`, `backups/` or `rep
 
 ## Open scheduler cautions
 
-These come from Phase 3 (2026-10-15) in `PROGRESS.md`. They are not fixed.
+These come from the schedule notes and `PROGRESS.md`. The missed window is not fixed.
 
-- With `StartWhenAvailable`, a catch-up once started all the jobs at the same moment. The runbooks say the four daily tasks would run together after a wake.
-- The wrappers have no lock, so overlapping runs are not prevented.
-- On 2026-10-15 Basic finished at 02:34:06. Windows Update then rebooted the machine at 02:59 and 03:01. Standard, report and registration were missed and still had not run by 13:55. At 16:46 each of the three still showed `NumberOfMissedRuns=1`.
-- Do not enable catch-up on all four tasks without an ops decision.
-- When the machine comes back after being away, do not start the four jobs in the same second. Run basic, standard, report and registration one after another. The runbooks give the 2026-09 gap as an example.
+- `StartWhenAvailable` is set. It is not ordered catch-up. The runbooks do not say the four tasks
+  start together after a wake.
+- The four wrappers take `temp/recovery/pipeline.lock` before `start`. A conflict exits 3 and skips
+  that stage. The skip does not run the stage later. The recovery coordinator that would walk the
+  stages in order is not registered.
+- On 2026-10-15 Basic finished at 02:34:06. Windows Update then rebooted the machine at 02:59 and
+  03:01. Standard, report and registration were missed and still had not run by 13:55. At 16:46,
+  and again at 2026-10-16 00:23, each of the three still showed `NumberOfMissedRuns=1`. The
+  operational log was disabled, so it does not state an engine reason.
+- Same-second starts on 2026-09-25, 2026-09-26, and 2026-10-08 overlapped. Those starts predate
+  the pipeline lock.
+- Do not add an `EndBoundary` to force a release. Do not start the four jobs in the same second.
+- `config/recovery.yaml` is not created. These notes are not approval to register recovery, edit
+  the scheduler, recollect, or backfill 2026-10-15.
 
 See [background/pitfalls.md](background/pitfalls.md) and [how-to-monitor.md](how-to-monitor.md).
 

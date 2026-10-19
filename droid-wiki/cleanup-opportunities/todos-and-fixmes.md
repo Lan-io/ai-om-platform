@@ -38,10 +38,10 @@ Fix path: add a fixture from real output, extend the parser, keep the warning fo
 
 | ID | Item | Note |
 | --- | --- | --- |
-| F-8 | Scheduler catch-up (`StartWhenAvailable=True`) ran jobs at the same time, and the wrappers have no lock. | Needs an ops decision. A later follow-up says not to enable catch-up on all four tasks. |
+| F-8 | `StartWhenAvailable=True` is set and is not ordered catch-up. Same-second starts on 2026-09-25, 2026-09-26, and 2026-10-08 overlapped before the pipeline lock. A busy lock now exits 3 and skips the stage. | The recovery coordinator is not registered. `config/recovery.yaml` is not created. Do not add an end boundary. Not an approval to catch up. |
 | Batch eligibility | Devices an interrupted batch never reached have no `meta_<profile>.json` and get no row status. | Needs inventory-based eligibility in analysis. |
 | Report regeneration | Report-only regeneration for 2026-10-08 awaits authorization. | No historical re-collection. |
-| dev-05 | `show running-config` idle-timed out at 300s on 2026-10-13 and 2026-10-14. | Cause not identified. Records are kept. |
+| dev-05 | `show running-config` idle-timed out at 300s on 2026-10-13, 2026-10-14, and 2026-10-16. | The stored raw shows an erased pager that hid the redrawn prompt. The reader on main judges the visible screen. Synthetic tests do not prove the live miss is gone. |
 
 ## Needs live data or an ops call
 

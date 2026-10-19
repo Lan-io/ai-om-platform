@@ -172,7 +172,8 @@ python scripts/serve_cockpit_api.py --port 8766
   rebuild 索引）。可选周清理：`scripts/run_cleanup.ps1`（`AI-OM-cleanup-weekly`）。说明见
   `docs/ops-windows-*-schedule.md`。工作目录仍是程序根；日志在数据根 `logs/`（未配置时即仓库根 `logs/`）。不另开第五个任务。
   四个包装在写 `start` 之前共用程序根 `temp/recovery/pipeline.lock`（独占文件句柄，不是 PID 文件）。锁被占用时退出码 3，
-  不启动该阶段的 Python。漏窗协调器尚未部署，说明见 `docs/ops-windows-recovery.md`。不另开第五个任务。
+  不启动该阶段的 Python。漏窗协调器代码已在 main，尚未注册；`config/recovery.yaml` 不存在且未批准。
+  说明见 `docs/ops-windows-recovery.md`。`StartWhenAvailable` 不是按依赖顺序的自动补跑。不另开第五个任务。
 - 驾驶舱离线启动（LAN-68 已落地）：`scripts/run_cockpit_api.ps1` 只做索引重建 + 启动 `serve_cockpit_api.py`（只绑
   `127.0.0.1:8766`）。**不注册**任务计划。索引进日批已由 LAN-70 挂在登记表 04:15 之后；手动 `run_cockpit_api.ps1` 仍不注册。说明见
   `docs/ops-windows-cockpit.md`。换机见 `docs/ops-windows-migrate.md`（LAN-73 已落地；LAN-72 已落地可拆数据根）。
