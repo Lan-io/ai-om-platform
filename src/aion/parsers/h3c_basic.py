@@ -52,6 +52,24 @@ def _looks_like_cli_error(text: str) -> bool:
     )
 
 
+# Comware prints route mode, then bridge mode, in one brief. After the first
+# Interface header, later legend lines are not rows. "Link: ADM - ..." would
+# otherwise count as administratively down.
+_BRIEF_NOISE_RE = re.compile(
+    r"^(?:"
+    r"Brief information\b"
+    r"|The brief information\b"
+    r"|Link\s*:"
+    r"|Protocol\s*:"
+    r"|Speed\s+or\s+Duplex\s*:"
+    r"|Speed\s*:"
+    r"|Duplex\s*:"
+    r"|Type\s*:"
+    r")",
+    re.IGNORECASE,
+)
+
+
 def _pick_interface_text(*candidates: str) -> str:
     """Return the first candidate that looks like an interface table."""
     usable: list[str] = []
@@ -389,7 +407,7 @@ def _parse_interface_brief(text: str) -> dict[str, Any]:
     started = False
     for line in lines:
         stripped = line.strip()
-        if not stripped:
+        if not stripped or _BRIEF_NOISE_RE.match(stripped):
             continue
         # Headers (CMW7 brief / CMW5 "The brief information..." / column titles)
         if re.search(

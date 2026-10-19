@@ -8,6 +8,17 @@
 
 ## 1. Current Status & Active Issues
 
+- **LAN-144 (this branch, not merged)**: Health review of main `9b87cbb`.
+  DPtech `%@%@` ciphertext is masked as one token before timestamp stripping
+  and before the `$digit$` rule. The `Building configuration...` /
+  `Current configuration:` preamble is dropped. A one-space indent difference
+  already stored in the 2026-10-18 versus 2026-10-19 `.cfg` bytes stays
+  `changed`. H3C `parse_h3c_basic`
+  skips the second brief section's legend, so `Link: ADM` is not an extra
+  `admin_down`. No P0–P3 or deduction change. No `--all`, no device SSH, no
+  Task Scheduler edit, no recovery deploy, and no 2026-10-15 backfill.
+  Does not close LAN-121. Open PR #59 is untouched.
+  Report: `docs/bug-report-2026-10-19.md`.
 - **LAN-143**: Documentation only. The Windows daily schedule notes no longer say that
   `StartWhenAvailable` catches the four tasks up in order after a wake. Recovery status is:
   LAN-130 code is on main and is not registered; the 2026-10-19 LAN-142 preflight is

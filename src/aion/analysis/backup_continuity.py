@@ -58,6 +58,9 @@ _TIMESTAMP_RE = re.compile(
 )
 
 _HUAWEI_CIPHER_RE = re.compile(r"%\^%#.*?%\^%#")
+# DPtech re-encrypts one %@%@ token. The token may contain $1$ / $8$ slices.
+# Mask it whole, before the dollar rule, or only the inner slice is replaced.
+_DPTECH_CIPHER_RE = re.compile(r"%@%@\S+")
 _DOLLAR_CIPHER_RE = re.compile(r"\$(?:c|h|[0-9])\$\S+")
 _KEYWORD_CIPHER_RE = re.compile(
     r"(?i)(\b(?:irreversible-)?cipher\b|\bencrypted(?:-password)?\b)(\s+)(\S+)"
@@ -65,6 +68,9 @@ _KEYWORD_CIPHER_RE = re.compile(
 _PASSWORD_TYPE_RE = re.compile(r"(?i)(\bpassword\s+[0-9]\s+)(\S+)")
 _BANNER_CMD_RE = re.compile(
     r"(?i)^\s*(?:header\s+(?:login|shell|information|motd)\b|banner\s+\S+|motd\s+\S+)"
+)
+_PREAMBLE_RE = re.compile(
+    r"(?i)^\s*(?:Building configuration\.\.\.|Current configuration:)\s*$"
 )
 _BANG_ONLY_RE = re.compile(r"^!+$")
 _WS_RE = re.compile(r"[ \t]{2,}")
@@ -81,6 +87,7 @@ def _strip_timestamps(line: str) -> str:
 
 
 def _normalize_cipher(line: str) -> str:
+    line = _DPTECH_CIPHER_RE.sub("<CIPHER>", line)
     line = _HUAWEI_CIPHER_RE.sub("<CIPHER>", line)
     line = _DOLLAR_CIPHER_RE.sub("<CIPHER>", line)
     line = _KEYWORD_CIPHER_RE.sub(r"\1\2<CIPHER>", line)
@@ -93,12 +100,13 @@ def normalize_backup_text(text: str) -> str:
     kept: list[str] = []
     for raw in text.replace("\r\n", "\n").replace("\r", "\n").splitlines():
         line = raw.rstrip(" \t")
-        if _BANNER_CMD_RE.match(line):
+        if _BANNER_CMD_RE.match(line) or _PREAMBLE_RE.match(line):
             continue
-        line = _strip_timestamps(line)
-        if not line:
-            continue
+        # Mask ciphertext before timestamp stripping. A DPtech %@%@ blob can
+        # contain a weekday or a clock token; stripping first splits the blob
+        # and the two encodings no longer compare equal.
         line = _normalize_cipher(line)
+        line = _strip_timestamps(line)
         stripped = line.strip()
         if not stripped or _BANG_ONLY_RE.match(stripped):
             continue

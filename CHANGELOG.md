@@ -7,6 +7,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-144: Stop false DPtech backup diffs and H3C legend counts (2026-10-19)
+- **Scope**: `backup_continuity.py`, `h3c_basic.py`, `tests/test_lan144_regression.py`,
+  and this review note. No new dependency. No basic-profile command. No P0–P3 or
+  deduction change. No Task Scheduler edit. No recovery-coordinator deploy.
+  No `--all`, no device SSH, and no write to production `raw/` `data/` `reports/`
+  `backups/` `logs/`. Not merged. Does not close LAN-121. Related to LAN-121.
+  Open PR #59 is not modified.
+- **Backup compare**: A DPtech `%@%@` ciphertext is one token and is re-encoded on
+  each `show running-config`. A weekday inside that token was stripped first, and
+  the `$digit$` rule then replaced only an inner slice, so two encodings did not
+  compare equal. The whole token is now `<CIPHER>` before the timestamp pass and
+  before that rule. `Building configuration...` and `Current configuration:`
+  are preamble and are dropped. Lone `!` lines were already dropped. A real
+  added command is still `changed`. Health score and `backup_missing` deductions
+  stay as documented in `docs/reporting.md`. A one-space indent difference that
+  is already in the stored 2026-10-18 versus 2026-10-19 `.cfg` bytes is left
+  as `changed`; stripping indent is not part of this fix.
+- **H3C brief**: After the first `Interface` header, the bridge-mode legend
+  (`Brief information...`, `Link: ADM - ...`, Speed/Duplex/Type) was counted as
+  rows, and `Link:` became a false `admin_down`. Those lines are skipped. A real
+  `ADM` link row is unchanged.
+- **Review**: `docs/bug-report-2026-10-19.md`. Baseline before the fix:
+  `pytest tests` 596 passed, 21 subtests, exit 0; `pyright src tests` 0 errors.
+- **Tests**: `tests/test_lan144_regression.py` calls `parse_h3c_basic` and
+  `analyze_day(load_day(...))`. `pytest tests`: 599 passed, 21 subtests, exit 0.
+  `pyright src tests`: 0 errors.
+
 ### LAN-143: Correct Missed-Window and Recovery Ops Notes (2026-10-19)
 - **Scope**: Documentation only. No Python, PowerShell, tests, config templates, `.gitignore`,
   or other runtime files. No Task Scheduler edit. `config/recovery.yaml` was not created.
