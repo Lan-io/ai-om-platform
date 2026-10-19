@@ -10,13 +10,13 @@ These are the danger zones, taken from `PROGRESS.md` (which records pitfalls nex
 
 | Pitfall | What to do | Source |
 | --- | --- | --- |
-| Enabling `StartWhenAvailable` started all four jobs together after a gap. The wrappers have no lock. Batches were interrupted or failed, and no valid daily report exists for 2026-09-25 to 2026-10-08. | Do not turn catch-up on for all four tasks. Do not start the tasks together. Recovery runs in order: basic, standard, report, registration. This needs an ops decision. | `PROGRESS.md` scheduler findings (F-8) |
-| After the 2026-10-15 reboot (Windows Update at 02:59 and 03:01), standard, report and registration did not run. Catch-up had not run them by 13:55, and the three tasks still showed `NumberOfMissedRuns=1` at 16:46. The daily triggers have no end boundary or repetition. | Do not backfill 2026-10-15. Do not call missed-window catch-up fixed. | `PROGRESS.md` scheduler findings |
+| Same-second starts on 2026-09-25, 2026-09-26, and 2026-10-08 overlapped. Those starts predate the pipeline lock. No valid daily report exists for 2026-09-25 to 2026-10-08. | Do not start the four tasks together. `StartWhenAvailable` is already set and is not ordered recovery. The wrappers now exit 3 when `temp/recovery/pipeline.lock` is busy. That skip is not a queue. | `PROGRESS.md` scheduler findings (F-8) |
+| After the 2026-10-15 reboot (Windows Update at 02:59 and 03:01), standard, report and registration did not run. They still showed `NumberOfMissedRuns=1` at 16:46 and at 2026-10-16 00:23. The operational log was disabled, so it does not state an engine reason. | Do not backfill 2026-10-15. Do not call missed-window catch-up fixed. Do not add an end boundary to force a release. The recovery coordinator is not registered, and `config/recovery.yaml` is not approved. | `PROGRESS.md` scheduler findings |
 | A same-day rerun overwrites that date under `raw/`, `data/`, `reports/` and `backups/`. | Copy and hash the morning artifacts first. The 2026-10-10 supplementary pass did this with 694 files. | `PROGRESS.md` scheduler findings |
 | Never re-collect a past date. The device state would be labeled with the wrong day. | The CLI now exits 2 on any `--date` that is not local today. Rebuild a past report with `generate_daily_report.py` from data on disk. There is no `--force-date`. | `PROGRESS.md` |
 | Manual serial wrappers do not prove that catch-up works. | Do not mark the risk fixed without a separate ops decision. | `PROGRESS.md` scheduler findings |
 | Do not run `--all` or raise concurrency unless the user asks for it. | Treat as a hard rule. | `AGENTS.md` Hard Rules |
-| Do not collect when the machine is off the office network. | Follow the sequential catch-up order. | `PROGRESS.md`; `AGENTS.md` |
+| Do not collect when the machine is off the office network. | Do not start the four daily tasks together. These notes do not authorize a manual recollection or a 2026-10-15 backfill. | `PROGRESS.md`; `AGENTS.md` |
 
 See [scheduling](../features/scheduling.md) and [daily inspection workflow](../features/daily-inspection-workflow.md).
 

@@ -38,7 +38,7 @@ python scripts/collect.py --profile basic --all
 | 项 | 值 |
 | --- | --- |
 | 名称 | `AI-OM-basic-daily` |
-| 触发 | 每天 02:30；错过则开机后补跑（StartWhenAvailable） |
+| 触发 | 每天 02:30。注册片段带 StartWhenAvailable。该标志不是漏窗后的按序自动补跑 |
 | 完整命令行 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <仓库根>\scripts\run_basic_all.ps1` |
 | 起始于 | 仓库根 |
 | 运行账户 | 当前采集用户 Interactive / Limited（须能读 `~/.ssh`） |
@@ -116,7 +116,7 @@ Unregister-ScheduledTask -TaskName "AI-OM-basic-daily" -Confirm:$false
 | 现象 | 先查 | 处置 |
 | --- | --- | --- |
 | 任务未出现 / `Get-ScheduledTask` 找不到 | 是否在本机注册、名称是否为 `AI-OM-basic-daily` | 按上文「注册」重跑；不要另起 standard 任务 |
-| 到点没跑，LastRunTime 很旧 | 用户未登录（Interactive）；机器休眠/关机 | 登录采集账户；`StartWhenAvailable` 会在开机后补跑。若必须未登录运行，另改 LogonType 并更新本文件 |
+| 到点没跑，LastRunTime 很旧 | 用户未登录（Interactive）；机器休眠/关机 | 登录采集账户。`StartWhenAvailable` 不保证开机后补跑。若必须未登录运行，另改 LogonType 并更新本文件 |
 | LastTaskResult ≠ 0，日志无 collect SUMMARY | 包装脚本是否把 Python stderr 当成终止错误 | Windows PowerShell 5.1 上 `$ErrorActionPreference = Stop` 与原生 stderr 的 `2>&1` 管道会在 SUMMARY 和 `exit=` 之前打断脚本。日志只有 start、没有正文和 `exit=` 时先看这个，不要先归因到策略、脚本路径或工作目录。动作仍须 `-ExecutionPolicy Bypass`，工作目录仍是仓库根，入口仍是 `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_basic_all.ps1` |
 | 日志有 `[error] unexpected` / 找不到 python | `.venv` 被删或未装依赖 | 恢复 `.venv` 并 `pip install -r requirements.txt`；脚本回退的 `python` 须在该账户 PATH 上 |
 | `summary_basic.json` 的 `failed>0` | 单台 SSH / 命令失败，不是调度器假成功 | 看 `devices[].status=fail` 的 id 与 `message`；看当日 `data/YYYY-MM-DD/<id>/meta_basic.json`。环境/账号问题记失败 id，禁止改 required 伪装成功 |
@@ -129,23 +129,48 @@ collect 退出码：`0` 应采全部成功 / `1` 至少一台采集失败 / `2` 
 
 四个日批包装在写 `start` 之前共用程序根 `temp/recovery/pipeline.lock`。锁被占用则退出码 3，日志含
 `skip=lock`，此时还不启动 Python。退出码 3 不是设备失败（1），也不是完成（0）。打不开锁是退出码 4。
-漏窗补齐见 `docs/ops-windows-recovery.md`。该协调器尚未部署，不改 02:30，也不另开第五个日批任务。
+漏窗协调器代码已合入 main，尚未注册。说明见 `docs/ops-windows-recovery.md`。
+不改 02:30，也不另开第五个日批任务。本文件不是注册、改任务或回填的授权。
 
 ## 离开办公网
 
-采集机不在办公网时不要采集。四个日批都开了 StartWhenAvailable，
-机器醒来会在同一秒把 basic、standard、日报、登记一起补跑。
-日报会在当天 `data/` 出现之前以退出码 2 结束。
-登记表会把这一天空索引写进去，采集写完后不会自动再重建。
+采集机不在办公网时不要采集。
 
-回到办公网之后再补，不要四件套同一秒启动：
+四个日批的注册片段都带 `StartWhenAvailable`。该属性不是安全串行恢复，
+也不表示四个独立任务会按 basic、standard、日报、登记的依赖顺序自动补跑。
 
-- 2026-09-25：失败记录已经在盘上。只补日报，再跑登记（登记会重建索引）。不要为这一天再登设备。
-- 2026-09-26 至 2026-09-28：采集被中断，没有 summary。按 basic、standard、日报、登记的顺序各跑完一轮。
+已经记下的现场事实：
 
-仍用现有包装脚本，不传 `--date`。采集写的是动手那一天的目录，不是上面列出的历史日期。
-不要给 `collect.py` 加 `--date 2026-09-26` 这类参数去补造原始数据。
-已落盘的日期要重出日报，用 `generate_daily_report.py --date`。不改触发时间，不提高并发。
+- 2026-10-15：basic 在 02:34 完成。02:59 与 03:01 有 Windows Update 重启。
+  standard、日报、登记没有当日包装日志。13:55 这三个任务是 Ready 且没有在跑。
+  16:46，以及 2026-10-16 00:23，它们的 `NumberOfMissedRuns` 仍是 1。
+  任务计划程序操作日志当时是关闭的，没有事件写明引擎因何没有启动。
+  不要把空的 `EndBoundary` 写成已经证实的跳过原因。
+- 2026-09-25、2026-09-26、2026-10-08：多个日批在同一秒启动。日报在当天
+  `data/` 出现之前以退出码 2 结束，登记在数据还没有时重建了索引。
+  这些启动发生在四个包装取得 `temp/recovery/pipeline.lock` 之前。
+
+现在的四个包装在写 `start` 之前抢这把锁。抢不到则退出码 3，日志是 `skip=lock`，
+该阶段的 Python 不启动。跳过不是排队等待，也不是按依赖顺序补跑。
+
+正常夜里仍是 02:30、03:30、04:00、04:15 的时钟触发。漏窗协调器的代码已在 main
+（`78b48d7`，PR #62），没有注册恢复任务。`config/recovery.yaml` 不存在，也未获批准。
+2026-10-19 的只读预检结论是 `READY_FOR_OPERATOR_DECISION`。现有配置和设备清单里
+没有可安全推荐的办公网探测锚点。负责人尚未批准 host、port、timeout，以及是否允许备用。
+LAN-121 仍未完成最终验收。
+
+记录在案的约束，不是施工单：
+
+- 不要四个任务同一秒启动。
+- 包装脚本不传 `--date`。采集写入动手那一天，不是历史日期。
+- 不要用 `collect.py --date` 补造原始数据。
+- 已落盘的日期要重出日报，用 `generate_daily_report.py --date`。
+- 2026-09-25 的失败记录已经在盘上。当时写的是只补日报再跑登记，不要为这一天再登设备。
+- 2026-09-26 至 2026-09-28 的采集被中断，没有 summary。当时写的是按顺序各跑完一轮。
+- 2026-10-15 不回补。
+
+上述记录不是授权。不得据此注册恢复任务、修改任务计划程序、手动补采，或回填 2026-10-15。
+不改触发时间，不提高并发。
 
 ## 禁止
 

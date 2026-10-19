@@ -34,14 +34,26 @@ The wrapper prefers `.venv\Scripts\python.exe`, changes to the program root from
 
 **Registration wrapper.** It runs registration then `scripts/rebuild_cockpit_index.py`. The rebuild is an extra step inside the task, not another task.
 
-### Caveats from Phase 3 (2026-10-15)
+### Caveats
 
-These are open. Do not describe them as fixed.
+These are open. Do not describe the missed window as fixed.
 
-- **No lock.** The wrappers have no mutual exclusion. All four daily tasks have `StartWhenAvailable` set. When the machine had been off, the scheduler started jobs together and they ran concurrently. Phase 2 found no valid report for 2026-09-25 to 2026-10-08 after such an event. Do not enable catch-up on all four tasks without an ops decision.
-- **Missed runs not caught up.** After a Windows Update reboot on 2026-10-15, three tasks still showed `NumberOfMissedRuns=1` after the 08:59 logon. Their daily triggers have no end boundary and no repetition. Manual serial runs of the wrappers do not prove catch-up works.
-- **Recovery is manual and serial.** Run basic, standard, report, registration in that order, one at a time. Never recollect a past date. For a day that already has data, rebuild only the report with `scripts/generate_daily_report.py --date`, then run registration so the index rebuilds. See the "off the office network" sections of the runbooks, and [Pitfalls](../background/pitfalls.md).
-- **Off the office network.** Do not collect when the machine is not on the office network. A catch-up run then writes an empty index for that day, and a later collection does not rebuild it automatically.
+- **Flag, not recovery.** All four daily tasks have `StartWhenAvailable` set. That flag is not
+  ordered catch-up. Same-second starts on 2026-09-25, 2026-09-26, and 2026-10-08 overlapped and
+  predate the pipeline lock. Phase 2 found no valid report for 2026-09-25 to 2026-10-08 after
+  that period.
+- **Lock skips.** The four wrappers take `temp/recovery/pipeline.lock` before `start`. A busy
+  lock exits 3 and does not start that stage. The skip is not a queue. The serial recovery
+  coordinator is code on main and is not registered. `config/recovery.yaml` is not present and
+  is not approved.
+- **Missed runs not caught up.** After a Windows Update reboot on 2026-10-15, standard, report,
+  and registration still showed `NumberOfMissedRuns=1` at 16:46 and at 2026-10-16 00:23. The
+  operational log was disabled, so it does not state an engine reason. Do not treat the empty
+  end boundary as a proven cause. Do not add an end boundary. A manual serial run does not prove
+  catch-up works, and these notes do not authorize one.
+- **Off the office network.** Do not collect when the machine is not on the office network. Do not
+  start the four tasks in the same second. Never recollect a past date. Do not backfill
+  2026-10-15. See the runbooks and [Pitfalls](../background/pitfalls.md).
 
 ### Migration
 
@@ -58,7 +70,8 @@ These are open. Do not describe them as fixed.
 
 - Task times or limits: change them in the runbook and re-register on the machine. Do not edit the other tasks while adding one.
 - Wrapper behavior: all wrappers share the same helper block. Change them together.
-- A lock or catch-up policy needs an ops decision first.
+- Do not add an end boundary, and do not register the recovery coordinator, without a separate
+  operator decision. The pipeline lock is already in the four daily wrappers.
 
 ## Key source files
 

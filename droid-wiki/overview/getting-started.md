@@ -69,7 +69,9 @@ The report and registration read only `data/YYYY-MM-DD/` plus inventory; they ne
 
 The four Task Scheduler wrappers in `scripts/` (`run_basic_all.ps1`, `run_standard_all.ps1`, `run_report_daily.ps1`, `run_registration_daily.ps1`) plus the weekly `run_cleanup.ps1` and the manual `run_cockpit_api.ps1` exist so PowerShell 5.1 stderr handling cannot kill a batch. Registration is the last daily step and ends with a cockpit index rebuild. Registration docs for the scheduled tasks are in `docs/ops-windows-basic-schedule.md`, `docs/ops-windows-standard-schedule.md`, `docs/ops-windows-report-schedule.md`, and `docs/ops-windows-registration-schedule.md`.
 
-Batch collection (`--all`) runs devices in inventory order, single-process, sequentially. Do not run the four daily tasks together or enable catch-up without an ops decision; see [Scheduling](../features/scheduling.md) for the reasoning.
+Batch collection (`--all`) runs devices in inventory order, single-process, sequentially. Do not
+run the four daily tasks together. `StartWhenAvailable` is already set and is not ordered
+recovery. See [Scheduling](../features/scheduling.md).
 
 ## Frontend (development machine only)
 
