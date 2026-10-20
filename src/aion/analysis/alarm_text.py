@@ -457,10 +457,78 @@ def collapse_port_repeats(findings: list[AlarmFinding]) -> list[AlarmFinding]:
     return out
 
 
+_PORT_COUNT_SUFFIX = re.compile(r"（当日 \d+ 次 up/down）$")
+
+
+def _port_down_base_title(title: str) -> str:
+    base = _PORT_COUNT_SUFFIX.sub("", (title or "").strip()).strip()
+    return base or "端口近期 Down"
+
+
+def _safe_repeat(value: object) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if value is None:
+        return 1
+    if isinstance(value, int) and value >= 1:
+        return value
+    return None
+
+
+def port_down_port_problem(port: str, count: int | None) -> str:
+    """One port's Down sentence. ``count is None`` means the count is not known."""
+    name = (port or "").strip() or "未知端口"
+    if count is None:
+        return f"端口近期 Down，{name}，次数见明细"
+    return f"端口近期 Down（当日 {count} 次 up/down），{name}"
+
+
+def _multi_port_down_problem(items: list[AlarmFinding]) -> str | None:
+    """Group sentence for several Down ports.
+
+    States the port count and the summed event count, then up to four
+    ``name×count`` labels. Does not reuse the first port's count as the
+    group total. Returns None when the items are not a multi-port Down
+    group, so the single-port wording stays unchanged.
+    """
+    if len(items) < 2 or any(item.kind != "port_down" for item in items):
+        return None
+    base = _port_down_base_title(items[0].title)
+    unclear = f"{base}，多个端口，次数见明细"
+    order: list[str] = []
+    counts: dict[str, int] = {}
+    for item in items:
+        name = (item.entity or "").strip()
+        count = _safe_repeat(item.repeat_count)
+        if not name or count is None:
+            return unclear
+        previous = counts.get(name)
+        if previous is None:
+            counts[name] = count
+            order.append(name)
+        elif previous != count:
+            return unclear
+    if len(order) < 2:
+        return None
+    total = sum(counts[name] for name in order)
+    shown = "、".join(f"{name}×{counts[name]}" for name in order[:4])
+    if len(order) > 4:
+        shown += " 等"
+    return f"{base}，{len(order)} 个端口共 {total} 次：{shown}"
+
+
 def brief_problem(items: list[AlarmFinding]) -> str:
-    """Short risk-table text: title + ports/entities, no raw log or OID dump."""
+    """Short risk-table text: title + ports/entities, no raw log or OID dump.
+
+    A multi-port Down group states how many ports and how many events, plus
+    each shown port's own count. It does not prefix that list with the first
+    port's 「当日 N 次」.
+    """
     if not items:
         return ""
+    grouped = _multi_port_down_problem(items)
+    if grouped is not None:
+        return grouped
     head = items[0]
     label = head.title
     if len(items) > 1 and not (head.repeat_count and head.repeat_count > 1):

@@ -31,6 +31,8 @@ For each of today's rows, each key is looked up in yesterday's index:
 
 If any key of a row is continuing, the row is marked continuing and takes the maximum value. Otherwise it is new with 1. Yesterday's keys that are absent today become `resolved` entries, with no `consecutive_days`. Each trend list is sorted by severity, hostname, code and port. `trend.counts` holds the three totals.
 
+An `alarm_port_down` trend row does not copy the group `problem`. Its text names only that row's port and the matching `port_repeats` count. When a multi-port row has no per-port count, the text says the count is in the detail and does not keep a number from the group sentence. A one-port legacy sentence that names no other port is left as written.
+
 Age comes only from this chain of daily reports. It does not come from device timestamps and does not depend on NTP. The user-facing wording is in `docs/reporting.md` and [risk detection](../../features/risk-detection.md).
 
 ### Resource deltas

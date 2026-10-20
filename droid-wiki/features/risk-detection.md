@@ -59,6 +59,7 @@ Backups count as present when `config_backup.collected=true` or the day's `backu
 
 - Same device, same risk type: one row, one deduction. Level and deduction come from the heaviest alarm in the group, not the first.
 - Same device, same port, several up/down events in one day: one row, one deduction, text reads "当日 N 次 up/down".
+- Same device, several ports: still one row and one deduction. The sentence states the port count and the summed event count, then up to four `name×count` labels. The first port's count is not the group total.
 - Different problems on one device stay as separate rows. Rows sort by P0 to P3, then hostname.
 
 Note: `docs/reporting.md` says both "not merged" (in the report-structure part) and "merged by type" (in the alarm part). The second is the scoring rule described here.

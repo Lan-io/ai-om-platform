@@ -115,6 +115,27 @@ def _fail_profiles(record: DeviceRecord) -> list[str]:
     return [name for name in PROFILES if record.statuses.get(name) == "fail"]
 
 
+def _port_repeats(items: list[Any]) -> list[dict[str, Any]]:
+    """Per-port event counts in first-seen order. Not a score input."""
+    out: list[dict[str, Any]] = []
+    for item in items:
+        name = str(getattr(item, "entity", "") or "").strip()
+        if not name:
+            continue
+        raw = getattr(item, "repeat_count", 1)
+        if isinstance(raw, bool):
+            count = 1
+        else:
+            try:
+                count = int(raw)
+            except (TypeError, ValueError):
+                count = 1
+        if count < 1:
+            count = 1
+        out.append({"port": name, "repeat_count": count})
+    return out
+
+
 def _heaviest_alarm(items: list[Any]) -> Any:
     """Same-kind group representative: worst severity, then highest deduction.
 
@@ -167,6 +188,10 @@ def _alarm_risks(record: DeviceRecord) -> tuple[list[dict[str, Any]], list[dict[
             "port": ports[0] if ports else None,
             "ports": ports,
         }
+        if kind == "port_down":
+            repeats = _port_repeats(items)
+            if repeats:
+                extra["port_repeats"] = repeats
         risks.append(
             _risk(
                 record,
