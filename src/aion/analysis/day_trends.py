@@ -13,7 +13,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-from aion.analysis.alarm_text import normalize_ifname
+from aion.analysis.alarm_text import normalize_ifname, port_down_port_problem
 from aion.analysis.load_day import as_float
 from aion.paths import daily_analysis_file
 
@@ -144,6 +144,47 @@ def _sort_trend_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return rows
 
 
+def _repeat_for_port(row: dict[str, Any], port_key: str) -> int | None:
+    """Return that port's own count, or None when the row cannot say it safely."""
+    raw = row.get("port_repeats")
+    if not isinstance(raw, list) or not port_key:
+        return None
+    found: int | None = None
+    for item in raw:
+        if not isinstance(item, dict):
+            return None
+        name = str(item.get("port") or "").strip()
+        if not name or normalize_ifname(name) != port_key:
+            continue
+        value = item.get("repeat_count")
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            return None
+        if found is not None and found != value:
+            return None
+        found = value
+    return found
+
+
+def _port_down_entry_problem(
+    row: dict[str, Any],
+    *,
+    display_port: str,
+    port_key: str,
+) -> str:
+    """One trend row: this port and this port's count, never the group sentence."""
+    count = _repeat_for_port(row, port_key)
+    if count is not None:
+        return port_down_port_problem(display_port, count)
+    ports = ports_from_risk(row)
+    problem = str(row.get("problem") or "")
+    mentions_other = any(
+        name and normalize_ifname(name) != port_key and name in problem for name in ports
+    )
+    if len(ports) > 1 or mentions_other or not problem.strip():
+        return port_down_port_problem(display_port, None)
+    return problem
+
+
 def _entry(
     row: dict[str, Any],
     *,
@@ -162,6 +203,13 @@ def _entry(
             display_port = port_key
     elif isinstance(row.get("port"), str) and row.get("port"):
         display_port = str(row.get("port"))
+    problem = row.get("problem") or ""
+    if code == "alarm_port_down" and port_key:
+        problem = _port_down_entry_problem(
+            row,
+            display_port=display_port or port_key,
+            port_key=port_key,
+        )
     item: dict[str, Any] = {
         "device_id": row.get("device_id") or device_id,
         "hostname": row.get("hostname") or "",
@@ -171,7 +219,7 @@ def _entry(
         "severity": row.get("severity") or "",
         "code": code,
         "port": display_port or None,
-        "problem": row.get("problem") or "",
+        "problem": problem,
         "status": status,
         "status_label": STATUS_LABELS[status],
     }

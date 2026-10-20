@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-19
+**Last Updated**: 2026-10-20
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -8,7 +8,22 @@
 
 ## 1. Current Status & Active Issues
 
-- **LAN-144 (this branch, not merged)**: Health review of main `9b87cbb`.
+- **LAN-146 (this branch, not merged)**: Port-down group text no longer uses the first port's
+  count as the whole group's count. A multi-port `alarm_port_down` row states the
+  port count and the summed event count, then up to four `name×count` labels.
+  `port_repeats` stores each port's own count. `repeat_count` stays the group max,
+  `sample_count` stays the sum, and the row is still one P2 deduction. A trend row
+  names only its own port and that port's count. A stored multi-port sentence with
+  no per-port counts becomes 「次数见明细」 instead of being copied. No P0–P3,
+  threshold, deduction, planned-shutdown, or port-identification change. No environment
+  parser change. No device SSH, no `--all`, no Task Scheduler edit, and no write to
+  production `raw/` `data/` `reports/` `backups/` `logs/` or `data/cockpit.sqlite`.
+  Does not close LAN-121. Offline replay of the stored 2026-10-20 dev-08 and dev-20
+  logs was under `temp/lan146-replay` only. Those two production risk rows stay
+  deduction 3. dev-20 reads 5 ports, 30 events (was 「当日 6 次」 plus five names).
+  dev-08 reads 6 ports, 36 events (was 「当日 2 次」 plus six names).
+  `pytest tests`: 602 passed, 0 failed, 0 skipped, 21 subtests. pyright `src tests`: 0 errors.
+- **LAN-144 (Done)**: Merged on main as `d9f8610` (PR #80). Health review of main `9b87cbb`.
   DPtech `%@%@` ciphertext is masked as one token before timestamp stripping
   and before the `$digit$` rule. The `Building configuration...` /
   `Current configuration:` preamble is dropped. A one-space indent difference

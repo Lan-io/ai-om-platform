@@ -7,12 +7,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-146: State each port's own Down count (2026-10-20)
+- **Scope**: `alarm_text.brief_problem`, `risk_engine` port-down rows, and
+  `day_trends` port-down entries. Docs: `docs/reporting.md` and the analysis
+  wiki notes. Tests: `tests/test_lan146_regression.py`. No parser, profile,
+  threshold, deduction, inventory, wrapper, or Task Scheduler change. No device
+  SSH, no `--all`, and no write to production `raw/` `data/` `reports/`
+  `backups/` `logs/` or SQLite. Does not close LAN-121. Not merged.
+- **Misread**: After `collapse_port_repeats`, `brief_problem` kept `items[0].title`.
+  That title already said the first port's 「当日 N 次」, then the sentence listed
+  the other ports. `day_trends._entry` copied that group sentence onto every
+  port row. Stored 2026-10-20 `analysis.json` shows it: dev-20 says 「当日 6 次」
+  while the five ports sum to 30 (max 18); dev-08 says 「当日 2 次」 while the
+  six ports sum to 36 (max 18). Deduction on each row was already 3.
+- **Fix**: A multi-port Down sentence states the port count and the summed event
+  count, then up to four `name×count` labels in first-seen order. One port still
+  says 「当日 N 次 up/down」 when N > 1. The risk row gains `port_repeats`.
+  `repeat_count` remains the max and `sample_count` remains the sum. A trend row
+  for `alarm_port_down` uses that port's own count. Without a per-port count, a
+  multi-port sentence is not copied; the row says 「次数见明细」. A one-port
+  legacy sentence that names no other port is unchanged.
+- **Replay**: Temp root `temp/lan146-replay` only, from the stored 2026-10-20
+  dev-08 and dev-20 logs plus the stored 2026-10-19 analysis. Production
+  `reports/2026-10-20/analysis.json`, `reports/2026-10-19/analysis.json`, and
+  `data/cockpit.sqlite` SHA-256 values were unchanged. Replay sentences:
+  dev-20 「5 个端口共 30 次：…29×6、…45×2、…40×18、…43×2 等」; dev-08 「6 个端口共
+  36 次：…40×2、…29×18、…42×2、…41×2 等」. Each trend row names one port and that
+  port's count, including …38×2 and …30×10. Both rows stay P2, deduction 3.
+- **Tests**: `pytest tests` 602 passed, 0 failed, 0 skipped, 21 subtests, exit 0.
+  `pyright src tests` 0 errors.
+
 ### LAN-144: Stop false DPtech backup diffs and H3C legend counts (2026-10-19)
 - **Scope**: `backup_continuity.py`, `h3c_basic.py`, `tests/test_lan144_regression.py`,
   and this review note. No new dependency. No basic-profile command. No P0–P3 or
   deduction change. No Task Scheduler edit. No recovery-coordinator deploy.
   No `--all`, no device SSH, and no write to production `raw/` `data/` `reports/`
-  `backups/` `logs/`. Not merged. Does not close LAN-121. Related to LAN-121.
+  `backups/` `logs/`. Merged on main as `d9f8610` (PR #80). Does not close LAN-121. Related to LAN-121.
   Open PR #59 is not modified.
 - **Backup compare**: A DPtech `%@%@` ciphertext is one token and is re-encoded on
   each `show running-config`. A weekday inside that token was stripped first, and
