@@ -32,9 +32,26 @@ IRF is mapped into the shared stack shape with `stack_type: "irf"`. `irf_configu
 
 ### Environment
 
-- **Power.** `power` first, then `power_supply` when `power` is blank. Single-line `Power 1 State: Normal` and the multi-line layout (used by S5120-EI and S5130S) are both read. `supplying` counts state `Normal`.
-- **Fans.** Only the `fan` input. Comment in code: `display environment` is the temperature table, so it is not a fan fallback (unlike DPtech). Same two layouts as power, so a `Fault` state in the multi-line form is kept.
-- **Temperature.** `environment` only. Rows like `0 hotspot 1 35 0 80 97 NA` set `current_c`; status is `Alarm` at or above the alarm limit, `Warning` at or above the warning limit, else `Normal`. `upper_c` holds the warning limit.
+- **Power.** `power` first, then `power_supply` when `power` is blank. Three layouts:
+  single-line `Power 1 State: Normal`, the multi-line `Slot` / `Power n` /
+  `State :` form, and a `PowerID State` table. The table reads `Mode` only when
+  the header has that column, so `1 Normal AC -- -- --` stays state `Normal`
+  and mode `AC`. `Chassis N` or `Slot N` is stored on `chassis`. `supplying`
+  counts state `Normal`.
+- **Fans.** Only the `fan` input. `display environment` is the temperature
+  table, so it is not a fan fallback. Same single-line and multi-line layouts
+  as power, plus `Fan-tray N` / `Status :` and the `Fan Status Speed` rows
+  under it. A tray without a Status line is not invented as Normal. Tray ids
+  are `TRAY<n>` so they do not collide with `FAN<n>`.
+- **Temperature.** `environment` only. `0 hotspot 1 35 0 80 97 NA` and the
+  chassis form `1 1 hotspot 1 28 0 80 95 98` set `current_c`. Status is
+  `Alarm` at or above the alarm limit, `Warning` at or above the warning
+  limit, else `Normal`. `upper_c` holds the warning limit. `lower_c` holds the
+  lower column. A `hotspot` row with no leading slot uses the preceding
+  `Slot N` header. The four-column `SlotNo Temperature Lower limit Upper limit`
+  table stores both limits. A current value strictly above that upper limit is
+  `AboveUpper`, not `Normal`. `abnormal` counts only `Alarm` and `Warning`, so
+  `AboveUpper` does not add the existing temperature P2.
 
 ### Alarms and logs
 
@@ -56,7 +73,9 @@ IRF is mapped into the shared stack shape with `stack_type: "irf"`. `irf_configu
 ## Entry points for modification
 
 - Fixing F-5: change `_alarm_lines()` in `src/aion/parsers/h3c_standard.py` to skip the chassis header and add a multi-chassis fixture to `tests/test_h3c_standard.py`.
-- New layout for fans or power: extend `_iter_multiline_units()`.
+- New layout for fans or power: extend `_iter_multiline_units()`,
+  `_parse_fan_trays()`, or `_parse_powerid_table()`. Do not count `AboveUpper`
+  in `abnormal` unless `docs/reporting.md` adds that deduction.
 - Clock zones: `_TZ_OFFSET_RE` and `parse_h3c_clock_line()`.
 
 ## Key source files

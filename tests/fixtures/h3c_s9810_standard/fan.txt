@@ -1,0 +1,37 @@
+ Chassis 1:
+
+ Fan-tray 1:
+
+ Status    : Normal
+
+ Fan number: 6
+
+ Fan  Status      Speed(rpm)
+
+ ---  ----------  ----------
+
+  1   Normal      7828
+
+  2   Normal      7684
+
+ Fan-tray 2:
+
+
+
+ Status    : Normal
+
+ Fan  Status      Speed(rpm)
+
+ ---  ----------  ----------
+
+  1   Normal      7953
+
+ Chassis 2:
+
+ Fan-tray 1:
+
+ Status    : Normal
+
+ Fan  Status      Speed(rpm)
+
+  1   Normal      6973

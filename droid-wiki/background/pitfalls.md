@@ -29,7 +29,7 @@ See [scheduling](../features/scheduling.md) and [daily inspection workflow](../f
 | An ok command with empty output used to suppress `command_failed` when the parser fell through to a failed fallback. | Suppression follows the command the parser reads. Successful empty output (logs, "no information" notices) stays silent. | `PROGRESS.md` |
 | Whitespace-only success has `bytes > 0` but no content. | Use the `nonblank` meta field (`bool(text.strip())`). Old meta without it keeps the `bytes` rule, so history is not reclassified. | `PROGRESS.md` |
 | A field that is parsed but never consumed is a dead signal. `environment.fans` was parsed for 42 days. dev-14 and dev-15 showed `healthy` with `State : Fault` until it was wired into risks. | Wire every new parsed field into `load_day` or the risk engine. | `PROGRESS.md` |
-| `environment_unparsed` warnings on S9810, S5120, AC6005, USG9560 and S5130S formats are expected. | The warning is the guardrail, not a regression. Leave it until parsers cover those formats. | `PROGRESS.md` (F-4) |
+| `environment_unparsed` on Huawei AC6005 and USG9560 environment tables is still expected. | H3C S9810, S5120, and S5130S layouts are parsed (LAN-147). Other unrecognized text must still warn. `AboveUpper` is not a new P2. | `PROGRESS.md` (F-4) |
 | `too many parameters` is now a CLI reject phrase, so Huawei `Error:Too many parameters found` marks a command not-ok. | Keep this in mind when a command seems to fail without output. | `PROGRESS.md` |
 
 See [parsers](../systems/parsers/index.md), [day loading](../systems/analysis/day-loading.md) and [risk engine](../systems/analysis/risk-engine.md).

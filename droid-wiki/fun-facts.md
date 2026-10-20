@@ -31,7 +31,10 @@ By byte size, the three largest Python files in `src/` and `tests/` are:
 
 The largest production file is `src/aion/ssh/client.py` at about 37 KB. The regression suites are twice its size.
 
-A search for `TODO`, `FIXME` and `HACK` under `src/` finds nothing. Loose ends go into numbered follow-ups in `PROGRESS.md` instead. The F-4 note, for example, lists the exact switch models (S9810, S5120, AC6005, USG9560, S5130S) whose environment output is still unparsed. The code emits an `environment_unparsed` warning for them on purpose.
+A search for `TODO`, `FIXME` and `HACK` under `src/` finds nothing. Loose ends
+go into numbered follow-ups in `PROGRESS.md` instead. The F-4 note still names
+Huawei AC6005 and USG9560, whose environment output is unparsed on purpose.
+H3C S9810, S5120, and S5130S layouts from that note are parsed.
 
 ## A web server made of nothing much
 

@@ -80,7 +80,7 @@ Parsers write these next to the meta files. Fields below are from a real H3C dev
 | File | Fields |
 | --- | --- |
 | `stack.json` | `stack_type` (for example `irf`), `members[]` (`chassis_id`, `role`, `priority`, `irf_port1`, `irf_port2`), `raw_source`. |
-| `environment.json` | `power` (`present`, `supplying`, `count`, `items[]` with `chassis`, `id`, `online`, `mode`, `state`, `role`, plus `source`); `fans` (`present`, `count`, `items[]`, `source`); `temperature` (`source`, `count`, `abnormal`, `max_c`, `items[]` with `chassis`, `slot`, `sensor`, `status`, `current_c`, `upper_c`); `inputs` (`power`, `fans`, `temperature`: lists of command names the data came from). |
+| `environment.json` | `power` (`present`, `supplying`, `count`, `items[]` with `chassis`, `id`, `online`, `mode`, `state`, `role`, plus `source`); `fans` (`present`, `count`, `items[]`, `source`); `temperature` (`source`, `count`, `abnormal`, `max_c`, `items[]` with `chassis`, `slot`, `sensor`, `status`, `current_c`, `lower_c`, `upper_c`). `abnormal` counts status `Alarm` and `Warning` only. H3C `AboveUpper` means the four-column upper limit was exceeded and is not a scored abnormal. `inputs` (`power`, `fans`, `temperature`: lists of command names the data came from). |
 | `alarms.json` | `active_count`, `max_severity`, `active_sample[]`, `trap_count`, `log_count`, `recent_log_count`, `recent_log_last_24h_count`, `recent_log_sample[]`, `recent_log_events[]`, `time_filter`, `inputs` (`alarms`, `logs`). |
 | `clock.json` | `device_time`, `timezone`, `ntp_synchronized`, `ntp_detail`, `inputs.ntp[]`. |
 

@@ -10,16 +10,15 @@ See also [pitfalls](../background/pitfalls.md), [risk detection](../features/ris
 
 ## Parser coverage (F-4)
 
-All of these are guarded on purpose. The parser emits an `environment_unparsed` warning instead of guessing, so a gap is visible and does not read as healthy.
+H3C S9810, S5120-EI, S5120-SI, and S5130S environment tables are parsed
+(LAN-147). The rows below are still guarded on purpose. The parser emits an
+`environment_unparsed` warning instead of guessing, so a gap is visible and
+does not read as healthy.
 
 | Device family | Unparsed format |
 | --- | --- |
-| Huawei S9810 | `Fan-tray` and `PowerID` tables |
-| H3C S5120 | `SlotNo` temperature table |
-| H3C S5120-SI | `hotspot` output without a slot column |
 | Huawei AC6005 | `Slot 0: Fan 0 is normal.` and the `PWRI` row |
-| USG9560 | `Slotid` and `No Present mode State` tables |
-| H3C S5130S | `PowerID` table |
+| Huawei USG9560 | `Slotid` and `No Present mode State` tables |
 
 Fix path: add a fixture from real output, extend the parser, keep the warning for other shapes. See [parsers](../systems/parsers/index.md).
 

@@ -73,6 +73,25 @@ _UNIT_HDR_RE = re.compile(
 )
 _STATE_KV_RE = re.compile(r"^State\s*:\s*(?P<state>\S+)", re.IGNORECASE)
 
+# S9810: "Chassis 1:" / "PowerID State Current..." / "1 Normal 3.79 ..."
+# S5130S adds a Mode column: "1 Normal AC -- -- --"
+_CHASSIS_HDR_RE = re.compile(r"^Chassis\s+(?P<id>\d+)\s*:?\s*$", re.IGNORECASE)
+_POWERID_HDR_RE = re.compile(r"^PowerID\s+State\b", re.IGNORECASE)
+_POWER_ROW_RE = re.compile(
+    r"^(?P<id>\d+)\s+(?P<state>[A-Za-z][A-Za-z-]*)\b",
+)
+_POWER_ROW_MODE_RE = re.compile(
+    r"^(?P<id>\d+)\s+(?P<state>[A-Za-z][A-Za-z-]*)\s+(?P<mode>\S+)",
+)
+
+# S9810 fans: "Fan-tray 1:" / "Status : Normal" / "1 Normal 7828"
+_FAN_TRAY_RE = re.compile(r"^Fan-tray\s+(?P<id>\d+)\s*:?\s*$", re.IGNORECASE)
+_STATUS_KV_RE = re.compile(r"^Status\s*:\s*(?P<state>\S+)", re.IGNORECASE)
+_FAN_SPEED_HDR_RE = re.compile(r"^Fan\s+Status\s+Speed\b", re.IGNORECASE)
+_FAN_SPEED_ROW_RE = re.compile(
+    r"^(?P<id>\d+)\s+(?P<state>[A-Za-z][A-Za-z-]*)\s+(?P<speed>\d+)\s*$",
+)
+
 # 0     hotspot 1 35 0      80       97     NA
 _TEMP_RE = re.compile(
     r"^(?P<slot>\d+)\s+(?P<sensor>hotspot|inflow|outflow)\s+"
@@ -80,6 +99,32 @@ _TEMP_RE = re.compile(
     r"(?P<warning>-?\d+)\s+(?P<alarm>-?\d+)",
     re.IGNORECASE,
 )
+# S9810: chassis, then slot, then the same sensor columns.
+_TEMP_CHASSIS_RE = re.compile(
+    r"^(?P<chassis>\d+)\s+(?P<slot>\d+)\s+"
+    r"(?P<sensor>hotspot|inflow|outflow)\s+"
+    r"(?P<sid>\d+)\s+(?P<temp>-?\d+)\s+(?P<lower>-?\d+)\s+"
+    r"(?P<warning>-?\d+)\s+(?P<alarm>-?\d+)",
+    re.IGNORECASE,
+)
+# S5120-SI: slot is a preceding "Slot N" header, not a column.
+_TEMP_SENSOR_RE = re.compile(
+    r"^(?P<sensor>hotspot|inflow|outflow)\s+"
+    r"(?P<sid>\d+)\s+(?P<temp>-?\d+|NA)\s+"
+    r"(?P<lower>-?\d+|NA)\s+(?P<warning>-?\d+|NA)\s+"
+    r"(?P<alarm>-?\d+|NA)\b",
+    re.IGNORECASE,
+)
+_TEMP_SLOTNO_HDR_RE = re.compile(
+    r"^SlotNo\b.*\bTemperature\b.*\bLower\b.*\bUpper\b",
+    re.IGNORECASE,
+)
+# S5120-EI: "1 37 0 55" under that header. No warning/alarm columns.
+_TEMP_FOUR_RE = re.compile(
+    r"^(?P<slot>\d+)\s+(?P<temp>-?\d+)\s+(?P<lower>-?\d+)\s+(?P<upper>-?\d+)\s*$"
+)
+# Alarm/Warning feed temperature.abnormal (existing P2). AboveUpper does not.
+_SCORED_TEMP_STATUS = frozenset({"Alarm", "Warning"})
 
 _ALARM_DATA_RE = re.compile(
     r"^(?P<slot>\S+)\s+(?P<cpu>\S+)\s+(?P<level>\S+)\s+(?P<info>.+)$"
@@ -205,36 +250,153 @@ def _iter_multiline_units(text: str, kind: str):
             pending = None
 
 
+def _online_for(state: str) -> str:
+    return "Absent" if state.lower() == "absent" else "Present"
+
+
+def _power_item(
+    chassis: int | None,
+    unit_id: object,
+    state: str,
+    mode: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "chassis": chassis,
+        "id": f"PWR{unit_id}",
+        "online": _online_for(state),
+        "mode": mode,
+        "state": state,
+        "role": None,
+    }
+
+
+def _fan_item(
+    chassis: int | None,
+    unit_id: str,
+    state: str,
+    speed: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "chassis": chassis,
+        "id": unit_id,
+        "online": _online_for(state),
+        "speed": speed,
+        "mode": None,
+        "state": state,
+    }
+
+
+def _header_chassis(line: str) -> int | None:
+    """Chassis id from ``Chassis N`` or ``Slot N``. None when the line is neither."""
+    chassis_m = _CHASSIS_HDR_RE.match(line)
+    if chassis_m:
+        return int(chassis_m.group("id"))
+    slot_m = _SLOT_HDR_RE.match(line)
+    if slot_m:
+        return int(slot_m.group("slot"))
+    return None
+
+
+def _parse_powerid_table(text: str) -> list[dict[str, Any]]:
+    """PowerID rows. Mode is read only when the header has that column."""
+    chassis: int | None = None
+    in_table = False
+    has_mode = False
+    items: list[dict[str, Any]] = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        header_chassis = _header_chassis(line)
+        if header_chassis is not None:
+            chassis = header_chassis
+            in_table = False
+            continue
+        if _POWERID_HDR_RE.match(line):
+            in_table = True
+            has_mode = re.search(r"\bMode\b", line, re.IGNORECASE) is not None
+            continue
+        if not in_table:
+            continue
+        if has_mode:
+            row = _POWER_ROW_MODE_RE.match(line)
+            if not row:
+                continue
+            items.append(
+                _power_item(chassis, row.group("id"), row.group("state"), row.group("mode"))
+            )
+            continue
+        row = _POWER_ROW_RE.match(line)
+        if not row:
+            continue
+        items.append(_power_item(chassis, row.group("id"), row.group("state")))
+    return items
+
+
+def _parse_fan_trays(text: str) -> list[dict[str, Any]]:
+    """Fan-tray status plus the speed rows under ``Fan Status Speed``.
+
+    Blank lines between ``Fan-tray N:`` and ``Status :`` stay inside the tray.
+    A tray without a Status line is not invented as Normal.
+    """
+    chassis: int | None = None
+    pending_tray: int | None = None
+    in_speed = False
+    items: list[dict[str, Any]] = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        header_chassis = _header_chassis(line)
+        if header_chassis is not None:
+            chassis = header_chassis
+            pending_tray = None
+            in_speed = False
+            continue
+        tray_m = _FAN_TRAY_RE.match(line)
+        if tray_m:
+            pending_tray = int(tray_m.group("id"))
+            in_speed = False
+            continue
+        if pending_tray is not None:
+            status_m = _STATUS_KV_RE.match(line)
+            if status_m:
+                items.append(
+                    _fan_item(chassis, f"TRAY{pending_tray}", status_m.group("state"))
+                )
+                pending_tray = None
+                continue
+        if _FAN_SPEED_HDR_RE.match(line):
+            in_speed = True
+            continue
+        if not in_speed:
+            continue
+        speed_m = _FAN_SPEED_ROW_RE.match(line)
+        if not speed_m:
+            continue
+        items.append(
+            _fan_item(
+                chassis,
+                f"FAN{speed_m.group('id')}",
+                speed_m.group("state"),
+                speed_m.group("speed"),
+            )
+        )
+    return items
+
+
 def _parse_power(text: str) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
     for raw in text.splitlines():
         m = _PWR_RE.match(raw.strip())
         if not m:
             continue
-        state = m.group("state")
-        online = "Absent" if state.lower() == "absent" else "Present"
-        items.append(
-            {
-                "chassis": None,
-                "id": f"PWR{m.group('id')}",
-                "online": online,
-                "mode": None,
-                "state": state,
-                "role": None,
-            }
-        )
+        items.append(_power_item(None, m.group("id"), m.group("state")))
     if not items:
         for slot, unit_id, state in _iter_multiline_units(text, "power"):
-            items.append(
-                {
-                    "chassis": slot,
-                    "id": f"PWR{unit_id}",
-                    "online": "Absent" if state.lower() == "absent" else "Present",
-                    "mode": None,
-                    "state": state,
-                    "role": None,
-                }
-            )
+            items.append(_power_item(slot, unit_id, state))
+    if not items:
+        items.extend(_parse_powerid_table(text))
     present = sum(1 for i in items if i["online"] == "Present")
     supplying = sum(1 for i in items if str(i["state"]).lower() == "normal")
     return {
@@ -251,61 +413,145 @@ def _parse_fans(text: str) -> dict[str, Any]:
         m = _FAN_RE.match(raw.strip())
         if not m:
             continue
-        state = m.group("state")
-        online = "Absent" if state.lower() == "absent" else "Present"
-        items.append(
-            {
-                "chassis": None,
-                "id": f"FAN{m.group('id')}",
-                "online": online,
-                "speed": None,
-                "mode": None,
-                "state": state,
-            }
-        )
+        items.append(_fan_item(None, f"FAN{m.group('id')}", m.group("state")))
     if not items:
         for slot, unit_id, state in _iter_multiline_units(text, "fan"):
-            items.append(
-                {
-                    "chassis": slot,
-                    "id": f"FAN{unit_id}",
-                    "online": "Absent" if state.lower() == "absent" else "Present",
-                    "speed": None,
-                    "mode": None,
-                    "state": state,
-                }
-            )
+            items.append(_fan_item(slot, f"FAN{unit_id}", state))
+    if not items:
+        items.extend(_parse_fan_trays(text))
     present = sum(1 for i in items if i["online"] == "Present")
     return {"present": present, "count": len(items), "items": items}
 
 
+def _opt_int(token: str) -> int | None:
+    if token.lower() == "na":
+        return None
+    return int(token)
+
+
+def _limit_status(current: int, warning: int | None, alarm: int | None) -> str:
+    if alarm is not None and current >= alarm:
+        return "Alarm"
+    if warning is not None and current >= warning:
+        return "Warning"
+    return "Normal"
+
+
+def _temp_item(
+    *,
+    chassis: int | None,
+    slot: int | None,
+    sensor: str | None,
+    status: str,
+    current: int,
+    lower: int | None,
+    upper: int | None,
+) -> dict[str, Any]:
+    return {
+        "chassis": chassis,
+        "slot": slot,
+        "sensor": sensor,
+        "status": status,
+        "current_c": current,
+        "lower_c": lower,
+        "upper_c": upper,
+    }
+
+
+def _temp_from_limits(
+    match: re.Match[str],
+    *,
+    chassis: int | None,
+    slot: int,
+) -> dict[str, Any]:
+    current = int(match.group("temp"))
+    warning = int(match.group("warning"))
+    alarm = int(match.group("alarm"))
+    return _temp_item(
+        chassis=chassis,
+        slot=slot,
+        sensor=f"{match.group('sensor')} {match.group('sid')}",
+        status=_limit_status(current, warning, alarm),
+        current=current,
+        lower=int(match.group("lower")),
+        upper=warning,
+    )
+
+
 def _parse_temperature(text: str, *, source: str | None) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
+    slot_header: int | None = None
+    slotno_table = False
     for raw in text.splitlines():
-        m = _TEMP_RE.match(raw.strip())
-        if not m:
+        line = raw.strip()
+        if not line:
             continue
-        current = int(m.group("temp"))
-        warning = int(m.group("warning"))
-        alarm = int(m.group("alarm"))
-        if current >= alarm:
-            status = "Alarm"
-        elif current >= warning:
-            status = "Warning"
-        else:
-            status = "Normal"
+        slot_m = _SLOT_HDR_RE.match(line)
+        if slot_m:
+            slot_header = int(slot_m.group("slot"))
+            continue
+        if _TEMP_SLOTNO_HDR_RE.match(line):
+            slotno_table = True
+            continue
+        chassis_m = _TEMP_CHASSIS_RE.match(line)
+        if chassis_m:
+            items.append(
+                _temp_from_limits(
+                    chassis_m,
+                    chassis=int(chassis_m.group("chassis")),
+                    slot=int(chassis_m.group("slot")),
+                )
+            )
+            continue
+        classic = _TEMP_RE.match(line)
+        if classic:
+            items.append(
+                _temp_from_limits(classic, chassis=None, slot=int(classic.group("slot")))
+            )
+            continue
+        sensor_m = _TEMP_SENSOR_RE.match(line)
+        if sensor_m:
+            current = _opt_int(sensor_m.group("temp"))
+            if current is None:
+                continue
+            warning = _opt_int(sensor_m.group("warning"))
+            alarm = _opt_int(sensor_m.group("alarm"))
+            items.append(
+                _temp_item(
+                    chassis=None,
+                    slot=slot_header,
+                    sensor=f"{sensor_m.group('sensor')} {sensor_m.group('sid')}",
+                    status=_limit_status(current, warning, alarm),
+                    current=current,
+                    lower=_opt_int(sensor_m.group("lower")),
+                    upper=warning,
+                )
+            )
+            continue
+        if not slotno_table:
+            continue
+        four = _TEMP_FOUR_RE.match(line)
+        if not four:
+            continue
+        current = int(four.group("temp"))
+        upper = int(four.group("upper"))
+        # Strictly over the device upper limit. Equal stays Normal.
+        # AboveUpper is not Alarm/Warning, so abnormal stays 0 until
+        # docs/reporting.md defines a deduction for this table.
+        status = "AboveUpper" if current > upper else "Normal"
         items.append(
-            {
-                "chassis": None,
-                "slot": int(m.group("slot")),
-                "sensor": f"{m.group('sensor')} {m.group('sid')}",
-                "status": status,
-                "current_c": current,
-                "upper_c": warning,
-            }
+            _temp_item(
+                chassis=None,
+                slot=int(four.group("slot")),
+                sensor=None,
+                status=status,
+                current=current,
+                lower=int(four.group("lower")),
+                upper=upper,
+            )
         )
     currents = [i["current_c"] for i in items]
-    abnormal = sum(1 for i in items if i["status"] != "Normal")
+    abnormal = sum(1 for i in items if i["status"] in _SCORED_TEMP_STATUS)
     return {
         "source": source,
         "count": len(items),

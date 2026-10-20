@@ -1,0 +1,15 @@
+ Chassis 1:
+
+ PowerID State Current(A)  Voltage(V)  Power(W)
+
+ 1       Normal 3.79       55.62      210.79
+
+ 4       Normal 2.38       56.06      133.42
+
+ Chassis 2:
+
+ PowerID State Current(A)  Voltage(V)  Power(W)
+
+ 1       Normal 4.43       56.00      248.08
+
+ 4       Fault 0.00 0.00 0.00
