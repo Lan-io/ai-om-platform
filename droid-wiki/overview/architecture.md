@@ -7,12 +7,17 @@ The platform is a single-machine pipeline: a Windows Task Scheduler chain runs c
 ```mermaid
 graph LR
     subgraph Nightly batch (Windows Task Scheduler)
-        A["run_basic_all.ps1<br/>02:30"] --> C
-        B["run_standard_all.ps1<br/>03:30"] --> C
+        L["temp/recovery/pipeline.lock<br/>one stage at a time"]
+        A["run_basic_all.ps1<br/>02:30"] --> L
+        B["run_standard_all.ps1<br/>03:30"] --> L
+        E["run_report_daily.ps1<br/>04:00"] --> L
+        G["run_registration_daily.ps1<br/>04:15"] --> L
+        A --> C
+        B --> C
         C["scripts/collect.py"] --> D["Network devices<br/>read-only SSH"]
         D --> C
-        E["run_report_daily.ps1<br/>04:00"] --> F["generate_daily_report.py"]
-        G["run_registration_daily.ps1<br/>04:15"] --> H["generate_registration.py"]
+        E --> F["generate_daily_report.py"]
+        G --> H["generate_registration.py"]
         H --> I["rebuild_cockpit_index.py"]
     end
     C --> R["raw/YYYY-MM-DD/&lt;device-id&gt;/"]
@@ -30,6 +35,8 @@ graph LR
 
 Collection happens twice (basic, then standard), each run writing raw text plus structured JSON. The report step reads only `data/` and writes the formal deliverables; registration reads `analysis.json` plus inventory; the index rebuild projects the day into SQLite. The cockpit process never collects anything and reads only the index and archived report files.
 
+The four wrappers take the program-root pipeline lock `temp/recovery/pipeline.lock` before their `start` line; a busy lock skips that stage with exit 3. The serial recovery coordinator behind that lock is code on main and is not registered ([Recovery](../systems/recovery.md)).
+
 ## Component boundaries
 
 The `src/aion/` package has one directory per responsibility. Collect code looks things up in tables; it does not branch on hostname or IP.
@@ -45,6 +52,7 @@ The `src/aion/` package has one directory per responsibility. Collect code looks
 | Report rendering | `src/aion/report/` | Jinja2 templates producing `daily_inspection.html` (and an optional debug `.md`) |
 | Registration | `src/aion/registration/` | Asset register assembly and `registration.xlsx` via openpyxl |
 | Cockpit | `src/aion/cockpit/` | SQLite index builder, read models, queries, stdlib HTTP API + static hosting |
+| Missed-window recovery | `src/aion/recovery/` | Serial catch-up coordinator: kernel pipeline lock, day-artifact classification, fail-closed stages (code on main, not registered) |
 | Platform services | `src/aion/config.py`, `src/aion/inventory.py`, `src/aion/license.py`, `src/aion/paths.py`, `src/aion/thresholds.py`, `src/aion/cleanup.py` | Settings, inventory loading, offline license, data root resolution, thresholds, retention cleanup |
 | CLI entrypoints | `scripts/` | Thin wrappers plus PowerShell batch scripts for Task Scheduler |
 | Frontend | `frontend/src/` | React 18 + TypeScript + Vite + ECharts cockpit UI, built to `frontend/dist` (committed) |
@@ -93,13 +101,13 @@ The server binds only `127.0.0.1:8766`; there is no `--host` option. The API con
 
 ## Languages and sizes
 
-Data collected on 2026-10-15:
+Data collected on 2026-10-21:
 
 | Area | Files | Lines |
 | --- | --- | --- |
-| Python source (`src/aion/`) | 51 | 13,995 |
-| Python entrypoints (`scripts/`) | 14 | 2,076 |
-| Tests (`tests/`, incl. 13 fixture dirs of real device output) | 34 | 14,383 |
+| Python source (`src/aion/`) | 57 | 16,052 |
+| Python entrypoints (`scripts/`) | 15 | 2,161 |
+| Tests (`tests/`, incl. 15 fixture dirs of real device output) | 40 | 17,430 |
 | Frontend (`frontend/src/`, TypeScript/TSX/CSS) | 43 | 3,245 |
 
 Python dominates the runtime; TypeScript exists only for the cockpit UI and is pre-built into `frontend/dist` so the collection machine never needs Node. The test suite is slightly larger than the production code, which is deliberate: behavior is locked by contract tests per ticket (see [Testing](../how-to-contribute/testing.md)).

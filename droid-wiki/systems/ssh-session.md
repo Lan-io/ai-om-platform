@@ -13,7 +13,7 @@ The layer knows nothing about vendors, profiles or file layout. It receives a ho
 | Path | Role |
 | --- | --- |
 | `src/aion/ssh/__init__.py` | Re-exports `SSHClient` and `SSHError` only. |
-| `src/aion/ssh/client.py` | Everything else: errors, host key check, algorithm policy, auth, read loop, output cleanup (about 860 lines of logic). |
+| `src/aion/ssh/client.py` | Everything else: errors, host key check, algorithm policy, auth, read loop, output cleanup (about 1,200 lines of logic). |
 | `src/aion/cli_reject.py` | Shared CLI reject phrases, used by both this layer and collect. |
 | `tests/test_ssh_client.py` | Unit tests with fake channels and a fake clock. |
 

@@ -7,6 +7,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Wiki: Refresh Pages, Add Recovery Page, Remove Video (2026-10-21)
+- **Scope**: User-requested housekeeping, no Linear ticket. `droid-wiki/` only, plus this record
+  and the LAN-147 status line in `PROGRESS.md`. No `aion` runtime code change; no profile,
+  command-table, threshold, or scheduling change. No collection, no device SSH, no Task
+  Scheduler edit, and no write to production data.
+- **Wiki update**: pages refreshed to the merged state of main (`d007dd5`): new
+  `systems/recovery.md` page, refreshed statistics in `by-the-numbers.md`, coverage of the two
+  GitHub Droid workflows and the pipeline lock, stale `.cursorignore`/`.vscode` references
+  removed, and the two remaining ticket citations stripped. `.wiki-meta.json` page order
+  updated (59 pages).
+- **Video removal**: the committed `droid-wiki/video/` files (`overview.mp4`, poster, two
+  caption tracks) were deleted, and the local gitignored `.factory/video/` build workspace
+  (about 1.3 GB) was removed. The overview video is postponed to project wrap-up.
+- **Registration correction**: LAN-147 was recorded as "this branch, not merged" although its
+  squash merge is on origin/main as `d007dd5` (PR #87); `PROGRESS.md` and this entry now say
+  merged. LAN-121 stays open.
+
 ### LAN-147: Parse remaining H3C standard environment tables (2026-10-20)
 - **Scope**: `src/aion/parsers/h3c_standard.py` (`_parse_powerid_table`,
   `_parse_fan_trays`, `_parse_temperature`, and the power/fan fallbacks that
@@ -16,7 +33,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   No command table, P0–P3, threshold, deduction, inventory, wrapper, or Task
   Scheduler change. No device SSH, no `--all`, and no write to production
   `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not close
-  LAN-121. Not merged.
+  LAN-121. Merged on main as `d007dd5` (PR #87).
 - **Before**: Those layouts parsed as count 0 with `source` set, so the report
   showed `environment_unparsed`. S9810 Chassis 2 PowerID 4 `Fault` never became
   a power item. The existing `display alarm` row still produced

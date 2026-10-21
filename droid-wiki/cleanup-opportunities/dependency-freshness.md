@@ -45,8 +45,8 @@ These matter only on a development machine. `frontend/dist` is committed, and th
 
 ## Gaps
 
-- No `.github/` directory, so no Dependabot or similar config. Verified absent in the repo root. Another tool outside the repo was not checked.
+- `.github/workflows/` holds two Droid agent workflows (pull-request review, `@droid` mentions). There is no Dependabot or similar dependency-update config; the four runtime pins are reviewed by hand.
 - PyYAML has no upper bound, unlike the others.
-- Frontend uses caret ranges. Whether a lockfile exists was not checked.
+- Frontend uses caret ranges, with `frontend/package-lock.json` committed.
 
 Back to [index](index.md).

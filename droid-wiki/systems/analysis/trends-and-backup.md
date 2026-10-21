@@ -65,9 +65,9 @@ An NTP mismatch does not change `consecutive_days`. It only hides the device-rec
 
 The previous file is the first older day that has a non-empty `<id>.cfg`. Equal raw text is `unchanged` at once. Otherwise both sides go through `normalize_backup_text`, which:
 
-- Drops banner commands (`header login/shell/information/motd`, `banner ...`, `motd ...`) and standalone `!` or blank lines.
+- Drops banner commands (`header login/shell/information/motd`, `banner ...`, `motd ...`), the `Building configuration...` and `Current configuration:` preamble lines, and standalone `!` or blank lines.
 - Strips inline wall-clock tokens such as ISO and slash dates, month-name dates, weekdays, `CST/UTC/GMT/HKT` and bare `HH:MM:SS`. MAC-style colon groups are protected by a lookahead.
-- Replaces re-encoded secrets with `<CIPHER>`: Huawei `%^%#...%^%#`, `$c$`, `$h$` and `$<digit>$` strings, values after `cipher`, `irreversible-cipher` or `encrypted`, and `password <n> <value>`.
+- Replaces re-encoded secrets with `<CIPHER>`: a whole DPtech `%@%@` token is one `<CIPHER>` and is masked before the timestamp pass (the token can hold weekday or `$n$` slices), then Huawei `%^%#...%^%#`, `$c$`, `$h$` and `$<digit>$` strings, values after `cipher`, `irreversible-cipher` or `encrypted`, and `password <n> <value>`.
 
 Real command additions or removals still count as `changed`. For `changed`, `short_change_summary` records a one-line summary of at most 80 characters, such as `较 2024-05-01：+2/-1 行；<first changed line>`. A full diff is never stored. Backup status is not a score input. Only `backup_missing` is, and it is evaluated in the [risk engine](risk-engine.md). The roster counts changed devices in `counts.backup_changed` and adds a sentence to `backup_summary`. The capture feature is described in [config backup](../../features/config-backup.md).
 

@@ -76,7 +76,7 @@ Task Scheduler, recollect by hand, or backfill 2026-10-15.
 
 The recovery coordinator code is on main and is not registered. `config/recovery.yaml` is not
 present and is not approved. There is no approved office-network probe anchor. See
-`docs/ops-windows-recovery.md`.
+[Missed-window recovery](systems/recovery.md) and `docs/ops-windows-recovery.md`.
 
 ## Starting the cockpit
 
@@ -166,6 +166,7 @@ See [background/pitfalls.md](background/pitfalls.md) and [how-to-monitor.md](how
 | `docs/ops-windows-registration-schedule.md` | Registration task, ends with index rebuild |
 | `docs/ops-windows-cleanup-schedule.md` | Weekly retention cleanup |
 | `docs/ops-windows-cockpit.md` | Manual cockpit start |
+| `docs/ops-windows-recovery.md` | Missed-window recovery runbook (coordinator not registered) |
 | `docs/conventions.md` | Directory layout, program root vs data root |
 | `scripts/run_basic_all.ps1` | Basic wrapper |
 | `scripts/run_standard_all.ps1` | Standard wrapper |
@@ -173,6 +174,8 @@ See [background/pitfalls.md](background/pitfalls.md) and [how-to-monitor.md](how
 | `scripts/run_registration_daily.ps1` | Registration plus rebuild wrapper |
 | `scripts/run_cleanup.ps1` | Cleanup wrapper |
 | `scripts/run_cockpit_api.ps1` | Manual cockpit launcher |
+| `scripts/_pipeline_lock.ps1` | Shared pipeline lock for the four daily wrappers |
+| `scripts/recovery_check.py`, `scripts/run_recovery_check.ps1` | Recovery coordinator CLI and wrapper (not registered) |
 | `scripts/rebuild_cockpit_index.py` | Index rebuild (`--all-days`) |
 | `src/aion/config.py` | `resolve_data_root` |
 | `config/settings.example.yaml` | Settings template, retention defaults |

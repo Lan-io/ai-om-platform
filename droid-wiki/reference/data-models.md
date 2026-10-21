@@ -119,6 +119,9 @@ Top level:
 | `severity` | `P0` to `P3`. |
 | `code` | Rule code, for example `collect_fail`. |
 | `problem`, `impact`, `recommendation` | Report text. |
+| `ports`, `sample`, `sample_full` | Evidence for `alarm_*` rows: the ports involved and the kept sample lines. |
+| `sample_count`, `repeat_count` | `sample_count` is the summed event count; `repeat_count` is the largest per-port count. Neither changes the deduction. |
+| `port_repeats` | On `alarm_port_down` rows: each port's own count as `{port, repeat_count}`, in first-seen order. The sentence names the port count, the summed events, and up to four `name×count` labels. |
 | `deduction` | Points removed from the health score. |
 | `trend` | `new` or `continuing`. |
 | `trend_label` | Display label for `trend`. |

@@ -52,7 +52,7 @@ ask:
 The closure protocol is a hard rule in `AGENTS.md` (sections "Hard Rules" and "Development Approach", "任务交接闭环").
 A change is done when all of these are true:
 
-1. The full or relevant test suite passes at 100%. (The suite is about 530 tests; pyright reports 0 errors.)
+1. The full or relevant test suite passes at 100%. (The suite is about 620 tests; pyright reports 0 errors.)
 2. The Git commit is detailed and strict: it says what changed and which ticket it belongs to.
 3. `PROGRESS.md` has a short technical-English entry: current state, core decisions, and pitfalls to avoid.
 4. `CHANGELOG.md` has an entry in Keep a Changelog style, naming the ticket and the boundary of the change.

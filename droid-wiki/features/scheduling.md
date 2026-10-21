@@ -44,8 +44,8 @@ These are open. Do not describe the missed window as fixed.
   that period.
 - **Lock skips.** The four wrappers take `temp/recovery/pipeline.lock` before `start`. A busy
   lock exits 3 and does not start that stage. The skip is not a queue. The serial recovery
-  coordinator is code on main and is not registered. `config/recovery.yaml` is not present and
-  is not approved.
+  coordinator is code on main and is not registered; see [Missed-window recovery](../systems/recovery.md).
+  `config/recovery.yaml` is not present and is not approved.
 - **Missed runs not caught up.** After a Windows Update reboot on 2026-10-15, standard, report,
   and registration still showed `NumberOfMissedRuns=1` at 16:46 and at 2026-10-16 00:23. The
   operational log was disabled, so it does not state an engine reason. Do not treat the empty
@@ -62,6 +62,7 @@ These are open. Do not describe the missed window as fixed.
 ## Integration points
 
 - Chain behavior and artifacts: [Daily inspection workflow](daily-inspection-workflow.md).
+- Locks and catch-up coordinator: [Missed-window recovery](../systems/recovery.md).
 - Collection scripts: [Collection](../systems/collection.md).
 - Registration steps: [Deployment](../deployment.md).
 - Weekly task detail: [Data retention and cleanup](data-retention.md).
@@ -82,6 +83,9 @@ These are open. Do not describe the missed window as fixed.
 | `scripts/run_report_daily.ps1` | Report wrapper. |
 | `scripts/run_registration_daily.ps1` | Registration and index wrapper. |
 | `scripts/run_cleanup.ps1` | Weekly cleanup wrapper. |
+| `scripts/_pipeline_lock.ps1` | Shared pipeline lock helper for the four daily wrappers. |
+| `scripts/recovery_check.py`, `scripts/run_recovery_check.ps1` | Recovery coordinator CLI and wrapper (not registered). |
+| `docs/ops-windows-recovery.md` | Recovery runbook and deployment checklist. |
 | `scripts/_data_root.ps1` | Resolves the data root for log location. |
 | `scripts/run_cockpit_api.ps1` | Manual cockpit launcher. |
 | `docs/ops-windows-migrate.md` | Migration steps. |

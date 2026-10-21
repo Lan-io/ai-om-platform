@@ -17,6 +17,7 @@ This page gathers the trust boundaries of AI-OM-Platform in one place. The platf
 | Runtime data | Never committed | `.gitignore` |
 | Input | Strict validation, fail closed | inventory loader, config, cockpit read model |
 | License | Expiry check only | `src/aion/license.py` |
+| Recovery probe | Office-network probe targets come only from an operator-approved `config/recovery.yaml` (gitignored); unapproved or missing rules stop recovery before any stage | `src/aion/recovery/probe.py` |
 | Outbound traffic | None at runtime | by design |
 
 ## Read-only device access
@@ -51,13 +52,12 @@ The server answers `GET` only. Other methods get 405. It sets `nosniff`, `X-Fram
 
 - SSH private keys stay in `~/.ssh/`. The inventory holds only the key file name, such as `nmclaw_rsa`. The path becomes `~/.ssh/<ssh_key>` at run time. No key material is in the repository.
 - `config/settings.yaml` and `config/license.json` are gitignored. Only `config/settings.example.yaml` is committed.
-- Three ignore files have different jobs (`docs/conventions.md`). Do not copy one into another.
+- Two ignore files have different jobs (`docs/conventions.md`). Do not copy one into another.
 
 | File | Purpose |
 | --- | --- |
-| `.gitignore` | Keeps runtime data, settings, license, venv and `node_modules/` out of Git. `frontend/dist` is committed |
-| `.cursorindexingignore` | Keeps bulk data out of the AI index. Files can still be opened by hand |
-| `.cursorignore` | Hides venv, `.env`, private keys and settings from AI tools. Best effort, not a secrets manager |
+| `.gitignore` | Keeps runtime data, machine settings (`config/settings.yaml`, `config/license.json`, `config/recovery.yaml`), license, venv, caches and `node_modules/` out of Git. `frontend/dist` is committed |
+| `.markdownlintignore` | Excludes paths from markdown lint |
 
 ## Runtime data is never committed
 

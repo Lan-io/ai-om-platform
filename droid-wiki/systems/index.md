@@ -13,6 +13,7 @@ The `aion` package splits into subsystems that follow the data flow. A nightly r
 | [Analysis](analysis/index.md) | Risk and health calculation over stored data. |
 | [Report](report.md) | Daily HTML and JSON report rendering. |
 | [Registration](registration.md) | The device registration workbook (`registration.xlsx`). |
+| [Missed-window recovery](recovery.md) | `src/aion/recovery/`: the pipeline lock, day-artifact classification, and the serial catch-up coordinator (code on main, not registered). |
 | [Platform services](platform-services.md) | Shared config, paths, inventory, license and other support code. |
 | [Cockpit](cockpit/index.md) | The read-only SQLite index and local web workbench. |
 

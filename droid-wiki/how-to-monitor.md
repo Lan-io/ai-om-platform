@@ -20,6 +20,8 @@ Every wrapper writes one file per day in the data root's `logs/` directory. When
 | `AI-OM-registration-daily` | `logs/registration-YYYY-MM-DD.log` (registration and rebuild, or a skip line) |
 | `AI-OM-cleanup-weekly` | `logs/cleanup-YYYY-MM-DD.log` |
 | Cockpit (manual) | `logs/cockpit-api-YYYY-MM-DD.log` |
+| Recovery check (manual, not registered) | `logs/recovery-YYYY-MM-DD.log` (coordinator) and `logs/recovery-{stage}-YYYY-MM-DD.log` (stage output) |
+| Pipeline lock skips (program root, not the data root) | `temp/recovery/pipeline-skips.log` |
 
 What a log looks like:
 
@@ -38,7 +40,9 @@ Exit codes:
 | registration | done | failure (rebuild still runs) | bad config (rebuild is skipped) |
 | cleanup | done (also dry-run) | no exit code available | bad `--date-ref` or retention value |
 
-Task Scheduler's `LastTaskResult` matches the wrapper's exit code.
+Task Scheduler's `LastTaskResult` matches the wrapper's exit code. The four daily wrappers can also end in `3` (pipeline
+lock busy; the stage was skipped before its `start` line, recorded in `temp/recovery/pipeline-skips.log`) or `4` (the
+lock file could not be opened). A `3` is retryable, not a failure of the stage itself.
 
 ## Morning check
 
@@ -105,7 +109,7 @@ The repo has an acceptance skill for the cockpit at `.agents/skills/verify-cockp
 - No push alerts by mail, chat or SMS. Nothing tells you a job failed.
 - No real-time view. The cockpit is a read-only retrospective of the last collection, and the server only binds `127.0.0.1`.
 - No health endpoint, metrics export or tracing.
-- No lock or heartbeat on the wrappers. Overlap or a missed run shows up only in the logs and in `NumberOfMissedRuns`.
+- The wrappers take a pipeline lock, but nothing alerts on a skipped stage. A lock skip shows up only in `temp/recovery/pipeline-skips.log`, the stage log, and `NumberOfMissedRuns`.
 - No models at runtime. Nothing here calls an LLM.
 
 ## Key source files
@@ -117,6 +121,9 @@ The repo has an acceptance skill for the cockpit at `.agents/skills/verify-cockp
 | `scripts/run_report_daily.ps1` | Report wrapper, writes `report-daily-*.log` |
 | `scripts/run_registration_daily.ps1` | Registration and rebuild wrapper |
 | `scripts/run_cockpit_api.ps1` | Manual cockpit launcher |
+| `scripts/recovery_check.py`, `scripts/run_recovery_check.ps1` | Recovery coordinator (not registered) |
+| `scripts/_pipeline_lock.ps1` | Shared pipeline lock; skip lines land in `temp/recovery/pipeline-skips.log` |
+| `docs/ops-windows-recovery.md` | Recovery runbook |
 | `docs/ops-windows-basic-schedule.md` | Failure table for the collect tasks |
 | `docs/ops-windows-report-schedule.md` | Report exit codes and troubleshooting |
 | `docs/reporting.md` | Health score and risk rules |

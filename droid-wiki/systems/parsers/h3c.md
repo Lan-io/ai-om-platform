@@ -56,7 +56,7 @@ IRF is mapped into the shared stack shape with `stack_type: "irf"`. `irf_configu
 ### Alarms and logs
 
 - `display alarm` is a short table: `Slot CPU Level Info`. Level words are ordered `EMERGENCY` to `INFO` for `max_severity`.
-- **Known pitfall (F-5, `PROGRESS.md`).** On multi-chassis devices the header is `Chassis Slot CPU Level Info`. The header filter only matches `Slot CPU Level Info`, so the header is counted as an active alarm and the shifted columns leave `max_severity` null. Risk scoring is unaffected because the alarm text is still classified. I confirmed in source that the filter anchors on `Slot`; I did not re-run it against a multi-chassis capture.
+- **Known pitfall (F-5, `PROGRESS.md`).** On multi-chassis devices the header is `Chassis Slot CPU Level Info`. The header filter only matches `Slot CPU Level Info`, so the header is counted as an active alarm and the shifted columns leave `max_severity` null. Risk scoring is unaffected because the alarm text is still classified. The filter anchors on `Slot` in the source; it has not been re-run against a multi-chassis capture.
 - `logbuffer` is oldest first in Comware. `filter_recent_lines()` sorts recent lines newest first, so the sample and events do not depend on buffer order. Timestamps look like `%Aug 14 08:43:20:084 2026`. They carry no offset, so the device clock's zone is used.
 - `trapbuffer` is read in code for `trap_count` but is not in the H3C command table and not declared as an input, so the count is always 0.
 
@@ -84,5 +84,5 @@ IRF is mapped into the shared stack shape with `stack_type: "irf"`. `irf_configu
 | --- | --- |
 | `src/aion/parsers/h3c_basic.py` | Basic parser. |
 | `src/aion/parsers/h3c_standard.py` | Standard parser. |
-| `tests/test_h3c_standard.py` | Includes S5120-EI and S5130S multi-line cases. |
-| `tests/fixtures/h3c_s10506_standard`, `h3c_s5120ei_standard`, `h3c_s5130s_standard` | Real output. |
+| `tests/test_h3c_standard.py` | Includes S5120-EI, S5120-SI, S5130S and S9810 multi-line cases. |
+| `tests/fixtures/h3c_s10506_standard`, `h3c_s5120ei_standard`, `h3c_s5120si_standard`, `h3c_s5130s_standard`, `h3c_s9810_standard` | Real output. |

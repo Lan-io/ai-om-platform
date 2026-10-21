@@ -40,6 +40,14 @@ Terms used across the code, docs, and this wiki. Chinese terms appear because th
 - **Read model** — `src/aion/cockpit/read_model.py`, the validated projection from index rows to API JSON.
 - **V1 → V2 migration** — non-destructive `ALTER TABLE ADD COLUMN` index schema upgrade.
 
+## Recovery
+
+- **Pipeline lock** — `temp/recovery/pipeline.lock` under the program root. A Windows `CreateFileW` exclusive, inheritable handle shared by the four daily wrappers and by the recovery coordinator while it runs one stage. A busy lock exits 3 and skips the stage; the skip is not a queue. Not a PID file: the kernel releases it when the last handle closes.
+- **Coordinator lock** — `temp/recovery/coordinator.lock`, a second file that makes recovery orchestration single-instance.
+- **Recovery coordinator** — `src/aion/recovery/`, the serial catch-up for missed daily windows. Code on main, not registered with Task Scheduler. See [Missed-window recovery](../systems/recovery.md).
+- **Probe rules** — `config/recovery.yaml` (gitignored; template `config/recovery.example.yaml`): `approved`, `targets`, `timeout_seconds`, `allow_fallback`. Missing or unapproved rules stop recovery before any stage.
+- **Stage classification** — a `complete`, `not_started`, `blocked` or `ambiguous` verdict on one stage's artifacts, from the wrapper marker log plus summary, report and index files.
+
 ## Stacking and HA (per vendor)
 
 - **iStack / CSS** — Huawei stacking (access switches) and Cluster Switch System (S12700E core).

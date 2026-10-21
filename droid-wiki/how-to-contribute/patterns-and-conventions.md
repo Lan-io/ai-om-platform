@@ -14,6 +14,8 @@ Every CLI entrypoint returns one of three codes, and callers (PowerShell wrapper
 
 Argument errors exit 2 before any side effect: for example, `scripts/collect.py --date` validation happens in `main()` right after `parse_args`, before settings, license, inventory, or SSH. When adding an entrypoint, keep this ordering: validate args, then config, then do work.
 
+The four daily wrappers add two codes around this contract: `3` when the shared pipeline lock is busy (the stage is skipped before `start`) and `4` when the lock file cannot be opened. The recovery coordinator uses `0`, `2`, `3` and `4` with fail-closed reasons. See [Missed-window recovery](../systems/recovery.md).
+
 ## Layer responsibilities
 
 Code is organized so that each layer only knows the one below it:
@@ -44,7 +46,7 @@ Type stubs do not export paramiko internals, so some accesses need `cast(Any, ..
 
 ## Date-first storage layout
 
-All runtime data follows `raw|data|reports|backups/YYYY-MM-DD/<device-id>/`. Device ids are inventory ids, never hostnames or management IPs. New code must not invent other layouts. Runtime data directories are gitignored; committing their contents is forbidden. The three ignore files have distinct jobs: `.gitignore` (keep out of Git), `.cursorindexingignore` (skip AI indexing, still readable), `.cursorignore` (best-effort hide secrets like `config/settings.yaml` and `config/license.json`) — do not copy one into another.
+All runtime data follows `raw|data|reports|backups/YYYY-MM-DD/<device-id>/`. Device ids are inventory ids, never hostnames or management IPs. New code must not invent other layouts. Runtime data directories are gitignored; committing their contents is forbidden. Two ignore files have distinct jobs: `.gitignore` keeps runtime data, machine settings (`config/settings.yaml`, `config/license.json`, `config/recovery.yaml`), venv and caches out of Git, and `.markdownlintignore` excludes paths from markdown lint. Do not copy one into another.
 
 ## Read-only collection guarantees
 

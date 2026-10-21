@@ -80,7 +80,7 @@ An accepted command with empty output is success with count 0. An empty `alarm_a
 
 ### Fixtures drive tests
 
-Tests parse real device output stored under `tests/fixtures/`. There are 13 directories: `huawei_s12700e`, `huawei_s12700e_standard`, `huawei_s5720`, `huawei_s5720_standard`, `huawei_ac6005`, `huawei_usg9560`, `h3c_s10506_standard`, `h3c_s5120ei_standard`, `h3c_s5130s_standard`, `dptech_lsw6600`, `dptech_lsw6600_standard`, `dptech_adx3000`, `dptech_adx3000_standard`. Standard directories carry a `PROBE_RESULTS.md` that records the probe. Test files include `tests/test_huawei_standard.py`, `tests/test_h3c_standard.py`, `tests/test_dptech_standard.py`, `tests/test_huawei_basic_firewall.py`, `tests/test_dptech_basic_switch.py` and `tests/test_lan125_regression.py`. Fixtures must be real captures, not invented output.
+Tests parse real device output stored under `tests/fixtures/`. There are 15 directories: `huawei_s12700e`, `huawei_s12700e_standard`, `huawei_s5720`, `huawei_s5720_standard`, `huawei_ac6005`, `huawei_usg9560`, `h3c_s10506_standard`, `h3c_s5120ei_standard`, `h3c_s5120si_standard`, `h3c_s5130s_standard`, `h3c_s9810_standard`, `dptech_lsw6600`, `dptech_lsw6600_standard`, `dptech_adx3000`, `dptech_adx3000_standard`. Standard directories carry a `PROBE_RESULTS.md` that records the probe. Test files include `tests/test_huawei_standard.py`, `tests/test_h3c_standard.py`, `tests/test_dptech_standard.py`, `tests/test_huawei_basic_firewall.py`, `tests/test_dptech_basic_switch.py`, `tests/test_lan125_regression.py` and `tests/test_lan147_regression.py`. Fixtures must be real captures, not invented output.
 
 ## Integration points
 

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-10-15T18:30:00Z",
-  "commitHash": "d8163b85e17e924f6cbda4bbb06d1e6fbab83059",
+  "generatedAt": "2026-10-21T02:09:19.558Z",
+  "commitHash": "d007dd53b5bcc55c124a89ba39a6daa4d6a8bb07",
   "branch": "main",
-  "pageCount": 58,
+  "pageCount": 59,
   "topLevelSections": [
     "overview",
     "by-the-numbers",
@@ -46,6 +46,7 @@
     "systems/analysis/trends-and-backup.md",
     "systems/report.md",
     "systems/registration.md",
+    "systems/recovery.md",
     "systems/platform-services.md",
     "systems/cockpit/index.md",
     "systems/cockpit/sqlite-index.md",

@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-20
+**Last Updated**: 2026-10-21
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -8,7 +8,7 @@
 
 ## 1. Current Status & Active Issues
 
-- **LAN-147 (this branch, not merged)**: H3C standard environment parsing now
+- **LAN-147 (Done)**: Merged on main as `d007dd5` (PR #87). H3C standard environment parsing now
   reads six layouts that previously stayed at count 0. S9810 `PowerID` rows keep
   chassis and PowerID (`2/PWR4` state `Fault`). S9810 `Fan-tray N` / `Status`
   and the speed rows under it stay `Normal` when the text has no Fault.
@@ -182,6 +182,22 @@
 ---
 
 ## 3. Active Decisions (Phase 6)
+
+### Decisions (2026-10-21, wiki refresh and video removal — no Linear ticket)
+
+- User-requested housekeeping. `droid-wiki/` was updated incrementally to the merged state of
+  main (`d007dd5`): new `systems/recovery.md` page, refreshed statistics, current CI /
+  pipeline-lock / recovery wording, stale `.cursorignore`/`.vscode` references removed, and the
+  two remaining ticket citations stripped from pages. `.wiki-meta.json` page order updated
+  (59 pages). No code, profile, command-table, threshold, or scheduling change. No collection,
+  no device SSH, no Task Scheduler edit.
+- The committed `droid-wiki/video/` files (`overview.mp4`, poster, two caption tracks) and the
+  local gitignored `.factory/video/` build workspace were deleted. The overview video is
+  postponed to project wrap-up. This supersedes the 2026-10-16 curation note that kept the
+  video snapshot.
+- Registration correction: LAN-147 was still recorded as "this branch, not merged" while its
+  squash merge is on origin/main as `d007dd5` (PR #87). The `PROGRESS.md` status line and the
+  `CHANGELOG.md` entry now say merged. LAN-121 stays open.
 
 ### Decisions (2026-10-19, LAN-143)
 
@@ -385,7 +401,7 @@
 3. **LAN-124 leftovers (ticket Done, not reopened)**:
    - F-4 parser coverage: H3C S9810 `Fan-tray`/`PowerID`/chassis temperature,
      S5120 `SlotNo` temperature, S5120-SI `hotspot` without a slot column, and
-     S5130S `PowerID` are parsed on this branch (LAN-147). Still guarded by
+     S5130S `PowerID` are parsed on main. Still guarded by
      `environment_unparsed`: Huawei AC6005 `Slot 0: Fan 0 is normal.` / `PWRI`,
      and USG9560 `Slotid` / `No Present mode State` tables.
    - F-5 H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is counted as an active alarm and the column shift leaves `max_severity` null; risk scoring is unaffected (alarm_text still classifies the ERROR row).

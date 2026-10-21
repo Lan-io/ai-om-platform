@@ -4,8 +4,8 @@ Active contributors: LanPZ, Lan-io
 
 ## Purpose
 
-How the test suite is laid out, how to run the part you need, and the integrity rules. The suite is plain pytest: 34 files,
-about 13,000 lines, about 530 tests. There is no separate test framework (`AGENTS.md`: "不另造测试框架"). Process
+How the test suite is laid out, how to run the part you need, and the integrity rules. The suite is plain pytest: 40 files,
+about 17,400 lines, about 620 tests. There is no separate test framework (`AGENTS.md`: "不另造测试框架"). Process
 context is on [How to contribute](index.md) and [Development workflow](development-workflow.md).
 
 ## Running tests
@@ -37,16 +37,19 @@ Others: `tests/test_vendor_registry.py`, `tests/test_inventory_config.py`, `test
 ## Per-ticket regression files
 
 Hardening tickets get their own file named after the ticket: `tests/test_lan123_regression.py`,
-`tests/test_lan124_regression.py`, `tests/test_lan125_regression.py`, `tests/test_lan127_regression.py`. Each pins the
-cases found in review: for example `test_lan123_regression.py` covers transient SQLite lock versus confirmed corruption,
-readonly mode and schema migration; `test_lan125_regression.py` covers false-healthy paths in the report. When you fix
-a bug in one of those areas, add the case to the matching file or start a new `test_lanNNN_regression.py`. See [Risk engine](../systems/analysis/risk-engine.md) and
-[SQLite index](../systems/cockpit/sqlite-index.md).
+`tests/test_lan124_regression.py`, `tests/test_lan125_regression.py`, `tests/test_lan127_regression.py`,
+`tests/test_lan130_recovery.py`, `tests/test_lan132_pager.py`, `tests/test_lan144_regression.py`,
+`tests/test_lan146_regression.py`, `tests/test_lan147_regression.py`. Each pins the cases found in review: for
+example `test_lan123_regression.py` covers transient SQLite lock versus confirmed corruption, readonly mode and schema
+migration; `test_lan125_regression.py` covers false-healthy paths in the report; `test_lan130_recovery.py` pins the
+recovery coordinator and the wrapper pipeline lock. When you fix a bug in one of those areas, add the case to the
+matching file or start a new `test_lanNNN_regression.py`. See [Risk engine](../systems/analysis/risk-engine.md),
+[SQLite index](../systems/cockpit/sqlite-index.md) and [Missed-window recovery](../systems/recovery.md).
 
 ## Fixture-driven parser tests
 
-`tests/fixtures/` holds real device output, one directory per model and profile (13 directories: Huawei S5720, S12700E,
-AC6005, USG9560; H3C S5120EI, S5130S, S10506; DPtech LSW6600 and ADX3000; basic and standard variants). Parser tests
+`tests/fixtures/` holds real device output, one directory per model and profile (15 directories: Huawei S5720, S12700E,
+AC6005, USG9560; H3C S5120EI, S5120SI, S5130S, S9810, S10506; DPtech LSW6600 and ADX3000; basic and standard variants). Parser tests
 load these files and assert on the structured result. Rules:
 
 - Real output only. Do not fabricate or hand-edit device text.

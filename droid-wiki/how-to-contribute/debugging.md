@@ -13,13 +13,15 @@ For known traps see [Pitfalls](../background/pitfalls.md).
 | Question | Look at |
 | --- | --- |
 | Did the scheduled job run, and how did it end? | `logs/` under the data root, plus Task Scheduler |
+| Was a stage skipped for the pipeline lock? | `temp/recovery/pipeline-skips.log` in the program root, plus the `skip=lock` line in the stage log |
+| What did a recovery run do? | `logs/recovery-YYYY-MM-DD.log` (coordinator) and `logs/recovery-{stage}-YYYY-MM-DD.log` (stage output) |
 | What did the report see? | `reports/YYYY-MM-DD/analysis.json` |
 | Why is one device missing or failed? | `raw/YYYY-MM-DD/<device-id>/` and `data/YYYY-MM-DD/<device-id>/meta_<profile>.json` |
 | Why is the cockpit page wrong? | The report chain first (the cockpit index is derived and rebuildable), then the index |
 
 ## Wrapper and task logs
 
-The `scripts/run_*.ps1` wrappers (basic, standard, report, registration, cleanup, cockpit API) write a log per run under
+The `scripts/run_*.ps1` wrappers (basic, standard, report, registration, cleanup, cockpit API, recovery check) write a log per run under
 `logs/` in the data root, for example `report-daily-YYYY-MM-DD.log`. A run has a start header, the Python output and an
 `exit=N` footer. Python runs as `python -u` so progress is flushed while the process lives. Python CLIs print failures as
 `[error] ...` on stderr, so search the log for `[error]` first. Scheduled task names follow `AI-OM-*`, for example
@@ -37,6 +39,11 @@ From `docs/conventions.md`:
 - `1`: collection only, at least one device failed.
 - `2`: argument, inventory or config error. This includes a missing `ssh_key`, invalid inventory JSON, a non-today
   collection date, and a license failure. A license failure exits 2 before any device connection.
+
+The four daily wrappers add two codes around this contract: `3` when the pipeline lock is busy (the stage is skipped
+before its `start` line, with a `skip=lock` line in `temp/recovery/pipeline-skips.log`) and `4` when the lock file
+could not be opened. A `3` is retryable, not a failure. The recovery coordinator uses the same codes plus its own
+fail-closed reasons; see [Missed-window recovery](../systems/recovery.md).
 
 ## Ground truth for the report
 

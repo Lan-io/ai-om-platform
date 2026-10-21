@@ -33,7 +33,7 @@ copy config\settings.example.yaml config\settings.yaml
 
 ```powershell
 python scripts\_print_data_root.py   # prints the resolved data root
-python -m pytest                    # full suite (~530 tests)
+python -m pytest                    # full suite (~620 tests)
 pyright                             # type check, 0 errors expected
 ```
 
@@ -71,7 +71,9 @@ The four Task Scheduler wrappers in `scripts/` (`run_basic_all.ps1`, `run_standa
 
 Batch collection (`--all`) runs devices in inventory order, single-process, sequentially. Do not
 run the four daily tasks together. `StartWhenAvailable` is already set and is not ordered
-recovery. See [Scheduling](../features/scheduling.md).
+recovery. The four daily wrappers share a pipeline lock (`temp/recovery/pipeline.lock`) and exit 3
+when it is busy; the serial recovery coordinator behind it is code on main and is not registered.
+See [Scheduling](../features/scheduling.md) and [Missed-window recovery](../systems/recovery.md).
 
 ## Frontend (development machine only)
 

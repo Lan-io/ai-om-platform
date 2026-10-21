@@ -21,7 +21,7 @@ The network operations team for two sites (JYFWZX and LT) that manage the 22 dev
 - [Architecture](architecture.md) — how the pieces fit together, with diagrams
 - [Getting started](getting-started.md) — install, build, test, and run
 - [Glossary](glossary.md) — project vocabulary (profiles, meta files, P-levels, TOFU)
-- [Systems](../systems/index.md) — the internal building blocks (SSH layer, vendor registry, parsers, analysis, report, registration, cockpit)
+- [Systems](../systems/index.md) — the internal building blocks (SSH layer, vendor registry, parsers, analysis, report, registration, recovery, cockpit)
 - [Features](../features/index.md) — user-visible capabilities (daily workflow, backups, risk detection, cockpit, scheduling)
 - [Background](../background/index.md) — why the design looks the way it does
 - [How to contribute](../how-to-contribute/index.md) — working in this codebase

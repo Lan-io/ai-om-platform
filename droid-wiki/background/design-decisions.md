@@ -19,6 +19,17 @@ This page lists the major design choices and the reason behind each. Every row p
 
 See also [licensing and data root](../features/licensing-and-data-root.md) and [data contract](../primitives/data-contract.md).
 
+## Recovery and locking
+
+| Decision | Rationale | Record |
+| --- | --- | --- |
+| The four daily wrappers and the recovery coordinator share one kernel exclusive file lock at program-root `temp/recovery/pipeline.lock`. A second file, `temp/recovery/coordinator.lock`, makes orchestration single-instance. | Same-second scheduler starts once left the report or the index out of order. The OS releases the handle when the last handle closes, even after a crash, and an inherited handle survives the PowerShell parent. No PID file to steal. | `docs/ops-windows-recovery.md` |
+| A busy lock exits 3 and skips that stage. The skip is not a queue. | Forcing order through queued catch-up is how `StartWhenAvailable` misled operators. An explicit skip is visible in `temp/recovery/pipeline-skips.log`. | `docs/ops-windows-recovery.md` |
+| The coordinator never re-runs collection over an ambiguous day; report and registration may be repaired once. | A full collection rewrites that day's `raw/` and `data/`. Report and registration only write derived files. | `docs/ops-windows-recovery.md` |
+| Recovery stage commands never take a historical date or an all-days switch. The office-network probe reads only an operator-approved `config/recovery.yaml` (gitignored; the committed example is `approved: false` with no targets). | No guessed office address, gateway or device lives in Git, and no collection runs off the office network. Unapproved rules fail closed before any stage. | `docs/ops-windows-recovery.md`; `config/recovery.example.yaml` |
+
+The mechanics are on the [Missed-window recovery](../systems/recovery.md) page.
+
 ## Runtime and dependencies
 
 | Decision | Rationale | Record |

@@ -117,6 +117,19 @@ There is no online activation, hardware binding or signature. Template: `config/
 
 Denial raises `ConfigError` from `enforce_license()` (`src/aion/license.py`), so the CLI exits with code 2.
 
+## Recovery probe rules
+
+`config/recovery.yaml` (gitignored) holds the office-network probe rules read by `scripts/recovery_check.py` through `aion.recovery.probe.load_rules`. The committed template is `config/recovery.example.yaml`, which is unapproved and has no targets. The coordinator refuses to start a stage while the rules are not approved.
+
+| Key | Type | Default in the example | Controls |
+| --- | --- | --- | --- |
+| `approved` | bool | `false` | Must be true, or recovery refuses before any stage (`probe_unconfigured`) |
+| `targets` | list | `[]` | Non-empty list of `{host, port}` items, written by the operator. Host must be a non-blank string, port an integer 1 to 65535. Bad shapes are `probe_config_invalid` |
+| `timeout_seconds` | number | `2` | Probe connect timeout, between 0 (exclusive) and 30 |
+| `allow_fallback` | bool | `false` | When false, only the first target is probed |
+
+An approved config with every target unreachable fails closed (`probe_failed`). The file is never committed, and the repository contains no guessed host, gateway or device address. See [Missed-window recovery](../systems/recovery.md).
+
 ## Invalid values
 
 Any type error above becomes `ConfigError`, a message naming the key and the file path, and exit code 2. Nothing is silently coerced except numeric strings and a `null` `data_root`. The cockpit server (`src/aion/cockpit/serve.py`) also returns 2 for config errors.
@@ -133,6 +146,7 @@ There is no cockpit section in settings. The server takes only `--port` (default
 | --- | --- |
 | `config/settings.yaml` | Machine-specific paths and timeouts. |
 | `config/license.json` | Site-specific license. |
+| `config/recovery.yaml` | Operator-approved office-network probe targets for recovery. |
 | `raw/`, `data/`, `logs/`, `temp/`, `backups/`, `reports/` | Runtime data. Only `.gitkeep` is tracked. |
 | `data/cockpit.sqlite*` | Derived index, rebuilt from the files. |
 

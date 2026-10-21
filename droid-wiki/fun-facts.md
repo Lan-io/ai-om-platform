@@ -27,9 +27,9 @@ By byte size, the three largest Python files in `src/` and `tests/` are:
 | --- | --- |
 | `tests/test_lan123_regression.py` | about 76 KB |
 | `tests/test_daily_report.py` | about 76 KB |
-| `tests/test_lan125_regression.py` | about 59 KB |
+| `tests/test_lan130_recovery.py` | about 63 KB |
 
-The largest production file is `src/aion/ssh/client.py` at about 37 KB. The regression suites are twice its size.
+The largest production file is `src/aion/ssh/client.py` at about 45 KB. The regression suites are larger still.
 
 A search for `TODO`, `FIXME` and `HACK` under `src/` finds nothing. Loose ends
 go into numbered follow-ups in `PROGRESS.md` instead. The F-4 note still names

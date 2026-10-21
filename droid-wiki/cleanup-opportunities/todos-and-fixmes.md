@@ -4,14 +4,14 @@ Active contributors: LanPZ, Lan-io
 
 ## Purpose
 
-`rg "TODO|FIXME|HACK" src` returns nothing. The project does not leave markers in code. Open work lives in `PROGRESS.md` under "Next Steps" and in Linear tickets. That list is the real backlog, and it is below. Items come from `PROGRESS.md` lines 29-34, 83 and 144-152.
+`rg "TODO|FIXME|HACK" src` returns nothing. The project does not leave markers in code. Open work lives in `PROGRESS.md` under "Next Steps" and in Linear tickets. That list is the real backlog, and it is below. Items come from the `PROGRESS.md` "Next Steps" section and its follow-up notes.
 
 See also [pitfalls](../background/pitfalls.md), [risk detection](../features/risk-detection.md) and [scheduling](../features/scheduling.md).
 
 ## Parser coverage (F-4)
 
-H3C S9810, S5120-EI, S5120-SI, and S5130S environment tables are parsed
-(LAN-147). The rows below are still guarded on purpose. The parser emits an
+H3C S9810, S5120-EI, S5120-SI, and S5130S environment tables are parsed.
+The rows below are still guarded on purpose. The parser emits an
 `environment_unparsed` warning instead of guessing, so a gap is visible and
 does not read as healthy.
 
