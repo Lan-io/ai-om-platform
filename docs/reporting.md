@@ -130,7 +130,8 @@ HTML「巡检设备一览」备份列展示上述中文。登记表「配置备�
   解析器实际读到的命令若成功，即使输出为空或只有空白，也不提示（日志为空即无日志；空成功、仅空白，或 “There is no … information” 仍是无信息，不是失败）。
   环境段已经写了 `source` 时只发 `environment_unparsed`，不重复发 `command_failed`。
   H3C 风扇只读 `fan`（`environment` 是温度表，不是风扇回退）。H3C 电源在 `power` 为空时读 `power_supply`。Huawei 温度在
-  `temperature` 为空时读 `health`。DPtech 电源/风扇在各自命令为空时读 `environment`。Huawei `trapbuffer` 单独记为
+  `temperature` 为空、且 `health` 含温度行时读 `health`。只有 CPU/内存、没有温度行的 `health` 不是温度来源，也不写入该分区的
+  `inputs`，因此不能挡住失败的 `temperature`。DPtech 电源/风扇在各自命令为空时读 `environment`。Huawei `trapbuffer` 单独记为
   `inputs.traps`，不是 `logbuffer` 或 `alarm_active` 的回退：这两条成功（包括输出为空）不能压掉 `trapbuffer` 失败；
   `trapbuffer` 本身成功但输出为空或只有空白时不提示。未读取的命令不得写入 `inputs`，否则一条成功的无关命令会压掉
   `command_failed`。HTML 以 P3

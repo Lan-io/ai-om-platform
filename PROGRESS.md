@@ -8,6 +8,21 @@
 
 ## 1. Current Status & Active Issues
 
+- **LAN-148 (this branch, not merged)**: Huawei standard environment parsing now
+  reads the USG `No Present mode State Num` power row and the `Slotid` /
+  `Present` / `FanSpeed` fan block, and the AC sensor-name temperature row,
+  `PWRI` power row, and `Slot N: Fan N is normal.` fan sentence. The USG
+  composite column stays in `composite` and is not copied into `state`, so
+  `Abnormal(0)/Normal(2)` is not `env_power_fault` and is not rewritten as a
+  blanket Normal. A CPU/memory `display health` table is not a temperature
+  `source` and is omitted from `inputs.temperature`, so a failed `temperature`
+  command still emits `command_failed` (unevaluated, not silent, not a new
+  deduction). `health` remains the temperature fallback when it contains
+  temperature rows. S12700 / S5720 temperature, power, and fan fixtures are
+  unchanged. No command table, P0–P3, threshold, deduction, inventory,
+  wrapper, or Task Scheduler change. No device SSH, no `--all`, and no write
+  to production `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does
+  not close LAN-121. Do not merge until review.
 - **LAN-147 (Done)**: Merged on main as `d007dd5` (PR #87). H3C standard environment parsing now
   reads six layouts that previously stayed at count 0. S9810 `PowerID` rows keep
   chassis and PowerID (`2/PWR4` state `Fault`). S9810 `Fan-tray N` / `Status`
@@ -401,9 +416,11 @@
 3. **LAN-124 leftovers (ticket Done, not reopened)**:
    - F-4 parser coverage: H3C S9810 `Fan-tray`/`PowerID`/chassis temperature,
      S5120 `SlotNo` temperature, S5120-SI `hotspot` without a slot column, and
-     S5130S `PowerID` are parsed on main. Still guarded by
-     `environment_unparsed`: Huawei AC6005 `Slot 0: Fan 0 is normal.` / `PWRI`,
-     and USG9560 `Slotid` / `No Present mode State` tables.
+     S5130S `PowerID` are parsed on main. Huawei AC6005 `Slot 0: Fan 0 is normal.` /
+     `PWRI` / sensor-name temperature, and USG9560 `Slotid` / `No Present mode State`,
+     are parsed on this branch (LAN-148, not merged). A CPU/memory `display health`
+     table is not a temperature source. Other unrecognized environment text still
+     emits `environment_unparsed`.
    - F-5 H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is counted as an active alarm and the column shift leaves `max_severity` null; risk scoring is unaffected (alarm_text still classifies the ERROR row).
    - F-6 `alarm_max_severity` is loaded but still unused by scoring.
    - F-8: `StartWhenAvailable=True` is set. Same-second starts on 2026-09-25, 2026-09-26, and 2026-10-08

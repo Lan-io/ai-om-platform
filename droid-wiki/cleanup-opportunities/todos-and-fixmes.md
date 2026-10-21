@@ -11,16 +11,11 @@ See also [pitfalls](../background/pitfalls.md), [risk detection](../features/ris
 ## Parser coverage (F-4)
 
 H3C S9810, S5120-EI, S5120-SI, and S5130S environment tables are parsed.
-The rows below are still guarded on purpose. The parser emits an
-`environment_unparsed` warning instead of guessing, so a gap is visible and
-does not read as healthy.
-
-| Device family | Unparsed format |
-| --- | --- |
-| Huawei AC6005 | `Slot 0: Fan 0 is normal.` and the `PWRI` row |
-| Huawei USG9560 | `Slotid` and `No Present mode State` tables |
-
-Fix path: add a fixture from real output, extend the parser, keep the warning for other shapes. See [parsers](../systems/parsers/index.md).
+Huawei USG `No Present mode State` / `Slotid` blocks and AC `PWRI`,
+`Slot N: Fan N is normal.`, and the sensor-name temperature row are parsed
+too. A CPU/memory `display health` table is not a temperature source.
+Unrecognized environment text still emits `environment_unparsed` instead of
+reading as healthy. See [parsers](../systems/parsers/index.md).
 
 ## Analysis and risk
 
