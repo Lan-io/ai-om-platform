@@ -269,7 +269,7 @@ def _select_temperature(temp_text: str, health_text: str) -> tuple[str, str, tup
     source and is not listed in ``inputs``, so its success cannot hide a
     failed ``temperature`` command.
     """
-    chain = ("temperature", "health")
+    chain = _ENV_INPUTS["temperature"]
     if temp_text.strip():
         return temp_text, "temperature", chain
     if _parse_temperature(health_text, source=None)["count"] > 0:
