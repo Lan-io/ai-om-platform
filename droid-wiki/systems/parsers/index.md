@@ -51,7 +51,7 @@ Declared inputs must match what the parser reads. `tests/test_lan125_regression.
 
 ```mermaid
 flowchart LR
-    HW[Huawei temperature] --> HWt[temperature] --> HWh[health]
+    HW[Huawei temperature] --> HWt[temperature] -->|"only when health has temperature rows"| HWh[health]
     H3P[H3C power] --> H3a[power] --> H3b[power_supply]
     DP[DPtech power / fan] --> DPa[power or fan] --> DPe[environment]
 ```
@@ -60,7 +60,7 @@ flowchart LR
 | --- | --- | --- |
 | Huawei | power | `power` |
 | Huawei | fans | `fan` |
-| Huawei | temperature | `temperature`, then `health` |
+| Huawei | temperature | `temperature`, then `health` (the fallback only when `health` holds temperature rows) |
 | Huawei | alarms / traps / logs | `alarm_active` / `trapbuffer` / `logbuffer` (three separate sections) |
 | H3C | power | `power`, then `power_supply` |
 | H3C | fans | `fan` only |
@@ -72,7 +72,7 @@ flowchart LR
 | DPtech | alarms / logs | none / `log` |
 | all | ntp | Huawei and H3C: `ntp`, then `ntp_service`; DPtech: `ntp` |
 
-The fallback is chosen by blank text, not by parse success. Each parser keeps the primary when its `.strip()` is non-empty and reads the fallback only otherwise.
+The fallback is chosen by blank text, not by parse success. Each parser keeps the primary when its `.strip()` is non-empty and reads the fallback only otherwise. Huawei temperature adds one content check on top of that: `temperature` is preferred whenever it is non-blank, and `health` is used only when `health` itself parses to at least one temperature row. A `health` table with only CPU or memory rows is not a temperature source and is left out of `inputs.temperature`, so a failed `temperature` command still warns with `command_failed`.
 
 ### Empty accepted output is success
 

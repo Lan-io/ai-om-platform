@@ -39,6 +39,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   and `data/cockpit.sqlite` SHA-256 values were unchanged.
 - **Tests**: `pytest tests` 632 passed, 0 failed, 0 skipped, 21 subtests, exit 0.
   `pyright src tests` 0 errors.
+- **Review fix (round 1, docs only)**: `droid-wiki/systems/parsers/index.md`
+  marks the Huawei temperature fallback as conditional in the mermaid graph,
+  the declared-inputs table, and the fallback paragraph: `temperature` is
+  preferred whenever it is non-blank, and `health` is used only when it parses
+  to at least one temperature row. The generic fallback sentence no longer
+  implies that every fallback is chosen from primary blankness alone.
+  `droid-wiki/primitives/profiles.md` and `docs/profiles.md` now say the parser
+  prefers the primary instead of "picks whichever returned usable text", and
+  the `health` row of the Huawei command table marks it as the temperature
+  fallback (only when the output holds temperature rows). The LAN-125 decision
+  line in `PROGRESS.md` cross-references the LAN-148 refinement. No parser,
+  command table, risk, threshold, or deduction change. `pytest tests` 632
+  passed, 21 subtests, exit 0; `pyright src tests` 0 errors.
 
 ### Wiki: Refresh Pages, Add Recovery Page, Remove Video (2026-10-21)
 - **Scope**: User-requested housekeeping, no Linear ticket. `droid-wiki/` only, plus this record

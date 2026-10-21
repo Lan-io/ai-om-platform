@@ -31,7 +31,7 @@ basic ran cleanly on all three vendors, and the daily report depends on its outp
 
 ### Why standard is all optional
 
-Models differ: a core with CSS has no `display stack`, an access switch with iStack has no `display css status`, and some models lack temperature or environment commands. In the first version every standard command is `required=False`, so no model difference can fail a device. Tightening `required` for a subset, such as stacked cores only, needs a separate decision. Primary and fallback commands are both optional and the parser picks whichever returned usable text.
+Models differ: a core with CSS has no `display stack`, an access switch with iStack has no `display css status`, and some models lack temperature or environment commands. In the first version every standard command is `required=False`, so no model difference can fail a device. Tightening `required` for a subset, such as stacked cores only, needs a separate decision. Primary and fallback commands are both optional, and the parser prefers the primary: it reads the fallback only when the primary returned no usable text.
 
 ### Per-vendor standard variations
 

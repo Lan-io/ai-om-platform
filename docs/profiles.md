@@ -77,7 +77,7 @@
 - CSS：`tests/fixtures/huawei_s12700e_standard/PROBE_RESULTS.md`
 - 接入 iStack：`tests/fixtures/huawei_s5720_standard/PROBE_RESULTS.md`
 
-**全部 `required=no`。** 禁止按 hostname/IP 写死；主命令 + 回退命令均为 optional，解析择优。
+**全部 `required=no`。** 禁止按 hostname/IP 写死；主命令 + 回退命令均为 optional，解析优先主命令，仅在主命令为空时才读回退命令（Huawei 温度另需回退输出含温度行，见 `docs/reporting.md`）。
 
 | name | command（首版应采集） | required | 说明 |
 | --- | --- | --- | --- |
@@ -88,7 +88,7 @@
 | fan | `display fan` | no | S12700E：`FAN1`；S5720：Slot/FanID |
 | environment | `display environment` | no | 两台均不可用（incomplete / unrecognized） |
 | temperature | `display temperature all` | no | 两台均可用；S5720 sensor 列为 NA |
-| health | `display health` | no | S12700E 可用；S5720 unrecognized |
+| health | `display health` | no | S12700E 可用；S5720 unrecognized；温度回退，仅当输出含温度行 |
 | alarm_active | `display alarm active` | no | **空输出 = 0 条 = 成功**；S5720 可有结构化告警行 |
 | trapbuffer | `display trapbuffer size 50` | no | size 可用；勿无全量 |
 | logbuffer | `display logbuffer size 50` | no | **无 starttime**；近 24h 解析侧过滤 |
