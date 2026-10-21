@@ -1,0 +1,8 @@
+ Slot 1
+System temperature information (degree centigrade):
+-------------------------------------------------------------------------------
+Sensor    Temperature  LowerLimit  WarningLimit  AlarmLimit ShutdownLimit
+hotspot 1      45 NA 105 110 NA
+ Slot 2
+Sensor    Temperature  LowerLimit  WarningLimit  AlarmLimit ShutdownLimit
+hotspot 1      60 NA 105 110 NA

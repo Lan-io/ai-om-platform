@@ -8,7 +8,26 @@
 
 ## 1. Current Status & Active Issues
 
-- **LAN-146 (this branch, not merged)**: Port-down group text no longer uses the first port's
+- **LAN-147 (this branch, not merged)**: H3C standard environment parsing now
+  reads six layouts that previously stayed at count 0. S9810 `PowerID` rows keep
+  chassis and PowerID (`2/PWR4` state `Fault`). S9810 `Fan-tray N` / `Status`
+  and the speed rows under it stay `Normal` when the text has no Fault.
+  S9810 temperature rows keep chassis, slot, sensor, and the warning limit in
+  `upper_c`. S5120-EI `SlotNo` / `Temperature` / `Lower limit` / `Upper limit`
+  keeps the current value and both limits. A current value strictly above that
+  upper limit is `AboveUpper`, not `Normal`, and is not counted in `abnormal`,
+  so it does not open a new P2. S5120-SI `hotspot` rows take the slot from the
+  preceding `Slot N` header. S5130S `PowerID State Mode` keeps state `Normal`
+  and mode `AC`. Existing S10506 rows, S5120-EI `State : Fault`
+  (`env_fan_fault` P1), and `alarm_power_fault` dedup are unchanged. No command
+  table, P0–P3, threshold, deduction, or `display alarm` change. No device SSH,
+  no `--all`, and no write to production `raw/` `data/` `reports/` `backups/`
+  `logs/` or SQLite. Does not close LAN-121. Offline replay of stored
+  2026-10-20 text was under `temp/lan147-replay` only. Those production hashes
+  were unchanged. `pytest tests`: 620 passed, 0 failed, 0 skipped, 21 subtests.
+  pyright `src tests`: 0 errors.
+- **LAN-146 (Done)**: Merged on main as `5396e60` (PR #86). Port-down group text no
+  longer uses the first port's
   count as the whole group's count. A multi-port `alarm_port_down` row states the
   port count and the summed event count, then up to four `name×count` labels.
   `port_repeats` stores each port's own count. `repeat_count` stays the group max,
@@ -364,7 +383,11 @@
    Do not re-collect past dates. Ticket stays open.
 2. Decide on report-only regeneration for 2026-10-08 (LAN-121 Phase 2 plan); no historical re-collection.
 3. **LAN-124 leftovers (ticket Done, not reopened)**:
-   - F-4 parser coverage: S9810 `Fan-tray`/`PowerID` tables, S5120 `SlotNo` temperature, S5120-SI `hotspot` without slot column, AC6005 `Slot 0: Fan 0 is normal.`/`PWRI` row, USG9560 `Slotid`/`No Present mode State` tables, S5130S `PowerID` table — all currently guarded by `environment_unparsed`.
+   - F-4 parser coverage: H3C S9810 `Fan-tray`/`PowerID`/chassis temperature,
+     S5120 `SlotNo` temperature, S5120-SI `hotspot` without a slot column, and
+     S5130S `PowerID` are parsed on this branch (LAN-147). Still guarded by
+     `environment_unparsed`: Huawei AC6005 `Slot 0: Fan 0 is normal.` / `PWRI`,
+     and USG9560 `Slotid` / `No Present mode State` tables.
    - F-5 H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is counted as an active alarm and the column shift leaves `max_severity` null; risk scoring is unaffected (alarm_text still classifies the ERROR row).
    - F-6 `alarm_max_severity` is loaded but still unused by scoring.
    - F-8: `StartWhenAvailable=True` is set. Same-second starts on 2026-09-25, 2026-09-26, and 2026-10-08

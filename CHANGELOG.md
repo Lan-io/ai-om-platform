@@ -7,13 +7,47 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-147: Parse remaining H3C standard environment tables (2026-10-20)
+- **Scope**: `src/aion/parsers/h3c_standard.py` (`_parse_powerid_table`,
+  `_parse_fan_trays`, `_parse_temperature`, and the power/fan fallbacks that
+  call them). Fixtures: `tests/fixtures/h3c_s9810_standard/`,
+  `h3c_s5120ei_standard/environment.txt`, `h3c_s5120si_standard/environment.txt`,
+  `h3c_s5130s_standard/power.txt`. Tests: `tests/test_lan147_regression.py`.
+  No command table, P0–P3, threshold, deduction, inventory, wrapper, or Task
+  Scheduler change. No device SSH, no `--all`, and no write to production
+  `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not close
+  LAN-121. Not merged.
+- **Before**: Those layouts parsed as count 0 with `source` set, so the report
+  showed `environment_unparsed`. S9810 Chassis 2 PowerID 4 `Fault` never became
+  a power item. The existing `display alarm` row still produced
+  `alarm_power_fault`. S5120-EI fan `State : Fault` was already `env_fan_fault`.
+  S5120-EI temperature `59` against upper `55` was not an item, so it was
+  unevaluated rather than normal.
+- **After**: S9810 power is 8 items, one `2/PWR4` `Fault`. Fan-tray output is
+  4 trays and 24 speed rows, all `Normal`. Chassis temperature is 41 items
+  (`1 / 1 / hotspot 1` = 28°C, warning limit 80; `1 / 10 / hotspot 2` = 48°C).
+  S5120-EI `37` stays `Normal`; `59` with upper `55` is `AboveUpper` and
+  `abnormal` stays 0, so no new `temperature_abnormal` P2. S5120-SI hotspot
+  rows keep slot 1 and warning limit 105 (`45` and `60`, both `Normal`).
+  S5130S power is two `Normal` / `AC` rows. A parsed alarm sample still yields
+  only `alarm_power_fault` (P1, deduction 8); `env_power_fault` stays deduped.
+  S5120-EI `env_fan_fault` stays P1. Unrecognized text in another section still
+  warns. S10506 rows do not shift into the chassis columns.
+- **Replay**: Temp root `temp/lan147-replay` only, from stored 2026-10-20 raw.
+  No collector, report, or registration run. Production raw, `environment.json`,
+  `reports/2026-10-20/analysis.json`, and `data/cockpit.sqlite` SHA-256 values
+  were unchanged.
+- **Tests**: `pytest tests` 620 passed, 0 failed, 0 skipped, 21 subtests, exit 0.
+  `pyright src tests` 0 errors.
+
 ### LAN-146: State each port's own Down count (2026-10-20)
 - **Scope**: `alarm_text.brief_problem`, `risk_engine` port-down rows, and
   `day_trends` port-down entries. Docs: `docs/reporting.md` and the analysis
   wiki notes. Tests: `tests/test_lan146_regression.py`. No parser, profile,
   threshold, deduction, inventory, wrapper, or Task Scheduler change. No device
   SSH, no `--all`, and no write to production `raw/` `data/` `reports/`
-  `backups/` `logs/` or SQLite. Does not close LAN-121. Not merged.
+  `backups/` `logs/` or SQLite. Does not close LAN-121. Merged on main as
+  `5396e60` (PR #86).
 - **Misread**: After `collapse_port_repeats`, `brief_problem` kept `items[0].title`.
   That title already said the first port's 「当日 N 次」, then the sentence listed
   the other ports. `day_trends._entry` copied that group sentence onto every

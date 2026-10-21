@@ -1,0 +1,5 @@
+ System Temperature information (degree centigrade):
+----------------------------------------------------
+ SlotNo    Temperature       Lower limit      Upper limit
+ 1 37 0 55
+ 1 59 0 55

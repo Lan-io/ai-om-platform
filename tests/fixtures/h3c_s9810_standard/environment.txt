@@ -1,0 +1,11 @@
+ System temperature information (degree centigrade):
+
+ ----------------------------------------------------------------------
+
+ Chassis  Slot  Sensor    Temperature  Lower  Warning  Alarm  Shutdown
+
+ 1 1     hotspot 1 28 0      80       95     98
+
+ 1 10    hotspot 2 48 0      75       90     95
+
+ 2 5     hotspot 3 45 0      80       95     98
