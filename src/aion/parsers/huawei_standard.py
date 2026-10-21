@@ -70,9 +70,35 @@ _PWR_RE = re.compile(
     re.IGNORECASE,
 )
 
+# "No Present mode State Num": 16 Yes DC Normal Abnormal(0)/Normal(2)
+# The last column is kept verbatim. It is not a fault/normal judgement.
+_USG_PWR_RE = re.compile(
+    r"^(?P<id>\d+)\s+(?P<online>Yes|No)\s+(?P<mode>\S+)\s+"
+    r"(?P<state>\S+)\s+(?P<composite>\S+)\s*$",
+    re.IGNORECASE,
+)
+
+# PowerNo may be PWRI rather than PWR<digits>.
+_AC_PWR_RE = re.compile(
+    r"^(?P<id>PWR[A-Za-z0-9]+)\s+"
+    r"(?P<online>Yes|No|Present|Absent)\s+"
+    r"(?P<mode>\S+)\s+(?P<state>\S+)\b",
+    re.IGNORECASE,
+)
+
 _FAN_RE = re.compile(
     r"^(?P<id>FAN\d+)\s+\S+\s+(?P<online>Present|Absent)\s+"
     r"(?P<register>\S+)\s+(?P<speed>\d+%)",
+    re.IGNORECASE,
+)
+
+_FAN_SLOTID_RE = re.compile(r"^Slotid\s*:\s*(?P<slot>\d+)\s*$", re.IGNORECASE)
+_FAN_PRESENT_RE = re.compile(r"^Present\s*:\s*(?P<value>\S+)\s*$", re.IGNORECASE)
+_FAN_BLOCK_STATUS_RE = re.compile(r"^Status\s*:\s*(?P<value>\S+)\s*$", re.IGNORECASE)
+_FAN_SPEED_RE = re.compile(r"^\[(?P<fanid>\d+)\]\s*(?P<speed>\d+)\s*%\s*$")
+_FAN_SENTENCE_RE = re.compile(
+    r"^Slot\s+(?P<slot>\d+)\s*:\s*Fan\s+(?P<fanid>\d+)\s+is\s+"
+    r"(?P<status>[A-Za-z]+)\.?\s*$",
     re.IGNORECASE,
 )
 
@@ -89,6 +115,16 @@ _TEMP_RE = re.compile(
     r"^(?P<slot>\d+)\s+(?P<card>\S+)\s+(?P<sensor>\S+)\s+"
     r"(?P<status>Normal|Abnormal|Minor|Major|Fatal)\s+"
     r"(?P<current>-?\d+)(?:\s|$)",
+    re.IGNORECASE,
+)
+
+# Slot Card SensorNo SensorName Status Upper Lower Temperature.(C)
+# Name is one or more tokens, so the status word is not read as the sensor.
+_AC_TEMP_RE = re.compile(
+    r"^(?P<slot>\d+)\s+(?P<card>\S+)\s+(?P<sensor_no>\d+)\s+"
+    r"(?P<name>.+?)\s+"
+    r"(?P<status>Normal|Abnormal|Minor|Major|Fatal)\s+"
+    r"(?P<upper>-?\d+)\s+(?P<lower>-?\d+)\s+(?P<current>-?\d+)\s*$",
     re.IGNORECASE,
 )
 
@@ -207,23 +243,44 @@ def _parse_environment(outputs: dict[str, str]) -> dict[str, Any]:
     fan_text = _text(outputs, "fan")
     temp_text = _text(outputs, "temperature")
     health_text = _text(outputs, "health")
-    temp_source = "temperature"
-    if not temp_text.strip():
-        temp_text = health_text
-        temp_source = "health"
+    chosen_text, temp_source, temp_inputs = _select_temperature(temp_text, health_text)
     power = _parse_power(power_text)
     power["source"] = env_source(power_text, "power", kind="power")
     fans = _parse_fans(fan_text)
     fans["source"] = env_source(fan_text, "fan", kind="fan")
+    env_inputs = dict(_ENV_INPUTS)
+    env_inputs["temperature"] = temp_inputs
     return {
         "power": power,
         "fans": fans,
         "temperature": _parse_temperature(
-            temp_text,
-            source=env_source(temp_text, temp_source, kind="temperature"),
+            chosen_text,
+            source=env_source(chosen_text, temp_source, kind="temperature"),
         ),
-        "inputs": section_inputs(_ENV_INPUTS),
+        "inputs": section_inputs(env_inputs),
     }
+
+
+def _select_temperature(temp_text: str, health_text: str) -> tuple[str, str, tuple[str, ...]]:
+    """Return the temperature text, its source name, and the inputs to declare.
+
+    ``health`` is a fallback only when ``temperature`` is blank and ``health``
+    itself contains temperature rows. A CPU/memory table is not a temperature
+    source and is not listed in ``inputs``, so its success cannot hide a
+    failed ``temperature`` command.
+    """
+    chain = _ENV_INPUTS["temperature"]
+    if temp_text.strip():
+        return temp_text, "temperature", chain
+    if _parse_temperature(health_text, source=None)["count"] > 0:
+        return health_text, "health", chain
+    if health_text.strip():
+        return "", "temperature", ("temperature",)
+    return health_text, "health", chain
+
+
+def _online_present(online: str) -> bool:
+    return online.lower() in {"present", "yes"}
 
 
 def _iter_chassis_lines(text: str):
@@ -242,23 +299,50 @@ def _parse_power(text: str) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
     for chassis, line in _iter_chassis_lines(text):
         m = _PWR_RE.match(line)
-        if not m:
+        if m:
+            role = None
+            role_m = re.search(r"\b([MSA])\s*$", line)
+            if role_m:
+                role = role_m.group(1)
+            items.append(
+                {
+                    "chassis": chassis,
+                    "id": m.group("id").upper(),
+                    "online": m.group("online").capitalize(),
+                    "mode": m.group("mode"),
+                    "state": m.group("state"),
+                    "role": role,
+                }
+            )
             continue
-        role = None
-        role_m = re.search(r"\b([MSA])\s*$", line)
-        if role_m:
-            role = role_m.group(1)
+        usg = _USG_PWR_RE.match(line)
+        if usg:
+            items.append(
+                {
+                    "chassis": chassis,
+                    "id": usg.group("id"),
+                    "online": usg.group("online").capitalize(),
+                    "mode": usg.group("mode"),
+                    "state": usg.group("state"),
+                    "role": None,
+                    "composite": usg.group("composite"),
+                }
+            )
+            continue
+        ac = _AC_PWR_RE.match(line)
+        if not ac:
+            continue
         items.append(
             {
                 "chassis": chassis,
-                "id": m.group("id").upper(),
-                "online": m.group("online").capitalize(),
-                "mode": m.group("mode"),
-                "state": m.group("state"),
-                "role": role,
+                "id": ac.group("id").upper(),
+                "online": ac.group("online").capitalize(),
+                "mode": ac.group("mode"),
+                "state": ac.group("state"),
+                "role": None,
             }
         )
-    present = sum(1 for i in items if i["online"] == "Present")
+    present = sum(1 for i in items if _online_present(str(i["online"])))
     supplying = sum(1 for i in items if i["state"].lower() == "supply")
     return {
         "present": present,
@@ -270,7 +354,53 @@ def _parse_power(text: str) -> dict[str, Any]:
 
 def _parse_fans(text: str) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
+    block_slot: int | None = None
+    block_online: str | None = None
+    block_mode: str | None = None
     for chassis, line in _iter_chassis_lines(text):
+        slotid = _FAN_SLOTID_RE.match(line)
+        if slotid:
+            block_slot = int(slotid.group("slot"))
+            block_online = None
+            block_mode = None
+            continue
+        if block_slot is not None:
+            present = _FAN_PRESENT_RE.match(line)
+            if present:
+                block_online = present.group("value").capitalize()
+                continue
+            block_status = _FAN_BLOCK_STATUS_RE.match(line)
+            if block_status:
+                block_mode = block_status.group("value").upper()
+                continue
+            speed = _FAN_SPEED_RE.match(line)
+            if speed:
+                items.append(
+                    {
+                        "chassis": block_slot,
+                        "id": speed.group("fanid"),
+                        "online": block_online or "",
+                        "speed": f"{speed.group('speed')}%",
+                        "mode": block_mode,
+                        "state": None,
+                    }
+                )
+                continue
+        sentence = _FAN_SENTENCE_RE.match(line)
+        if sentence:
+            status_word = sentence.group("status").capitalize()
+            absent = status_word.lower() == "absent"
+            items.append(
+                {
+                    "chassis": int(sentence.group("slot")),
+                    "id": f"FAN{sentence.group('fanid')}",
+                    "online": "Absent" if absent else "Present",
+                    "speed": None,
+                    "mode": None,
+                    "state": status_word,
+                }
+            )
+            continue
         m = _FAN_RE.match(line)
         slot_m = None if m else _FAN_SLOT_RE.match(line)
         if not m and not slot_m:
@@ -302,7 +432,7 @@ def _parse_fans(text: str) -> dict[str, Any]:
                 "state": state,
             }
         )
-    present = sum(1 for i in items if i["online"] == "Present")
+    present = sum(1 for i in items if _online_present(str(i["online"])))
     return {
         "present": present,
         "count": len(items),
@@ -310,31 +440,49 @@ def _parse_fans(text: str) -> dict[str, Any]:
     }
 
 
+def _temperature_item(chassis: int | None, line: str) -> dict[str, Any] | None:
+    ac = _AC_TEMP_RE.match(line)
+    if ac:
+        name = ac.group("name").strip()
+        category = name.split()[-1] if name else ""
+        return {
+            "chassis": chassis,
+            "slot": int(ac.group("slot")),
+            "sensor": category,
+            "status": ac.group("status"),
+            "current_c": int(ac.group("current")),
+            "lower_c": int(ac.group("lower")),
+            "upper_c": int(ac.group("upper")),
+        }
+    m = _TEMP_RE.match(line)
+    if not m:
+        return None
+    current = int(m.group("current"))
+    upper = None
+    # Columns after Current(C): lower, lower-resume, upper, upper-resume.
+    # Count from the match end: Sensor may be NA (S5720), so a fixed
+    # index over the whole line would land on upper-resume.
+    tail = re.findall(r"-?\d+", line[m.end("current") :])
+    if len(tail) >= 3:
+        upper = int(tail[2])
+    return {
+        "chassis": chassis,
+        "slot": int(m.group("slot")),
+        "status": m.group("status"),
+        "current_c": current,
+        "upper_c": upper,
+    }
+
+
 def _parse_temperature(text: str, *, source: str | None) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
     for chassis, line in _iter_chassis_lines(text):
-        if "Current(C)" in line or line.startswith("Slot"):
+        if "Current(C)" in line or "Temperature.(C)" in line or line.startswith("Slot"):
             continue
-        m = _TEMP_RE.match(line)
-        if not m:
+        item = _temperature_item(chassis, line)
+        if item is None:
             continue
-        current = int(m.group("current"))
-        upper = None
-        # Columns after Current(C): lower, lower-resume, upper, upper-resume.
-        # Count from the match end: Sensor may be NA (S5720), so a fixed
-        # index over the whole line would land on upper-resume.
-        tail = re.findall(r"-?\d+", line[m.end("current") :])
-        if len(tail) >= 3:
-            upper = int(tail[2])
-        items.append(
-            {
-                "chassis": chassis,
-                "slot": int(m.group("slot")),
-                "status": m.group("status"),
-                "current_c": current,
-                "upper_c": upper,
-            }
-        )
+        items.append(item)
     currents = [i["current_c"] for i in items if isinstance(i["current_c"], int)]
     abnormal = sum(1 for i in items if str(i["status"]).lower() != "normal")
     return {

@@ -1,0 +1,6 @@
+No Present mode State Num
+-------------------------------------------------------------------------------
+16 Yes     DC   Normal Abnormal(0)/Normal(2)
+17 Yes     DC   Normal Abnormal(0)/Normal(2)
+Power monitor cable state:
+ Plug

@@ -1,0 +1,12 @@
+Slotid    : 18
+Present   : YES
+Registered: YES
+Status    : AUTO
+FanSpeed  : [No.]Speed
+  [1] 50%
+Slotid    : 19
+Present   : YES
+Registered: YES
+Status    : AUTO
+FanSpeed  : [No.]Speed
+  [1] 50%

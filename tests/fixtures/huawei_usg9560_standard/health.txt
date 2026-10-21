@@ -1,0 +1,8 @@
+Slot CPU Usage  Memory Usage(Used/Total)
+------------------------------------------------------------
+10 MPU(Master) 10% 28% 1003MB/3564MB
+ 1 LPU 22% 19%  407MB/2107MB
+ 4 LPU 20% 19%  408MB/2107MB
+ 9 MPU(Slave) 4% 28% 1015MB/3564MB
+------------------------------------------------------------
+SPU CPU Average Utilization: 1 %

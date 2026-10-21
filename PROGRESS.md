@@ -8,6 +8,27 @@
 
 ## 1. Current Status & Active Issues
 
+- **LAN-148 (this branch, not merged)**: Huawei standard environment parsing now
+  reads the USG `No Present mode State Num` power row and the `Slotid` /
+  `Present` / `FanSpeed` fan block, and the AC sensor-name temperature row,
+  `PWRI` power row, and `Slot N: Fan N is normal.` fan sentence. The USG
+  composite column stays in `composite` and is not copied into `state`, so
+  `Abnormal(0)/Normal(2)` is not `env_power_fault` and is not rewritten as a
+  blanket Normal. A CPU/memory `display health` table is not a temperature
+  `source` and is omitted from `inputs.temperature`, so a failed `temperature`
+  command still emits `command_failed` (unevaluated, not silent, not a new
+  deduction). `health` remains the temperature fallback when it contains
+  temperature rows. S12700 / S5720 temperature, power, and fan fixtures are
+  unchanged. No command table, P0–P3, threshold, deduction, inventory,
+  wrapper, or Task Scheduler change. No device SSH, no `--all`, and no write
+  to production `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does
+  not close LAN-121. Do not merge until review.
+  - Review round 1 (docs only): `droid-wiki/systems/parsers/index.md` (mermaid
+    graph, declared-inputs table, fallback paragraph) now states that
+    `temperature` is preferred whenever it is non-blank and that `health` is a
+    fallback only when it holds temperature rows. `droid-wiki/primitives/profiles.md`
+    and `docs/profiles.md` say the parser prefers the primary, not "whichever
+    returned usable text". No code change. 632 tests pass, pyright 0 errors.
 - **LAN-147 (Done)**: Merged on main as `d007dd5` (PR #87). H3C standard environment parsing now
   reads six layouts that previously stayed at count 0. S9810 `PowerID` rows keep
   chassis and PowerID (`2/PWR4` state `Fault`). S9810 `Fan-tray N` / `Status`
@@ -314,7 +335,7 @@
 
 ### Decisions (2026-10-11, LAN-125)
 - No summary for a profile → device row status comes from a readable `meta_<profile>.json`: `success is True` → `ok`, anything else → `fail` (existing `collect_fail` rule: core/critical P0, else P1). Summary rows still win when the summary exists, even if the meta is newer (single-device rerun not reflected; audit B7, open). Meta stating another `profile` or unreadable JSON is not used. `inspected[].basic_status_source` / `standard_status_source` = `summary` / `meta` / null. Replaces the LAN-108 "do not backfill device rows from meta" rule (user decision).
-- Standard parsers write `inputs` into `environment.json` (`power`/`fans`/`temperature`), `alarms.json` (`alarms`/`logs`, and Huawei `traps`) and `clock.json` (`ntp`): the logical command names (`meta.commands[].name`) each section reads, including a fallback only when the parser actually uses it. H3C fans read `fan` only (`environment` is temperature). H3C power reads `power`, then `power_supply`. Huawei temperature reads `temperature`, then `health`. Huawei `trapbuffer` is its own `traps` input, not a fallback of `logbuffer` or `alarm_active`. DPtech power and fans read their own command, then `environment`. A test asserts every declared input exists in that vendor's command table and that every parser read which is also a command-table name (except stack/HA/clock display) is declared. Warning tests assert `command_failed` itself (fallback success emits none; every real input failed emits the warning). Only `meta_standard.success is True` devices are checked; old JSON without `inputs` emits nothing.
+- Standard parsers write `inputs` into `environment.json` (`power`/`fans`/`temperature`), `alarms.json` (`alarms`/`logs`, and Huawei `traps`) and `clock.json` (`ntp`): the logical command names (`meta.commands[].name`) each section reads, including a fallback only when the parser actually uses it. H3C fans read `fan` only (`environment` is temperature). H3C power reads `power`, then `power_supply`. Huawei temperature reads `temperature`, then `health` (LAN-148 refined this: `health` is read only when it holds temperature rows; a CPU/memory-only `health` leaves `inputs.temperature` as `temperature` alone). Huawei `trapbuffer` is its own `traps` input, not a fallback of `logbuffer` or `alarm_active`. DPtech power and fans read their own command, then `environment`. A test asserts every declared input exists in that vendor's command table and that every parser read which is also a command-table name (except stack/HA/clock display) is declared. Warning tests assert `command_failed` itself (fallback success emits none; every real input failed emits the warning). Only `meta_standard.success is True` devices are checked; old JSON without `inputs` emits nothing.
 - `command_failed` (file `meta_standard.json`) fires when the command the parser reads failed: every attempted input is `ok=false`, or an earlier input is ok with no payload and the fallback the parser selects failed. Payload is `nonblank` (`bool(text.strip())`) when that field is present; whitespace-only output is not payload even if `bytes > 0`. `bytes` remains the raw UTF-8 length. Old meta without `nonblank` keeps the `bytes` rule (`bytes == 0` falls through; missing `bytes` still treats `ok` as usable) and is not re-read as whitespace. An ok command with payload, a recorded environment `source`, or a successful empty read (the parser stopped on an ok command, including empty or whitespace-only logs and "There is no … information") does not fire. Visibility only, same outcome rules as other parse warnings. Mutually exclusive with `environment_unparsed` (that one needs a source).
 - `filter_recent_lines` returns `RecentLogs` (newest first by parsed time). `recent_log_sample` = first 8 for display; new `recent_log_events` (cap 200) feeds `load_day` → `risk_engine`; `load_day` falls back to `recent_log_sample` for old JSON. Expect more `alarm_port_down` / optical rows on devices with more than 8 recent lines (especially H3C, whose logbuffer is oldest first).
 - Huawei S5720 `display fan` Status → `fans.items[].state`; S12700E rows have no status column and keep `state: null` (no guessing from Register/speed).
@@ -401,9 +422,11 @@
 3. **LAN-124 leftovers (ticket Done, not reopened)**:
    - F-4 parser coverage: H3C S9810 `Fan-tray`/`PowerID`/chassis temperature,
      S5120 `SlotNo` temperature, S5120-SI `hotspot` without a slot column, and
-     S5130S `PowerID` are parsed on main. Still guarded by
-     `environment_unparsed`: Huawei AC6005 `Slot 0: Fan 0 is normal.` / `PWRI`,
-     and USG9560 `Slotid` / `No Present mode State` tables.
+     S5130S `PowerID` are parsed on main. Huawei AC6005 `Slot 0: Fan 0 is normal.` /
+     `PWRI` / sensor-name temperature, and USG9560 `Slotid` / `No Present mode State`,
+     are parsed on this branch (LAN-148, not merged). A CPU/memory `display health`
+     table is not a temperature source. Other unrecognized environment text still
+     emits `environment_unparsed`.
    - F-5 H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is counted as an active alarm and the column shift leaves `max_severity` null; risk scoring is unaffected (alarm_text still classifies the ERROR row).
    - F-6 `alarm_max_severity` is loaded but still unused by scoring.
    - F-8: `StartWhenAvailable=True` is set. Same-second starts on 2026-09-25, 2026-09-26, and 2026-10-08

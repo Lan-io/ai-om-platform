@@ -7,6 +7,52 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-148: Parse USG9560 and AC6005 standard environment tables (2026-10-21)
+- **Scope**: `src/aion/parsers/huawei_standard.py` (power, fan, and temperature
+  row parsers, and temperature source / `inputs` selection). Fixtures:
+  `tests/fixtures/huawei_usg9560_standard/`, `huawei_ac6005_standard/`. Tests:
+  `tests/test_lan148_regression.py`. `docs/reporting.md` states that `health`
+  is a temperature read only when it contains temperature rows. No command
+  table, P0–P3, threshold, deduction, inventory, wrapper, or Task Scheduler
+  change. No device SSH, no `--all`, and no write to production `raw/`
+  `data/` `reports/` `backups/` `logs/` or SQLite. Does not close LAN-121.
+  This branch is not merged.
+- **Before**: Those layouts parsed as count 0 with `source` set, so the report
+  showed `environment_unparsed`. USG `display health` is a CPU/memory table
+  and was still recorded as temperature `source: health`. The composite
+  `Abnormal(0)/Normal(2)` was not an item. AC `NORMAL 58 0 35` was not split
+  into status, upper, lower, and current.
+- **After**: USG power is 2 items (`16` and `17`, online `Yes`, mode `DC`,
+  state column `Normal`, `composite` `Abnormal(0)/Normal(2)`). That composite
+  is not `state`, so it is not `env_power_fault`. USG fans are slots 18 and
+  19, each `Yes` at `50%`, mode `AUTO`, `state` null. USG temperature `source`
+  is null and `inputs.temperature` is `["temperature"]` only. A failed
+  `temperature` command therefore emits `command_failed` and does not look
+  healthy. AC temperature is one `TEMP` row, status `NORMAL`, upper 58, lower
+  0, current 35, `abnormal` 0, `max_c` 35. AC power is `PWRI` / `Yes` / `AC` /
+  `Normal`. AC fan is `Slot 0` / `FAN0` / `Normal`. A `health` text that does
+  contain temperature rows still falls back with `source: health`. S12700 and
+  S5720 fixtures are unchanged. Unrecognized fan text still warns.
+- **Replay**: Temp root `temp/lan148-replay` only, from stored 2026-10-20
+  standard text for these two layouts. No collector, report, or registration
+  run. Production raw, `environment.json`, `reports/2026-10-20/analysis.json`,
+  and `data/cockpit.sqlite` SHA-256 values were unchanged.
+- **Tests**: `pytest tests` 632 passed, 0 failed, 0 skipped, 21 subtests, exit 0.
+  `pyright src tests` 0 errors.
+- **Review fix (round 1, docs only)**: `droid-wiki/systems/parsers/index.md`
+  marks the Huawei temperature fallback as conditional in the mermaid graph,
+  the declared-inputs table, and the fallback paragraph: `temperature` is
+  preferred whenever it is non-blank, and `health` is used only when it parses
+  to at least one temperature row. The generic fallback sentence no longer
+  implies that every fallback is chosen from primary blankness alone.
+  `droid-wiki/primitives/profiles.md` and `docs/profiles.md` now say the parser
+  prefers the primary instead of "picks whichever returned usable text", and
+  the `health` row of the Huawei command table marks it as the temperature
+  fallback (only when the output holds temperature rows). The LAN-125 decision
+  line in `PROGRESS.md` cross-references the LAN-148 refinement. No parser,
+  command table, risk, threshold, or deduction change. `pytest tests` 632
+  passed, 21 subtests, exit 0; `pyright src tests` 0 errors.
+
 ### Wiki: Refresh Pages, Add Recovery Page, Remove Video (2026-10-21)
 - **Scope**: User-requested housekeeping, no Linear ticket. `droid-wiki/` only, plus this record
   and the LAN-147 status line in `PROGRESS.md`. No `aion` runtime code change; no profile,

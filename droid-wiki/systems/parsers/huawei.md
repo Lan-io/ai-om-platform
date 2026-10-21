@@ -30,9 +30,9 @@ Parse VRP output from the 11 Huawei devices: S12700E core switches (CSS), S5720 
 
 ### Environment
 
-- **Power.** Rows like `PWR1 Present ... Supply`. `supplying` counts state `Supply`. Chassis number comes from the nearest `Chassis N` header.
-- **Fans.** Two layouts. S12700E rows (`FAN1 ... Present ... 45%`) have no status column, so `state` is `null`. S5720 rows (`Slot FanID Present Normal 30%`) carry a status, which becomes `state`; the slot becomes the chassis.
-- **Temperature.** Rows need a health word (`Normal`, `Abnormal`, `Minor`, `Major`, `Fatal`) so voltage rows from `health` are not read as degrees. The sensor column may be `NA` on S5720, so the upper limit is counted from the end of the current-temperature match. When `temperature` is blank the parser reads `health` and reports `source: "health"`.
+- **Power.** Rows like `PWR1 Present ... Supply`. `supplying` counts state `Supply`. Chassis number comes from the nearest `Chassis N` header. A `No Present mode State Num` row keeps the number, `Yes`/`No`, mode, the State column, and the last column verbatim in `composite`. That composite string is not copied into `state`, so `Abnormal(0)/Normal(2)` is not a fault and is not rewritten as Normal. A `PWRI YES AC Normal` row keeps the module id, presence, mode, and state.
+- **Fans.** Four layouts. S12700E rows (`FAN1 ... Present ... 45%`) have no status column, so `state` is `null`. S5720 rows (`Slot FanID Present Normal 30%`) carry a status, which becomes `state`; the slot becomes the chassis. A `Slotid` / `Present` / `FanSpeed` block keeps the slot, presence, and `[n] nn%` speed; `Status : AUTO` is the mode, not a fault state. `Slot 0: Fan 0 is normal.` is one fan and does not need a `FAN` table row.
+- **Temperature.** Rows need a health word (`Normal`, `Abnormal`, `Minor`, `Major`, `Fatal`) so voltage rows from `health` are not read as degrees. The sensor column may be `NA` on S5720, so the upper limit is counted from the end of the current-temperature match. A row `slot card sensor-no name status upper lower current` keeps the sensor category, status, upper, lower, and current separately. `temperature` is preferred whenever it is non-blank. When it is blank and `health` contains temperature rows, the parser reads `health` and reports `source: "health"`. A CPU/memory table in `health` is not a temperature source and is left out of `inputs.temperature`, so a failed `temperature` command still warns.
 - `source` for each part comes from `env_source()`.
 
 ### Alarms and logs

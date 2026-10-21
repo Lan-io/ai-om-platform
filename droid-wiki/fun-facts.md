@@ -32,9 +32,10 @@ By byte size, the three largest Python files in `src/` and `tests/` are:
 The largest production file is `src/aion/ssh/client.py` at about 45 KB. The regression suites are larger still.
 
 A search for `TODO`, `FIXME` and `HACK` under `src/` finds nothing. Loose ends
-go into numbered follow-ups in `PROGRESS.md` instead. The F-4 note still names
-Huawei AC6005 and USG9560, whose environment output is unparsed on purpose.
-H3C S9810, S5120, and S5130S layouts from that note are parsed.
+go into numbered follow-ups in `PROGRESS.md` instead. The environment tables
+named in the old F-4 note, including Huawei AC6005 and USG9560, are parsed.
+A CPU/memory `display health` table is still not a temperature reading.
+Unrecognized environment text still warns.
 
 ## A web server made of nothing much
 
