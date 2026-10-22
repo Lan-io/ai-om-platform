@@ -16,6 +16,14 @@ jobs:
     # tests cannot run on a Linux runner, and pyrightconfig.json sets
     # pythonPlatform: Windows.
     runs-on: windows-latest
+    env:
+      # windows-latest points TEMP/TMP at the 8.3 short form
+      # (C:\Users\RUNNER~1\...). tempfile then yields short-name paths while
+      # Path.resolve() expands them to the long form, which fails
+      # tests/test_data_root.py path comparisons that pass on a real Windows
+      # machine. The runner account is runneradmin, so pin the long form.
+      TEMP: C:\Users\runneradmin\AppData\Local\Temp
+      TMP: C:\Users\runneradmin\AppData\Local\Temp
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5

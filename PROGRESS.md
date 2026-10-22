@@ -16,7 +16,12 @@
   (including `synchronize`), on `windows-latest`: the LAN-130 recovery lock is kernel32-based
   (`src/aion/recovery/lock.py`), so its 33 lock tests fail on Linux with `LockError(0)`. The
   first CI run on `ubuntu-latest` failed exactly those while 601 passed, and `pyrightconfig.json`
-  sets `pythonPlatform: Windows`. `pytest` / `pyright` are pinned to the versions used locally
+  sets `pythonPlatform: Windows`. The job also pins `TEMP`/`TMP` to the long form
+  `C:\Users\runneradmin\AppData\Local\Temp`: the runner default is the 8.3 short form
+  (`C:\Users\RUNNER~1\...`), whose `tempfile` paths differ from their `Path.resolve()`
+  expansion, and the second CI run failed only
+  `test_data_root.py::test_settings_override_absolute_and_relative` for that reason
+  (631 passed). `pytest` / `pyright` are pinned to the versions used locally
   (the repo `pyrightconfig.json` still governs the type check). `droid-review.yml` adds
   `synchronize` to its `pull_request`
   trigger types, so Droid Auto Review re-runs on every PR push, matching the Factory template.

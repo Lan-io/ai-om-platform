@@ -28,11 +28,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   reopened). The CI job runs on `windows-latest`: the LAN-130 recovery lock is
   kernel32-based (`src/aion/recovery/lock.py`), so its tests cannot run on a Linux
   runner. The first run on `ubuntu-latest` failed 33 of them (`LockError(0)`) while
-  601 passed.
+  601 passed. The job also pins `TEMP`/`TMP` to the long form
+  `C:\Users\runneradmin\AppData\Local\Temp`, because the windows-latest default is
+  the 8.3 short form and made `tempfile` paths differ from their `Path.resolve()`
+  expansion.
 - **Tests**: local `pytest tests`: 632 passed, 0 failed, 0 skipped. `pyright src tests`:
   0 errors. Both workflow YAML files parse. This PR is the first in the repository to
   carry CI checks. Its first CI run (`ubuntu-latest`) failed 33 kernel32 lock tests while
-  601 passed, which moved the job to `windows-latest`.
+  601 passed, which moved the job to `windows-latest`. The first `windows-latest` run
+  then failed only `test_data_root.py::test_settings_override_absolute_and_relative`
+  (631 passed; the runner's 8.3 `TEMP` quirk), fixed by the long-form `TEMP`/`TMP` pin.
 
 ### LAN-148: Parse USG9560 and AC6005 standard environment tables (2026-10-21)
 - **Scope**: `src/aion/parsers/huawei_standard.py` (power, fan, and temperature
