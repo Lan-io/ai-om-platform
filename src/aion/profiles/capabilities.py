@@ -10,6 +10,7 @@ recorded software does not contain the verified token, keeps the generic table.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from aion.profiles.basic import CollectCommand
@@ -64,16 +65,6 @@ _SERIES_PROFILES: tuple[SeriesProfile, ...] = (
         ),
     ),
 )
-
-# Generic logical names a parser walks when no series profile matches.
-# H3C has no verified active-alarm alternative: Release 2202 / 1513 / 6113
-# reject ``display alarm``, and trapbuffer is a historical trap buffer, not
-# a current-alarm table. Huawei temperature is not a parser chain. The
-# command string changes in ``apply_series_commands``; the parser tells the
-# sensor table from the text.
-_SECTION_DEFAULTS: dict[tuple[str, str], tuple[str, ...]] = {
-    ("H3C", "alarms"): ("alarm",),
-}
 
 
 def series_profiles() -> tuple[SeriesProfile, ...]:
@@ -187,18 +178,18 @@ def _apply_one(commands: list[CollectCommand], spec: SeriesCommand) -> list[Coll
 def section_command_names(
     vendor: str,
     section: str,
+    generic_names: Sequence[str],
     model: str | None,
     software: str | None = None,
 ) -> tuple[str, ...]:
     """Logical command names a section reads, generic chain plus series edits.
 
-    The edit is ``_apply_one``, the same helper collect uses, limited to
-    profiles for ``section``. A section with no generic chain is not a parser
-    walk: Huawei temperature selection stays in ``apply_series_commands``.
-    Order is the candidate order. A name that is not in the collected meta is
-    ignored by ``command_failed``.
+    ``generic_names`` are the parser's own declared inputs for ``section``, so
+    the generic chain has one owner and a new vendor or section needs no entry
+    here. The edit is ``_apply_one``, the same helper collect uses, limited to
+    profiles for ``section``. Order is the candidate order. A name that is not
+    in the collected meta is ignored by ``command_failed``.
     """
-    generic_names = _SECTION_DEFAULTS.get((vendor, section))
     if not generic_names:
         return ()
     generic = [

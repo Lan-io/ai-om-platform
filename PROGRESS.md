@@ -33,7 +33,11 @@
   logs are omitted from `inputs.alarms`. When no candidate is an alarm table,
   those foreign names are `foreign_commands` and stay unevaluated; they are not
   a valid source. A rejected candidate stays declared in `inputs`, so
-  `command_failed` still names it, and the foreign warning is not repeated.
+  `command_failed` still names it when no candidate in the chain yields a
+  valid alarm table, and the foreign warning is not repeated.
+  The generic chain is the parser's own declared input (`_ALARM_INPUTS`);
+  `section_command_names` takes it from the caller and only applies series
+  edits, so a new vendor or section needs no registry entry.
   Every H3C alarm candidate, including the single production `alarm`, is
   read against its own table header: the header's column list places the
   level word, so `Slot Level Info` (3 columns), `Slot CPU Level Info` (4),
@@ -71,6 +75,15 @@
     same single `power_fault` before and after, so scoring is unchanged.
     `pytest tests`: 668 passed, 0 failed, 0 skipped, 29 subtests. pyright
     `src tests`: 0 errors.
+  - Round 3 follow-up (inline finding 4345735082, still open after round 2):
+    `_SECTION_DEFAULTS` in `capabilities.py` repeated the H3C generic alarm
+    chain already owned by the parser and the command table. It is removed;
+    `section_command_names(vendor, section, generic_names, model, software)`
+    takes the parser's declared names. `tests/test_lan125_regression.py`
+    now records the names a parser actually reads at runtime, so a chain that
+    reads `_text(outputs, name)` with a variable name is still checked
+    against the command table. `pytest tests`: 668 passed, 29 subtests.
+    pyright `src tests`: 0 errors.
 - **LAN-148 (Done)**: Merged on main as `38208d9`. Huawei standard environment parsing now
   reads the USG `No Present mode State Num` power row and the `Slotid` /
   `Present` / `FanSpeed` fan block, and the AC sensor-name temperature row,

@@ -31,6 +31,10 @@ _ENV_INPUTS = {
     "fans": ("fan",),
     "temperature": ("environment",),
 }
+# ``alarms`` is the generic candidate chain; registered series edit it through
+# ``section_command_names``. No current-alarm fallback is registered: Release
+# 2202 / 1513 / 6113 reject ``display alarm``, and trapbuffer is a historical
+# trap buffer, not a current-alarm table.
 _ALARM_INPUTS = {"alarms": ("alarm",), "logs": ("logbuffer",)}
 _CLOCK_INPUTS = {"ntp": ("ntp", "ntp_service")}
 
@@ -580,12 +584,12 @@ def _parse_alarms(
     model: str | None = None,
     software: str | None = None,
 ) -> dict[str, Any]:
-    names = section_command_names("H3C", "alarms", model, software=software)
+    names = section_command_names(
+        "H3C", "alarms", _ALARM_INPUTS["alarms"], model, software=software
+    )
     # The single production ``alarm`` command goes through the same validation
     # as a chain, so non-table text cannot read as zero alarms.
-    table, alarm_names, foreign = _select_alarm_chain(
-        outputs, names or _ALARM_INPUTS["alarms"]
-    )
+    table, alarm_names, foreign = _select_alarm_chain(outputs, names)
     active_lines = list(table.rows)
     alarm_inputs: Mapping[str, Sequence[str]] = {
         "alarms": alarm_names,

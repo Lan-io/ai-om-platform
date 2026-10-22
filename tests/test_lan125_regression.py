@@ -46,7 +46,6 @@ from aion.parsers._common import DEFAULT_TZ, filter_recent_lines  # noqa: E402
 from aion.parsers.dptech_standard import parse_dptech_standard  # noqa: E402
 from aion.parsers.h3c_standard import parse_h3c_standard  # noqa: E402
 from aion.parsers.huawei_standard import parse_huawei_standard  # noqa: E402
-from aion.profiles.capabilities import section_command_names  # noqa: E402
 from aion.ssh.client import SSHError  # noqa: E402
 from aion.vendors import get_plugin  # noqa: E402
 
@@ -56,6 +55,30 @@ _FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 # ``_text(outputs, "name")`` in a standard parser. Completeness is checked
 # against this, not only "declared names exist in the command table".
+class _RecordingOutputs(dict[str, str]):
+    """Empty outputs that remember every logical name a parser asks for."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.asked: set[str] = set()
+
+    # dict.get is overloaded in typeshed; one plain signature is enough to record keys.
+    def get(self, key: str, default: Any = None) -> Any:  # type: ignore[override]
+        self.asked.add(key)
+        return super().get(key, default)
+
+    def __bool__(self) -> bool:
+        # output_text() returns early on falsy outputs; stay truthy so each
+        # read reaches get().
+        return True
+
+
+def _runtime_reads(parse: Any) -> set[str]:
+    outputs = _RecordingOutputs()
+    parse(outputs)
+    return set(outputs.asked)
+
+
 _PARSER_READ_RE = re.compile(
     r"""_text\(\s*outputs\s*,\s*["']([A-Za-z0-9_]+)["']\s*\)"""
 )
@@ -263,9 +286,9 @@ class TestB2CommandFailedVisibility(unittest.TestCase):
                 module = inspect.getmodule(parse)
                 assert module is not None
                 reads = set(_PARSER_READ_RE.findall(inspect.getsource(module)))
-                # A candidate chain reads ``_text(outputs, name)`` for each
-                # generic name of the section (LAN-149 H3C alarms).
-                reads |= set(section_command_names(vendor, "alarms", None))
+                # A candidate chain reads ``_text(outputs, name)`` with a
+                # variable name, which the source scan cannot see.
+                reads |= _runtime_reads(parse)
                 required = (reads & names) - _NOT_SECTION_INPUTS
                 missing = required - covered
                 self.assertEqual(

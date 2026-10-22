@@ -45,7 +45,7 @@ Each standard parser has module-level tables such as `_ENV_INPUTS`, `_ALARM_INPU
 
 The collection side records `nonblank` on each command in meta. `nonblank` is `bool(text.strip())` and is set in `src/aion/collect.py`, not by the parsers. `bytes` stays the raw byte length. A whitespace-only success has `bytes > 0` and `nonblank` false, so the parser falls through to its fallback. If that fallback failed, the section is flagged. Old meta without `nonblank` keeps the older `bytes` rule.
 
-Declared inputs must match what the parser reads. `tests/test_lan125_regression.py` checks that each declared name exists in the vendor command table and that each name the parser reads from that table is declared.
+Declared inputs must match what the parser reads. `tests/test_lan125_regression.py` checks that each declared name exists in the vendor command table and that each name the parser reads from that table is declared. Reads are found from literal `_text(outputs, "...")` calls and from the names the parser asks for at runtime, so a candidate chain that reads a variable name is covered. A series candidate chain takes its generic names from the parser's declared inputs (`section_command_names` in `src/aion/profiles/capabilities.py`); there is no separate registry of generic names.
 
 ### Fallback chains
 

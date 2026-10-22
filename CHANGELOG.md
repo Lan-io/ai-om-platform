@@ -53,8 +53,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `model_has_series` and `software_has_token` share one `_has_whole_token`
     helper.
   - The `foreign_commands` warning reads 「不是告警表或行无法解析」.
-  - `test_lan125_regression` source scan counts chain names read through
-    `section_command_names` as parser reads.
+  - `_SECTION_DEFAULTS` is removed. `section_command_names` takes the
+    parser's own declared generic names (`generic_names`) and only applies
+    series edits, so the generic chain has one owner and a new vendor or
+    section needs no registry entry.
+  - `test_lan125_regression` records the names a parser reads at runtime
+    (in addition to the literal `_text(outputs, "...")` scan), so a
+    candidate chain that reads a variable name is still checked against
+    the vendor command table.
 - **Replay (round 3)**: read-only re-parse of stored 2026-10-22 H3C
   `display alarm` text, no writes. S9810 stops counting the header row
   (`active_count` 2 → 1) and `max_severity` null → `ERROR`. The

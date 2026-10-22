@@ -238,11 +238,13 @@ class TestSeriesCommandSelection(unittest.TestCase):
             {c.name: c.command for c in lower}["temperature"],
             "display temperature",
         )
+        # The logical name stays ``temperature``; only the CLI string changes,
+        # so the parser keeps declaring the same input.
         self.assertEqual(
             section_command_names(
-                "Huawei", "temperature", "USG9560", software=verified
+                "Huawei", "temperature", ("temperature",), "USG9560", software=verified
             ),
-            (),
+            ("temperature",),
         )
 
     def test_basic_ignores_model(self) -> None:
@@ -317,13 +319,18 @@ class TestSeriesCommandSelection(unittest.TestCase):
                 c.name: c.command
                 for c in get_standard_commands("H3C", model=_LAB_MODEL, software="fixture")
             }
-            names = section_command_names("H3C", "alarms", _LAB_MODEL, software="fixture")
-            without_software = section_command_names("H3C", "alarms", _LAB_MODEL)
+            names = section_command_names(
+                "H3C", "alarms", ("alarm",), _LAB_MODEL, software="fixture"
+            )
+            without_software = section_command_names("H3C", "alarms", ("alarm",), _LAB_MODEL)
+            unregistered = section_command_names("H3C", "alarms", ("alarm",), "S9999-NEW")
         self.assertNotIn("alarm", table)
         self.assertEqual(table["alarm_now"], "display alarm now")
         self.assertEqual(table["alarm_extra"], "display alarm extra")
         self.assertEqual(names, ("alarm_now", "alarm_extra"))
         self.assertEqual(without_software, ("alarm",))
+        self.assertEqual(unregistered, ("alarm",))
+        self.assertEqual(section_command_names("H3C", "alarms", (), _LAB_MODEL), ())
 
 
 class TestUsgTemperature(unittest.TestCase):
