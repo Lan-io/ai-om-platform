@@ -56,7 +56,7 @@ IRF is mapped into the shared stack shape with `stack_type: "irf"`. `irf_configu
 ### Alarms and logs
 
 - `display alarm` is a short table: `Slot CPU Level Info`. Level words are ordered `EMERGENCY` to `INFO` for `max_severity`.
-- **Known pitfall (F-5, `PROGRESS.md`).** On multi-chassis devices the header is `Chassis Slot CPU Level Info`. The header filter only matches `Slot CPU Level Info`, so the header is counted as an active alarm and the shifted columns leave `max_severity` null. Risk scoring is unaffected because the alarm text is still classified. The filter anchors on `Slot` in the source; it has not been re-run against a multi-chassis capture.
+- **Known pitfall (F-5, `PROGRESS.md`).** The multi-chassis header `Chassis Slot CPU Level Info` is skipped, same as `Slot CPU Level Info`. A data row that still starts with the chassis column shifts the level word out of `max_severity`, which stays null. Risk scoring is unaffected because the alarm text is still classified.
 - `logbuffer` is oldest first in Comware. `filter_recent_lines()` sorts recent lines newest first, so the sample and events do not depend on buffer order. Timestamps look like `%Aug 14 08:43:20:084 2026`. They carry no offset, so the device clock's zone is used.
 - `trapbuffer` is read in code for `trap_count` but is not in the H3C command table and not declared as an input, so the count is always 0.
 
@@ -72,7 +72,7 @@ IRF is mapped into the shared stack shape with `stack_type: "irf"`. `irf_configu
 
 ## Entry points for modification
 
-- Fixing F-5: change `_alarm_lines()` in `src/aion/parsers/h3c_standard.py` to skip the chassis header and add a multi-chassis fixture to `tests/test_h3c_standard.py`.
+- F-5 header skip is in `_alarm_lines()` (`tests/fixtures/h3c_s10506_standard/alarm_chassis.txt`). The chassis column on data rows is still not a separate field.
 - New layout for fans or power: extend `_iter_multiline_units()`,
   `_parse_fan_trays()`, or `_parse_powerid_table()`. Do not count `AboveUpper`
   in `abnormal` unless `docs/reporting.md` adds that deduction.

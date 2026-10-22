@@ -300,11 +300,52 @@ def _fallback_is_covered(
     return chosen_ok
 
 
+def _foreign_alarm_names(alarms: Any) -> list[str]:
+    """Commands whose text was not an alarm table and did not stop the chain."""
+    if not isinstance(alarms, dict):
+        return []
+    raw = alarms.get("foreign_commands")
+    if not isinstance(raw, list):
+        return []
+    return [str(item).strip() for item in raw if isinstance(item, str) and str(item).strip()]
+
+
+def _warn_foreign_alarm_text(
+    warnings: list[dict[str, Any]],
+    results: dict[str, tuple[bool, str, int | None, bool | None]],
+    sections: list[tuple[str, list[str]]],
+    foreign_alarms: list[str],
+) -> None:
+    """Successful non-table text is not a valid active-alarm source.
+
+    Skip when a declared blank or rejected command already leaves the section
+    uncovered: that path emits ``command_failed`` itself. Otherwise the foreign
+    success would look like zero alarms.
+    """
+    if not foreign_alarms:
+        return
+    declared = next((names for key, names in sections if key == "alarms"), [])
+    tried = [name for name in declared if name in results]
+    if tried and not _fallback_is_covered(tried, results):
+        return
+    label = _SECTION_LABELS["alarms"]
+    _append_parse_warning(
+        warnings,
+        code="command_failed",
+        file="alarms.json",
+        message=(
+            f"{label}命令有输出（{'、'.join(foreign_alarms)}）但不是告警表，"
+            f"{label}状态未评估，不得当作正常。"
+        ),
+    )
+
+
 def _command_failure_warnings(
     warnings: list[dict[str, Any]],
     meta: Any,
     sections: list[tuple[str, list[str]]],
     sources: dict[str, str] | None = None,
+    foreign_alarms: list[str] | None = None,
 ) -> None:
     """Section not evaluated: not the same as a successful empty command.
 
@@ -370,6 +411,7 @@ def _command_failure_warnings(
             file="meta_standard.json",
             message=message,
         )
+    _warn_foreign_alarm_text(warnings, results, sections, foreign_alarms or [])
 
 
 def _maybe_log_timestamp_warning(
@@ -774,6 +816,7 @@ def _build_device(
         meta_std,
         _declared_inputs(environment, alarms, clock),
         _environment_sources(environment),
+        foreign_alarms=_foreign_alarm_names(alarms),
     )
 
     backup = _read_json_object(device_dir / "config_backup.json", rec.parse_warnings)

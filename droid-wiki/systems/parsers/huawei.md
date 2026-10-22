@@ -8,8 +8,9 @@ Parse VRP output from the 11 Huawei devices: S12700E core switches (CSS), S5720 
 switches, the AC6005 WLAN controller and the USG9560 firewall. One basic parser and
 one standard parser cover all models. The generic command table is shared by the
 firewall and the WLC. A registered series can replace one standard command: USG9560
-uses `display temperature` instead of `display temperature all`; the selector is the
-model token, and the verified software is V500R001C60SPC500. Other
+uses `display temperature` instead of `display temperature all` only when the
+same-day identity software contains `V500R001C60SPC500`. The selector is that
+token plus the model token. Other releases keep `display temperature all`. Other
 output differences stay in tolerant patterns. Shared helpers and the section contract
 are on the [parsers index](index.md). Sibling pages: [H3C](h3c.md), [DPtech](dptech.md).
 

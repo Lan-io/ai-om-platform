@@ -160,14 +160,16 @@ def get_standard_commands(
     vendor: str,
     device_type: str | None = None,
     model: str | None = None,
+    software: str | None = None,
 ) -> list[CollectCommand]:
     """
     Return standard profile commands for the given vendor.
 
     Huawei and H3C: one table per vendor. DPtech: switch → LSW table,
     loadbalancer → ADX table (separate; never merge). Never hostname/IP.
-    ``model`` selects a registered series chain (see ``profiles/capabilities``).
-    Omitted or unknown models keep the generic table.
+    ``model`` and ``software`` select a registered series chain (see
+    ``profiles/capabilities``). Omitted or unknown models, and software that
+    does not contain the verified token, keep the generic table.
     Dispatch is the vendor plugin registry (R1), not if/elif on vendor.
     """
     from aion.profiles.capabilities import apply_series_commands
@@ -182,6 +184,7 @@ def get_standard_commands(
         vendor,
         plugin.commands("standard", device_type),
         model,
+        software=software,
     )
 
 

@@ -96,11 +96,14 @@
 | ntp | `display ntp status` | no | |
 | ntp_service | `display ntp-service status` | no | 回退；两台均可用 |
 
-USG9560（软件 V500R001C60SPC500，只读核对）不接受 `display temperature all`
-（too many parameters）。该系列改为采集 `display temperature`（无 `all`），
-输出为槽位传感器表，当前温度在 Temp 列。`display health` 在该系列仍是 CPU/内存表，
-不是温度来源。`display environment` 仍为 unrecognized。选择依据是厂商加库存型号里的
-系列词（`USG9560`，也匹配 `Secospace USG9560`），不是 device id、主机名或地址。
+USG9560 软件 V500R001C60SPC500 不接受 `display temperature all`
+（too many parameters）。只有同一天 basic `identity.json` 的 `software_version`
+含有令牌 `V500R001C60SPC500` 时，该系列才采集 `display temperature`（无 `all`）。
+现场身份串是 `5.160 (USG9560 V500R001C60SPC500)`。没有身份文件、空版本或其他版本
+保持 `display temperature all`。输出为槽位传感器表，当前温度在 Temp 列。
+`display health` 在该系列仍是 CPU/内存表，不是温度来源。`display environment`
+仍为 unrecognized。选择依据是厂商、库存型号里的系列词（`USG9560`，也匹配
+`Secospace USG9560`）和该软件令牌，不是 device id、主机名或地址。
 未登记型号继续使用 `display temperature all`；该命令失败且没有温度行时，温度仍报未评估。
 
 ### 禁止采集
@@ -138,8 +141,11 @@ S5120-EI Comware 5.20 Release 2202P06、S5120-SI Release 1513P62、S5130S-HI Rel
 对 `display alarm` 返回 unrecognized。S5120-EI Release 2210 手册里的 `display alarm`
 是当前告警，但不适用于 2202。Release 2208 信息中心的 `display trapbuffer` 是历史 Trap
 缓冲，不是当前告警，不作为回退。这三族的活跃告警因此保持未评估。只有再登记并核对过的
-系列，才可以在 `alarm` 之后追加当前告警候选。候选输出若没有 `Slot … Level Info` 表头，
-也不是 `NO alarm`，不得写入该分区的 `inputs`。
+系列，才可以在 `alarm` 之后追加当前告警候选。被拒绝或空白的候选仍写入 `inputs`。
+没有 `Slot … Level Info` 表头（含多机框 `Chassis Slot CPU Level Info`）、也不是
+`NO alarm` 的成功输出不是告警表：不写入 `inputs`，并在整条链都没有告警表时保持未评估。
+表头行本身不记成告警。数据行仍按现有四列读取；多机框多出的机框列不改变级别词的位置，
+因此 `max_severity` 仍可能为空。
 
 ### DPtech LSW（dev-05 LSW6600 已实现，2026-08-16）
 

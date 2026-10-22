@@ -37,11 +37,12 @@ class H3CPlugin:
         profile: str,
         raw_outputs: dict[str, str],
         model: str | None = None,
+        software: str | None = None,
     ) -> dict[str, Any]:
         if profile == "basic":
             return parse_h3c_basic(raw_outputs)
         if profile == "standard":
-            return parse_h3c_standard(raw_outputs, model=model)
+            return parse_h3c_standard(raw_outputs, model=model, software=software)
         return {}
 
     def skip_reason(self, profile: str, device_type: str | None = None) -> str | None:

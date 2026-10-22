@@ -50,10 +50,11 @@ class DPtechPlugin:
         profile: str,
         raw_outputs: dict[str, str],
         model: str | None = None,
+        software: str | None = None,
     ) -> dict[str, Any]:
-        # No DPtech series chain is registered. The argument is accepted so
-        # collect can pass the inventory model to every plugin.
-        _ = model
+        # No DPtech series chain is registered. The arguments are accepted so
+        # collect can pass the inventory model and recorded software to every plugin.
+        _ = model, software
         if profile == "basic":
             return parse_dptech_basic(raw_outputs)
         if profile == "standard":

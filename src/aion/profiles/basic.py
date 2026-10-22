@@ -114,6 +114,7 @@ def get_basic_commands(
     vendor: str,
     device_type: str | None = None,
     model: str | None = None,
+    software: str | None = None,
 ) -> list[CollectCommand]:
     """
     Return basic profile commands for the given vendor.
@@ -124,10 +125,10 @@ def get_basic_commands(
     switch / firewall / WLC share one table. DPtech switch adds optional
     ``show interface status``. Selection must not use hostname/IP.
     Dispatch is the vendor plugin registry (R1), not if/elif on vendor.
-    ``model`` is accepted so collect can pass the inventory model to every
-    profile. Basic stays frozen and does not branch on it.
+    ``model`` and ``software`` are accepted so collect can pass the same
+    arguments to every profile. Basic stays frozen and does not branch on them.
     """
-    _ = model
+    _ = model, software
     from aion.vendors import basic_not_implemented_message, get_plugin
 
     plugin = get_plugin(vendor)

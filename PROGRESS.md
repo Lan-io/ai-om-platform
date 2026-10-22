@@ -10,11 +10,15 @@
 
 - **LAN-149 (this branch, not merged)**: Standard command selection can replace
   or append a logical command from a registered vendor and model-series profile
-  (`src/aion/profiles/capabilities.py`). Collect passes the inventory `model`
-  into `get_standard_commands` and `plugin.parse`. Basic accepts `model` and
-  ignores it. Huawei USG9560 software V500R001C60SPC500 collects
-  `display temperature` instead of `display temperature all` (too many
-  parameters on that software). The parser reads the SlotID sensor table:
+  (`src/aion/profiles/capabilities.py`). A profile applies only when the same-day
+  basic `identity.json` `software_version` contains that profile's verified
+  software token. Missing identity and any other release keep the generic
+  command. Collect passes the inventory `model` and that software string into
+  `get_standard_commands` and `plugin.parse`. Basic accepts both and ignores
+  them. Parser section names are produced by the same `_apply_one` edit collect
+  uses. Huawei USG9560 collects `display temperature` instead of
+  `display temperature all` only for token `V500R001C60SPC500` (the recorded
+  identity string is `5.160 (USG9560 V500R001C60SPC500)`). The parser reads the SlotID sensor table:
   current °C is the Temp column, `upper_c` stores Fatal, and a status other
   than NORMAL still uses the existing `temperature_abnormal` deduction of 5.
   `display health` on this series stays a CPU/memory table and is not a
@@ -26,9 +30,12 @@
   fallback, and is not in the H3C command table. Those five P3 warnings stay
   unevaluated. A test-only series covers the alarm candidate walker: a table
   with rows, or `NO alarm` / a header with no rows, stops the chain. Ordinary
-  logs are omitted from `inputs.alarms`, so they cannot hide a failed
-  `display alarm`. A rejected candidate stays declared in `inputs`, so `command_failed`
-  still names it when no candidate in the chain yields a valid alarm table.
+  logs are omitted from `inputs.alarms`. When no candidate is an alarm table,
+  those foreign names are `foreign_commands` and stay unevaluated; they are not
+  a valid source. A rejected candidate stays declared in `inputs`, so
+  `command_failed` still names it, and the foreign warning is not repeated.
+  The multi-chassis header is not an alarm row. A data row that still begins
+  with the chassis column can leave `max_severity` null.
   No device id, hostname, or address branch. No Basic, P0–P3, threshold,
   deduction, planned-shutdown, or alarm-classification change. No `--all`,
   no Task Scheduler edit, and no write to production `raw/` `data/` `reports/`
@@ -41,8 +48,12 @@
     `display temperature` text parses 61 NORMAL sensors, `abnormal` 0, and
     drops the temperature warning. That clear happens on the next natural
     standard run, which this change does not trigger. Production hashes were
-    unchanged. `pytest tests`: 652 passed, 0 failed, 0 skipped, 21 subtests.
-    pyright `src tests`: 0 errors.
+    unchanged. Review round 2 (PR #90, head `88bd7bf`, changes requested):
+    software token gates the USG replacement; foreign alarm text cannot cover
+    the section; header and `NO alarm` predicates are shared; section names use
+    `_apply_one`; the unused Huawei temperature default is gone; the temperature
+    fixture lives in `tests/fixtures/huawei_usg9560_standard/`. `pytest tests`:
+    657 passed, 0 failed, 0 skipped, 21 subtests. pyright `src tests`: 0 errors.
 - **LAN-148 (Done)**: Merged on main as `38208d9`. Huawei standard environment parsing now
   reads the USG `No Present mode State Num` power row and the `Slotid` /
   `Present` / `FanSpeed` fan block, and the AC sensor-name temperature row,
@@ -462,7 +473,7 @@
      are parsed on main (LAN-148, `38208d9`). A CPU/memory `display health`
      table is not a temperature source. Other unrecognized environment text still
      emits `environment_unparsed`.
-   - F-5 H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is counted as an active alarm and the column shift leaves `max_severity` null; risk scoring is unaffected (alarm_text still classifies the ERROR row).
+   - F-5 H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is no longer counted as an active alarm (LAN-149). A data row that still starts with the chassis column leaves `max_severity` null; risk scoring is unaffected (alarm_text still classifies the ERROR row).
    - F-6 `alarm_max_severity` is loaded but still unused by scoring.
    - F-8: `StartWhenAvailable=True` is set. Same-second starts on 2026-09-25, 2026-09-26, and 2026-10-08
      overlapped, and those starts predate the pipeline lock. The four wrappers now take

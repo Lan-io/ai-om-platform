@@ -34,11 +34,13 @@ from aion.analysis.load_day import collect_parse_warnings  # noqa: E402
 from aion.analysis.risk_engine import DEDUCTION_TEMP  # noqa: E402
 from aion.collect import collect_one  # noqa: E402
 from aion.parsers.h3c_standard import parse_h3c_standard  # noqa: E402
+from aion.parsers.huawei_basic import parse_huawei_basic  # noqa: E402
 from aion.parsers.huawei_standard import parse_huawei_standard  # noqa: E402
 from aion.profiles.basic import get_basic_commands  # noqa: E402
 from aion.profiles.capabilities import (  # noqa: E402
     SeriesCommand,
     SeriesProfile,
+    section_command_names,
     series_profiles,
 )
 from aion.profiles.standard import get_standard_commands  # noqa: E402
@@ -101,9 +103,13 @@ def _lab_alarm_series() -> Iterator[None]:
         yield
 
 
-def _h3c(outputs: dict[str, str], model: str | None = _LAB_MODEL) -> dict[str, Any]:
+def _h3c(
+    outputs: dict[str, str],
+    model: str | None = _LAB_MODEL,
+    software: str | None = "fixture",
+) -> dict[str, Any]:
     with _lab_alarm_series():
-        return parse_h3c_standard(outputs, now=_NOW, model=model)
+        return parse_h3c_standard(outputs, now=_NOW, model=model, software=software)
 
 
 def _alarms(outputs: dict[str, str], model: str | None = _LAB_MODEL) -> dict[str, Any]:
@@ -183,9 +189,12 @@ def _analyze(root: Path) -> dict[str, Any]:
 class TestSeriesCommandSelection(unittest.TestCase):
     def test_usg_replaces_temperature_command_only(self) -> None:
         generic = {c.name: c.command for c in get_standard_commands("Huawei", "switch")}
+        verified = "5.160 (USG9560 V500R001C60SPC500)"
         usg = {
             c.name: c.command
-            for c in get_standard_commands("Huawei", "firewall", model="USG9560")
+            for c in get_standard_commands(
+                "Huawei", "firewall", model="USG9560", software=verified
+            )
         }
         self.assertEqual(generic["temperature"], "display temperature all")
         self.assertEqual(usg["temperature"], "display temperature")
@@ -195,18 +204,45 @@ class TestSeriesCommandSelection(unittest.TestCase):
             [c.command for c in get_standard_commands("Huawei", "switch")],
         )
         for model in (None, "", "S5720", "S12700E", "USG95600", "AC6005"):
-            cmds = get_standard_commands("Huawei", "firewall", model=model)
+            cmds = get_standard_commands(
+                "Huawei", "firewall", model=model, software=verified
+            )
             by_name = {c.name: c.command for c in cmds}
             self.assertEqual(by_name["temperature"], "display temperature all", model)
-        spaced = get_standard_commands("Huawei", model="Secospace USG9560")
+        for software in (None, "", "V500R001C60SPC600", "5.160"):
+            cmds = get_standard_commands("Huawei", "firewall", model="USG9560", software=software)
+            by_name = {c.name: c.command for c in cmds}
+            self.assertEqual(by_name["temperature"], "display temperature all", software)
+        identity = parse_huawei_basic(
+            {"version": _read("huawei_usg9560", "display_version.txt")}
+        )["identity"]
+        from_version = get_standard_commands(
+            "Huawei",
+            "firewall",
+            model="USG9560",
+            software=identity["software_version"],
+        )
+        self.assertEqual(
+            {c.name: c.command for c in from_version}["temperature"],
+            "display temperature",
+        )
+        spaced = get_standard_commands(
+            "Huawei", model="Secospace USG9560", software=verified
+        )
         self.assertEqual(
             {c.name: c.command for c in spaced}["temperature"],
             "display temperature",
         )
-        lower = get_standard_commands("Huawei", model="usg9560")
+        lower = get_standard_commands("Huawei", model="usg9560", software=verified)
         self.assertEqual(
             {c.name: c.command for c in lower}["temperature"],
             "display temperature",
+        )
+        self.assertEqual(
+            section_command_names(
+                "Huawei", "temperature", "USG9560", software=verified
+            ),
+            (),
         )
 
     def test_basic_ignores_model(self) -> None:
@@ -225,19 +261,74 @@ class TestSeriesCommandSelection(unittest.TestCase):
 
     def test_lab_series_appends_fallback_without_replacing_alarm(self) -> None:
         with _lab_alarm_series():
-            lab = {c.name: c.command for c in get_standard_commands("H3C", model=_LAB_MODEL)}
+            lab = {
+                c.name: c.command
+                for c in get_standard_commands("H3C", model=_LAB_MODEL, software="fixture")
+            }
+            ungated = {
+                c.name: c.command
+                for c in get_standard_commands("H3C", model=_LAB_MODEL)
+            }
             other = {
                 c.name: c.command
-                for c in get_standard_commands("H3C", model="S5130S-52S-HI")
+                for c in get_standard_commands(
+                    "H3C", model="S5130S-52S-HI", software="fixture"
+                )
             }
         self.assertEqual(lab["alarm"], "display alarm")
         self.assertEqual(lab[_FALLBACK], "display alarm current")
+        self.assertNotIn(_FALLBACK, ungated)
         self.assertNotIn(_FALLBACK, other)
+
+    def test_parser_names_follow_the_collect_edit(self) -> None:
+        replace = SeriesProfile(
+            vendor="H3C",
+            series=(_LAB_MODEL,),
+            section="alarms",
+            verified_software="fixture",
+            commands=(
+                SeriesCommand(
+                    name="alarm_now",
+                    command="display alarm now",
+                    replaces="alarm",
+                ),
+            ),
+        )
+        append = SeriesProfile(
+            vendor="H3C",
+            series=(_LAB_MODEL,),
+            section="alarms",
+            verified_software="fixture",
+            commands=(
+                SeriesCommand(
+                    name="alarm_extra",
+                    command="display alarm extra",
+                    replaces=None,
+                ),
+            ),
+        )
+        original = series_profiles
+
+        def _profiles() -> tuple[SeriesProfile, ...]:
+            return (*original(), replace, append)
+
+        with patch("aion.profiles.capabilities.series_profiles", _profiles):
+            table = {
+                c.name: c.command
+                for c in get_standard_commands("H3C", model=_LAB_MODEL, software="fixture")
+            }
+            names = section_command_names("H3C", "alarms", _LAB_MODEL, software="fixture")
+            without_software = section_command_names("H3C", "alarms", _LAB_MODEL)
+        self.assertNotIn("alarm", table)
+        self.assertEqual(table["alarm_now"], "display alarm now")
+        self.assertEqual(table["alarm_extra"], "display alarm extra")
+        self.assertEqual(names, ("alarm_now", "alarm_extra"))
+        self.assertEqual(without_software, ("alarm",))
 
 
 class TestUsgTemperature(unittest.TestCase):
     def _text(self) -> str:
-        return _read("huawei_usg9560_temperature", "temperature.txt")
+        return _read("huawei_usg9560_standard", "temperature.txt")
 
     def _health(self) -> str:
         return _read("huawei_usg9560_standard", "health.txt")
@@ -362,6 +453,10 @@ class TestUsgTemperature(unittest.TestCase):
         )
         key = root / "dummy_key"
         key.write_text("x", encoding="utf-8")
+        _write_json(
+            root / "data" / _DAY.isoformat() / "fw-1" / "identity.json",
+            {"software_version": "5.160 (USG9560 V500R001C60SPC500)"},
+        )
         seen: list[str] = []
         temp_text = self._text()
         health = self._health()
@@ -435,6 +530,62 @@ class TestUsgTemperature(unittest.TestCase):
         )
         warnings = _warnings(root, "fw-1")
         self.assertFalse(any(row["message"].startswith("温度") for row in warnings), warnings)
+
+    def test_collect_without_verified_software_keeps_temperature_all(self) -> None:
+        root = _temp_root()
+        inv = root / "inventory.json"
+        _write_json(
+            inv,
+            [
+                {
+                    "id": "fw-1",
+                    "hostname": "HOST-fw-1",
+                    "management_ip": "10.0.0.8",
+                    "vendor": "Huawei",
+                    "device_type": "firewall",
+                    "model": "USG9560",
+                    "role": "access",
+                    "enabled": True,
+                    "username": "nmclaw",
+                    "ssh_port": 22,
+                    "ssh_key": "nmclaw_rsa",
+                }
+            ],
+        )
+        key = root / "dummy_key"
+        key.write_text("x", encoding="utf-8")
+        seen: list[str] = []
+
+        class _FakeClient:
+            def __init__(self, **_kwargs: object) -> None:
+                pass
+
+            def __enter__(self) -> "_FakeClient":
+                return self
+
+            def __exit__(self, *_exc: object) -> None:
+                return None
+
+            def run(self, command: str, timeout: float | None = None) -> str:
+                _ = timeout
+                seen.append(command)
+                return ""
+
+        with (
+            patch("aion.collect.SSHClient", _FakeClient),
+            patch("aion.collect.resolve_device_ssh_key", return_value=key),
+        ):
+            result = collect_one(
+                "fw-1",
+                profile="standard",
+                inventory_path=inv,
+                settings={"ssh": {}},
+                day=_DAY,
+                project_root=root,
+            )
+        self.assertTrue(result.success, result.message)
+        self.assertIn("display temperature all", seen)
+        self.assertNotIn("display temperature", seen)
 
 
 class TestH3cAlarmChain(unittest.TestCase):
@@ -582,6 +733,10 @@ class TestH3cAlarmChain(unittest.TestCase):
         _write_json(inv, [device])
         key = root / "dummy_key"
         key.write_text("x", encoding="utf-8")
+        _write_json(
+            root / "data" / _DAY.isoformat() / "sw-1" / "identity.json",
+            {"software_version": "fixture"},
+        )
         seen: list[str] = []
 
         class _FakeClient:
@@ -636,6 +791,66 @@ class TestH3cAlarmChain(unittest.TestCase):
             any(row["code"] == "command_failed" and row["message"].startswith("活跃告警") for row in warnings),
             warnings,
         )
+
+    def test_foreign_success_is_not_a_valid_alarm_source(self) -> None:
+        alarms = _alarms({"alarm": "not an alarm table\n", _FALLBACK: "ordinary log text\n"})
+        self.assertEqual(alarms["active_count"], 0)
+        self.assertEqual(alarms["active_sample"], [])
+        self.assertEqual(alarms["inputs"]["alarms"], [])
+        self.assertEqual(alarms["foreign_commands"], ["alarm", _FALLBACK])
+        meta = _meta(
+            [
+                _cmd("alarm", ok=True),
+                _cmd(_FALLBACK, ok=True),
+            ]
+        )
+        root = _root_with("lab-sw", vendor="H3C", alarms=alarms, meta=meta)
+        warnings = _warnings(root, "lab-sw")
+        failed = [row for row in warnings if row["code"] == "command_failed"]
+        self.assertEqual(len(failed), 1, warnings)
+        self.assertIn("alarm", failed[0]["message"])
+        self.assertIn(_FALLBACK, failed[0]["message"])
+        self.assertIn("不是告警表", failed[0]["message"])
+        self.assertIn("未评估", failed[0]["message"])
+        self.assertNotIn("全部失败", failed[0]["message"])
+        analysis = _analyze(root)
+        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
+
+    def test_foreign_primary_does_not_hide_a_later_alarm_table(self) -> None:
+        alarms = _alarms({"alarm": "not an alarm table\n", _FALLBACK: _ALARM_TABLE})
+        self.assertEqual(alarms["active_count"], 2)
+        self.assertEqual(alarms["inputs"]["alarms"], [_FALLBACK])
+        self.assertNotIn("foreign_commands", alarms)
+        self.assertNotIn("Chassis", " ".join(alarms["active_sample"]))
+        meta = _meta(
+            [
+                _cmd("alarm", ok=True),
+                _cmd(_FALLBACK, ok=True),
+            ]
+        )
+        warnings = _warnings(
+            _root_with("lab-sw", vendor="H3C", alarms=alarms, meta=meta),
+            "lab-sw",
+        )
+        self.assertFalse(any(row["code"] == "command_failed" for row in warnings), warnings)
+
+    def test_multichassis_header_is_not_an_alarm_row(self) -> None:
+        text = _read("h3c_s10506_standard", "alarm_chassis.txt")
+        direct = parse_h3c_standard({"alarm": text}, now=_NOW)["alarms"]
+        self.assertEqual(direct["active_count"], 2)
+        self.assertFalse(any(line.startswith("Chassis") for line in direct["active_sample"]))
+        self.assertTrue(any("Power supply failed" in line for line in direct["active_sample"]))
+        self.assertTrue(any("Fan absent" in line for line in direct["active_sample"]))
+        chained = _alarms({"alarm": _REJECT, _FALLBACK: text})
+        self.assertEqual(chained["active_count"], 2)
+        self.assertEqual(chained["inputs"]["alarms"], ["alarm", _FALLBACK])
+        self.assertFalse(any(line.startswith("Chassis") for line in chained["active_sample"]))
+        self.assertNotIn("foreign_commands", chained)
+        header_only = _alarms({"alarm": "Chassis Slot CPU Level Info\n"})
+        self.assertEqual(header_only["active_count"], 0)
+        self.assertEqual(header_only["inputs"]["alarms"], ["alarm"])
+        self.assertNotIn("foreign_commands", header_only)
 
 
 if __name__ == "__main__":

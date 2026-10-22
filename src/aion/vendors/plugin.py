@@ -32,11 +32,13 @@ class VendorPlugin(Protocol):
         profile: str,
         raw_outputs: dict[str, str],
         model: str | None = None,
+        software: str | None = None,
     ) -> dict[str, Any]:
         """Parse collected raw outputs for ``profile``.
 
-        ``model`` is the inventory model. Series-aware parsers may use it.
-        Unknown or omitted models keep the generic parse.
+        ``model`` is the inventory model. ``software`` is the same-day basic
+        identity version when standard collect has one. Series-aware parsers
+        may use both. Unknown or omitted values keep the generic parse.
         """
         ...
 

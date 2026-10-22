@@ -37,10 +37,11 @@ class HuaweiPlugin:
         profile: str,
         raw_outputs: dict[str, str],
         model: str | None = None,
+        software: str | None = None,
     ) -> dict[str, Any]:
-        # The USG temperature command changes with the series. The parser
+        # The USG temperature command is chosen before collect runs. The parser
         # tells the two temperature layouts apart from the text itself.
-        _ = model
+        _ = model, software
         if profile == "basic":
             return parse_huawei_basic(raw_outputs)
         if profile == "standard":

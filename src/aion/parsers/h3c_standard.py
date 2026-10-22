@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 from aion.cli_reject import cli_rejected_message
 from aion.parsers._common import (
@@ -137,6 +138,7 @@ _ALARM_TABLE_HEADER_RE = re.compile(
     r"^(?:Chassis\s+)?Slot\s+(?:CPU\s+)?Level\s+Info\b",
     re.IGNORECASE,
 )
+_NO_ALARM_RE = re.compile(r"\bNO\s+alarm\b", re.IGNORECASE)
 
 
 def parse_h3c_standard(
@@ -144,6 +146,7 @@ def parse_h3c_standard(
     *,
     now: datetime | None = None,
     model: str | None = None,
+    software: str | None = None,
 ) -> dict[str, Any]:
     """
     Parse H3C standard raw outputs into stack / environment / alarms / clock.
@@ -161,7 +164,7 @@ def parse_h3c_standard(
         clock.get("device_time"),
         naive_tz=_tz_from_clock(clock) or DEFAULT_TZ,
     )
-    alarms = _parse_alarms(outputs, ref=ref, model=model)
+    alarms = _parse_alarms(outputs, ref=ref, model=model, software=software)
     return {
         "stack": stack,
         "environment": environment,
@@ -575,15 +578,17 @@ def _parse_alarms(
     *,
     ref: datetime,
     model: str | None = None,
+    software: str | None = None,
 ) -> dict[str, Any]:
-    names = section_command_names("H3C", "alarms", model)
+    names = section_command_names("H3C", "alarms", model, software=software)
+    foreign: tuple[str, ...] = ()
     if names == ("alarm",):
         # Single verified command. Keep the historical line filter, including
         # models whose table has no extra candidate to compare.
         active_lines = _alarm_lines(_text(outputs, "alarm"))
         alarm_inputs: Mapping[str, Sequence[str]] = _ALARM_INPUTS
     else:
-        active_lines, alarm_names = _select_alarm_chain(outputs, names)
+        active_lines, alarm_names, foreign = _select_alarm_chain(outputs, names)
         alarm_inputs = {"alarms": alarm_names, "logs": _ALARM_INPUTS["logs"]}
     trap_lines = matching_lines(_text(outputs, "trapbuffer"), _H3C_LOG_TS_RE)
     log_lines = matching_lines(_text(outputs, "logbuffer"), _H3C_LOG_TS_RE)
@@ -604,7 +609,7 @@ def _parse_alarms(
         events = []
     else:
         time_filter = "parsed" if parsed_any else "none"
-    return alarms_payload(
+    payload = alarms_payload(
         active_lines=active_lines,
         trap_count=len(trap_lines),
         log_lines=log_lines,
@@ -615,16 +620,20 @@ def _parse_alarms(
         events=events,
         inputs=alarm_inputs,
     )
+    if foreign:
+        # Not an ``inputs`` source. load_day warns from this list when no
+        # alarm table was accepted, so a successful foreign command cannot
+        # cover the section.
+        payload["foreign_commands"] = list(foreign)
+    return payload
 
 
-def _alarm_command_text(outputs: dict[str, str], name: str) -> str:
-    if name == "alarm":
-        return _text(outputs, "alarm")
-    return _text(outputs, name)
+def _is_alarm_header_line(line: str) -> bool:
+    return _ALARM_TABLE_HEADER_RE.match(line.strip()) is not None
 
 
 def _has_alarm_table_header(text: str) -> bool:
-    return any(_ALARM_TABLE_HEADER_RE.match(line.strip()) for line in text.splitlines())
+    return any(_is_alarm_header_line(line) for line in text.splitlines())
 
 
 def _alarm_candidate_kind(text: str) -> str:
@@ -639,7 +648,7 @@ def _alarm_candidate_kind(text: str) -> str:
         return "blank"
     if cli_rejected_message(text) is not None:
         return "reject"
-    if re.search(r"\bNO\s+alarm\b", text, re.IGNORECASE):
+    if _NO_ALARM_RE.search(text):
         return "empty"
     if _has_alarm_table_header(text):
         return "rows" if _alarm_lines(text) else "empty"
@@ -649,45 +658,41 @@ def _alarm_candidate_kind(text: str) -> str:
 def _select_alarm_chain(
     outputs: dict[str, str],
     names: tuple[str, ...],
-) -> tuple[list[str], tuple[str, ...]]:
-    """Walk the series chain. Declare only alarm-table candidates.
+) -> tuple[list[str], tuple[str, ...], tuple[str, ...]]:
+    """Walk the series chain. Declare only blank, rejected, or alarm-table candidates.
 
-    A later candidate is not merged after a valid table. A foreign success
-    is left out of ``inputs`` so it cannot hide a failed ``display alarm``.
-    When nothing in the chain is an alarm table, the declared names are the
-    blanks and rejects already seen, or ``alarm`` when every candidate was
-    foreign, so the unevaluated warning still has a command to name.
+    A later candidate is not merged after a valid table. Foreign text is left
+    out of ``inputs``. When no candidate is an alarm table, those foreign names
+    are returned separately so a successful non-table cannot cover the section.
     """
     declared: list[str] = []
+    foreign: list[str] = []
     for name in names:
-        text = _alarm_command_text(outputs, name)
+        text = _text(outputs, name)
         kind = _alarm_candidate_kind(text)
         if kind == "foreign":
+            foreign.append(name)
             continue
         declared.append(name)
         if kind in {"blank", "reject"}:
             continue
         if kind == "empty":
-            return [], tuple(declared)
-        return _alarm_lines(text), tuple(declared)
-    if declared:
-        return [], tuple(declared)
-    if "alarm" in names or not names:
-        return [], ("alarm",)
-    return [], (names[0],)
+            return [], tuple(declared), ()
+        return _alarm_lines(text), tuple(declared), ()
+    return [], tuple(declared), tuple(foreign)
 
 
 def _alarm_lines(text: str) -> list[str]:
     if not text or not text.strip():
         return []
-    if re.search(r"\bNO\s+alarm\b", text, re.I):
+    if _NO_ALARM_RE.search(text):
         return []
     lines: list[str] = []
     for raw in text.splitlines():
         line = raw.strip()
         if not line or set(line) <= set("-*="):
             continue
-        if re.match(r"^Slot\s+CPU\s+Level\s+Info", line, re.I):
+        if _is_alarm_header_line(line):
             continue
         if re.search(
             r"(unrecognized command|incomplete command|wrong parameter)",
