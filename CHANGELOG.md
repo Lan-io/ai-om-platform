@@ -25,9 +25,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   suite and the type check on GitHub and posts check runs on the head commit, so reviewers
   and the GitHub API see CI status. Droid Auto Review also re-runs on every PR push, matching
   the Factory template's documented trigger set (opened, synchronize, ready for review,
-  reopened). The CI job sets `TZ=Asia/Shanghai` for the tests that read the wall-clock date.
-- **Tests**: `pytest tests`: 632 passed, 0 failed, 0 skipped. `pyright src tests`: 0 errors.
-  Both workflow YAML files parse. This PR is the first in the repository to carry CI checks.
+  reopened). The CI job runs on `windows-latest`: the LAN-130 recovery lock is
+  kernel32-based (`src/aion/recovery/lock.py`), so its tests cannot run on a Linux
+  runner. The first run on `ubuntu-latest` failed 33 of them (`LockError(0)`) while
+  601 passed.
+- **Tests**: local `pytest tests`: 632 passed, 0 failed, 0 skipped. `pyright src tests`:
+  0 errors. Both workflow YAML files parse. This PR is the first in the repository to
+  carry CI checks. Its first CI run (`ubuntu-latest`) failed 33 kernel32 lock tests while
+  601 passed, which moved the job to `windows-latest`.
 
 ### LAN-148: Parse USG9560 and AC6005 standard environment tables (2026-10-21)
 - **Scope**: `src/aion/parsers/huawei_standard.py` (power, fan, and temperature

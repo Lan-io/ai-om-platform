@@ -11,13 +11,11 @@ concurrency:
 
 jobs:
   tests:
-    runs-on: ubuntu-latest
-    env:
-      # Same wall clock as the deployment box (UTC+8). Some tests read the
-      # local date (e.g. tests/test_lan130_recovery.py uses
-      # datetime.now().strftime("%Y-%m-%d")), so keep CI in the same zone
-      # instead of the runner default UTC.
-      TZ: Asia/Shanghai
+    # Windows matches the single-box deployment and the test suite: the LAN-130
+    # recovery lock is kernel32-based (src/aion/recovery/lock.py), so its lock
+    # tests cannot run on a Linux runner, and pyrightconfig.json sets
+    # pythonPlatform: Windows.
+    runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5

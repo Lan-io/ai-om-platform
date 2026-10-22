@@ -13,9 +13,12 @@
   PR #90 head `5561c33` reported 0 check runs and an empty status rollup, and API-based reviewers
   correctly reported that the GitHub API returned no CI status. `.github/workflows/ci.yml` now runs
   `pytest tests` and `pyright src tests` on every push to `main` and on every `pull_request` event
-  (including `synchronize`), with `TZ=Asia/Shanghai` because some tests read the wall-clock date,
-  and with `pytest` / `pyright` pinned to the versions used locally (the repo `pyrightconfig.json`
-  still governs the type check). `droid-review.yml` adds `synchronize` to its `pull_request`
+  (including `synchronize`), on `windows-latest`: the LAN-130 recovery lock is kernel32-based
+  (`src/aion/recovery/lock.py`), so its 33 lock tests fail on Linux with `LockError(0)`. The
+  first CI run on `ubuntu-latest` failed exactly those while 601 passed, and `pyrightconfig.json`
+  sets `pythonPlatform: Windows`. `pytest` / `pyright` are pinned to the versions used locally
+  (the repo `pyrightconfig.json` still governs the type check). `droid-review.yml` adds
+  `synchronize` to its `pull_request`
   trigger types, so Droid Auto Review re-runs on every PR push, matching the Factory template.
   `docs/conventions.md` no longer defers CI pyright as a future enhancement. No source, parser,
   profile, report, registration, or wrapper change. No runtime dependency added; `pytest` and
