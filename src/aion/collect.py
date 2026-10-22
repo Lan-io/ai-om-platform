@@ -463,7 +463,7 @@ def _recorded_software_version(device_id: str, day: date, root: Path) -> str | N
     path = data_device_dir(device_id, day, root) / "identity.json"
     try:
         text = path.read_text(encoding="utf-8")
-    except OSError:
+    except (OSError, UnicodeError):
         return None
     try:
         payload = json.loads(text)
