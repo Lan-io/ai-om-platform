@@ -134,7 +134,7 @@ _ALARM_DATA_RE = re.compile(
 # A current-alarm table. ``Slot Level Info`` is the three-column header.
 # Ordinary logs can satisfy ``_ALARM_DATA_RE`` and are not this header.
 _ALARM_TABLE_HEADER_RE = re.compile(
-    r"^Slot\s+(?:CPU\s+)?Level\s+Info\b",
+    r"^(?:Chassis\s+)?Slot\s+(?:CPU\s+)?Level\s+Info\b",
     re.IGNORECASE,
 )
 
