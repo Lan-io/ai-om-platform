@@ -20,8 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   close LAN-121. This branch is not merged.
 - **Before**: USG9560 `display temperature all` failed with too many parameters,
   so temperature stayed unevaluated. `display health` on that device is a
-  CPU/memory table. Five H3C software trains (Comware 5.20 Release 2202P06 and
-  1513P62, and Comware 7.1.070 Release 6113) reject `display alarm`.
+  CPU/memory table. Five H3C devices on three software trains (Comware 5.20 Release
+  2202P06 and 1513P62, and Comware 7.1.070 Release 6113) reject `display alarm`.
   `display trapbuffer` is not a current-alarm source.
 - **After**: A registered series may replace one standard CLI by vendor and
   model token. USG9560 V500R001C60SPC500 collects `display temperature`.
