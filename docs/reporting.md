@@ -134,7 +134,10 @@ HTML「巡检设备一览」备份列展示上述中文。登记表「配置备�
   `inputs`，因此不能挡住失败的 `temperature`。DPtech 电源/风扇在各自命令为空时读 `environment`。Huawei `trapbuffer` 单独记为
   `inputs.traps`，不是 `logbuffer` 或 `alarm_active` 的回退：这两条成功（包括输出为空）不能压掉 `trapbuffer` 失败；
   `trapbuffer` 本身成功但输出为空或只有空白时不提示。未读取的命令不得写入 `inputs`，否则一条成功的无关命令会压掉
-  `command_failed`。HTML 以 P3
+  `command_failed`。已登记系列可以按厂商加型号系列替换一条 Standard 命令（见 `docs/profiles.md`）；
+  未登记型号保持通用命令。选择不使用 device id、主机名或地址。H3C 活跃告警候选若不是告警表
+  （没有 `Slot … Level Info` 表头，也不是 `NO alarm`），不得写入该分区 `inputs`，因此一条成功的日志
+  不能挡住失败的 `display alarm`。USG9560 的 `display health` 仍然不是温度来源。HTML 以 P3
   提示列出。登记表单独一列「解析提示」展示当日 `analysis.json` 中按 `device_id` 的短摘要；有内容标黄，无则空；**不并入风险/异常摘要，不改
   `risk_engine`**。仅有解析提示、无风险项的设备在 `inspected[].outcome` 记为 `parse_warning`（HTML 显示「解析待确认」），计入
   `counts.parse_warning_devices` 与 `charts.outcome` 的 `parse_warning` 切片，不计入 `ok_devices`；

@@ -45,7 +45,15 @@ class DPtechPlugin:
             raise ValueError(self.not_implemented_message(profile, device_type))
         raise ValueError(self.not_implemented_message(profile, device_type))
 
-    def parse(self, profile: str, raw_outputs: dict[str, str]) -> dict[str, Any]:
+    def parse(
+        self,
+        profile: str,
+        raw_outputs: dict[str, str],
+        model: str | None = None,
+    ) -> dict[str, Any]:
+        # No DPtech series chain is registered. The argument is accepted so
+        # collect can pass the inventory model to every plugin.
+        _ = model
         if profile == "basic":
             return parse_dptech_basic(raw_outputs)
         if profile == "standard":

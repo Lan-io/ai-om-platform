@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-21
+**Last Updated**: 2026-10-22
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -8,7 +8,41 @@
 
 ## 1. Current Status & Active Issues
 
-- **LAN-148 (this branch, not merged)**: Huawei standard environment parsing now
+- **LAN-149 (this branch, not merged)**: Standard command selection can replace
+  or append a logical command from a registered vendor and model-series profile
+  (`src/aion/profiles/capabilities.py`). Collect passes the inventory `model`
+  into `get_standard_commands` and `plugin.parse`. Basic accepts `model` and
+  ignores it. Huawei USG9560 software V500R001C60SPC500 collects
+  `display temperature` instead of `display temperature all` (too many
+  parameters on that software). The parser reads the SlotID sensor table:
+  current °C is the Temp column, `upper_c` stores Fatal, and a status other
+  than NORMAL still uses the existing `temperature_abnormal` deduction of 5.
+  `display health` on this series stays a CPU/memory table and is not a
+  temperature source. H3C active alarms stay the single `display alarm`
+  candidate. S5120-EI Comware 5.20 Release 2202P06, S5120-SI Release 1513P62,
+  and S5130S-HI Release 6113 reject that command. Release 2210 `display alarm`
+  is a current-alarm command and does not apply to Release 2202. Release 2208
+  `display trapbuffer` is a historical trap buffer, not a current-alarm
+  fallback, and is not in the H3C command table. Those five P3 warnings stay
+  unevaluated. A test-only series covers the alarm candidate walker: a table
+  with rows, or `NO alarm` / a header with no rows, stops the chain. Ordinary
+  logs are omitted from `inputs.alarms`, so they cannot hide a failed
+  `display alarm`. Every rejected candidate still emits `command_failed`.
+  No device id, hostname, or address branch. No Basic, P0–P3, threshold,
+  deduction, planned-shutdown, or alarm-classification change. No `--all`,
+  no Task Scheduler edit, and no write to production `raw/` `data/` `reports/`
+  `backups/` `logs/` or SQLite. Does not close LAN-121. Do not merge until
+  review.
+  - Offline replay of stored 2026-10-22 under `temp/lan149-replay` kept all
+    six `command_failed` rows. The five H3C alarm warnings are confirmed
+    unevaluable. The USG warning remains because the stored command is the
+    rejected `display temperature all`. A temp-only simulation of the verified
+    `display temperature` text parses 61 NORMAL sensors, `abnormal` 0, and
+    drops the temperature warning. That clear happens on the next natural
+    standard run, which this change does not trigger. Production hashes were
+    unchanged. `pytest tests`: 652 passed, 0 failed, 0 skipped, 21 subtests.
+    pyright `src tests`: 0 errors.
+- **LAN-148 (Done)**: Merged on main as `38208d9`. Huawei standard environment parsing now
   reads the USG `No Present mode State Num` power row and the `Slotid` /
   `Present` / `FanSpeed` fan block, and the AC sensor-name temperature row,
   `PWRI` power row, and `Slot N: Fan N is normal.` fan sentence. The USG
@@ -22,7 +56,7 @@
   unchanged. No command table, P0–P3, threshold, deduction, inventory,
   wrapper, or Task Scheduler change. No device SSH, no `--all`, and no write
   to production `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does
-  not close LAN-121. Do not merge until review.
+  not close LAN-121.
   - Review round 1 (docs only): `droid-wiki/systems/parsers/index.md` (mermaid
     graph, declared-inputs table, fallback paragraph) now states that
     `temperature` is preferred whenever it is non-blank and that `health` is a
@@ -424,7 +458,7 @@
      S5120 `SlotNo` temperature, S5120-SI `hotspot` without a slot column, and
      S5130S `PowerID` are parsed on main. Huawei AC6005 `Slot 0: Fan 0 is normal.` /
      `PWRI` / sensor-name temperature, and USG9560 `Slotid` / `No Present mode State`,
-     are parsed on this branch (LAN-148, not merged). A CPU/memory `display health`
+     are parsed on main (LAN-148, `38208d9`). A CPU/memory `display health`
      table is not a temperature source. Other unrecognized environment text still
      emits `environment_unparsed`.
    - F-5 H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is counted as an active alarm and the column shift leaves `max_severity` null; risk scoring is unaffected (alarm_text still classifies the ERROR row).

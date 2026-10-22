@@ -1,0 +1,642 @@
+"""LAN-149: series command chains for standard alarms and temperature.
+
+USG9560 V500R001C60 replaces ``display temperature all`` with
+``display temperature``. The row parser reads that sensor table. A
+CPU/memory ``display health`` table is still not a temperature source.
+
+H3C production models keep a single ``display alarm`` candidate. Release
+2202 / 1513 / 6113 reject that command, and trapbuffer is not a current-alarm
+source, so those warnings stay unevaluated. The candidate walker is covered
+by a test-only series so a future verified fallback can be registered without
+a device-id branch.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+from unittest.mock import patch
+
+_ROOT = Path(__file__).resolve().parents[1]
+_SRC = _ROOT / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+from aion.analysis import analyze_day, load_day  # noqa: E402
+from aion.analysis.load_day import collect_parse_warnings  # noqa: E402
+from aion.analysis.risk_engine import DEDUCTION_TEMP  # noqa: E402
+from aion.collect import collect_one  # noqa: E402
+from aion.parsers.h3c_standard import parse_h3c_standard  # noqa: E402
+from aion.parsers.huawei_standard import parse_huawei_standard  # noqa: E402
+from aion.profiles.basic import get_basic_commands  # noqa: E402
+from aion.profiles.capabilities import (  # noqa: E402
+    SeriesCommand,
+    SeriesProfile,
+    series_profiles,
+)
+from aion.profiles.standard import get_standard_commands  # noqa: E402
+
+_FIXTURES = Path(__file__).resolve().parent / "fixtures"
+_DAY = date(2026, 10, 22)
+_TZ = timezone(timedelta(hours=8))
+_NOW = datetime(2026, 10, 22, 12, 0, tzinfo=_TZ)
+_REJECT = "% Unrecognized command found at '^' position.\n"
+_ALARM_ROW = "1      0     WARNING Temperature lower limit exceeded."
+_ALARM_EXTRA = "2      0     INFO    Fan recovered."
+_ALARM_TABLE = f"Slot   CPU   Level   Info\n{_ALARM_ROW}\n{_ALARM_EXTRA}\n"
+_ALARM_ONE = f"Slot   CPU   Level   Info\n{_ALARM_ROW}\n"
+_ALARM_HEADER = "Slot   CPU   Level   Info\n"
+_NO_ALARM = "NO alarm\n"
+_LOG_RECENT = "%Oct 21 14:00:00:000 2026 LABSW IFNET/5/LINK_UPDOWN: port up\n"
+_LOG_OLD = "%Aug 01 08:00:00:000 2026 LABSW IFNET/5/LINK_UPDOWN: port down\n"
+_LAB_MODEL = "LABSW"
+_FALLBACK = "alarm_current"
+
+
+def _read(folder: str, name: str) -> str:
+    return (_FIXTURES / folder / name).read_text(encoding="utf-8")
+
+
+def _write_json(path: Path, payload: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _temp_root() -> Path:
+    return Path(tempfile.mkdtemp())
+
+
+@contextmanager
+def _lab_alarm_series() -> Iterator[None]:
+    """Append one test-only H3C alarm candidate. Production profiles stay."""
+    extra = SeriesProfile(
+        vendor="H3C",
+        series=(_LAB_MODEL,),
+        section="alarms",
+        verified_software="fixture",
+        commands=(
+            SeriesCommand(
+                name=_FALLBACK,
+                command="display alarm current",
+                replaces=None,
+            ),
+        ),
+    )
+    original = series_profiles
+
+    def _profiles() -> tuple[SeriesProfile, ...]:
+        return (*original(), extra)
+
+    with patch("aion.profiles.capabilities.series_profiles", _profiles):
+        yield
+
+
+def _h3c(outputs: dict[str, str], model: str | None = _LAB_MODEL) -> dict[str, Any]:
+    with _lab_alarm_series():
+        return parse_h3c_standard(outputs, now=_NOW, model=model)
+
+
+def _alarms(outputs: dict[str, str], model: str | None = _LAB_MODEL) -> dict[str, Any]:
+    return _h3c(outputs, model)["alarms"]
+
+
+def _meta(commands: list[dict[str, Any]]) -> dict[str, Any]:
+    return {"profile": "standard", "success": True, "commands": commands}
+
+
+def _cmd(
+    name: str,
+    *,
+    ok: bool,
+    error: str = "",
+    nonblank: bool = True,
+    nbytes: int = 40,
+) -> dict[str, Any]:
+    row: dict[str, Any] = {
+        "name": name,
+        "ok": ok,
+        "bytes": nbytes,
+        "nonblank": nonblank,
+    }
+    if error:
+        row["error"] = error
+    return row
+
+
+def _root_with(
+    device_id: str,
+    *,
+    vendor: str,
+    alarms: dict[str, Any] | None = None,
+    environment: dict[str, Any] | None = None,
+    meta: dict[str, Any] | None = None,
+) -> Path:
+    root = _temp_root()
+    _write_json(
+        root / "docs" / "device-inventory.json",
+        [
+            {
+                "id": device_id,
+                "hostname": f"HOST-{device_id}",
+                "management_ip": "10.0.0.1",
+                "vendor": vendor,
+                "device_type": "switch",
+                "role": "access",
+                "enabled": True,
+            }
+        ],
+    )
+    day = root / "data" / _DAY.isoformat() / device_id
+    _write_json(day / "config_backup.json", {"collected": True})
+    if alarms is not None:
+        _write_json(day / "alarms.json", alarms)
+    if environment is not None:
+        _write_json(day / "environment.json", environment)
+    if meta is not None:
+        _write_json(day / "meta_standard.json", meta)
+    return root
+
+
+def _warnings(root: Path, device_id: str) -> list[dict[str, Any]]:
+    snapshot = load_day(_DAY, root=root)
+    rows = collect_parse_warnings(snapshot)
+    return [row for row in rows if row.get("device_id") == device_id]
+
+
+def _analyze(root: Path) -> dict[str, Any]:
+    snapshot = load_day(_DAY, root=root)
+    analysis = analyze_day(snapshot)
+    analysis["parse_warnings"] = collect_parse_warnings(snapshot)
+    return analysis
+
+
+class TestSeriesCommandSelection(unittest.TestCase):
+    def test_usg_replaces_temperature_command_only(self) -> None:
+        generic = {c.name: c.command for c in get_standard_commands("Huawei", "switch")}
+        usg = {
+            c.name: c.command
+            for c in get_standard_commands("Huawei", "firewall", model="USG9560")
+        }
+        self.assertEqual(generic["temperature"], "display temperature all")
+        self.assertEqual(usg["temperature"], "display temperature")
+        self.assertNotIn("display temperature all", usg.values())
+        self.assertEqual(
+            [c.command for c in get_standard_commands("Huawei", "firewall")],
+            [c.command for c in get_standard_commands("Huawei", "switch")],
+        )
+        for model in (None, "", "S5720", "S12700E", "USG95600", "AC6005"):
+            cmds = get_standard_commands("Huawei", "firewall", model=model)
+            by_name = {c.name: c.command for c in cmds}
+            self.assertEqual(by_name["temperature"], "display temperature all", model)
+        spaced = get_standard_commands("Huawei", model="Secospace USG9560")
+        self.assertEqual(
+            {c.name: c.command for c in spaced}["temperature"],
+            "display temperature",
+        )
+        lower = get_standard_commands("Huawei", model="usg9560")
+        self.assertEqual(
+            {c.name: c.command for c in lower}["temperature"],
+            "display temperature",
+        )
+
+    def test_basic_ignores_model(self) -> None:
+        for vendor in ("Huawei", "H3C", "DPtech"):
+            plain = [c.command for c in get_basic_commands(vendor)]
+            with_model = [c.command for c in get_basic_commands(vendor, model="USG9560")]
+            self.assertEqual(plain, with_model, vendor)
+
+    def test_h3c_production_alarm_stays_one_command(self) -> None:
+        for model in (None, "S5120-28C-EI", "S5120-52P-SI", "S5130S-52S-HI", "S10506"):
+            names = [c.command for c in get_standard_commands("H3C", model=model)]
+            self.assertIn("display alarm", names, model)
+            self.assertNotIn("display trapbuffer", names)
+            self.assertNotIn("display trapbuffer size 50", names)
+            self.assertEqual(names.count("display alarm"), 1)
+
+    def test_lab_series_appends_fallback_without_replacing_alarm(self) -> None:
+        with _lab_alarm_series():
+            lab = {c.name: c.command for c in get_standard_commands("H3C", model=_LAB_MODEL)}
+            other = {
+                c.name: c.command
+                for c in get_standard_commands("H3C", model="S5130S-52S-HI")
+            }
+        self.assertEqual(lab["alarm"], "display alarm")
+        self.assertEqual(lab[_FALLBACK], "display alarm current")
+        self.assertNotIn(_FALLBACK, other)
+
+
+class TestUsgTemperature(unittest.TestCase):
+    def _text(self) -> str:
+        return _read("huawei_usg9560_temperature", "temperature.txt")
+
+    def _health(self) -> str:
+        return _read("huawei_usg9560_standard", "health.txt")
+
+    def test_sensor_rows_keep_slot_status_and_fatal_limit(self) -> None:
+        env = parse_huawei_standard(
+            {"temperature": self._text(), "health": self._health()}
+        )["environment"]
+        temp = env["temperature"]
+        self.assertEqual(temp["source"], "temperature")
+        self.assertEqual(temp["count"], 4)
+        self.assertEqual(temp["abnormal"], 0)
+        self.assertEqual(temp["max_c"], 36)
+        by_sensor = {item["sensor"]: item for item in temp["items"]}
+        self.assertEqual(
+            set(by_sensor),
+            {"LPUF240A:0/72/0", "E3MB:3/73/0", "FAN:1/0/0", "FAN:1/0/0"},
+        )
+        # Two FAN rows share the sensor identity and differ by slot.
+        fans = [item for item in temp["items"] if item["sensor"] == "FAN:1/0/0"]
+        self.assertEqual(sorted(item["slot"] for item in fans), [18, 19])
+        self.assertEqual(sorted(item["current_c"] for item in fans), [28, 29])
+        board = by_sensor["LPUF240A:0/72/0"]
+        self.assertEqual(board["slot"], 1)
+        self.assertEqual(board["status"], "NORMAL")
+        self.assertEqual(board["current_c"], 36)
+        self.assertEqual(board["upper_c"], 90)
+        self.assertNotIn(16, {item["slot"] for item in temp["items"]})
+        self.assertNotIn(17, {item["slot"] for item in temp["items"]})
+        self.assertIn("temperature", env["inputs"]["temperature"])
+
+    def test_major_row_uses_existing_temperature_deduction(self) -> None:
+        text = (
+            "SlotID2 :\n"
+            "PCB       I2C Addr Chl  Status  Minor Major Fatal Adj_speed Temp\n"
+            "LPUF240A  0   72   0    MAJOR   82    85    90    70   80   96\n"
+        )
+        env = parse_huawei_standard({"temperature": text})["environment"]
+        temp = env["temperature"]
+        self.assertEqual(temp["count"], 1)
+        self.assertEqual(temp["abnormal"], 1)
+        self.assertEqual(temp["items"][0]["status"], "MAJOR")
+        self.assertEqual(temp["items"][0]["current_c"], 96)
+        self.assertEqual(temp["items"][0]["upper_c"], 90)
+        root = _root_with("lab-usg", vendor="Huawei", environment=env)
+        analysis = _analyze(root)
+        risks = [row for row in analysis["risks"] if row["device_id"] == "lab-usg"]
+        self.assertEqual([row["code"] for row in risks], ["temperature_abnormal"])
+        self.assertEqual(risks[0]["severity"], "P2")
+        self.assertEqual(risks[0]["deduction"], DEDUCTION_TEMP)
+        self.assertEqual(DEDUCTION_TEMP, 5)
+        self.assertEqual(analysis["health_score"], 95)
+
+    def test_cpu_memory_health_stays_unevaluated(self) -> None:
+        env = parse_huawei_standard({"health": self._health()})["environment"]
+        self.assertIsNone(env["temperature"]["source"])
+        self.assertEqual(env["temperature"]["count"], 0)
+        self.assertEqual(env["inputs"]["temperature"], ["temperature"])
+        meta = _meta(
+            [
+                _cmd("temperature", ok=False, error="Error:Too many parameters found at '^' position."),
+                _cmd("health", ok=True),
+            ]
+        )
+        warnings = _warnings(
+            _root_with("lab-usg", vendor="Huawei", environment=env, meta=meta),
+            "lab-usg",
+        )
+        temp = [row for row in warnings if row["message"].startswith("温度")]
+        self.assertEqual(len(temp), 1, warnings)
+        self.assertEqual(temp[0]["code"], "command_failed")
+        self.assertIn("temperature", temp[0]["message"])
+        self.assertNotIn("health", temp[0]["message"])
+        self.assertIn("未评估", temp[0]["message"])
+
+    def test_nonempty_unparseable_temperature_is_not_normal(self) -> None:
+        env = parse_huawei_standard(
+            {"temperature": "not a sensor table\n", "health": self._health()}
+        )["environment"]
+        self.assertEqual(env["temperature"]["source"], "temperature")
+        self.assertEqual(env["temperature"]["count"], 0)
+        self.assertEqual(env["temperature"]["items"], [])
+        analysis = _analyze(_root_with("lab-usg", vendor="Huawei", environment=env))
+        warnings = [
+            row
+            for row in analysis["parse_warnings"]
+            if row.get("device_id") == "lab-usg" and row["message"].startswith("温度")
+        ]
+        self.assertEqual(len(warnings), 1, analysis["parse_warnings"])
+        self.assertEqual(warnings[0]["code"], "environment_unparsed")
+        self.assertNotIn(
+            "temperature_abnormal",
+            [row["code"] for row in analysis["risks"] if row["device_id"] == "lab-usg"],
+        )
+        self.assertEqual(analysis["health_score"], 100)
+
+    def test_health_text_in_temperature_slot_is_not_a_sensor_table(self) -> None:
+        env = parse_huawei_standard({"temperature": self._health()})["environment"]
+        self.assertEqual(env["temperature"]["count"], 0)
+        self.assertEqual(env["temperature"]["source"], "temperature")
+
+    def test_collect_sends_bare_display_temperature(self) -> None:
+        root = _temp_root()
+        inv = root / "inventory.json"
+        _write_json(
+            inv,
+            [
+                {
+                    "id": "fw-1",
+                    "hostname": "HOST-fw-1",
+                    "management_ip": "10.0.0.8",
+                    "vendor": "Huawei",
+                    "device_type": "firewall",
+                    "model": "USG9560",
+                    "role": "access",
+                    "enabled": True,
+                    "username": "nmclaw",
+                    "ssh_port": 22,
+                    "ssh_key": "nmclaw_rsa",
+                }
+            ],
+        )
+        key = root / "dummy_key"
+        key.write_text("x", encoding="utf-8")
+        seen: list[str] = []
+        temp_text = self._text()
+        health = self._health()
+
+        class _FakeClient:
+            def __init__(self, **_kwargs: object) -> None:
+                pass
+
+            def __enter__(self) -> "_FakeClient":
+                return self
+
+            def __exit__(self, *_exc: object) -> None:
+                return None
+
+            def run(self, command: str, timeout: float | None = None) -> str:
+                _ = timeout
+                seen.append(command)
+                if command == "display temperature":
+                    return temp_text
+                if command == "display health":
+                    return health
+                return ""
+
+        with (
+            patch("aion.collect.SSHClient", _FakeClient),
+            patch("aion.collect.resolve_device_ssh_key", return_value=key),
+        ):
+            result = collect_one(
+                "fw-1",
+                profile="standard",
+                inventory_path=inv,
+                settings={"ssh": {}},
+                day=_DAY,
+                project_root=root,
+            )
+        self.assertTrue(result.success, result.message)
+        self.assertIn("display temperature", seen)
+        self.assertNotIn("display temperature all", seen)
+        raw_dir = root / "raw" / _DAY.isoformat() / "fw-1"
+        self.assertTrue((raw_dir / "display_temperature.txt").is_file())
+        self.assertFalse((raw_dir / "display_temperature_all.txt").exists())
+        environment = json.loads(
+            (root / "data" / _DAY.isoformat() / "fw-1" / "environment.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual(environment["temperature"]["source"], "temperature")
+        self.assertEqual(environment["temperature"]["count"], 4)
+        self.assertEqual(environment["temperature"]["abnormal"], 0)
+        meta = json.loads(
+            (root / "data" / _DAY.isoformat() / "fw-1" / "meta_standard.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        temperature = next(row for row in meta["commands"] if row["name"] == "temperature")
+        self.assertEqual(temperature["command"], "display temperature")
+        self.assertTrue(temperature["ok"])
+        _write_json(
+            root / "docs" / "device-inventory.json",
+            [
+                {
+                    "id": "fw-1",
+                    "hostname": "HOST-fw-1",
+                    "management_ip": "10.0.0.8",
+                    "vendor": "Huawei",
+                    "device_type": "firewall",
+                    "role": "access",
+                    "enabled": True,
+                }
+            ],
+        )
+        warnings = _warnings(root, "fw-1")
+        self.assertFalse(any(row["message"].startswith("温度") for row in warnings), warnings)
+
+
+class TestH3cAlarmChain(unittest.TestCase):
+    def test_primary_rows_stop_and_do_not_merge_fallback(self) -> None:
+        alarms = _alarms({"alarm": _ALARM_ONE, _FALLBACK: _ALARM_TABLE, "logbuffer": _LOG_RECENT})
+        self.assertEqual(alarms["active_count"], 1)
+        self.assertEqual(alarms["active_sample"], [_ALARM_ROW])
+        self.assertEqual(alarms["max_severity"], "WARNING")
+        self.assertNotIn(_ALARM_EXTRA, alarms["active_sample"])
+        self.assertEqual(alarms["inputs"]["alarms"], ["alarm"])
+        self.assertEqual(alarms["inputs"]["logs"], ["logbuffer"])
+
+    def test_primary_empty_stops_before_fallback_rows(self) -> None:
+        for text in (_NO_ALARM, _ALARM_HEADER):
+            alarms = _alarms({"alarm": text, _FALLBACK: _ALARM_TABLE})
+            self.assertEqual(alarms["active_count"], 0, text)
+            self.assertEqual(alarms["inputs"]["alarms"], ["alarm"], text)
+
+    def test_rejected_primary_uses_fallback_rows_once(self) -> None:
+        alarms = _alarms(
+            {
+                "alarm": _REJECT,
+                _FALLBACK: _ALARM_TABLE,
+                "logbuffer": _LOG_RECENT + _LOG_OLD,
+            }
+        )
+        self.assertEqual(alarms["active_count"], 2)
+        self.assertEqual(alarms["active_sample"], [_ALARM_ROW, _ALARM_EXTRA])
+        self.assertEqual(alarms["max_severity"], "WARNING")
+        self.assertEqual(alarms["inputs"]["alarms"], ["alarm", _FALLBACK])
+        self.assertEqual(alarms["time_filter"], "parsed")
+        self.assertEqual(alarms["recent_log_last_24h_count"], 1)
+        self.assertEqual(alarms["log_count"], 2)
+        self.assertNotIn(_LOG_RECENT.strip(), alarms["active_sample"])
+
+    def test_fallback_empty_is_zero_not_a_failure(self) -> None:
+        alarms = _alarms({"alarm": "", _FALLBACK: _NO_ALARM, "logbuffer": _LOG_RECENT})
+        self.assertEqual(alarms["active_count"], 0)
+        self.assertEqual(alarms["inputs"]["alarms"], ["alarm", _FALLBACK])
+        self.assertEqual(alarms["recent_log_last_24h_count"], 1)
+        meta = _meta(
+            [
+                _cmd("alarm", ok=False, error=_REJECT.strip()),
+                _cmd(_FALLBACK, ok=True),
+                _cmd("logbuffer", ok=True),
+            ]
+        )
+        warnings = _warnings(
+            _root_with("lab-sw", vendor="H3C", alarms=alarms, meta=meta),
+            "lab-sw",
+        )
+        self.assertFalse(any(row["code"] == "command_failed" and "告警" in row["message"] for row in warnings))
+
+    def test_all_candidates_fail_keeps_unevaluated_warning(self) -> None:
+        alarms = _alarms({"alarm": _REJECT, _FALLBACK: _REJECT})
+        self.assertEqual(alarms["active_count"], 0)
+        self.assertEqual(alarms["inputs"]["alarms"], ["alarm", _FALLBACK])
+        meta = _meta(
+            [
+                _cmd("alarm", ok=False, error=_REJECT.strip()),
+                _cmd(_FALLBACK, ok=False, error=_REJECT.strip()),
+            ]
+        )
+        warnings = _warnings(
+            _root_with("lab-sw", vendor="H3C", alarms=alarms, meta=meta),
+            "lab-sw",
+        )
+        failed = [row for row in warnings if row["code"] == "command_failed"]
+        self.assertEqual(len(failed), 1, warnings)
+        self.assertIn("alarm", failed[0]["message"])
+        self.assertIn(_FALLBACK, failed[0]["message"])
+        self.assertIn("未评估", failed[0]["message"])
+        analysis = _analyze(_root_with("lab-sw", vendor="H3C", alarms=alarms, meta=meta))
+        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
+
+    def test_ordinary_log_is_not_an_active_alarm(self) -> None:
+        alarms = _alarms({"alarm": "", _FALLBACK: _LOG_RECENT + _LOG_OLD})
+        self.assertEqual(alarms["active_count"], 0)
+        self.assertEqual(alarms["active_sample"], [])
+        self.assertNotIn(_FALLBACK, alarms["inputs"]["alarms"])
+        self.assertEqual(alarms["inputs"]["alarms"], ["alarm"])
+        meta = _meta(
+            [
+                _cmd("alarm", ok=False, error=_REJECT.strip()),
+                _cmd(_FALLBACK, ok=True),
+            ]
+        )
+        warnings = _warnings(
+            _root_with("lab-sw", vendor="H3C", alarms=alarms, meta=meta),
+            "lab-sw",
+        )
+        failed = [row for row in warnings if row["code"] == "command_failed"]
+        self.assertEqual(len(failed), 1, warnings)
+        self.assertIn("alarm", failed[0]["message"])
+        self.assertNotIn(_FALLBACK, failed[0]["message"])
+
+    def test_unknown_model_ignores_unregistered_fallback(self) -> None:
+        alarms = _alarms(
+            {"alarm": "", _FALLBACK: _ALARM_TABLE},
+            model="S9999-NEW",
+        )
+        self.assertEqual(alarms["active_count"], 0)
+        self.assertEqual(alarms["inputs"]["alarms"], ["alarm"])
+        self.assertNotIn(_FALLBACK, alarms["inputs"]["alarms"])
+
+    def test_existing_s10506_table_is_unchanged(self) -> None:
+        raw = {
+            "alarm": _read("h3c_s10506_standard", "alarm.txt"),
+            "logbuffer": _read("h3c_s10506_standard", "logbuffer.txt"),
+        }
+        current = parse_h3c_standard(raw, now=_NOW)
+        named = parse_h3c_standard(raw, now=_NOW, model="S10506")
+        self.assertEqual(current["alarms"]["active_count"], 2)
+        self.assertEqual(named["alarms"]["active_count"], 2)
+        self.assertEqual(current["alarms"]["inputs"]["alarms"], ["alarm"])
+        self.assertEqual(named["alarms"]["max_severity"], "INFO")
+
+    def test_cli_accepted_empty_alarm_is_not_a_failure(self) -> None:
+        alarms = parse_h3c_standard({"alarm": _NO_ALARM}, now=_NOW)["alarms"]
+        self.assertEqual(alarms["active_count"], 0)
+        meta = _meta([_cmd("alarm", ok=True)])
+        warnings = _warnings(
+            _root_with("lab-sw", vendor="H3C", alarms=alarms, meta=meta),
+            "lab-sw",
+        )
+        self.assertFalse(any(row["code"] == "command_failed" for row in warnings))
+
+    def test_collect_fallback_success_clears_the_warning(self) -> None:
+        root = _temp_root()
+        inv = root / "inventory.json"
+        device = {
+            "id": "sw-1",
+            "hostname": "HOST-sw-1",
+            "management_ip": "10.0.0.14",
+            "vendor": "H3C",
+            "device_type": "switch",
+            "model": _LAB_MODEL,
+            "role": "access",
+            "enabled": True,
+            "username": "nmclaw",
+            "ssh_port": 22,
+            "ssh_key": "nmclaw_rsa",
+        }
+        _write_json(inv, [device])
+        key = root / "dummy_key"
+        key.write_text("x", encoding="utf-8")
+        seen: list[str] = []
+
+        class _FakeClient:
+            def __init__(self, **_kwargs: object) -> None:
+                pass
+
+            def __enter__(self) -> "_FakeClient":
+                return self
+
+            def __exit__(self, *_exc: object) -> None:
+                return None
+
+            def run(self, command: str, timeout: float | None = None) -> str:
+                _ = timeout
+                seen.append(command)
+                if command == "display alarm":
+                    return _REJECT
+                if command == "display alarm current":
+                    return _ALARM_TABLE
+                if command == "display logbuffer size 50":
+                    return _LOG_RECENT + _LOG_OLD
+                if command == "display clock":
+                    return "16:38:34 bj Fri 10/21/2026\n"
+                return ""
+
+        with (
+            _lab_alarm_series(),
+            patch("aion.collect.SSHClient", _FakeClient),
+            patch("aion.collect.resolve_device_ssh_key", return_value=key),
+        ):
+            result = collect_one(
+                "sw-1",
+                profile="standard",
+                inventory_path=inv,
+                settings={"ssh": {}},
+                day=_DAY,
+                project_root=root,
+            )
+        self.assertTrue(result.success, result.message)
+        self.assertIn("display alarm", seen)
+        self.assertIn("display alarm current", seen)
+        alarms = json.loads(
+            (root / "data" / _DAY.isoformat() / "sw-1" / "alarms.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(alarms["active_count"], 2)
+        self.assertEqual(alarms["inputs"]["alarms"], ["alarm", _FALLBACK])
+        self.assertEqual(alarms["time_filter"], "parsed")
+        self.assertEqual(alarms["recent_log_last_24h_count"], 1)
+        _write_json(root / "docs" / "device-inventory.json", [device])
+        warnings = _warnings(root, "sw-1")
+        self.assertFalse(
+            any(row["code"] == "command_failed" and row["message"].startswith("活跃告警") for row in warnings),
+            warnings,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -7,6 +7,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-149: Series-scoped standard temperature command for USG9560 (2026-10-22)
+- **Scope**: `src/aion/profiles/capabilities.py`; `get_standard_commands` and
+  `get_basic_commands`; collect passes inventory `model` into command lookup
+  and `plugin.parse`. Huawei USG temperature rows. H3C alarm candidate walker
+  with no production fallback registered. Tests:
+  `tests/test_lan149_regression.py` and
+  `tests/fixtures/huawei_usg9560_temperature/`. Docs: `docs/profiles.md`,
+  `docs/reporting.md`. No Basic command added. No P0–P3, threshold, deduction,
+  inventory, wrapper, or Task Scheduler change. No `--all`. No write to
+  production `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not
+  close LAN-121. This branch is not merged.
+- **Before**: USG9560 `display temperature all` failed with too many parameters,
+  so temperature stayed unevaluated. `display health` on that device is a
+  CPU/memory table. Five H3C software trains (Comware 5.20 Release 2202P06 and
+  1513P62, and Comware 7.1.070 Release 6113) reject `display alarm`.
+  `display trapbuffer` is not a current-alarm source.
+- **After**: A registered series may replace one standard CLI by vendor and
+  model token. USG9560 V500R001C60SPC500 collects `display temperature`.
+  Parsed rows keep slot, sensor, status, current °C, and Fatal as `upper_c`.
+  All-NORMAL output does not open `temperature_abnormal`. A non-NORMAL status
+  still uses deduction 5. CPU/memory health still leaves the temperature
+  warning in place. Unknown models keep `display temperature all`. H3C
+  production alarms stay `display alarm` only, so those five warnings stay
+  unevaluable. Alarm text that is not an alarm table is omitted from `inputs`.
+- **Replay**: Temp root `temp/lan149-replay` only. Stored 2026-10-22 still
+  shows the same six `command_failed` rows. A separate temp simulation of the
+  verified temperature text clears only that USG warning. Production hashes
+  were unchanged.
+- **Tests**: `pytest tests` 652 passed, 0 failed, 0 skipped, 21 subtests,
+  exit 0. `pyright src tests` 0 errors.
+
 ### LAN-148: Parse USG9560 and AC6005 standard environment tables (2026-10-21)
 - **Scope**: `src/aion/parsers/huawei_standard.py` (power, fan, and temperature
   row parsers, and temperature source / `inputs` selection). Fixtures:
@@ -16,7 +47,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   table, P0–P3, threshold, deduction, inventory, wrapper, or Task Scheduler
   change. No device SSH, no `--all`, and no write to production `raw/`
   `data/` `reports/` `backups/` `logs/` or SQLite. Does not close LAN-121.
-  This branch is not merged.
+  Merged on main as `38208d9`.
 - **Before**: Those layouts parsed as count 0 with `source` set, so the report
   showed `environment_unparsed`. USG `display health` is a CPU/memory table
   and was still recorded as temperature `source: health`. The composite

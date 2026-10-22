@@ -454,13 +454,16 @@ def collect_standard(
 
 
 def _parse_outputs(
-    profile: str, vendor: str, raw_outputs: dict[str, str]
+    profile: str,
+    vendor: str,
+    raw_outputs: dict[str, str],
+    model: str | None = None,
 ) -> dict[str, Any]:
     """Vendor parse dispatch via the plugin registry (R1)."""
     plugin = get_plugin(vendor)
     if plugin is None:
         return {}
-    return plugin.parse(profile, raw_outputs)
+    return plugin.parse(profile, raw_outputs, model=model)
 
 
 def _write_parsed_outputs(
@@ -528,7 +531,11 @@ def _collect_profile(
     device_type = device.get("device_type")
 
     try:
-        commands = spec.get_commands(vendor, device_type=device_type)
+        commands = spec.get_commands(
+            vendor,
+            device_type=device_type,
+            model=device.get("model"),
+        )
     except ValueError as exc:
         raise InventoryError(str(exc)) from exc
 
@@ -572,7 +579,7 @@ def _collect_profile(
         required_failed = [r for r in cmd_results if r.required and not r.ok]
         success = len(required_failed) == 0
 
-        parsed = _parse_outputs(name, vendor, raw_outputs)
+        parsed = _parse_outputs(name, vendor, raw_outputs, model=device.get("model"))
         _write_parsed_outputs(
             spec,
             parsed=parsed,

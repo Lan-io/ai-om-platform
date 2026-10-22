@@ -1,0 +1,25 @@
+SlotID1 :
+ Base-Board, Unit:C, Slot1
+PCB       I2C Addr Chl  Status  Minor Major Fatal Adj_speed Temp
+ TMin Tmax (C)
+---------------------------------------------------------------
+LPUF240A  0   72   0    NORMAL  82    85    90    70   80   36
+E3MB      3   73   0    NORMAL  85    90    105   72   82   31
+
+SlotID16 :
+
+SlotID17 :
+
+SlotID18 :
+ Base-Board, Unit:C, SlotID18
+PCB   I2C Addr Chl  Status  Minor Major Fatal Adj_speed Temp
+ TMin Tmax (C)
+-----------------------------------------------------------------
+FAN   1   0    0    NORMAL  70    80    95    32   45   29
+
+SlotID19 :
+ Base-Board, Unit:C, SlotID19
+PCB   I2C Addr Chl  Status  Minor Major Fatal Adj_speed Temp
+ TMin Tmax (C)
+-----------------------------------------------------------------
+FAN   1   0    0    NORMAL  70    80    95    32   45   28

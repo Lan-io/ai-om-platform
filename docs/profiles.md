@@ -87,7 +87,7 @@
 | power | `display power` | no | S5720 LI 可能仅回 `no power information` |
 | fan | `display fan` | no | S12700E：`FAN1`；S5720：Slot/FanID |
 | environment | `display environment` | no | 两台均不可用（incomplete / unrecognized） |
-| temperature | `display temperature all` | no | 两台均可用；S5720 sensor 列为 NA |
+| temperature | `display temperature all` | no | 两台参考交换机可用；S5720 sensor 列为 NA。USG9560 见下方系列替换 |
 | health | `display health` | no | S12700E 可用；S5720 unrecognized；温度回退，仅当输出含温度行 |
 | alarm_active | `display alarm active` | no | **空输出 = 0 条 = 成功**；S5720 可有结构化告警行 |
 | trapbuffer | `display trapbuffer size 50` | no | size 可用；勿无全量 |
@@ -95,6 +95,13 @@
 | clock | `display clock` | no | |
 | ntp | `display ntp status` | no | |
 | ntp_service | `display ntp-service status` | no | 回退；两台均可用 |
+
+USG9560（软件 V500R001C60SPC500，只读核对）不接受 `display temperature all`
+（too many parameters）。该系列改为采集 `display temperature`（无 `all`），
+输出为槽位传感器表，当前温度在 Temp 列。`display health` 在该系列仍是 CPU/内存表，
+不是温度来源。`display environment` 仍为 unrecognized。选择依据是厂商加库存型号里的
+系列词（`USG9560`，也匹配 `Secospace USG9560`），不是 device id、主机名或地址。
+未登记型号继续使用 `display temperature all`；该命令失败且没有温度行时，温度仍报未评估。
 
 ### 禁止采集
 
@@ -126,6 +133,13 @@
 
 **禁止采集**：全量 logfile、告警字典。  
 **trapbuffer**：P2T5 再点 `display trapbuffer` / `size 50` → unrecognized，**不纳入**命令表。
+
+S5120-EI Comware 5.20 Release 2202P06、S5120-SI Release 1513P62、S5130S-HI Release 6113
+对 `display alarm` 返回 unrecognized。S5120-EI Release 2210 手册里的 `display alarm`
+是当前告警，但不适用于 2202。Release 2208 信息中心的 `display trapbuffer` 是历史 Trap
+缓冲，不是当前告警，不作为回退。这三族的活跃告警因此保持未评估。只有再登记并核对过的
+系列，才可以在 `alarm` 之后追加当前告警候选。候选输出若没有 `Slot … Level Info` 表头，
+也不是 `NO alarm`，不得写入该分区的 `inputs`。
 
 ### DPtech LSW（dev-05 LSW6600 已实现，2026-08-16）
 

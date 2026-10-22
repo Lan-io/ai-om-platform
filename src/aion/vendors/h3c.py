@@ -32,11 +32,16 @@ class H3CPlugin:
             return list(_H3C_STANDARD)
         raise ValueError(self.not_implemented_message(profile, device_type))
 
-    def parse(self, profile: str, raw_outputs: dict[str, str]) -> dict[str, Any]:
+    def parse(
+        self,
+        profile: str,
+        raw_outputs: dict[str, str],
+        model: str | None = None,
+    ) -> dict[str, Any]:
         if profile == "basic":
             return parse_h3c_basic(raw_outputs)
         if profile == "standard":
-            return parse_h3c_standard(raw_outputs)
+            return parse_h3c_standard(raw_outputs, model=model)
         return {}
 
     def skip_reason(self, profile: str, device_type: str | None = None) -> str | None:

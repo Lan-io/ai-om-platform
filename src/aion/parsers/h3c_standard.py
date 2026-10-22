@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Mapping, Sequence
 
+from aion.cli_reject import cli_rejected_message
 from aion.parsers._common import (
     DEFAULT_TZ,
     alarms_payload,
@@ -19,6 +20,7 @@ from aion.parsers._common import (
     resolve_reference,
     section_inputs,
 )
+from aion.profiles.capabilities import section_command_names
 
 _ENV_INPUTS = {
     "power": ("power", "power_supply"),
@@ -129,12 +131,19 @@ _SCORED_TEMP_STATUS = frozenset({"Alarm", "Warning"})
 _ALARM_DATA_RE = re.compile(
     r"^(?P<slot>\S+)\s+(?P<cpu>\S+)\s+(?P<level>\S+)\s+(?P<info>.+)$"
 )
+# A current-alarm table. ``Slot Level Info`` is the three-column header.
+# Ordinary logs can satisfy ``_ALARM_DATA_RE`` and are not this header.
+_ALARM_TABLE_HEADER_RE = re.compile(
+    r"^Slot\s+(?:CPU\s+)?Level\s+Info\b",
+    re.IGNORECASE,
+)
 
 
 def parse_h3c_standard(
     raw_outputs: dict[str, str],
     *,
     now: datetime | None = None,
+    model: str | None = None,
 ) -> dict[str, Any]:
     """
     Parse H3C standard raw outputs into stack / environment / alarms / clock.
@@ -152,7 +161,7 @@ def parse_h3c_standard(
         clock.get("device_time"),
         naive_tz=_tz_from_clock(clock) or DEFAULT_TZ,
     )
-    alarms = _parse_alarms(outputs, ref=ref)
+    alarms = _parse_alarms(outputs, ref=ref, model=model)
     return {
         "stack": stack,
         "environment": environment,
@@ -561,8 +570,21 @@ def _parse_temperature(text: str, *, source: str | None) -> dict[str, Any]:
     }
 
 
-def _parse_alarms(outputs: dict[str, str], *, ref: datetime) -> dict[str, Any]:
-    active_lines = _alarm_lines(_text(outputs, "alarm"))
+def _parse_alarms(
+    outputs: dict[str, str],
+    *,
+    ref: datetime,
+    model: str | None = None,
+) -> dict[str, Any]:
+    names = section_command_names("H3C", "alarms", model)
+    if names == ("alarm",):
+        # Single verified command. Keep the historical line filter, including
+        # models whose table has no extra candidate to compare.
+        active_lines = _alarm_lines(_text(outputs, "alarm"))
+        alarm_inputs: Mapping[str, Sequence[str]] = _ALARM_INPUTS
+    else:
+        active_lines, alarm_names = _select_alarm_chain(outputs, names)
+        alarm_inputs = {"alarms": alarm_names, "logs": _ALARM_INPUTS["logs"]}
     trap_lines = matching_lines(_text(outputs, "trapbuffer"), _H3C_LOG_TS_RE)
     log_lines = matching_lines(_text(outputs, "logbuffer"), _H3C_LOG_TS_RE)
     default_tz = ref.tzinfo or DEFAULT_TZ
@@ -591,8 +613,68 @@ def _parse_alarms(outputs: dict[str, str], *, ref: datetime) -> dict[str, Any]:
         sample=sample,
         max_severity=_max_severity(active_lines),
         events=events,
-        inputs=_ALARM_INPUTS,
+        inputs=alarm_inputs,
     )
+
+
+def _alarm_command_text(outputs: dict[str, str], name: str) -> str:
+    if name == "alarm":
+        return _text(outputs, "alarm")
+    return _text(outputs, name)
+
+
+def _has_alarm_table_header(text: str) -> bool:
+    return any(_ALARM_TABLE_HEADER_RE.match(line.strip()) for line in text.splitlines())
+
+
+def _alarm_candidate_kind(text: str) -> str:
+    """How one active-alarm candidate may be used.
+
+    ``blank`` and ``reject`` fall through. ``empty`` is a CLI-accepted alarm
+    table with no rows, or an explicit ``NO alarm``, and stops the chain.
+    ``rows`` is that table with data and stops the chain. ``foreign`` is any
+    other text (ordinary logs, traps). It is not an alarm source.
+    """
+    if not text or not text.strip():
+        return "blank"
+    if cli_rejected_message(text) is not None:
+        return "reject"
+    if re.search(r"\bNO\s+alarm\b", text, re.IGNORECASE):
+        return "empty"
+    if _has_alarm_table_header(text):
+        return "rows" if _alarm_lines(text) else "empty"
+    return "foreign"
+
+
+def _select_alarm_chain(
+    outputs: dict[str, str],
+    names: tuple[str, ...],
+) -> tuple[list[str], tuple[str, ...]]:
+    """Walk the series chain. Declare only alarm-table candidates.
+
+    A later candidate is not merged after a valid table. A foreign success
+    is left out of ``inputs`` so it cannot hide a failed ``display alarm``.
+    When nothing in the chain is an alarm table, the declared names are the
+    blanks and rejects already seen, or ``alarm`` when every candidate was
+    foreign, so the unevaluated warning still has a command to name.
+    """
+    declared: list[str] = []
+    for name in names:
+        text = _alarm_command_text(outputs, name)
+        kind = _alarm_candidate_kind(text)
+        if kind == "foreign":
+            continue
+        declared.append(name)
+        if kind in {"blank", "reject"}:
+            continue
+        if kind == "empty":
+            return [], tuple(declared)
+        return _alarm_lines(text), tuple(declared)
+    if declared:
+        return [], tuple(declared)
+    if "alarm" in names or not names:
+        return [], ("alarm",)
+    return [], (names[0],)
 
 
 def _alarm_lines(text: str) -> list[str]:
