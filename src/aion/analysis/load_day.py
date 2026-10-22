@@ -301,7 +301,7 @@ def _fallback_is_covered(
 
 
 def _foreign_alarm_names(alarms: Any) -> list[str]:
-    """Commands whose text was not an alarm table and did not stop the chain."""
+    """Commands whose text was not a parsable alarm table and did not stop the chain."""
     if not isinstance(alarms, dict):
         return []
     raw = alarms.get("foreign_commands")
@@ -334,7 +334,7 @@ def _warn_foreign_alarm_text(
         code="command_failed",
         file="alarms.json",
         message=(
-            f"{label}命令有输出（{'、'.join(foreign_alarms)}）但不是告警表，"
+            f"{label}命令有输出（{'、'.join(foreign_alarms)}）但不是告警表或行无法解析，"
             f"{label}状态未评估，不得当作正常。"
         ),
     )

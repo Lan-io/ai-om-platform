@@ -46,6 +46,7 @@ from aion.parsers._common import DEFAULT_TZ, filter_recent_lines  # noqa: E402
 from aion.parsers.dptech_standard import parse_dptech_standard  # noqa: E402
 from aion.parsers.h3c_standard import parse_h3c_standard  # noqa: E402
 from aion.parsers.huawei_standard import parse_huawei_standard  # noqa: E402
+from aion.profiles.capabilities import section_command_names  # noqa: E402
 from aion.ssh.client import SSHError  # noqa: E402
 from aion.vendors import get_plugin  # noqa: E402
 
@@ -262,6 +263,9 @@ class TestB2CommandFailedVisibility(unittest.TestCase):
                 module = inspect.getmodule(parse)
                 assert module is not None
                 reads = set(_PARSER_READ_RE.findall(inspect.getsource(module)))
+                # A candidate chain reads ``_text(outputs, name)`` for each
+                # generic name of the section (LAN-149 H3C alarms).
+                reads |= set(section_command_names(vendor, "alarms", None))
                 required = (reads & names) - _NOT_SECTION_INPUTS
                 missing = required - covered
                 self.assertEqual(

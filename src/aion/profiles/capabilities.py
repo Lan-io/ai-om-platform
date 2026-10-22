@@ -81,21 +81,21 @@ def series_profiles() -> tuple[SeriesProfile, ...]:
     return _SERIES_PROFILES
 
 
+def _has_whole_token(text: str | None, wanted: str) -> bool:
+    """Case-insensitive whole alphanumeric token match. Blank input never matches."""
+    token = wanted.strip().upper()
+    if not token or text is None:
+        return False
+    return token in {part.upper() for part in _MODEL_TOKEN_RE.findall(str(text))}
+
+
 def model_has_series(model: str | None, series: str) -> bool:
     """True when ``series`` is a whole token of the inventory or identity model.
 
     ``USG9560`` matches ``USG9560`` and ``Secospace USG9560``. It does not
     match a longer token such as ``USG95600``.
     """
-    if model is None:
-        return False
-    text = str(model).strip()
-    if not text:
-        return False
-    wanted = series.strip().upper()
-    if not wanted:
-        return False
-    return wanted in {token.upper() for token in _MODEL_TOKEN_RE.findall(text)}
+    return _has_whole_token(model, series)
 
 
 def software_has_token(software: str | None, verified: str) -> bool:
@@ -105,13 +105,7 @@ def software_has_token(software: str | None, verified: str) -> bool:
     Empty software, a different release, and an empty verified token do not
     match. Unknown software is not treated as verified.
     """
-    wanted = verified.strip().upper()
-    if not wanted or software is None:
-        return False
-    text = str(software).strip()
-    if not text:
-        return False
-    return wanted in {token.upper() for token in _MODEL_TOKEN_RE.findall(text)}
+    return _has_whole_token(software, verified)
 
 
 def _profile_matches(

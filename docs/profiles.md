@@ -144,8 +144,11 @@ S5120-EI Comware 5.20 Release 2202P06、S5120-SI Release 1513P62、S5130S-HI Rel
 系列，才可以在 `alarm` 之后追加当前告警候选。被拒绝或空白的候选仍写入 `inputs`。
 没有 `Slot … Level Info` 表头（含多机框 `Chassis Slot CPU Level Info`）、也不是
 `NO alarm` 的成功输出不是告警表：不写入 `inputs`，并在整条链都没有告警表时保持未评估。
-表头行本身不记成告警。数据行仍按现有四列读取；多机框多出的机框列不改变级别词的位置，
-因此 `max_severity` 仍可能为空。
+单条生产 `alarm` 命令也走同一判定。表头行本身不记成告警。数据行按该表头的列读取
+（`Slot Level Info` 三列、`Slot CPU Level Info` 四列、`Chassis Slot CPU Level Info` 五列），
+级别词位置随表头确定，多机框 `max_severity` 正常赋值。行必须填满全部列且级别是已知
+严重级别词才计入；有表头但没有一行能对上列、又有其他文本时，视为行无法解析：不写入
+`inputs`，不当成 0 条，后续候选仍可提供告警表。`No alarm information.` 是有效的 0 条。
 
 ### DPtech LSW（dev-05 LSW6600 已实现，2026-08-16）
 

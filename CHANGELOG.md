@@ -38,11 +38,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   If the chain accepts no alarm table, that text is `foreign_commands` and the
   section stays unevaluated. The multi-chassis header is not an alarm row.
   Review round 2 on PR #90.
+- **Review round 3 (PR #90)**:
+  - The production single-`alarm` path uses the same candidate validation as
+    a chain. Successful non-table text on an ordinary model is
+    `foreign_commands`, `inputs.alarms` is empty, and the section stays
+    unevaluated. A four-field log line is no longer counted as an alarm.
+  - Alarm rows are read with the columns of their own header
+    (`Slot Level Info`, `Slot CPU Level Info`, `Chassis Slot CPU Level Info`).
+    A row counts only when it fills every column and its level is a known
+    severity word. Three-column rows parse. Multi-chassis rows set
+    `max_severity` (F-5 closed). A header followed only by rows that do not
+    fit is `unparsed`: not declared, not a valid zero, and a later candidate
+    can still supply the table. `No alarm information.` stays a valid zero.
+  - `model_has_series` and `software_has_token` share one `_has_whole_token`
+    helper.
+  - The `foreign_commands` warning reads 「不是告警表或行无法解析」.
+  - `test_lan125_regression` source scan counts chain names read through
+    `section_command_names` as parser reads.
+- **Replay (round 3)**: read-only re-parse of stored 2026-10-22 H3C
+  `display alarm` text, no writes. S9810 stops counting the header row
+  (`active_count` 2 → 1) and `max_severity` null → `ERROR`. The
+  `power_fault` finding is the same, so scoring is unchanged. The other seven
+  H3C devices are unchanged; the five rejecting S5120 / S5130S stay
+  unevaluated.
 - **Replay**: Temp root `temp/lan149-replay` only. Stored 2026-10-22 still
   shows the same six `command_failed` rows. A separate temp simulation of the
   verified temperature text clears only that USG warning. Production hashes
   were unchanged.
-- **Tests**: `pytest tests` 657 passed, 0 failed, 0 skipped, 21 subtests,
+- **Tests**: `pytest tests` 668 passed, 0 failed, 0 skipped, 29 subtests,
   exit 0. `pyright src tests` 0 errors.
 
 ### LAN-148: Parse USG9560 and AC6005 standard environment tables (2026-10-21)

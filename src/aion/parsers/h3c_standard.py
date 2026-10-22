@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -129,16 +130,15 @@ _TEMP_FOUR_RE = re.compile(
 # Alarm/Warning feed temperature.abnormal (existing P2). AboveUpper does not.
 _SCORED_TEMP_STATUS = frozenset({"Alarm", "Warning"})
 
-_ALARM_DATA_RE = re.compile(
-    r"^(?P<slot>\S+)\s+(?P<cpu>\S+)\s+(?P<level>\S+)\s+(?P<info>.+)$"
-)
-# A current-alarm table. ``Slot Level Info`` is the three-column header.
-# Ordinary logs can satisfy ``_ALARM_DATA_RE`` and are not this header.
+# A current-alarm table header. Columns are read from the header itself:
+# ``Slot Level Info``, ``Slot CPU Level Info`` and the multi-chassis
+# ``Chassis Slot CPU Level Info`` each place the level word differently.
 _ALARM_TABLE_HEADER_RE = re.compile(
     r"^(?:Chassis\s+)?Slot\s+(?:CPU\s+)?Level\s+Info\b",
     re.IGNORECASE,
 )
 _NO_ALARM_RE = re.compile(r"\bNO\s+alarm\b", re.IGNORECASE)
+_ALARM_LEVELS = ("EMERGENCY", "ALERT", "CRITICAL", "ERROR", "WARNING", "NOTICE", "INFO")
 
 
 def parse_h3c_standard(
@@ -581,15 +581,16 @@ def _parse_alarms(
     software: str | None = None,
 ) -> dict[str, Any]:
     names = section_command_names("H3C", "alarms", model, software=software)
-    foreign: tuple[str, ...] = ()
-    if names == ("alarm",):
-        # Single verified command. Keep the historical line filter, including
-        # models whose table has no extra candidate to compare.
-        active_lines = _alarm_lines(_text(outputs, "alarm"))
-        alarm_inputs: Mapping[str, Sequence[str]] = _ALARM_INPUTS
-    else:
-        active_lines, alarm_names, foreign = _select_alarm_chain(outputs, names)
-        alarm_inputs = {"alarms": alarm_names, "logs": _ALARM_INPUTS["logs"]}
+    # The single production ``alarm`` command goes through the same validation
+    # as a chain, so non-table text cannot read as zero alarms.
+    table, alarm_names, foreign = _select_alarm_chain(
+        outputs, names or _ALARM_INPUTS["alarms"]
+    )
+    active_lines = list(table.rows)
+    alarm_inputs: Mapping[str, Sequence[str]] = {
+        "alarms": alarm_names,
+        "logs": _ALARM_INPUTS["logs"],
+    }
     trap_lines = matching_lines(_text(outputs, "trapbuffer"), _H3C_LOG_TS_RE)
     log_lines = matching_lines(_text(outputs, "logbuffer"), _H3C_LOG_TS_RE)
     default_tz = ref.tzinfo or DEFAULT_TZ
@@ -616,7 +617,7 @@ def _parse_alarms(
         time_filter=time_filter,
         recent_count=recent_count,
         sample=sample,
-        max_severity=_max_severity(active_lines),
+        max_severity=_max_severity(table.levels),
         events=events,
         inputs=alarm_inputs,
     )
@@ -628,91 +629,111 @@ def _parse_alarms(
     return payload
 
 
-def _is_alarm_header_line(line: str) -> bool:
-    return _ALARM_TABLE_HEADER_RE.match(line.strip()) is not None
+@dataclass(frozen=True)
+class _AlarmCandidate:
+    """One active-alarm candidate read against its own table header.
 
-
-def _has_alarm_table_header(text: str) -> bool:
-    return any(_is_alarm_header_line(line) for line in text.splitlines())
-
-
-def _alarm_candidate_kind(text: str) -> str:
-    """How one active-alarm candidate may be used.
-
-    ``blank`` and ``reject`` fall through. ``empty`` is a CLI-accepted alarm
-    table with no rows, or an explicit ``NO alarm``, and stops the chain.
-    ``rows`` is that table with data and stops the chain. ``foreign`` is any
-    other text (ordinary logs, traps). It is not an alarm source.
+    ``blank`` and ``reject`` fall through and stay declared. ``empty`` (a
+    header with no rows, or an explicit ``NO alarm``) and ``rows`` stop the
+    chain. ``foreign`` (no alarm-table header: ordinary logs, traps) and
+    ``unparsed`` (a header whose rows do not fit its columns) are not alarm
+    sources: they fall through and are not declared in ``inputs``.
     """
+
+    kind: str
+    rows: tuple[str, ...] = ()
+    levels: tuple[str, ...] = ()
+
+
+_NO_ALARM_TABLE = _AlarmCandidate("empty")
+_NOT_ALARM_SOURCE = frozenset({"foreign", "unparsed"})
+
+
+def _alarm_header_columns(line: str) -> tuple[str, ...] | None:
+    """Lower-case column names up to ``Info``, or None for a non-header line."""
+    if _ALARM_TABLE_HEADER_RE.match(line) is None:
+        return None
+    tokens = [token.lower() for token in line.split()]
+    return tuple(tokens[: tokens.index("info") + 1])
+
+
+def _alarm_row_level(line: str, columns: tuple[str, ...]) -> str | None:
+    """Level word of a row that fills every header column, else None.
+
+    ``Info`` is the free-text remainder. A level that is not a known severity
+    word means the row does not fit this header (a wrapped Info line, or a
+    different column count), so the row is not counted.
+    """
+    parts = line.split(None, len(columns) - 1)
+    if len(parts) != len(columns):
+        return None
+    level = parts[columns.index("level")].upper()
+    return level if level in _ALARM_LEVELS else None
+
+
+def _read_alarm_candidate(text: str) -> _AlarmCandidate:
     if not text or not text.strip():
-        return "blank"
+        return _AlarmCandidate("blank")
     if cli_rejected_message(text) is not None:
-        return "reject"
-    if _NO_ALARM_RE.search(text):
-        return "empty"
-    if _has_alarm_table_header(text):
-        return "rows" if _alarm_lines(text) else "empty"
-    return "foreign"
-
-
-def _select_alarm_chain(
-    outputs: dict[str, str],
-    names: tuple[str, ...],
-) -> tuple[list[str], tuple[str, ...], tuple[str, ...]]:
-    """Walk the series chain. Declare only blank, rejected, or alarm-table candidates.
-
-    A later candidate is not merged after a valid table. Foreign text is left
-    out of ``inputs``. When no candidate is an alarm table, those foreign names
-    are returned separately so a successful non-table cannot cover the section.
-    """
-    declared: list[str] = []
-    foreign: list[str] = []
-    for name in names:
-        text = _text(outputs, name)
-        kind = _alarm_candidate_kind(text)
-        if kind == "foreign":
-            foreign.append(name)
-            continue
-        declared.append(name)
-        if kind in {"blank", "reject"}:
-            continue
-        if kind == "empty":
-            return [], tuple(declared), ()
-        return _alarm_lines(text), tuple(declared), ()
-    return [], tuple(declared), tuple(foreign)
-
-
-def _alarm_lines(text: str) -> list[str]:
-    if not text or not text.strip():
-        return []
-    if _NO_ALARM_RE.search(text):
-        return []
-    lines: list[str] = []
+        return _AlarmCandidate("reject")
+    columns: tuple[str, ...] | None = None
+    saw_no_alarm = False
+    leftover = False
+    rows: list[str] = []
+    levels: list[str] = []
     for raw in text.splitlines():
         line = raw.strip()
         if not line or set(line) <= set("-*="):
             continue
-        if _is_alarm_header_line(line):
+        header = _alarm_header_columns(line)
+        if header is not None:
+            columns = header
             continue
-        if re.search(
-            r"(unrecognized command|incomplete command|wrong parameter)",
-            line,
-            re.I,
-        ):
-            continue
-        if _ALARM_DATA_RE.match(line):
-            lines.append(line)
-    return lines
+        level = _alarm_row_level(line, columns) if columns is not None else None
+        if level is not None:
+            rows.append(line)
+            levels.append(level)
+        elif _NO_ALARM_RE.search(line):
+            saw_no_alarm = True
+        else:
+            leftover = True
+    if rows:
+        # Lines that do not fit (wrapped Info text) are not extra alarms.
+        return _AlarmCandidate("rows", tuple(rows), tuple(levels))
+    if leftover:
+        return _AlarmCandidate("unparsed" if columns is not None else "foreign")
+    if columns is not None or saw_no_alarm:
+        return _NO_ALARM_TABLE
+    return _AlarmCandidate("foreign")
 
 
-def _max_severity(lines: list[str]) -> str | None:
-    order = ("EMERGENCY", "ALERT", "CRITICAL", "ERROR", "WARNING", "NOTICE", "INFO")
-    found: set[str] = set()
-    for line in lines:
-        m = _ALARM_DATA_RE.match(line)
-        if m:
-            found.add(m.group("level").upper())
-    for level in order:
+def _select_alarm_chain(
+    outputs: dict[str, str],
+    names: Sequence[str],
+) -> tuple[_AlarmCandidate, tuple[str, ...], tuple[str, ...]]:
+    """Walk the candidate chain. Declare only blank, rejected, or alarm-table candidates.
+
+    A later candidate is not merged after a valid table. Foreign or unparsed
+    text is left out of ``inputs``. When no candidate is an alarm table, those
+    names are returned separately so a successful non-table cannot cover the
+    section.
+    """
+    declared: list[str] = []
+    foreign: list[str] = []
+    for name in names:
+        candidate = _read_alarm_candidate(_text(outputs, name))
+        if candidate.kind in _NOT_ALARM_SOURCE:
+            foreign.append(name)
+            continue
+        declared.append(name)
+        if candidate.kind in {"empty", "rows"}:
+            return candidate, tuple(declared), ()
+    return _NO_ALARM_TABLE, tuple(declared), tuple(foreign)
+
+
+def _max_severity(levels: Sequence[str]) -> str | None:
+    found = set(levels)
+    for level in _ALARM_LEVELS:
         if level in found:
             return level
     return None

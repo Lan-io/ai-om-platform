@@ -34,8 +34,14 @@
   those foreign names are `foreign_commands` and stay unevaluated; they are not
   a valid source. A rejected candidate stays declared in `inputs`, so
   `command_failed` still names it, and the foreign warning is not repeated.
-  The multi-chassis header is not an alarm row. A data row that still begins
-  with the chassis column can leave `max_severity` null.
+  Every H3C alarm candidate, including the single production `alarm`, is
+  read against its own table header: the header's column list places the
+  level word, so `Slot Level Info` (3 columns), `Slot CPU Level Info` (4),
+  and `Chassis Slot CPU Level Info` (5) all parse and set `max_severity`. A row
+  counts only when it fills every column and its level is a known severity
+  word. A header with no fitting row, but other text, is `unparsed`: treated
+  like foreign text, never a valid zero. `No alarm information.` is a valid
+  zero. Wrapped Info lines next to real rows are not extra alarms.
   No device id, hostname, or address branch. No Basic, P0–P3, threshold,
   deduction, planned-shutdown, or alarm-classification change. No `--all`,
   no Task Scheduler edit, and no write to production `raw/` `data/` `reports/`
@@ -52,8 +58,19 @@
     software token gates the USG replacement; foreign alarm text cannot cover
     the section; header and `NO alarm` predicates are shared; section names use
     `_apply_one`; the unused Huawei temperature default is gone; the temperature
-    fixture lives in `tests/fixtures/huawei_usg9560_standard/`. `pytest tests`:
-    657 passed, 0 failed, 0 skipped, 21 subtests. pyright `src tests`: 0 errors.
+    fixture lives in `tests/fixtures/huawei_usg9560_standard/`.
+  - Review round 3 (PR #90, head `24a9c87`, changes requested): the single
+    `alarm` path no longer bypasses candidate validation (non-table text on an
+    ordinary model is `foreign_commands` and stays unevaluated); header-driven
+    columns parse 3-column rows and fix multi-chassis `max_severity` (F-5
+    closed); `model_has_series` and `software_has_token` share
+    `_has_whole_token`. Read-only re-parse of stored 2026-10-22 H3C
+    `display alarm` text: S10506, SecPath, and the five rejecting S5120/S5130S
+    are unchanged; S9810 drops the header row it used to count (2 → 1) and
+    `max_severity` goes from null to `ERROR`. `parse_alarm_samples` gives the
+    same single `power_fault` before and after, so scoring is unchanged.
+    `pytest tests`: 668 passed, 0 failed, 0 skipped, 29 subtests. pyright
+    `src tests`: 0 errors.
 - **LAN-148 (Done)**: Merged on main as `38208d9`. Huawei standard environment parsing now
   reads the USG `No Present mode State Num` power row and the `Slotid` /
   `Present` / `FanSpeed` fan block, and the AC sensor-name temperature row,
@@ -473,7 +490,7 @@
      are parsed on main (LAN-148, `38208d9`). A CPU/memory `display health`
      table is not a temperature source. Other unrecognized environment text still
      emits `environment_unparsed`.
-   - F-5 H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is no longer counted as an active alarm (LAN-149). A data row that still starts with the chassis column leaves `max_severity` null; risk scoring is unaffected (alarm_text still classifies the ERROR row).
+   - F-5 (closed on this branch, LAN-149): the H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is not counted as an active alarm, and rows are read with the header's own columns, so `max_severity` is set (S9810 stored row reads `ERROR`). Risk scoring is unaffected (alarm_text still classifies the row).
    - F-6 `alarm_max_severity` is loaded but still unused by scoring.
    - F-8: `StartWhenAvailable=True` is set. Same-second starts on 2026-09-25, 2026-09-26, and 2026-10-08
      overlapped, and those starts predate the pipeline lock. The four wrappers now take

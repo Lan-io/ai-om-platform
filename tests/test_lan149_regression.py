@@ -852,6 +852,114 @@ class TestH3cAlarmChain(unittest.TestCase):
         self.assertEqual(header_only["inputs"]["alarms"], ["alarm"])
         self.assertNotIn("foreign_commands", header_only)
 
+    def test_multichassis_rows_keep_their_level(self) -> None:
+        text = _read("h3c_s10506_standard", "alarm_chassis.txt")
+        alarms = parse_h3c_standard({"alarm": text}, now=_NOW)["alarms"]
+        self.assertEqual(alarms["max_severity"], "ERROR")
+        dashed = "Chassis Slot   CPU   Level   Info\n2       -      -     WARNING   Chassis 2 fan 1 is absent.\n"
+        alarms = parse_h3c_standard({"alarm": dashed}, now=_NOW)["alarms"]
+        self.assertEqual(alarms["active_count"], 1)
+        self.assertEqual(alarms["max_severity"], "WARNING")
+
+
+class TestH3cSingleAlarmCommand(unittest.TestCase):
+    """Production H3C models have one ``alarm`` candidate and no fallback."""
+
+    _MODEL = "S5120-28C-EI"
+
+    def _single(self, text: str) -> dict[str, Any]:
+        return parse_h3c_standard({"alarm": text}, now=_NOW, model=self._MODEL)["alarms"]
+
+    def _alarm_warnings(self, alarms: dict[str, Any]) -> list[dict[str, Any]]:
+        meta = _meta([_cmd("alarm", ok=True)])
+        rows = _warnings(_root_with("sw-1", vendor="H3C", alarms=alarms, meta=meta), "sw-1")
+        return [row for row in rows if row["code"] == "command_failed"]
+
+    def test_nonempty_foreign_text_is_unevaluated(self) -> None:
+        # Four fields like a data row, but no alarm-table header.
+        alarms = self._single("1 0 WARNING ordinary text that is not a table\n")
+        self.assertEqual(alarms["active_count"], 0)
+        self.assertEqual(alarms["active_sample"], [])
+        self.assertEqual(alarms["inputs"]["alarms"], [])
+        self.assertEqual(alarms["foreign_commands"], ["alarm"])
+        failed = self._alarm_warnings(alarms)
+        self.assertEqual(len(failed), 1, failed)
+        self.assertIn("不是告警表", failed[0]["message"])
+        self.assertIn("未评估", failed[0]["message"])
+
+    def test_short_unparseable_text_is_unevaluated(self) -> None:
+        alarms = self._single("???\n")
+        self.assertEqual(alarms["active_count"], 0)
+        self.assertEqual(alarms["foreign_commands"], ["alarm"])
+        self.assertEqual(len(self._alarm_warnings(alarms)), 1)
+
+    def test_no_alarm_information_is_a_valid_zero(self) -> None:
+        alarms = self._single("No alarm information.\n")
+        self.assertEqual(alarms["active_count"], 0)
+        self.assertEqual(alarms["inputs"]["alarms"], ["alarm"])
+        self.assertNotIn("foreign_commands", alarms)
+        self.assertEqual(self._alarm_warnings(alarms), [])
+
+    def test_rejected_command_stays_declared(self) -> None:
+        alarms = self._single(_REJECT)
+        self.assertEqual(alarms["inputs"]["alarms"], ["alarm"])
+        self.assertNotIn("foreign_commands", alarms)
+
+    def test_three_column_table_rows_are_parsed(self) -> None:
+        alarms = self._single("Slot Level Info\n1 CRITICAL Overheat\n")
+        self.assertEqual(alarms["active_count"], 1)
+        self.assertEqual(alarms["active_sample"], ["1 CRITICAL Overheat"])
+        self.assertEqual(alarms["max_severity"], "CRITICAL")
+        self.assertEqual(alarms["inputs"]["alarms"], ["alarm"])
+        self.assertEqual(self._alarm_warnings(alarms), [])
+
+    def test_header_with_rows_that_do_not_fit_is_not_zero(self) -> None:
+        alarms = self._single("Slot   CPU   Level   Info\nOverheat\n")
+        self.assertEqual(alarms["active_count"], 0)
+        self.assertEqual(alarms["inputs"]["alarms"], [])
+        self.assertEqual(alarms["foreign_commands"], ["alarm"])
+        self.assertEqual(len(self._alarm_warnings(alarms)), 1)
+
+    def test_wrapped_info_line_is_not_an_extra_alarm(self) -> None:
+        text = f"Slot   CPU   Level   Info\n{_ALARM_ROW}\n       and recovered later today.\n"
+        alarms = self._single(text)
+        self.assertEqual(alarms["active_count"], 1)
+        self.assertEqual(alarms["active_sample"], [_ALARM_ROW])
+
+
+class TestThreeColumnChain(unittest.TestCase):
+    def test_three_column_rows_stop_the_chain(self) -> None:
+        alarms = _alarms({"alarm": "Slot Level Info\n1 CRITICAL Overheat\n", _FALLBACK: _ALARM_TABLE})
+        self.assertEqual(alarms["active_count"], 1)
+        self.assertEqual(alarms["max_severity"], "CRITICAL")
+        self.assertEqual(alarms["inputs"]["alarms"], ["alarm"])
+
+    def test_unfit_rows_fall_through_to_a_valid_table(self) -> None:
+        alarms = _alarms({"alarm": "Slot Level Info\nOverheat\n", _FALLBACK: _ALARM_TABLE})
+        self.assertEqual(alarms["active_count"], 2)
+        self.assertEqual(alarms["inputs"]["alarms"], [_FALLBACK])
+        self.assertNotIn("foreign_commands", alarms)
+
+
+class TestWholeTokenMatch(unittest.TestCase):
+    def test_model_and_software_share_one_rule(self) -> None:
+        from aion.profiles.capabilities import model_has_series, software_has_token
+
+        cases = [
+            ("USG9560", "USG9560", True),
+            ("Secospace USG9560", "usg9560", True),
+            ("USG95600", "USG9560", False),
+            ("5.160 (USG9560 V500R001C60SPC500)", "V500R001C60SPC500", True),
+            ("5.160 (USG9560 V500R001C60SPC600)", "V500R001C60SPC500", False),
+            ("", "USG9560", False),
+            (None, "USG9560", False),
+            ("USG9560", "  ", False),
+        ]
+        for text, token, expected in cases:
+            with self.subTest(text=text, token=token):
+                self.assertIs(model_has_series(text, token), expected)
+                self.assertIs(software_has_token(text, token), expected)
+
 
 if __name__ == "__main__":
     unittest.main()

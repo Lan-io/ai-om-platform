@@ -138,7 +138,8 @@ HTML「巡检设备一览」备份列展示上述中文。登记表「配置备�
   替换一条 Standard 命令（见 `docs/profiles.md`）。没有版本证据，或其他版本，保持通用命令。
   选择不使用 device id、主机名或地址。H3C 活跃告警里，被拒绝或空白的候选仍写入 `inputs`。
   成功但不是告警表的输出（没有 `Slot … Level Info` / `Chassis Slot CPU Level Info` 表头，
-  也不是 `NO alarm`）不写入 `inputs`。整条链都没有告警表时，这些输出记在 `foreign_commands`，
+  也不是 `NO alarm`），以及有表头但数据行对不上表头列的输出，不写入 `inputs`；
+  单条生产 `alarm` 命令同样适用。整条链都没有告警表时，这些输出记在 `foreign_commands`，
   并保留未评估提示，不能当成 0 条告警；已有失败候选触发 `command_failed` 时不重复提示。
   表头行不记成告警。USG9560 只有 `software_version` 含 `V500R001C60SPC500` 时才把
   `display temperature all` 换成 `display temperature`。`display health` 仍然不是温度来源。HTML 以 P3
