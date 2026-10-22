@@ -340,7 +340,7 @@ cast(Any, self.transport)._send_message(msg)
 - 类型分析以仓库根 **`pyrightconfig.json`** 为准（`typeCheckingMode` / `extraPaths` 写在此文件；
   Pylance 与 pyright CLI 均读它，不要再造仓库级 IDE 配置重复这些开关）
 - 假阳性用局部 `cast` / `type: ignore`，不要全局关闭检查
-- CI 接入 pyright 作为后续增强，**当前阶段不强制**
+- CI 跑 `pytest tests` 与 `pyright src tests`（`.github/workflows/ci.yml`，LAN-150，2026-10-22 起，版本固定为本地所用）；编辑器接入仍为建议，非阻断门禁
 
 ignore **职责**（2026-10-16 起 Factory 口径；`.cursorignore` / `.cursorindexingignore` 早在
 2026-10-10 已删除，表中不再出现）：
