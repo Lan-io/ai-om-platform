@@ -136,7 +136,7 @@ _USG_TEMP_RE = re.compile(
     r"^(?P<pcb>[A-Za-z][A-Za-z0-9]*)\s+"
     r"(?P<i2c>\d+)\s+(?P<addr>\d+)\s+(?P<chl>\d+)\s+"
     r"(?P<status>Normal|Abnormal|Minor|Major|Fatal)\s+"
-    r"(?P<minor>\d+)\s+(?P<major>\d+)\s+(?P<fatal>\d+)\s+"
+    r"\d+\s+\d+\s+(?P<fatal>\d+)\s+"
     r"\d+\s+\d+\s+(?P<current>-?\d+)\s*$",
     re.IGNORECASE,
 )
