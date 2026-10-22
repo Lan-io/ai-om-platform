@@ -27,7 +27,8 @@
   unevaluated. A test-only series covers the alarm candidate walker: a table
   with rows, or `NO alarm` / a header with no rows, stops the chain. Ordinary
   logs are omitted from `inputs.alarms`, so they cannot hide a failed
-  `display alarm`. Every rejected candidate still emits `command_failed`.
+  `display alarm`. A rejected candidate stays declared in `inputs`, so `command_failed`
+  still names it when no candidate in the chain yields a valid alarm table.
   No device id, hostname, or address branch. No Basic, P0–P3, threshold,
   deduction, planned-shutdown, or alarm-classification change. No `--all`,
   no Task Scheduler edit, and no write to production `raw/` `data/` `reports/`
