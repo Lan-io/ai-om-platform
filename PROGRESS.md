@@ -8,7 +8,7 @@
 
 ## 1. Current Status & Active Issues
 
-- **LAN-150 (this branch, not merged)**: Repository CI. GitHub Actions was enabled, but no workflow
+- **LAN-150 (Done)**: Merged on main as `db79593` (PR #92). Repository CI. GitHub Actions was enabled, but no workflow
   ran on push or on `pull_request` `synchronize`, so PR head commits had no check runs at all:
   PR #90 head `5561c33` reported 0 check runs and an empty status rollup, and API-based reviewers
   correctly reported that the GitHub API returned no CI status. `.github/workflows/ci.yml` now runs
@@ -21,7 +21,8 @@
   (`C:\Users\RUNNER~1\...`), whose `tempfile` paths differ from their `Path.resolve()`
   expansion, and the second CI run failed only
   `test_data_root.py::test_settings_override_absolute_and_relative` for that reason
-  (631 passed). `pytest` / `pyright` are pinned to the versions used locally
+  (631 passed). The merged head `f55ff47` then passed CI: `tests` green in 1m32s on
+  `windows-latest`. `pytest` / `pyright` are pinned to the versions used locally
   (the repo `pyrightconfig.json` still governs the type check). `droid-review.yml` adds
   `synchronize` to its `pull_request`
   trigger types, so Droid Auto Review re-runs on every PR push, matching the Factory template.

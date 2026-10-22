@@ -14,8 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   parser, profile, report, registration, or wrapper change. No runtime dependency added;
   `pytest` and `pyright` are dev tools already used locally and are pinned in the workflow to
   the local versions. No model call, no device SSH, no `--all`, and no write to production
-  `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not close LAN-121. This branch
-  is not merged.
+  `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not close LAN-121. Merged on
+  main as `db79593` (PR #92).
 - **Before**: Actions was enabled (`allowed_actions: all`), but no workflow ran on push or on
   `pull_request` `synchronize`. PR #90 head `5561c33` reported 0 check runs and an empty
   `statusCheckRollup`, so API-based PR reviewers saw no CI status for the head commit.
@@ -38,6 +38,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   601 passed, which moved the job to `windows-latest`. The first `windows-latest` run
   then failed only `test_data_root.py::test_settings_override_absolute_and_relative`
   (631 passed; the runner's 8.3 `TEMP` quirk), fixed by the long-form `TEMP`/`TMP` pin.
+  The merged head `f55ff47` then passed all checks on `windows-latest`.
 
 ### LAN-148: Parse USG9560 and AC6005 standard environment tables (2026-10-21)
 - **Scope**: `src/aion/parsers/huawei_standard.py` (power, fan, and temperature
