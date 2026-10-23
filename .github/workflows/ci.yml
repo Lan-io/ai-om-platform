@@ -33,11 +33,15 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install dependencies
+      - name: Create venv and install dependencies
+        # pyrightconfig.json resolves imports through venvPath "." / venv ".venv".
+        # Install into .venv and run every check from it, so the runner matches
+        # the local setup and pyright stops warning about a missing venv.
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt pytest==9.1.1 pyright==1.1.411
+          python -m venv .venv
+          ./.venv/Scripts/python.exe -m pip install --upgrade pip
+          ./.venv/Scripts/python.exe -m pip install -r requirements.txt pytest==9.1.1 pyright==1.1.411
       - name: Unit tests
-        run: python -m pytest tests
+        run: ./.venv/Scripts/python.exe -m pytest tests
       - name: Type check
-        run: python -m pyright src tests
+        run: ./.venv/Scripts/python.exe -m pyright src tests

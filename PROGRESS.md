@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-22
+**Last Updated**: 2026-10-23
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -8,6 +8,18 @@
 
 ## 1. Current Status & Active Issues
 
+- **LAN-151 (this branch, not merged)**: CI venv alignment, follow-up to LAN-150. The
+  GitHub runner had no `.venv`, so pyright (repo `pyrightconfig.json` sets
+  `venvPath: "."` / `venv: ".venv"`) resolved imports from the setup-python
+  site-packages and logged `venv .venv subdirectory not found`; the check still
+  passed with 0 errors. `.github/workflows/ci.yml` now creates `.venv` in the
+  workspace, installs `requirements.txt` plus `pytest==9.1.1` and
+  `pyright==1.1.411` into it, and runs `pytest tests` and `pyright src tests`
+  from `./.venv/Scripts/python.exe`, so runner dependency resolution matches the
+  local machine and the warning is gone. No source, test, or runtime dependency
+  change. No model call, no device SSH, no `--all`, and no write to production
+  `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not close
+  LAN-121.
 - **LAN-150 (Done)**: Merged on main as `db79593` (PR #92). Repository CI. GitHub Actions was enabled, but no workflow
   ran on push or on `pull_request` `synchronize`, so PR head commits had no check runs at all:
   PR #90 head `5561c33` reported 0 check runs and an empty status rollup, and API-based reviewers
