@@ -79,11 +79,15 @@
   Every H3C alarm candidate, including the single production `alarm`, is
   read against its own table header: the header's column list places the
   level word, so `Slot Level Info` (3 columns), `Slot CPU Level Info` (4),
-  and `Chassis Slot CPU Level Info` (5) all parse and set `max_severity`. A row
-  counts only when it fills every column and its level is a known severity
-  word. A header with no fitting row, but other text, is `unparsed`: treated
-  like foreign text, never a valid zero. `No alarm information.` is a valid
-  zero. Wrapped Info lines next to real rows are not extra alarms.
+  and `Chassis Slot CPU Level Info` (5) all parse and set `max_severity`. The
+  `Info` token must be exact. `Info:` / `Info.` stay non-table text: the
+  alarm section stays unevaluated and the standard parse does not raise. A
+  row counts only when it fills every column, the fields before `Level` are
+  a chassis id (digits) or a slot/CPU index (digits or `-`), and the level
+  is a known severity word. A header with no fitting row, but other text, is
+  `unparsed`: treated like foreign text, never a valid zero. `No alarm
+  information.` is a valid zero. Wrapped Info lines are not extra alarms,
+  even when they contain `ERROR`, `WARNING`, or `CRITICAL`.
   No device id, hostname, or address branch. No Basic, P0–P3, threshold,
   deduction, planned-shutdown, or alarm-classification change. No `--all`,
   no Task Scheduler edit, and no write to production `raw/` `data/` `reports/`
@@ -135,6 +139,21 @@
     their previous messages. No Basic command, P0–P3, threshold, deduction,
     Task Scheduler, or production data change. `pytest tests`: 668 passed,
     0 failed, 0 skipped, 29 subtests. pyright `src tests`: 0 errors.
+  - Review round 5 (PR #90, head `c566988`, changes requested): a header such
+    as `Info:` matched the table regex and `tokens.index("info")` raised
+    `ValueError`, failing the device's whole standard parse. Header tokens
+    that are not the exact column words now return no header, so the alarm
+    text stays unevaluated (`foreign_commands`, not a valid zero) and stack,
+    environment, and clock still parse. `_alarm_row_level` required only a
+    severity word at the level index, so `port link error on board 3` (four
+    columns) and `link error detected at 08:00` (three columns) counted as
+    alarms and could raise `max_severity`. Those fields must now be the
+    chassis/slot/CPU indexes for that header. Real three-column, four-column,
+    and multi-chassis rows, including the saved S10506 fixtures and a dashed
+    slot/CPU row, keep their levels. The five rejecting H3C devices stay
+    unevaluated. No Basic command, P0–P3, threshold, deduction, Task
+    Scheduler, workflow, or production data change. `pytest tests`: 671
+    passed, 0 failed, 0 skipped, 36 subtests. pyright `src tests`: 0 errors.
     Do not merge until review.
 - **LAN-148 (Done)**: Merged on main as `38208d9`. Huawei standard environment parsing now
   reads the USG `No Present mode State Num` power row and the `Slotid` /

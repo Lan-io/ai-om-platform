@@ -137,12 +137,17 @@ _SCORED_TEMP_STATUS = frozenset({"Alarm", "Warning"})
 # A current-alarm table header. Columns are read from the header itself:
 # ``Slot Level Info``, ``Slot CPU Level Info`` and the multi-chassis
 # ``Chassis Slot CPU Level Info`` each place the level word differently.
+# ``\b`` also matches ``Info:`` / ``Info.``. Those are not headers; the token
+# check below rejects them instead of raising.
 _ALARM_TABLE_HEADER_RE = re.compile(
     r"^(?:Chassis\s+)?Slot\s+(?:CPU\s+)?Level\s+Info\b",
     re.IGNORECASE,
 )
 _NO_ALARM_RE = re.compile(r"\bNO\s+alarm\b", re.IGNORECASE)
 _ALARM_LEVELS = ("EMERGENCY", "ALERT", "CRITICAL", "ERROR", "WARNING", "NOTICE", "INFO")
+# Chassis id is digits. Slot and CPU are digits or ``-`` (system-wide rows).
+_ALARM_CHASSIS_RE = re.compile(r"^\d+$")
+_ALARM_INDEX_RE = re.compile(r"^(?:\d+|-)$")
 
 
 def parse_h3c_standard(
@@ -654,25 +659,71 @@ _NO_ALARM_TABLE = _AlarmCandidate("empty")
 _NOT_ALARM_SOURCE = frozenset({"foreign", "unparsed"})
 
 
+def _column_index(columns: Sequence[str], name: str) -> int | None:
+    """Index of an exact column token, or None. Never raises."""
+    for index, column in enumerate(columns):
+        if column == name:
+            return index
+    return None
+
+
 def _alarm_header_columns(line: str) -> tuple[str, ...] | None:
-    """Lower-case column names up to ``Info``, or None for a non-header line."""
+    """Lower-case column names up to an exact ``info`` token, or None.
+
+    A regex hit whose tokens are not the column words (``Info:``, ``Info.``,
+    ``Info-----``) is not a header. The line then stays non-table text, so
+    the candidate is foreign or unparsed and the standard parse does not raise.
+    """
     if _ALARM_TABLE_HEADER_RE.match(line) is None:
         return None
     tokens = [token.lower() for token in line.split()]
-    return tuple(tokens[: tokens.index("info") + 1])
+    info_at = _column_index(tokens, "info")
+    if info_at is None:
+        return None
+    columns = tuple(tokens[: info_at + 1])
+    if _column_index(columns, "level") is None:
+        return None
+    return columns
+
+
+def _alarm_prefix_ok(names: Sequence[str], values: Sequence[str]) -> bool:
+    """True when the fields before ``Level`` match this header.
+
+    Three-column rows start with a slot index, four-column rows with slot
+    and CPU, and multi-chassis rows with a chassis id then slot and CPU.
+    Any other shape, including a wrapped Info line, does not fit.
+    """
+    if len(names) != len(values):
+        return False
+    for name, value in zip(names, values, strict=True):
+        if name == "chassis":
+            if _ALARM_CHASSIS_RE.fullmatch(value) is None:
+                return False
+        elif name in {"slot", "cpu"}:
+            if _ALARM_INDEX_RE.fullmatch(value) is None:
+                return False
+        else:
+            return False
+    return True
 
 
 def _alarm_row_level(line: str, columns: tuple[str, ...]) -> str | None:
-    """Level word of a row that fills every header column, else None.
+    """Level word of a data row for this header, else None.
 
-    ``Info`` is the free-text remainder. A level that is not a known severity
-    word means the row does not fit this header (a wrapped Info line, or a
-    different column count), so the row is not counted.
+    ``Info`` is the free-text remainder. A continuation is not a row just
+    because it contains ``ERROR``, ``WARNING``, or ``CRITICAL``: the fields
+    before ``Level`` must be the chassis, slot, and CPU indexes named by the
+    header. A missing ``Level`` column or an unknown level word is not a row.
     """
+    level_at = _column_index(columns, "level")
+    if level_at is None or not columns:
+        return None
     parts = line.split(None, len(columns) - 1)
     if len(parts) != len(columns):
         return None
-    level = parts[columns.index("level")].upper()
+    if not _alarm_prefix_ok(columns[:level_at], parts[:level_at]):
+        return None
+    level = parts[level_at].upper()
     return level if level in _ALARM_LEVELS else None
 
 

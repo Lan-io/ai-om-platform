@@ -134,20 +134,20 @@ HTML「巡检设备一览」备份列展示上述中文。登记表「配置备�
   `inputs`，因此不能挡住失败的 `temperature`。DPtech 电源/风扇在各自命令为空时读 `environment`。Huawei `trapbuffer` 单独记为
   `inputs.traps`，不是 `logbuffer` 或 `alarm_active` 的回退：这两条成功（包括输出为空）不能压掉 `trapbuffer` 失败；
   `trapbuffer` 本身成功但输出为空或只有空白时不提示。未读取的命令不得写入 `inputs`，否则一条成功的无关命令会压掉
-  `command_failed`。已登记系列可以按厂商、型号系列和同一天 basic 身份里的软件版本令牌
-  替换一条 Standard 命令（见 `docs/profiles.md`）。没有版本证据，或其他版本，保持通用命令。
-  选择不使用 device id、主机名或地址。H3C 活跃告警里，被拒绝或空白的候选仍写入 `inputs`。
-  成功但不是告警表的输出（没有 `Slot … Level Info` / `Chassis Slot CPU Level Info` 表头，
-  也不是 `NO alarm`），以及有表头但数据行对不上表头列的输出，不写入 `inputs`；
-  单条生产 `alarm` 命令同样适用。整条链都没有告警表时，这些输出记在 `foreign_commands`，
-  不能当成 0 条告警。拒绝或空白的候选与这些无效输出合成一条 `command_failed`：
-  写明哪个候选执行失败、哪个成功但不是告警表，不另发第二条，也不把仍有成功候选的链写成「全部失败」。
-  表头行不记成告警。USG9560 只有 `software_version` 含 `V500R001C60SPC500` 时才把
-  `display temperature all` 换成 `display temperature`。`display health` 仍然不是温度来源。HTML 以 P3
-  提示列出。登记表单独一列「解析提示」展示当日 `analysis.json` 中按 `device_id` 的短摘要；有内容标黄，无则空；**不并入风险/异常摘要，不改
+  `command_failed`。HTML 以 P3 提示列出。登记表单独一列「解析提示」展示当日 `analysis.json` 中按 `device_id` 的短摘要；有内容标黄，无则空；**不并入风险/异常摘要，不改
   `risk_engine`**。仅有解析提示、无风险项的设备在 `inspected[].outcome` 记为 `parse_warning`（HTML 显示「解析待确认」），计入
   `counts.parse_warning_devices` 与 `charts.outcome` 的 `parse_warning` 切片，不计入 `ok_devices`；
   `ok` / `parse_warning` / `risk` 三者互斥（有风险即 `risk`），仍不扣分。
+- 已登记系列可以按厂商、型号系列和同一天 basic 身份里的软件版本令牌替换一条 Standard 命令
+  （见 `docs/profiles.md`）。没有版本证据，或其他版本，保持通用命令。选择不使用 device id、主机名或地址。
+  H3C 活跃告警里，被拒绝或空白的候选仍写入 `inputs`。成功但不是告警表的输出（没有
+  `Slot … Level Info` / `Chassis Slot CPU Level Info` 表头，也不是 `NO alarm`；`Info:`、`Info.` 这类标点后缀
+  也不是表头），以及有表头但数据行对不上表头列的输出，不写入 `inputs`。单条生产 `alarm` 命令同样适用。
+  整条链都没有告警表时，这些输出记在 `foreign_commands`，不能当成 0 条告警。拒绝或空白的候选与这些无效输出
+  合成一条 `command_failed`：写明哪个候选执行失败、哪个成功但不是告警表，不另发第二条，也不把仍有成功候选的链
+  写成「全部失败」。表头行不记成告警。普通 Info 续行即使含 `ERROR`、`WARNING`、`CRITICAL` 也不记成告警。
+  USG9560 只有 `software_version` 含 `V500R001C60SPC500` 时才把 `display temperature all` 换成
+  `display temperature`。`display health` 仍然不是温度来源。
 
 ## 跨日风险与资源趋势
 

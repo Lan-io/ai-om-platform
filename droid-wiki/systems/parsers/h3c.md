@@ -55,8 +55,17 @@ IRF is mapped into the shared stack shape with `stack_type: "irf"`. `irf_configu
 
 ### Alarms and logs
 
-- `display alarm` is a short table. Rows are read with the columns of their own header: `Slot Level Info`, `Slot CPU Level Info`, or the multi-chassis `Chassis Slot CPU Level Info`. A row counts only when it fills every column and its level is a known word (`EMERGENCY` to `INFO`, the order used for `max_severity`). F-5 (multi-chassis header counted, `max_severity` null) is closed by this.
-- The single production `alarm` command goes through the same candidate check as a registered chain. Text with no alarm header, or a header whose rows do not fit, is `foreign_commands` and stays unevaluated. `No alarm information.` is a valid zero.
+- `display alarm` is a short table. Rows are read with the columns of their own header:
+  `Slot Level Info`, `Slot CPU Level Info`, or the multi-chassis `Chassis Slot CPU Level Info`.
+  The `Info` token must be exact. `Info:` and `Info.` are not headers; that text stays unevaluated
+  and does not fail the rest of the standard parse. A row counts only when it fills every column,
+  the fields before `Level` are a chassis id (digits) or a slot/CPU index (digits or `-`), and its
+  level is a known word (`EMERGENCY` to `INFO`, the order used for `max_severity`). A wrapped Info
+  line is not a row just because it contains `ERROR`, `WARNING`, or `CRITICAL`. F-5 (multi-chassis
+  header counted, `max_severity` null) is closed by this.
+- The single production `alarm` command goes through the same candidate check as a registered chain.
+  Text with no alarm header, or a header whose rows do not fit, is `foreign_commands` and stays
+  unevaluated. `No alarm information.` is a valid zero.
 - `logbuffer` is oldest first in Comware. `filter_recent_lines()` sorts recent lines newest first, so the sample and events do not depend on buffer order. Timestamps look like `%Aug 14 08:43:20:084 2026`. They carry no offset, so the device clock's zone is used.
 - `trapbuffer` is read in code for `trap_count` but is not in the H3C command table and not declared as an input, so the count is always 0.
 
@@ -72,7 +81,11 @@ IRF is mapped into the shared stack shape with `stack_type: "irf"`. `irf_configu
 
 ## Entry points for modification
 
-- Alarm table layout: `_alarm_header_columns()` and `_read_alarm_candidate()` in `src/aion/parsers/h3c_standard.py` (multi-chassis fixture `tests/fixtures/h3c_s10506_standard/alarm_chassis.txt`). The chassis value is kept in the raw row, not as a separate field.
+- Alarm table layout: `_alarm_header_columns()`, `_alarm_row_level()`, and
+  `_read_alarm_candidate()` in `src/aion/parsers/h3c_standard.py` (multi-chassis fixture
+  `tests/fixtures/h3c_s10506_standard/alarm_chassis.txt`). The chassis value is kept in the raw
+  row, not as a separate field. Do not strip punctuation off `Info` to force a header, and do not
+  treat a severity word in a continuation as a row.
 - New layout for fans or power: extend `_iter_multiline_units()`,
   `_parse_fan_trays()`, or `_parse_powerid_table()`. Do not count `AboveUpper`
   in `abnormal` unless `docs/reporting.md` adds that deduction.

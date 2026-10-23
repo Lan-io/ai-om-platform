@@ -139,6 +139,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   single-hint rule.
 - **Tests (round 4)**: `pytest tests` 668 passed, 0 failed, 0 skipped,
   29 subtests, exit 0. `pyright src tests` 0 errors.
+- **Review round 5 (PR #90)**: A punctuation-suffixed alarm header (`Info:`,
+  `Info.`) matched the header regex and raised `ValueError` from
+  `tokens.index("info")`, failing the whole standard parse. Those tokens are
+  not a header. The alarm text stays unevaluated and stack, environment, and
+  clock still parse. A wrapped Info line is an alarm only when the fields
+  before `Level` are the chassis id (digits) or slot/CPU index (digits or
+  `-`) named by that header. `port link error on board 3` and
+  `link error detected at 08:00` do not increase `active_count` or
+  `max_severity`. Real three-column, four-column, and multi-chassis rows,
+  including the saved S10506 fixtures, keep their levels. The five rejecting
+  H3C devices stay unevaluated. No Basic command, P0–P3, threshold,
+  deduction, Task Scheduler, workflow, or production data change.
+- **Tests (round 5)**: `pytest tests` 671 passed, 0 failed, 0 skipped,
+  36 subtests, exit 0. `pyright src tests` 0 errors.
 
 ### LAN-148: Parse USG9560 and AC6005 standard environment tables (2026-10-21)
 - **Scope**: `src/aion/parsers/huawei_standard.py` (power, fan, and temperature

@@ -1,6 +1,6 @@
 """LAN-149: series command chains for standard alarms and temperature.
 
-USG9560 V500R001C60 replaces ``display temperature all`` with
+USG9560 V500R001C60SPC500 replaces ``display temperature all`` with
 ``display temperature``. The row parser reads that sensor table. A
 CPU/memory ``display health`` table is still not a temperature source.
 
@@ -939,6 +939,127 @@ class TestH3cSingleAlarmCommand(unittest.TestCase):
         alarms = self._single(text)
         self.assertEqual(alarms["active_count"], 1)
         self.assertEqual(alarms["active_sample"], [_ALARM_ROW])
+        self.assertEqual(alarms["max_severity"], "WARNING")
+
+    def test_punctuated_header_stays_unevaluated_and_other_sections_parse(self) -> None:
+        """``Info:`` / ``Info.`` must not raise or become a valid zero-alarm table."""
+        common = {
+            "irf_configuration": "1 32 disable disable\n",
+            "power": "Power 1 State: Normal\n",
+            "fan": "Fan 1 State: Normal\n",
+            "clock": "16:38:34 bj Fri 08/14/2026\nTime Zone : bj add 08:00:00\n",
+        }
+        cases = (
+            ("Slot Level Info:", "1 CRITICAL Overheat"),
+            ("Slot   CPU   Level   Info:", "1  0  WARNING  Overheat"),
+            ("Slot   CPU   Level   Info.", "1 0 ERROR Power failed"),
+            ("Slot CPU Level Info,", "- - INFO Power 2 is absent."),
+            ("Slot CPU Level Info;", "1 0 CRITICAL Board hot"),
+            ("Chassis Slot CPU Level Info:", "1 1 0 ERROR Power supply failed."),
+            ("Chassis Slot CPU Level Info-----", "2 1 0 WARNING Fan absent."),
+        )
+        for header, row in cases:
+            parsed = parse_h3c_standard(
+                {**common, "alarm": f"{header}\n{row}\n"},
+                now=_NOW,
+                model=self._MODEL,
+            )
+            alarms = parsed["alarms"]
+            with self.subTest(header=header):
+                self.assertEqual(alarms["active_count"], 0)
+                self.assertIsNone(alarms["max_severity"])
+                self.assertEqual(alarms["active_sample"], [])
+                self.assertEqual(alarms["inputs"]["alarms"], [])
+                self.assertEqual(alarms["foreign_commands"], ["alarm"])
+                self.assertEqual(len(self._alarm_warnings(alarms)), 1)
+                self.assertEqual(parsed["stack"]["stack_type"], "irf")
+                self.assertEqual(parsed["stack"]["members"][0]["chassis_id"], 1)
+                self.assertEqual(parsed["stack"]["members"][0]["priority"], 32)
+                power = parsed["environment"]["power"]
+                self.assertEqual(power["count"], 1)
+                self.assertEqual(power["items"][0]["id"], "PWR1")
+                self.assertEqual(power["items"][0]["state"], "Normal")
+                fans = parsed["environment"]["fans"]
+                self.assertEqual(fans["count"], 1)
+                self.assertEqual(fans["items"][0]["id"], "FAN1")
+                self.assertEqual(parsed["clock"]["device_time"], "2026-08-14 16:38:34+08:00")
+                self.assertEqual(parsed["clock"]["timezone"], "bj+08:00")
+
+    def test_info_continuation_severity_words_are_not_alarms(self) -> None:
+        four = self._single(
+            "Slot   CPU   Level   Info\n"
+            "-      -     INFO    Power 2 is absent.\n"
+            "port link error on board 3\n"
+            "port link warning on board 3\n"
+            "port link critical on board 3\n"
+        )
+        self.assertEqual(four["active_count"], 1)
+        self.assertEqual(four["max_severity"], "INFO")
+        self.assertTrue(any("Power 2 is absent" in line for line in four["active_sample"]))
+        self.assertFalse(any("port link" in line for line in four["active_sample"]))
+        self.assertEqual(four["inputs"]["alarms"], ["alarm"])
+        self.assertNotIn("foreign_commands", four)
+
+        three = self._single(
+            "Slot Level Info\n"
+            "1 NOTICE Board warm\n"
+            "link error detected at 08:00\n"
+            "link warning detected at 08:00\n"
+            "link critical detected at 08:00\n"
+        )
+        self.assertEqual(three["active_count"], 1)
+        self.assertEqual(three["max_severity"], "NOTICE")
+        self.assertEqual(three["active_sample"], ["1 NOTICE Board warm"])
+
+        chassis = self._single(
+            "Chassis Slot CPU Level Info\n"
+            "2       -      -     WARNING   Chassis 2 fan 1 is absent.\n"
+            "fan tray board emergency now\n"
+        )
+        self.assertEqual(chassis["active_count"], 1)
+        self.assertEqual(chassis["max_severity"], "WARNING")
+        self.assertTrue(any("fan 1 is absent" in line for line in chassis["active_sample"]))
+        self.assertFalse(any("emergency" in line.lower() for line in chassis["active_sample"]))
+
+        real_three = self._single("Slot Level Info\n1 CRITICAL Overheat\n")
+        self.assertEqual(real_three["active_count"], 1)
+        self.assertEqual(real_three["max_severity"], "CRITICAL")
+        real_four = self._single("Slot CPU Level Info\n1 0 ERROR Power failed\n")
+        self.assertEqual(real_four["active_count"], 1)
+        self.assertEqual(real_four["max_severity"], "ERROR")
+        real_chassis = self._single(
+            "Chassis Slot CPU Level Info\n"
+            "1 1 0 ERROR Power supply failed.\n"
+            "2 1 0 WARNING Fan absent.\n"
+        )
+        self.assertEqual(real_chassis["active_count"], 2)
+        self.assertEqual(real_chassis["max_severity"], "ERROR")
+
+        stored = parse_h3c_standard(
+            {"alarm": _read("h3c_s10506_standard", "alarm.txt")},
+            now=_NOW,
+        )["alarms"]
+        self.assertEqual(stored["active_count"], 2)
+        self.assertEqual(stored["max_severity"], "INFO")
+        stored_chassis = _read("h3c_s10506_standard", "alarm_chassis.txt")
+        parsed_chassis = parse_h3c_standard({"alarm": stored_chassis}, now=_NOW)["alarms"]
+        self.assertEqual(parsed_chassis["active_count"], 2)
+        self.assertEqual(parsed_chassis["max_severity"], "ERROR")
+        with_continuation = parse_h3c_standard(
+            {"alarm": stored_chassis + "fan tray board emergency now\n"},
+            now=_NOW,
+        )["alarms"]
+        self.assertEqual(with_continuation["active_count"], 2)
+        self.assertEqual(with_continuation["max_severity"], "ERROR")
+
+        only_four = self._single("Slot   CPU   Level   Info\nport link error on board 3\n")
+        self.assertEqual(only_four["active_count"], 0)
+        self.assertIsNone(only_four["max_severity"])
+        self.assertEqual(only_four["foreign_commands"], ["alarm"])
+        only_three = self._single("Slot Level Info\nlink error detected at 08:00\n")
+        self.assertEqual(only_three["active_count"], 0)
+        self.assertIsNone(only_three["max_severity"])
+        self.assertEqual(only_three["foreign_commands"], ["alarm"])
 
 
 class TestThreeColumnChain(unittest.TestCase):
@@ -951,6 +1072,18 @@ class TestThreeColumnChain(unittest.TestCase):
     def test_unfit_rows_fall_through_to_a_valid_table(self) -> None:
         alarms = _alarms({"alarm": "Slot Level Info\nOverheat\n", _FALLBACK: _ALARM_TABLE})
         self.assertEqual(alarms["active_count"], 2)
+        self.assertEqual(alarms["inputs"]["alarms"], [_FALLBACK])
+        self.assertNotIn("foreign_commands", alarms)
+
+    def test_punctuated_header_does_not_stop_the_chain(self) -> None:
+        alarms = _alarms(
+            {
+                "alarm": "Slot   CPU   Level   Info:\n1  0  CRITICAL  Overheat\n",
+                _FALLBACK: _ALARM_TABLE,
+            }
+        )
+        self.assertEqual(alarms["active_count"], 2)
+        self.assertEqual(alarms["max_severity"], "WARNING")
         self.assertEqual(alarms["inputs"]["alarms"], [_FALLBACK])
         self.assertNotIn("foreign_commands", alarms)
 
