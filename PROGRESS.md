@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-23
+**Last Updated**: 2026-10-24
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -154,6 +154,23 @@
     unevaluated. No Basic command, P0–P3, threshold, deduction, Task
     Scheduler, workflow, or production data change. `pytest tests`: 671
     passed, 0 failed, 0 skipped, 36 subtests. pyright `src tests`: 0 errors.
+  - Review round 6 (PR #90): the synthetic multi-chassis sample
+    `tests/fixtures/h3c_s10506_standard/alarm_chassis.txt` is removed. The
+    fixture is the sanitized 2026-10-22 S9810 `display alarm` capture at
+    `tests/fixtures/h3c_s9810_standard/alarm.txt`. The file is the stored
+    command text: header `Chassis Slot   CPU   Level   Info`, then one data
+    row `2 - - ERROR` / `Chassis 2 power 4 is faulty.` The header is not an
+    alarm row. `active_count` is 1 and `max_severity` is `ERROR`. No second
+    alarm row was added. `_split_failed_empty` classifies failed commands
+    and successful empty commands for both `_uncovered_section_message` and
+    `_alarm_section_warning`. `_error_detail` clips the error text. Names in
+    `tried` are already in `results`, so those membership checks are gone.
+    Warning wording is unchanged, and a mixed chain still emits one
+    `command_failed` hint. The USG9560 `V500R001C60SPC500` gate and the
+    round 5 header and continuation checks stay. The five rejecting H3C
+    devices stay unevaluated. No Basic command, P0–P3, threshold, deduction,
+    Task Scheduler, or production data change. `pytest tests`: 671 passed,
+    0 failed, 0 skipped, 36 subtests. pyright `src tests`: 0 errors.
     Do not merge until review.
 - **LAN-148 (Done)**: Merged on main as `38208d9`. Huawei standard environment parsing now
   reads the USG `No Present mode State Num` power row and the `Slotid` /
@@ -574,7 +591,7 @@
      are parsed on main (LAN-148, `38208d9`). A CPU/memory `display health`
      table is not a temperature source. Other unrecognized environment text still
      emits `environment_unparsed`.
-   - F-5 (closed on this branch, LAN-149): the H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is not counted as an active alarm, and rows are read with the header's own columns, so `max_severity` is set (S9810 stored row reads `ERROR`). Risk scoring is unaffected (alarm_text still classifies the row).
+   - F-5 (closed on this branch, LAN-149): the H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is not counted as an active alarm, and rows are read with the header's own columns, so `max_severity` is set. The fixture is the sanitized 2026-10-22 S9810 capture `tests/fixtures/h3c_s9810_standard/alarm.txt` (one data row, `ERROR`). Risk scoring is unaffected (alarm_text still classifies the row).
    - F-6 `alarm_max_severity` is loaded but still unused by scoring.
    - F-8: `StartWhenAvailable=True` is set. Same-second starts on 2026-09-25, 2026-09-26, and 2026-10-08
      overlapped, and those starts predate the pipeline lock. The four wrappers now take

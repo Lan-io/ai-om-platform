@@ -318,6 +318,34 @@ def _foreign_alarm_message(label: str, names: list[str]) -> str:
     )
 
 
+def _error_detail(error: str) -> str:
+    """``：`` plus the first 80 characters of a command error, or empty."""
+    if not error:
+        return ""
+    return f"：{error[:80]}"
+
+
+def _split_failed_empty(
+    tried: list[str],
+    results: dict[str, tuple[bool, str, int | None, bool | None]],
+) -> tuple[list[str], list[str]]:
+    """Partition ``tried`` into execution failures and successful empty reads.
+
+    Every name in ``tried`` is already in ``results``. The caller drops
+    names the meta does not contain. An ok command with payload is in
+    neither list: the parser kept that text.
+    """
+    failed: list[str] = []
+    empty_ok: list[str] = []
+    for name in tried:
+        ok, _error, nbytes, nonblank = results[name]
+        if not ok:
+            failed.append(name)
+        elif not _command_has_payload(ok, nbytes, nonblank):
+            empty_ok.append(name)
+    return failed, empty_ok
+
+
 def _uncovered_section_message(
     label: str,
     tried: list[str],
@@ -330,15 +358,9 @@ def _uncovered_section_message(
     """
     if not tried or _fallback_is_covered(tried, results):
         return None
-    failed = [name for name in tried if not results[name][0]]
-    empty_ok = [
-        name
-        for name in tried
-        if results[name][0]
-        and not _command_has_payload(results[name][0], results[name][2], results[name][3])
-    ]
+    failed, empty_ok = _split_failed_empty(tried, results)
     error = next((results[name][1] for name in failed if results[name][1]), "")
-    detail = f"：{error[:80]}" if error else ""
+    detail = _error_detail(error)
     if empty_ok and failed:
         return (
             f"{label}采集无可用输出（{'、'.join(empty_ok)} 成功但为空，"
@@ -372,22 +394,16 @@ def _alarm_section_warning(
         if message is None:
             return None
         return message, "meta_standard.json"
+    # ``tried`` names are already present in ``results``.
     if any(
-        name in results
-        and _command_has_payload(results[name][0], results[name][2], results[name][3])
+        _command_has_payload(results[name][0], results[name][2], results[name][3])
         for name in tried
     ):
         return None
-    failed = [name for name in tried if name in results and not results[name][0]]
-    empty_ok = [
-        name
-        for name in tried
-        if name in results
-        and results[name][0]
-        and not _command_has_payload(results[name][0], results[name][2], results[name][3])
-    ]
+    failed, empty_ok = _split_failed_empty(tried, results)
     # Parser foreign text is an invalid table only when collect also succeeded.
     # An ok=false row is an execution failure even if leftover text was stored.
+    # A foreign name may be absent from meta; that absence is not a ``tried`` gap.
     invalid_ok = [
         name for name in invalid if name not in results or results[name][0]
     ]
@@ -403,10 +419,8 @@ def _alarm_section_warning(
                 order.append(name)
     clauses: list[str] = []
     for name in order:
-        if name in results and not results[name][0]:
-            error = results[name][1]
-            detail = f"：{error[:80]}" if error else ""
-            clauses.append(f"{name} 失败{detail}")
+        if name in failed or name in failed_foreign:
+            clauses.append(f"{name} 失败{_error_detail(results[name][1])}")
         elif name in invalid_ok:
             clauses.append(f"{name} 成功但不是告警表或行无法解析")
         else:

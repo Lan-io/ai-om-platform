@@ -60,6 +60,15 @@ _LOG_RECENT = "%Oct 21 14:00:00:000 2026 LABSW IFNET/5/LINK_UPDOWN: port up\n"
 _LOG_OLD = "%Aug 01 08:00:00:000 2026 LABSW IFNET/5/LINK_UPDOWN: port down\n"
 _LAB_MODEL = "LABSW"
 _FALLBACK = "alarm_current"
+# Sanitized 2026-10-22 S9810 ``display alarm``. Header plus one data row.
+_S9810_ALARM = "h3c_s9810_standard"
+_S9810_ALARM_TEXT = (
+    "Chassis Slot   CPU   Level   Info \n"
+    "\n"
+    "\n"
+    "2       -      -     ERROR   Chassis 2 power 4 is faulty.\n"
+)
+_S9810_ALARM_ROW = "2       -      -     ERROR   Chassis 2 power 4 is faulty."
 
 
 def _read(folder: str, name: str) -> str:
@@ -850,14 +859,19 @@ class TestH3cAlarmChain(unittest.TestCase):
         self.assertFalse(any(row["code"] == "command_failed" for row in warnings), warnings)
 
     def test_multichassis_header_is_not_an_alarm_row(self) -> None:
-        text = _read("h3c_s10506_standard", "alarm_chassis.txt")
+        text = _read(_S9810_ALARM, "alarm.txt")
+        self.assertEqual(text, _S9810_ALARM_TEXT)
+        self.assertNotIn("Power supply failed", text)
+        self.assertNotIn("Fan absent", text)
         direct = parse_h3c_standard({"alarm": text}, now=_NOW)["alarms"]
-        self.assertEqual(direct["active_count"], 2)
+        self.assertEqual(direct["active_count"], 1)
+        self.assertEqual(direct["active_sample"], [_S9810_ALARM_ROW])
         self.assertFalse(any(line.startswith("Chassis") for line in direct["active_sample"]))
-        self.assertTrue(any("Power supply failed" in line for line in direct["active_sample"]))
-        self.assertTrue(any("Fan absent" in line for line in direct["active_sample"]))
+        self.assertEqual(direct["max_severity"], "ERROR")
         chained = _alarms({"alarm": _REJECT, _FALLBACK: text})
-        self.assertEqual(chained["active_count"], 2)
+        self.assertEqual(chained["active_count"], 1)
+        self.assertEqual(chained["active_sample"], [_S9810_ALARM_ROW])
+        self.assertEqual(chained["max_severity"], "ERROR")
         self.assertEqual(chained["inputs"]["alarms"], ["alarm", _FALLBACK])
         self.assertFalse(any(line.startswith("Chassis") for line in chained["active_sample"]))
         self.assertNotIn("foreign_commands", chained)
@@ -867,13 +881,11 @@ class TestH3cAlarmChain(unittest.TestCase):
         self.assertNotIn("foreign_commands", header_only)
 
     def test_multichassis_rows_keep_their_level(self) -> None:
-        text = _read("h3c_s10506_standard", "alarm_chassis.txt")
+        text = _read(_S9810_ALARM, "alarm.txt")
         alarms = parse_h3c_standard({"alarm": text}, now=_NOW)["alarms"]
-        self.assertEqual(alarms["max_severity"], "ERROR")
-        dashed = "Chassis Slot   CPU   Level   Info\n2       -      -     WARNING   Chassis 2 fan 1 is absent.\n"
-        alarms = parse_h3c_standard({"alarm": dashed}, now=_NOW)["alarms"]
         self.assertEqual(alarms["active_count"], 1)
-        self.assertEqual(alarms["max_severity"], "WARNING")
+        self.assertEqual(alarms["active_sample"], [_S9810_ALARM_ROW])
+        self.assertEqual(alarms["max_severity"], "ERROR")
 
 
 class TestH3cSingleAlarmCommand(unittest.TestCase):
@@ -955,8 +967,8 @@ class TestH3cSingleAlarmCommand(unittest.TestCase):
             ("Slot   CPU   Level   Info.", "1 0 ERROR Power failed"),
             ("Slot CPU Level Info,", "- - INFO Power 2 is absent."),
             ("Slot CPU Level Info;", "1 0 CRITICAL Board hot"),
-            ("Chassis Slot CPU Level Info:", "1 1 0 ERROR Power supply failed."),
-            ("Chassis Slot CPU Level Info-----", "2 1 0 WARNING Fan absent."),
+            ("Chassis Slot CPU Level Info:", _S9810_ALARM_ROW),
+            ("Chassis Slot CPU Level Info-----", _S9810_ALARM_ROW),
         )
         for header, row in cases:
             parsed = parse_h3c_standard(
@@ -1011,29 +1023,12 @@ class TestH3cSingleAlarmCommand(unittest.TestCase):
         self.assertEqual(three["max_severity"], "NOTICE")
         self.assertEqual(three["active_sample"], ["1 NOTICE Board warm"])
 
-        chassis = self._single(
-            "Chassis Slot CPU Level Info\n"
-            "2       -      -     WARNING   Chassis 2 fan 1 is absent.\n"
-            "fan tray board emergency now\n"
-        )
-        self.assertEqual(chassis["active_count"], 1)
-        self.assertEqual(chassis["max_severity"], "WARNING")
-        self.assertTrue(any("fan 1 is absent" in line for line in chassis["active_sample"]))
-        self.assertFalse(any("emergency" in line.lower() for line in chassis["active_sample"]))
-
         real_three = self._single("Slot Level Info\n1 CRITICAL Overheat\n")
         self.assertEqual(real_three["active_count"], 1)
         self.assertEqual(real_three["max_severity"], "CRITICAL")
         real_four = self._single("Slot CPU Level Info\n1 0 ERROR Power failed\n")
         self.assertEqual(real_four["active_count"], 1)
         self.assertEqual(real_four["max_severity"], "ERROR")
-        real_chassis = self._single(
-            "Chassis Slot CPU Level Info\n"
-            "1 1 0 ERROR Power supply failed.\n"
-            "2 1 0 WARNING Fan absent.\n"
-        )
-        self.assertEqual(real_chassis["active_count"], 2)
-        self.assertEqual(real_chassis["max_severity"], "ERROR")
 
         stored = parse_h3c_standard(
             {"alarm": _read("h3c_s10506_standard", "alarm.txt")},
@@ -1041,16 +1036,21 @@ class TestH3cSingleAlarmCommand(unittest.TestCase):
         )["alarms"]
         self.assertEqual(stored["active_count"], 2)
         self.assertEqual(stored["max_severity"], "INFO")
-        stored_chassis = _read("h3c_s10506_standard", "alarm_chassis.txt")
+        stored_chassis = _read(_S9810_ALARM, "alarm.txt")
         parsed_chassis = parse_h3c_standard({"alarm": stored_chassis}, now=_NOW)["alarms"]
-        self.assertEqual(parsed_chassis["active_count"], 2)
+        self.assertEqual(parsed_chassis["active_count"], 1)
+        self.assertEqual(parsed_chassis["active_sample"], [_S9810_ALARM_ROW])
         self.assertEqual(parsed_chassis["max_severity"], "ERROR")
         with_continuation = parse_h3c_standard(
             {"alarm": stored_chassis + "fan tray board emergency now\n"},
             now=_NOW,
         )["alarms"]
-        self.assertEqual(with_continuation["active_count"], 2)
+        self.assertEqual(with_continuation["active_count"], 1)
+        self.assertEqual(with_continuation["active_sample"], [_S9810_ALARM_ROW])
         self.assertEqual(with_continuation["max_severity"], "ERROR")
+        self.assertFalse(
+            any("emergency" in line.lower() for line in with_continuation["active_sample"])
+        )
 
         only_four = self._single("Slot   CPU   Level   Info\nport link error on board 3\n")
         self.assertEqual(only_four["active_count"], 0)

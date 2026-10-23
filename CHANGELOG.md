@@ -68,7 +68,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   with no production fallback registered. `load_day` warns when every alarm
   candidate is non-table text. Tests: `tests/test_lan149_regression.py`,
   `tests/fixtures/huawei_usg9560_standard/temperature.txt`, and
-  `tests/fixtures/h3c_s10506_standard/alarm_chassis.txt`. Docs:
+  `tests/fixtures/h3c_s9810_standard/alarm.txt` (sanitized 2026-10-22 S9810
+  `display alarm`). Docs:
   `docs/profiles.md`, `docs/reporting.md`. No Basic command added. No P0–P3,
   threshold, deduction, inventory, wrapper, or Task Scheduler change. No
   `--all`. No write to production `raw/` `data/` `reports/` `backups/` `logs/`
@@ -152,6 +153,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   H3C devices stay unevaluated. No Basic command, P0–P3, threshold,
   deduction, Task Scheduler, workflow, or production data change.
 - **Tests (round 5)**: `pytest tests` 671 passed, 0 failed, 0 skipped,
+  36 subtests, exit 0. `pyright src tests` 0 errors.
+- **Review round 6 (PR #90)**: Removed the synthetic multi-chassis sample
+  `tests/fixtures/h3c_s10506_standard/alarm_chassis.txt`. The fixture is the
+  sanitized 2026-10-22 S9810 `display alarm` capture at
+  `tests/fixtures/h3c_s9810_standard/alarm.txt`: the header is not an alarm
+  row, the only data row is `Chassis 2 power 4 is faulty.`, and
+  `max_severity` is `ERROR`. No invented alarm row was added.
+  `_split_failed_empty` is the shared failed/empty classification for
+  `_uncovered_section_message` and `_alarm_section_warning`. `_error_detail`
+  is the shared error clip. `tried` names are already in the command meta.
+  Warning text is unchanged, and a mixed chain still emits one
+  `command_failed` hint. The USG9560 `V500R001C60SPC500` gate and the round 5
+  parser checks stay. The five rejecting H3C devices stay unevaluated. No
+  Basic command, P0–P3, threshold, deduction, Task Scheduler, or production
+  data change.
+- **Tests (round 6)**: `pytest tests` 671 passed, 0 failed, 0 skipped,
   36 subtests, exit 0. `pyright src tests` 0 errors.
 
 ### LAN-148: Parse USG9560 and AC6005 standard environment tables (2026-10-21)

@@ -65,7 +65,7 @@ See [sqlite index](../systems/cockpit/sqlite-index.md) and [read model and api](
 
 | Item | State | Source |
 | --- | --- | --- |
-| H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is counted as an active alarm, and `max_severity` becomes null. Scoring is unaffected. | Open (F-5) | `PROGRESS.md` Next Steps |
+| H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) was counted as an active alarm, and `max_severity` was null. | Closed on `fix/LAN-149` (not merged). Fixture is the sanitized 2026-10-22 S9810 capture `tests/fixtures/h3c_s9810_standard/alarm.txt`: one `ERROR` row, header not counted. | `PROGRESS.md` |
 | `alarm_max_severity` is loaded but unused by scoring. | Open (F-6) | same |
 | dev-05 `show running-config` idle-timed out at 300s on 2026-10-13, 2026-10-14 and 2026-10-16 (P0 `collect_fail`, P1 `backup_missing`). The stored raw shows an erased pager that hid the redrawn prompt; the reader now judges the visible screen. | Synthetic tests do not prove the live miss is gone. An open device record, not a code verdict. | `PROGRESS.md` |
 | A device that an interrupted batch never reached has no `meta_<profile>.json` and no row status. | Open | `PROGRESS.md` |

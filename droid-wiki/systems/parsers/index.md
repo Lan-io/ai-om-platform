@@ -41,7 +41,7 @@ A parser takes a dict of logical name to text and returns plain dicts. It must n
 
 Each standard parser has module-level tables such as `_ENV_INPUTS`, `_ALARM_INPUTS` and `_CLOCK_INPUTS`. They list, per JSON section, the logical command names the parser actually reads, in fallback order. They are written into each section as `inputs`.
 
-`load_day` (`src/aion/analysis/load_day.py`) compares these names with `meta_standard.json`. If every command a section reads failed, it emits a `command_failed` parse warning. The warning is visibility only and never deducts score.
+`load_day` (`src/aion/analysis/load_day.py`) compares these names with `meta_standard.json`. If every command a section reads failed, it emits a `command_failed` parse warning. The warning is visibility only and never deducts score. `_uncovered_section_message()` and `_alarm_section_warning()` both classify failed commands and successful empty commands through `_split_failed_empty()`, and both clip an error with `_error_detail()`. An alarm chain that mixes an execution failure with successful non-table text still emits one hint. A name in `tried` is already present in the command meta.
 
 The collection side records `nonblank` on each command in meta. `nonblank` is `bool(text.strip())` and is set in `src/aion/collect.py`, not by the parsers. `bytes` stays the raw byte length. A whitespace-only success has `bytes > 0` and `nonblank` false, so the parser falls through to its fallback. If that fallback failed, the section is flagged. Old meta without `nonblank` keeps the older `bytes` rule.
 

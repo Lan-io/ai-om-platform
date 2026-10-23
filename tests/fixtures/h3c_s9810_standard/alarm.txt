@@ -1,0 +1,4 @@
+Chassis Slot   CPU   Level   Info 
+
+
+2       -      -     ERROR   Chassis 2 power 4 is faulty.

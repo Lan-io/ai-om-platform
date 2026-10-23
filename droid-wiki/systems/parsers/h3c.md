@@ -82,10 +82,14 @@ IRF is mapped into the shared stack shape with `stack_type: "irf"`. `irf_configu
 ## Entry points for modification
 
 - Alarm table layout: `_alarm_header_columns()`, `_alarm_row_level()`, and
-  `_read_alarm_candidate()` in `src/aion/parsers/h3c_standard.py` (multi-chassis fixture
-  `tests/fixtures/h3c_s10506_standard/alarm_chassis.txt`). The chassis value is kept in the raw
-  row, not as a separate field. Do not strip punctuation off `Info` to force a header, and do not
-  treat a severity word in a continuation as a row.
+  `_read_alarm_candidate()` in `src/aion/parsers/h3c_standard.py`. The multi-chassis
+  fixture is the sanitized 2026-10-22 S9810 `display alarm` capture at
+  `tests/fixtures/h3c_s9810_standard/alarm.txt` (one `ERROR` row:
+  `Chassis 2 power 4 is faulty.`; the header is not a row). Do not put a
+  synthetic sample in another model's fixture directory. The chassis value is
+  kept in the raw row, not as a separate field. Do not strip punctuation off
+  `Info` to force a header, and do not treat a severity word in a continuation
+  as a row.
 - New layout for fans or power: extend `_iter_multiline_units()`,
   `_parse_fan_trays()`, or `_parse_powerid_table()`. Do not count `AboveUpper`
   in `abnormal` unless `docs/reporting.md` adds that deduction.
