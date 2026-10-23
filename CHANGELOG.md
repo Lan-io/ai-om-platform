@@ -7,6 +7,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-151: Align CI dependency resolution with pyrightconfig.json (2026-10-23)
+- **Scope**: `.github/workflows/ci.yml` (creates `.venv`, installs dependencies
+  into it, runs pytest and pyright from it), `docs/conventions.md` (CI bullet
+  notes the venv). No source, test, parser, profile, report, or wrapper change.
+  No runtime dependency added. No model call, no device SSH, no `--all`, and no
+  write to production `raw/` `data/` `reports/` `backups/` `logs/` or SQLite.
+  Does not close LAN-121. This branch is not merged.
+- **Before**: CI installed requirements into the runner's setup-python
+  environment. `pyrightconfig.json` points `venvPath: "."` / `venv: ".venv"` at
+  a venv the runner never created, so pyright logged
+  `venv .venv subdirectory not found` and resolved imports from the system
+  site-packages instead of the configured venv (still 0 errors).
+- **After**: CI creates `.venv` in the workspace, installs `requirements.txt`
+  plus `pytest==9.1.1` and `pyright==1.1.411` into it, and runs `pytest tests`
+  and `pyright src tests` from `.venv/Scripts/python.exe`. Runner dependency
+  resolution now matches the local machine and the pyright venv warning is gone.
+- **Tests**: local `pytest tests`: 632 passed, 21 subtests. `pyright src tests`:
+  0 errors. On the PR, the CI run must be green and the `Type check` step log
+  must not contain the venv warning.
+
 ### LAN-150: Commit-level CI workflow and Droid Auto Review synchronize trigger (2026-10-22)
 - **Scope**: `.github/workflows/ci.yml` (new: `pytest tests` and `pyright src tests` on push to
   `main` and on `pull_request`), `.github/workflows/droid-review.yml` (adds the `synchronize`
