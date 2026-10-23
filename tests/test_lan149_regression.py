@@ -860,7 +860,8 @@ class TestH3cAlarmChain(unittest.TestCase):
 
     def test_multichassis_header_is_not_an_alarm_row(self) -> None:
         text = _read(_S9810_ALARM, "alarm.txt")
-        self.assertEqual(text, _S9810_ALARM_TEXT)
+        # Checkout may rewrite LF as CRLF. The capture itself is LF.
+        self.assertEqual(text.replace("\r\n", "\n"), _S9810_ALARM_TEXT)
         self.assertNotIn("Power supply failed", text)
         self.assertNotIn("Fan absent", text)
         direct = parse_h3c_standard({"alarm": text}, now=_NOW)["alarms"]
