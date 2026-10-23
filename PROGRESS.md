@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-22
+**Last Updated**: 2026-10-23
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -8,6 +8,41 @@
 
 ## 1. Current Status & Active Issues
 
+- **LAN-151 (this branch, not merged)**: CI venv alignment, follow-up to LAN-150. The
+  GitHub runner had no `.venv`, so pyright (repo `pyrightconfig.json` sets
+  `venvPath: "."` / `venv: ".venv"`) resolved imports from the setup-python
+  site-packages and logged `venv .venv subdirectory not found`; the check still
+  passed with 0 errors. `.github/workflows/ci.yml` now creates `.venv` in the
+  workspace, installs `requirements.txt` plus `pytest==9.1.1` and
+  `pyright==1.1.411` into it, and runs `pytest tests` and `pyright src tests`
+  from `./.venv/Scripts/python.exe`, so runner dependency resolution matches the
+  local machine and the warning is gone. No source, test, or runtime dependency
+  change. No model call, no device SSH, no `--all`, and no write to production
+  `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not close
+  LAN-121.
+- **LAN-150 (Done)**: Merged on main as `db79593` (PR #92). Repository CI. GitHub Actions was enabled, but no workflow
+  ran on push or on `pull_request` `synchronize`, so PR head commits had no check runs at all:
+  PR #90 head `5561c33` reported 0 check runs and an empty status rollup, and API-based reviewers
+  correctly reported that the GitHub API returned no CI status. `.github/workflows/ci.yml` now runs
+  `pytest tests` and `pyright src tests` on every push to `main` and on every `pull_request` event
+  (including `synchronize`), on `windows-latest`: the LAN-130 recovery lock is kernel32-based
+  (`src/aion/recovery/lock.py`), so its 33 lock tests fail on Linux with `LockError(0)`. The
+  first CI run on `ubuntu-latest` failed exactly those while 601 passed, and `pyrightconfig.json`
+  sets `pythonPlatform: Windows`. The job also pins `TEMP`/`TMP` to the long form
+  `C:\Users\runneradmin\AppData\Local\Temp`: the runner default is the 8.3 short form
+  (`C:\Users\RUNNER~1\...`), whose `tempfile` paths differ from their `Path.resolve()`
+  expansion, and the second CI run failed only
+  `test_data_root.py::test_settings_override_absolute_and_relative` for that reason
+  (631 passed). The merged head `f55ff47` then passed CI: `tests` green in 1m32s on
+  `windows-latest`. `pytest` / `pyright` are pinned to the versions used locally
+  (the repo `pyrightconfig.json` still governs the type check). `droid-review.yml` adds
+  `synchronize` to its `pull_request`
+  trigger types, so Droid Auto Review re-runs on every PR push, matching the Factory template.
+  `docs/conventions.md` no longer defers CI pyright as a future enhancement. No source, parser,
+  profile, report, registration, or wrapper change. No runtime dependency added; `pytest` and
+  `pyright` are dev tools already used locally. No model call, no device SSH, no `--all`, and no
+  write to production `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not close
+  LAN-121.
 - **LAN-149 (this branch, not merged)**: Standard command selection can replace
   or append a logical command from a registered vendor and model-series profile
   (`src/aion/profiles/capabilities.py`). A profile applies only when the same-day

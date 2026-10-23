@@ -7,6 +7,59 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-151: Align CI dependency resolution with pyrightconfig.json (2026-10-23)
+- **Scope**: `.github/workflows/ci.yml` (creates `.venv`, installs dependencies
+  into it, runs pytest and pyright from it), `docs/conventions.md` (CI bullet
+  notes the venv). No source, test, parser, profile, report, or wrapper change.
+  No runtime dependency added. No model call, no device SSH, no `--all`, and no
+  write to production `raw/` `data/` `reports/` `backups/` `logs/` or SQLite.
+  Does not close LAN-121. This branch is not merged.
+- **Before**: CI installed requirements into the runner's setup-python
+  environment. `pyrightconfig.json` points `venvPath: "."` / `venv: ".venv"` at
+  a venv the runner never created, so pyright logged
+  `venv .venv subdirectory not found` and resolved imports from the system
+  site-packages instead of the configured venv (still 0 errors).
+- **After**: CI creates `.venv` in the workspace, installs `requirements.txt`
+  plus `pytest==9.1.1` and `pyright==1.1.411` into it, and runs `pytest tests`
+  and `pyright src tests` from `.venv/Scripts/python.exe`. Runner dependency
+  resolution now matches the local machine and the pyright venv warning is gone.
+- **Tests**: local `pytest tests`: 632 passed, 21 subtests. `pyright src tests`:
+  0 errors. On the PR, the CI run must be green and the `Type check` step log
+  must not contain the venv warning.
+
+### LAN-150: Commit-level CI workflow and Droid Auto Review synchronize trigger (2026-10-22)
+- **Scope**: `.github/workflows/ci.yml` (new: `pytest tests` and `pyright src tests` on push to
+  `main` and on `pull_request`), `.github/workflows/droid-review.yml` (adds the `synchronize`
+  trigger type), `docs/conventions.md` (CI pyright bullet points at the workflow). No source,
+  parser, profile, report, registration, or wrapper change. No runtime dependency added;
+  `pytest` and `pyright` are dev tools already used locally and are pinned in the workflow to
+  the local versions. No model call, no device SSH, no `--all`, and no write to production
+  `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not close LAN-121. Merged on
+  main as `db79593` (PR #92).
+- **Before**: Actions was enabled (`allowed_actions: all`), but no workflow ran on push or on
+  `pull_request` `synchronize`. PR #90 head `5561c33` reported 0 check runs and an empty
+  `statusCheckRollup`, so API-based PR reviewers saw no CI status for the head commit.
+  Droid Auto Review triggered only on `opened`, `ready_for_review`, and `reopened`, so later
+  pushes to a PR triggered nothing at all.
+- **After**: Every push to `main` and every PR update (including `synchronize`) runs the unit
+  suite and the type check on GitHub and posts check runs on the head commit, so reviewers
+  and the GitHub API see CI status. Droid Auto Review also re-runs on every PR push, matching
+  the Factory template's documented trigger set (opened, synchronize, ready for review,
+  reopened). The CI job runs on `windows-latest`: the LAN-130 recovery lock is
+  kernel32-based (`src/aion/recovery/lock.py`), so its tests cannot run on a Linux
+  runner. The first run on `ubuntu-latest` failed 33 of them (`LockError(0)`) while
+  601 passed. The job also pins `TEMP`/`TMP` to the long form
+  `C:\Users\runneradmin\AppData\Local\Temp`, because the windows-latest default is
+  the 8.3 short form and made `tempfile` paths differ from their `Path.resolve()`
+  expansion.
+- **Tests**: local `pytest tests`: 632 passed, 0 failed, 0 skipped. `pyright src tests`:
+  0 errors. Both workflow YAML files parse. This PR is the first in the repository to
+  carry CI checks. Its first CI run (`ubuntu-latest`) failed 33 kernel32 lock tests while
+  601 passed, which moved the job to `windows-latest`. The first `windows-latest` run
+  then failed only `test_data_root.py::test_settings_override_absolute_and_relative`
+  (631 passed; the runner's 8.3 `TEMP` quirk), fixed by the long-form `TEMP`/`TMP` pin.
+  The merged head `f55ff47` then passed all checks on `windows-latest`.
+
 ### LAN-149: Series-scoped standard temperature command for USG9560 (2026-10-22)
 - **Scope**: `src/aion/profiles/capabilities.py`; `get_standard_commands` and
   `get_basic_commands`; collect reads same-day `identity.json` `software_version`

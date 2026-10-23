@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    # Windows matches the single-box deployment and the test suite: the LAN-130
+    # recovery lock is kernel32-based (src/aion/recovery/lock.py), so its lock
+    # tests cannot run on a Linux runner, and pyrightconfig.json sets
+    # pythonPlatform: Windows.
+    runs-on: windows-latest
+    env:
+      # windows-latest points TEMP/TMP at the 8.3 short form
+      # (C:\Users\RUNNER~1\...). tempfile then yields short-name paths while
+      # Path.resolve() expands them to the long form, which fails
+      # tests/test_data_root.py path comparisons that pass on a real Windows
+      # machine. The runner account is runneradmin, so pin the long form.
+      TEMP: C:\Users\runneradmin\AppData\Local\Temp
+      TMP: C:\Users\runneradmin\AppData\Local\Temp
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Create venv and install dependencies
+        # pyrightconfig.json resolves imports through venvPath "." / venv ".venv".
+        # Install into .venv and run every check from it, so the runner matches
+        # the local setup and pyright stops warning about a missing venv.
+        run: |
+          python -m venv .venv
+          ./.venv/Scripts/python.exe -m pip install --upgrade pip
+          ./.venv/Scripts/python.exe -m pip install -r requirements.txt pytest==9.1.1 pyright==1.1.411
+      - name: Unit tests
+        run: ./.venv/Scripts/python.exe -m pytest tests
+      - name: Type check
+        run: ./.venv/Scripts/python.exe -m pyright src tests
