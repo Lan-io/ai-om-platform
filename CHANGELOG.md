@@ -124,8 +124,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   shows the same six `command_failed` rows. A separate temp simulation of the
   verified temperature text clears only that USG warning. Production hashes
   were unchanged.
-- **Tests**: `pytest tests` 668 passed, 0 failed, 0 skipped, 29 subtests,
-  exit 0. `pyright src tests` 0 errors.
+- **Tests (through round 3)**: `pytest tests` 668 passed, 0 failed, 0 skipped,
+  29 subtests, exit 0. `pyright src tests` 0 errors.
+- **Review round 4 (PR #90)**: Merge commit `a16cd28` brings `origin/main`
+  `8ac01d4` (LAN-150 / PR #92 and LAN-151) onto this branch. Doc conflicts
+  kept both the merged
+  CI records and the LAN-149 notes. Workflow files were not rewritten.
+  A rejected `alarm` candidate plus a fallback that runs and returns
+  non-table text now shares one `command_failed` hint. The hint names the
+  execution failure and the successful invalid output, and does not say
+  every command failed. Invalid text stays in `foreign_commands` and out of
+  `inputs.alarms`. All-failed, all-invalid, a valid fallback table, and a
+  valid zero keep their previous wording. `docs/reporting.md` states the
+  single-hint rule.
+- **Tests (round 4)**: `pytest tests` 668 passed, 0 failed, 0 skipped,
+  29 subtests, exit 0. `pyright src tests` 0 errors.
 
 ### LAN-148: Parse USG9560 and AC6005 standard environment tables (2026-10-21)
 - **Scope**: `src/aion/parsers/huawei_standard.py` (power, fan, and temperature

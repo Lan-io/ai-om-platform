@@ -140,7 +140,8 @@ HTML「巡检设备一览」备份列展示上述中文。登记表「配置备�
   成功但不是告警表的输出（没有 `Slot … Level Info` / `Chassis Slot CPU Level Info` 表头，
   也不是 `NO alarm`），以及有表头但数据行对不上表头列的输出，不写入 `inputs`；
   单条生产 `alarm` 命令同样适用。整条链都没有告警表时，这些输出记在 `foreign_commands`，
-  并保留未评估提示，不能当成 0 条告警；已有失败候选触发 `command_failed` 时不重复提示。
+  不能当成 0 条告警。拒绝或空白的候选与这些无效输出合成一条 `command_failed`：
+  写明哪个候选执行失败、哪个成功但不是告警表，不另发第二条，也不把仍有成功候选的链写成「全部失败」。
   表头行不记成告警。USG9560 只有 `software_version` 含 `V500R001C60SPC500` 时才把
   `display temperature all` 换成 `display temperature`。`display health` 仍然不是温度来源。HTML 以 P3
   提示列出。登记表单独一列「解析提示」展示当日 `analysis.json` 中按 `device_id` 的短摘要；有内容标黄，无则空；**不并入风险/异常摘要，不改

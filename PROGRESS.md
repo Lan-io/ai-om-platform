@@ -67,9 +67,12 @@
   with rows, or `NO alarm` / a header with no rows, stops the chain. Ordinary
   logs are omitted from `inputs.alarms`. When no candidate is an alarm table,
   those foreign names are `foreign_commands` and stay unevaluated; they are not
-  a valid source. A rejected candidate stays declared in `inputs`, so
-  `command_failed` still names it when no candidate in the chain yields a
-  valid alarm table, and the foreign warning is not repeated.
+  a valid source. A rejected or blank candidate stays declared in `inputs`.
+  A successful non-table stays in `foreign_commands` and out of `inputs`.
+  When the chain accepts no alarm table, those outcomes share one
+  `command_failed` hint: execution failures and successful invalid output
+  are both named, a chain that did run a command is not called "all failed",
+  and a second warning is not added.
   The generic chain is the parser's own declared input (`_ALARM_INPUTS`);
   `section_command_names` takes it from the caller and only applies series
   edits, so a new vendor or section needs no registry entry.
@@ -119,6 +122,20 @@
     reads `_text(outputs, name)` with a variable name is still checked
     against the command table. `pytest tests`: 668 passed, 29 subtests.
     pyright `src tests`: 0 errors.
+  - Review round 4 (PR #90): merged `origin/main` `8ac01d4` (LAN-150 `db79593`
+    / PR #92, and LAN-151) into `fix/LAN-149`. Merge commit `a16cd28` has
+    parents `5561c33` and `8ac01d4`. Conflicts were only `CHANGELOG.md` and
+    `PROGRESS.md`. `.github/workflows/ci.yml`, `.github/workflows/droid-review.yml`,
+    and the conventions CI bullet match main. A rejected `alarm` candidate
+    plus a fallback that succeeds with non-table text used to emit
+    "all commands failed (alarm)" and omit the fallback. That chain now
+    emits one `command_failed` hint naming the execution failure and the
+    successful invalid output. The fallback stays out of `inputs.alarms`.
+    All-failed, all-invalid, a valid fallback table, and a valid zero keep
+    their previous messages. No Basic command, P0–P3, threshold, deduction,
+    Task Scheduler, or production data change. `pytest tests`: 668 passed,
+    0 failed, 0 skipped, 29 subtests. pyright `src tests`: 0 errors.
+    Do not merge until review.
 - **LAN-148 (Done)**: Merged on main as `38208d9`. Huawei standard environment parsing now
   reads the USG `No Present mode State Num` power row and the `Slotid` /
   `Present` / `FanSpeed` fan block, and the AC sensor-name temperature row,

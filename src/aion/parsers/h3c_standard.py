@@ -626,9 +626,10 @@ def _parse_alarms(
         inputs=alarm_inputs,
     )
     if foreign:
-        # Not an ``inputs`` source. load_day warns from this list when no
-        # alarm table was accepted, so a successful foreign command cannot
-        # cover the section.
+        # Not an ``inputs`` source and not a valid zero. load_day folds these
+        # names into the same ``command_failed`` hint as any rejected or blank
+        # candidate. A successful non-table does not cover the section and
+        # does not emit a second warning.
         payload["foreign_commands"] = list(foreign)
     return payload
 
@@ -720,7 +721,7 @@ def _select_alarm_chain(
     A later candidate is not merged after a valid table. Foreign or unparsed
     text is left out of ``inputs``. When no candidate is an alarm table, those
     names are returned separately so a successful non-table cannot cover the
-    section.
+    section or be described as an execution failure.
     """
     declared: list[str] = []
     foreign: list[str] = []

@@ -675,6 +675,7 @@ class TestH3cAlarmChain(unittest.TestCase):
         self.assertEqual(alarms["active_sample"], [])
         self.assertNotIn(_FALLBACK, alarms["inputs"]["alarms"])
         self.assertEqual(alarms["inputs"]["alarms"], ["alarm"])
+        self.assertEqual(alarms["foreign_commands"], [_FALLBACK])
         meta = _meta(
             [
                 _cmd("alarm", ok=False, error=_REJECT.strip()),
@@ -687,8 +688,14 @@ class TestH3cAlarmChain(unittest.TestCase):
         )
         failed = [row for row in warnings if row["code"] == "command_failed"]
         self.assertEqual(len(failed), 1, warnings)
-        self.assertIn("alarm", failed[0]["message"])
-        self.assertNotIn(_FALLBACK, failed[0]["message"])
+        message = failed[0]["message"]
+        self.assertIn("alarm", message)
+        self.assertIn("失败", message)
+        self.assertIn(_REJECT.strip(), message)
+        self.assertIn(_FALLBACK, message)
+        self.assertIn("成功但不是告警表", message)
+        self.assertIn("未评估", message)
+        self.assertNotIn("全部失败", message)
 
     def test_unknown_model_ignores_unregistered_fallback(self) -> None:
         alarms = _alarms(

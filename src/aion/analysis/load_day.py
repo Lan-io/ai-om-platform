@@ -310,33 +310,130 @@ def _foreign_alarm_names(alarms: Any) -> list[str]:
     return [str(item).strip() for item in raw if isinstance(item, str) and str(item).strip()]
 
 
+def _foreign_alarm_message(label: str, names: list[str]) -> str:
+    """Successful text that is not an alarm table."""
+    return (
+        f"{label}命令有输出（{'、'.join(names)}）但不是告警表或行无法解析，"
+        f"{label}状态未评估，不得当作正常。"
+    )
+
+
+def _uncovered_section_message(
+    label: str,
+    tried: list[str],
+    results: dict[str, tuple[bool, str, int | None, bool | None]],
+) -> str | None:
+    """``command_failed`` text when no attempted command covers the section.
+
+    None when the parser's selected command succeeded, including a legitimate
+    empty or whitespace-only result. Callers keep the historical wording.
+    """
+    if not tried or _fallback_is_covered(tried, results):
+        return None
+    failed = [name for name in tried if not results[name][0]]
+    empty_ok = [
+        name
+        for name in tried
+        if results[name][0]
+        and not _command_has_payload(results[name][0], results[name][2], results[name][3])
+    ]
+    error = next((results[name][1] for name in failed if results[name][1]), "")
+    detail = f"：{error[:80]}" if error else ""
+    if empty_ok and failed:
+        return (
+            f"{label}采集无可用输出（{'、'.join(empty_ok)} 成功但为空，"
+            f"{'、'.join(failed)} 失败{detail}），"
+            f"{label}状态未评估，不得当作正常。"
+        )
+    return (
+        f"{label}采集命令全部失败（{'、'.join(tried)}{detail}），"
+        f"{label}状态未评估，不得当作正常。"
+    )
+
+
+def _alarm_section_warning(
+    tried: list[str],
+    results: dict[str, tuple[bool, str, int | None, bool | None]],
+    foreign: list[str],
+) -> tuple[str, str] | None:
+    """One unevaluated hint for an alarm chain that accepted no table.
+
+    ``tried`` are blank or rejected names still declared in ``inputs``.
+    ``foreign`` are successful outputs the parser refused as alarm text.
+    A declared command with payload is a real table or a valid zero and
+    stays silent. Rejected, blank, and invalid successes share one warning
+    so a later non-table success is not dropped, and a chain that did
+    execute a command is not described as every command failing.
+    """
+    label = _SECTION_LABELS["alarms"]
+    invalid = [name for name in foreign if name not in tried]
+    if not invalid:
+        message = _uncovered_section_message(label, tried, results)
+        if message is None:
+            return None
+        return message, "meta_standard.json"
+    if any(
+        name in results
+        and _command_has_payload(results[name][0], results[name][2], results[name][3])
+        for name in tried
+    ):
+        return None
+    failed = [name for name in tried if name in results and not results[name][0]]
+    empty_ok = [
+        name
+        for name in tried
+        if name in results
+        and results[name][0]
+        and not _command_has_payload(results[name][0], results[name][2], results[name][3])
+    ]
+    # Parser foreign text is an invalid table only when collect also succeeded.
+    # An ok=false row is an execution failure even if leftover text was stored.
+    invalid_ok = [
+        name for name in invalid if name not in results or results[name][0]
+    ]
+    failed_foreign = [name for name in invalid if name not in invalid_ok]
+    if not failed and not empty_ok and not failed_foreign:
+        return _foreign_alarm_message(label, invalid_ok), "alarms.json"
+    order: list[str] = []
+    seen: set[str] = set()
+    for name in [*results, *tried, *invalid_ok, *failed_foreign]:
+        if name in failed or name in empty_ok or name in invalid_ok or name in failed_foreign:
+            if name not in seen:
+                seen.add(name)
+                order.append(name)
+    clauses: list[str] = []
+    for name in order:
+        if name in results and not results[name][0]:
+            error = results[name][1]
+            detail = f"：{error[:80]}" if error else ""
+            clauses.append(f"{name} 失败{detail}")
+        elif name in invalid_ok:
+            clauses.append(f"{name} 成功但不是告警表或行无法解析")
+        else:
+            clauses.append(f"{name} 成功但为空")
+    return (
+        f"{label}采集无可用输出（{'，'.join(clauses)}），"
+        f"{label}状态未评估，不得当作正常。"
+    ), "meta_standard.json"
+
+
 def _warn_foreign_alarm_text(
     warnings: list[dict[str, Any]],
-    results: dict[str, tuple[bool, str, int | None, bool | None]],
     sections: list[tuple[str, list[str]]],
     foreign_alarms: list[str],
 ) -> None:
-    """Successful non-table text is not a valid active-alarm source.
+    """Foreign alarm text when the alarms section was not declared at all.
 
-    Skip when a declared blank or rejected command already leaves the section
-    uncovered: that path emits ``command_failed`` itself. Otherwise the foreign
-    success would look like zero alarms.
+    The normal chain, including a rejected primary plus an invalid fallback,
+    is reported by ``_alarm_section_warning`` so this does not add a second hint.
     """
-    if not foreign_alarms:
+    if not foreign_alarms or any(key == "alarms" for key, _names in sections):
         return
-    declared = next((names for key, names in sections if key == "alarms"), [])
-    tried = [name for name in declared if name in results]
-    if tried and not _fallback_is_covered(tried, results):
-        return
-    label = _SECTION_LABELS["alarms"]
     _append_parse_warning(
         warnings,
         code="command_failed",
         file="alarms.json",
-        message=(
-            f"{label}命令有输出（{'、'.join(foreign_alarms)}）但不是告警表或行无法解析，"
-            f"{label}状态未评估，不得当作正常。"
-        ),
+        message=_foreign_alarm_message(_SECTION_LABELS["alarms"], foreign_alarms),
     )
 
 
@@ -382,36 +479,29 @@ def _command_failure_warnings(
         if parsed_sources.get(key):
             continue
         tried = [name for name in inputs if name in results]
-        if not tried or _fallback_is_covered(tried, results):
-            continue
         label = _SECTION_LABELS[key]
-        failed = [name for name in tried if not results[name][0]]
-        empty_ok = [
-            name
-            for name in tried
-            if not _command_has_payload(results[name][0], results[name][2], results[name][3])
-            and results[name][0]
-        ]
-        error = next((results[name][1] for name in failed if results[name][1]), "")
-        detail = f"：{error[:80]}" if error else ""
-        if empty_ok and failed:
-            message = (
-                f"{label}采集无可用输出（{'、'.join(empty_ok)} 成功但为空，"
-                f"{'、'.join(failed)} 失败{detail}），"
-                f"{label}状态未评估，不得当作正常。"
+        if key == "alarms":
+            hinted = _alarm_section_warning(tried, results, foreign_alarms or [])
+            if hinted is None:
+                continue
+            message, source_file = hinted
+            _append_parse_warning(
+                warnings,
+                code="command_failed",
+                file=source_file,
+                message=message,
             )
-        else:
-            message = (
-                f"{label}采集命令全部失败（{'、'.join(tried)}{detail}），"
-                f"{label}状态未评估，不得当作正常。"
-            )
+            continue
+        message = _uncovered_section_message(label, tried, results)
+        if message is None:
+            continue
         _append_parse_warning(
             warnings,
             code="command_failed",
             file="meta_standard.json",
             message=message,
         )
-    _warn_foreign_alarm_text(warnings, results, sections, foreign_alarms or [])
+    _warn_foreign_alarm_text(warnings, sections, foreign_alarms or [])
 
 
 def _maybe_log_timestamp_warning(
