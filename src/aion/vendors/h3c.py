@@ -1,12 +1,17 @@
-"""H3C Comware plugin — command tables imported from profiles, parsers unchanged."""
+"""H3C Comware plugin — command tables from profiles, parsers from parsers.
+
+Standard parse selects the alarm candidate names and passes that tuple into
+the parser. The parser does not import profiles.
+"""
 
 from __future__ import annotations
 
 from typing import Any
 
 from aion.parsers.h3c_basic import parse_h3c_basic
-from aion.parsers.h3c_standard import parse_h3c_standard
+from aion.parsers.h3c_standard import H3C_ALARM_CANDIDATES, parse_h3c_standard
 from aion.profiles.basic import CollectCommand, _H3C_BASIC
+from aion.profiles.capabilities import section_command_names
 from aion.profiles.standard import _H3C_STANDARD
 from aion.vendors.plugin import (
     basic_not_implemented_message,
@@ -42,7 +47,14 @@ class H3CPlugin:
         if profile == "basic":
             return parse_h3c_basic(raw_outputs)
         if profile == "standard":
-            return parse_h3c_standard(raw_outputs, model=model, software=software)
+            alarm_names = section_command_names(
+                self.vendor,
+                "alarms",
+                H3C_ALARM_CANDIDATES,
+                model,
+                software=software,
+            )
+            return parse_h3c_standard(raw_outputs, alarm_names=alarm_names)
         return {}
 
     def skip_reason(self, profile: str, device_type: str | None = None) -> str | None:

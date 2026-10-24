@@ -1,10 +1,14 @@
 """Standard command candidates selected by vendor, model series, and software.
 
 Collect asks this module for a copy of the vendor command table. A registered
-series may replace or append logical commands. Selection uses the inventory
-``model`` text and a software version string. It does not read device id,
-hostname, address, or the report date. An unknown model, or a model whose
-recorded software does not contain the verified token, keeps the generic table.
+series may replace or append logical commands. A ``replaces`` edit applies
+only when the existing command's ``section`` is the profile's section. A
+missing target, or a target in another section, leaves the table unchanged
+and does not append a command. Selection uses the inventory ``model`` text
+and a software version string. It does not read device id, hostname,
+address, or the report date. An unknown model, or a model whose recorded
+software does not contain the verified token, keeps the generic table.
+Missing or blank software is not verified.
 """
 
 from __future__ import annotations
@@ -22,8 +26,11 @@ _MODEL_TOKEN_RE = re.compile(r"[A-Za-z0-9]+")
 class SeriesCommand:
     """One logical command contributed by a series profile.
 
-    ``replaces`` swaps that logical name in the generic table and keeps the
-    generic ``required`` flag. ``None`` appends a new optional command.
+    ``replaces`` swaps that logical name only when the existing command's
+    ``section`` is the profile's section, and keeps the generic ``required``
+    flag. A missing target, or a target in another section, leaves the table
+    unchanged and does not append. ``None`` appends a new optional command
+    in the profile's section.
     """
 
     name: str
@@ -134,7 +141,7 @@ def _apply_profiles(
     out = list(commands)
     for profile in profiles:
         for spec in profile.commands:
-            out = _apply_one(out, spec)
+            out = _apply_one(out, spec, section=profile.section)
     return out
 
 
@@ -148,12 +155,24 @@ def apply_series_commands(
     return _apply_profiles(commands, _matching_profiles(vendor, model, software))
 
 
-def _apply_one(commands: list[CollectCommand], spec: SeriesCommand) -> list[CollectCommand]:
-    if spec.replaces:
+def _apply_one(
+    commands: list[CollectCommand],
+    spec: SeriesCommand,
+    *,
+    section: str,
+) -> list[CollectCommand]:
+    """Apply one series edit inside ``section``.
+
+    ``replaces`` swaps a command only when its name is the target and its
+    ``section`` is ``section``. A missing target, or a command that belongs
+    to another section, returns ``commands`` unchanged. ``replaces is None``
+    appends an optional command in ``section`` when that name is absent.
+    """
+    if spec.replaces is not None:
         found = False
         replaced: list[CollectCommand] = []
         for old in commands:
-            if old.name != spec.replaces:
+            if old.name != spec.replaces or old.section != section:
                 replaced.append(old)
                 continue
             found = True
@@ -163,15 +182,22 @@ def _apply_one(commands: list[CollectCommand], spec: SeriesCommand) -> list[Coll
                     command=spec.command,
                     required=old.required,
                     is_config=old.is_config,
+                    section=old.section,
                 )
             )
         if found:
             return replaced
+        return commands
     if any(old.name == spec.name for old in commands):
         return commands
     return [
         *commands,
-        CollectCommand(name=spec.name, command=spec.command, required=False),
+        CollectCommand(
+            name=spec.name,
+            command=spec.command,
+            required=False,
+            section=section,
+        ),
     ]
 
 
@@ -184,16 +210,19 @@ def section_command_names(
 ) -> tuple[str, ...]:
     """Logical command names a section reads, generic chain plus series edits.
 
-    ``generic_names`` are the parser's own declared inputs for ``section``, so
-    the generic chain has one owner and a new vendor or section needs no entry
-    here. The edit is ``_apply_one``, the same helper collect uses, limited to
-    profiles for ``section``. Order is the candidate order. A name that is not
-    in the collected meta is ignored by ``command_failed``.
+    ``generic_names`` are the caller's declared inputs for ``section``, so the
+    generic chain has one owner and a new vendor or section needs no entry
+    here. Each name is edited as a member of ``section`` by ``_apply_one``,
+    the same helper collect uses, and only profiles for ``section`` apply.
+    A ``replaces`` target outside those names leaves this chain unchanged and
+    does not append. Order is the candidate order. A name that is not in the
+    collected meta is ignored by ``command_failed``.
     """
     if not generic_names:
         return ()
     generic = [
-        CollectCommand(name=name, command=name, required=False) for name in generic_names
+        CollectCommand(name=name, command=name, required=False, section=section)
+        for name in generic_names
     ]
     edited = _apply_profiles(
         generic,

@@ -33,7 +33,7 @@ from aion.analysis import analyze_day, load_day  # noqa: E402
 from aion.analysis.load_day import collect_parse_warnings  # noqa: E402
 from aion.analysis.risk_engine import DEDUCTION_TEMP  # noqa: E402
 from aion.collect import collect_one  # noqa: E402
-from aion.parsers.h3c_standard import parse_h3c_standard  # noqa: E402
+from aion.parsers.h3c_standard import H3C_ALARM_CANDIDATES, parse_h3c_standard  # noqa: E402
 from aion.parsers.huawei_basic import parse_huawei_basic  # noqa: E402
 from aion.parsers.huawei_standard import parse_huawei_standard  # noqa: E402
 from aion.profiles.basic import get_basic_commands  # noqa: E402
@@ -44,6 +44,7 @@ from aion.profiles.capabilities import (  # noqa: E402
     series_profiles,
 )
 from aion.profiles.standard import get_standard_commands  # noqa: E402
+from aion.vendors.h3c import H3CPlugin  # noqa: E402
 
 _FIXTURES = Path(__file__).resolve().parent / "fixtures"
 _DAY = date(2026, 10, 22)
@@ -112,13 +113,32 @@ def _lab_alarm_series() -> Iterator[None]:
         yield
 
 
+@contextmanager
+def _extra_series(*extra: SeriesProfile) -> Iterator[None]:
+    """Append test-only series profiles. Production profiles stay."""
+    original = series_profiles
+
+    def _profiles() -> tuple[SeriesProfile, ...]:
+        return (*original(), *extra)
+
+    with patch("aion.profiles.capabilities.series_profiles", _profiles):
+        yield
+
+
 def _h3c(
     outputs: dict[str, str],
     model: str | None = _LAB_MODEL,
     software: str | None = "fixture",
 ) -> dict[str, Any]:
     with _lab_alarm_series():
-        return parse_h3c_standard(outputs, now=_NOW, model=model, software=software)
+        names = section_command_names(
+            "H3C",
+            "alarms",
+            H3C_ALARM_CANDIDATES,
+            model,
+            software=software,
+        )
+        return parse_h3c_standard(outputs, now=_NOW, alarm_names=names)
 
 
 def _alarms(outputs: dict[str, str], model: str | None = _LAB_MODEL) -> dict[str, Any]:
@@ -218,7 +238,7 @@ class TestSeriesCommandSelection(unittest.TestCase):
             )
             by_name = {c.name: c.command for c in cmds}
             self.assertEqual(by_name["temperature"], "display temperature all", model)
-        for software in (None, "", "V500R001C60SPC600", "5.160"):
+        for software in (None, "", "V500R001C60SPC600", "5.160", "V500R001C60SPC500EXTRA"):
             cmds = get_standard_commands("Huawei", "firewall", model="USG9560", software=software)
             by_name = {c.name: c.command for c in cmds}
             self.assertEqual(by_name["temperature"], "display temperature all", software)
@@ -340,6 +360,177 @@ class TestSeriesCommandSelection(unittest.TestCase):
         self.assertEqual(without_software, ("alarm",))
         self.assertEqual(unregistered, ("alarm",))
         self.assertEqual(section_command_names("H3C", "alarms", (), _LAB_MODEL), ())
+
+    def test_blank_verified_software_never_selects(self) -> None:
+        blank = SeriesProfile(
+            vendor="Huawei",
+            series=("USG9560",),
+            section="temperature",
+            verified_software="",
+            commands=(
+                SeriesCommand(
+                    name="temperature",
+                    command="display temperature",
+                    replaces="temperature",
+                ),
+            ),
+        )
+
+        def _profiles() -> tuple[SeriesProfile, ...]:
+            return (blank,)
+
+        verified = "5.160 (USG9560 V500R001C60SPC500)"
+        with patch("aion.profiles.capabilities.series_profiles", _profiles):
+            for software in (None, "", verified, "V500R001C60SPC500"):
+                cmds = get_standard_commands(
+                    "Huawei", "firewall", model="USG9560", software=software
+                )
+                self.assertEqual(
+                    {c.name: c.command for c in cmds}["temperature"],
+                    "display temperature all",
+                    software,
+                )
+
+    def test_missing_replace_target_does_not_append(self) -> None:
+        bad = SeriesProfile(
+            vendor="H3C",
+            series=(_LAB_MODEL,),
+            section="alarms",
+            verified_software="fixture",
+            commands=(
+                SeriesCommand(
+                    name="alarm_now",
+                    command="display alarm now",
+                    replaces="alram",
+                ),
+                SeriesCommand(
+                    name="alarm_env",
+                    command="display environment",
+                    replaces="environment",
+                ),
+            ),
+        )
+        plain = [
+            (c.name, c.command)
+            for c in get_standard_commands("H3C", model=_LAB_MODEL, software="fixture")
+        ]
+        with _extra_series(bad):
+            edited = [
+                (c.name, c.command)
+                for c in get_standard_commands("H3C", model=_LAB_MODEL, software="fixture")
+            ]
+            names = section_command_names(
+                "H3C",
+                "alarms",
+                H3C_ALARM_CANDIDATES,
+                _LAB_MODEL,
+                software="fixture",
+            )
+        self.assertEqual(edited, plain)
+        self.assertEqual(names, H3C_ALARM_CANDIDATES)
+        self.assertNotIn("alarm_now", {name for name, _command in edited})
+        self.assertNotIn("alarm_env", {name for name, _command in edited})
+        self.assertEqual(
+            dict(edited)["environment"],
+            "display environment",
+        )
+
+    def test_cross_section_replace_cannot_drop_another_section(self) -> None:
+        h3c_bad = SeriesProfile(
+            vendor="H3C",
+            series=(_LAB_MODEL,),
+            section="alarms",
+            verified_software="fixture",
+            commands=(
+                SeriesCommand(
+                    name="alarm_fb",
+                    command="display alarm current",
+                    replaces="logbuffer",
+                ),
+            ),
+        )
+        with _extra_series(h3c_bad):
+            selected = get_standard_commands("H3C", model=_LAB_MODEL, software="fixture")
+            alarm_names = section_command_names(
+                "H3C",
+                "alarms",
+                H3C_ALARM_CANDIDATES,
+                _LAB_MODEL,
+                software="fixture",
+            )
+        collected = {c.name: c.command for c in selected}
+        self.assertEqual(collected["logbuffer"], "display logbuffer size 50")
+        self.assertEqual(collected["alarm"], "display alarm")
+        self.assertNotIn("alarm_fb", collected)
+        self.assertEqual(alarm_names, H3C_ALARM_CANDIDATES)
+        alarms = parse_h3c_standard(
+            {"alarm": _REJECT},
+            now=_NOW,
+            alarm_names=alarm_names,
+        )["alarms"]
+        self.assertEqual(alarms["inputs"]["alarms"], ["alarm"])
+        self.assertEqual(alarms["inputs"]["logs"], ["logbuffer"])
+        for name in alarms["inputs"]["alarms"]:
+            self.assertIn(name, collected)
+        meta_rows = [
+            _cmd(command.name, ok=False, error=_REJECT.strip())
+            if command.name in {"alarm", "logbuffer"}
+            else _cmd(command.name, ok=True, nonblank=False, nbytes=0)
+            for command in selected
+        ]
+        root = _root_with("lab-sw", vendor="H3C", alarms=alarms, meta=_meta(meta_rows))
+        warnings = _warnings(root, "lab-sw")
+        logs = [row for row in warnings if row["message"].startswith("近期日志")]
+        self.assertEqual(len(logs), 1, warnings)
+        self.assertEqual(logs[0]["code"], "command_failed")
+        self.assertIn("logbuffer", logs[0]["message"])
+        self.assertIn("未评估", logs[0]["message"])
+        alarms_warned = [row for row in warnings if row["message"].startswith("活跃告警")]
+        self.assertEqual(len(alarms_warned), 1, warnings)
+        self.assertIn("未评估", alarms_warned[0]["message"])
+        self.assertEqual(_analyze(root)["inspected"][0]["outcome"], "parse_warning")
+
+        verified = "5.160 (USG9560 V500R001C60SPC500)"
+        hw_bad = SeriesProfile(
+            vendor="Huawei",
+            series=("USG9560",),
+            section="temperature",
+            verified_software="V500R001C60SPC500",
+            commands=(
+                SeriesCommand(
+                    name="temp_log",
+                    command="display logbuffer",
+                    replaces="logbuffer",
+                ),
+            ),
+        )
+        with _extra_series(hw_bad):
+            hw_selected = get_standard_commands(
+                "Huawei", "firewall", model="USG9560", software=verified
+            )
+        hw = {c.name: c.command for c in hw_selected}
+        self.assertEqual(hw["temperature"], "display temperature")
+        self.assertEqual(hw["logbuffer"], "display logbuffer size 50")
+        self.assertNotIn("temp_log", hw)
+        hw_alarms = parse_huawei_standard({})["alarms"]
+        self.assertEqual(hw_alarms["inputs"]["logs"], ["logbuffer"])
+        hw_meta = [
+            _cmd(command.name, ok=False, error=_REJECT.strip())
+            if command.name == "logbuffer"
+            else _cmd(command.name, ok=True, nonblank=False, nbytes=0)
+            for command in hw_selected
+        ]
+        hw_root = _root_with(
+            "lab-usg",
+            vendor="Huawei",
+            alarms=hw_alarms,
+            meta=_meta(hw_meta),
+        )
+        hw_warnings = _warnings(hw_root, "lab-usg")
+        hw_logs = [row for row in hw_warnings if row["message"].startswith("近期日志")]
+        self.assertEqual(len(hw_logs), 1, hw_warnings)
+        self.assertIn("logbuffer", hw_logs[0]["message"])
+        self.assertIn("未评估", hw_logs[0]["message"])
 
 
 class TestUsgTemperature(unittest.TestCase):
@@ -603,8 +794,59 @@ class TestUsgTemperature(unittest.TestCase):
         self.assertIn("display temperature all", seen)
         self.assertNotIn("display temperature", seen)
 
+    def test_unknown_software_keeps_generic_temperature_unevaluated(self) -> None:
+        for software in (None, "", "V500R001C60", "V500R001C60SPC500EXTRA"):
+            cmds = get_standard_commands(
+                "Huawei", "firewall", model="USG9560", software=software
+            )
+            self.assertEqual(
+                {c.name: c.command for c in cmds}["temperature"],
+                "display temperature all",
+                software,
+            )
+        env = parse_huawei_standard({"health": self._health()})["environment"]
+        self.assertIsNone(env["temperature"]["source"])
+        meta = _meta(
+            [
+                _cmd(
+                    "temperature",
+                    ok=False,
+                    error="Error:Too many parameters found at '^' position.",
+                ),
+                _cmd("health", ok=True),
+            ]
+        )
+        root = _root_with("lab-usg", vendor="Huawei", environment=env, meta=meta)
+        warnings = _warnings(root, "lab-usg")
+        temp = [row for row in warnings if row["message"].startswith("温度")]
+        self.assertEqual(len(temp), 1, warnings)
+        self.assertEqual(temp[0]["code"], "command_failed")
+        self.assertIn("未评估", temp[0]["message"])
+        analysis = _analyze(root)
+        self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
+        self.assertNotIn(
+            "temperature_abnormal",
+            [row["code"] for row in analysis["risks"] if row["device_id"] == "lab-usg"],
+        )
+
 
 class TestH3cAlarmChain(unittest.TestCase):
+    def test_parser_ignores_series_registry_until_vendor_passes_names(self) -> None:
+        outputs = {"alarm": _REJECT, _FALLBACK: _ALARM_TABLE}
+        with _lab_alarm_series():
+            direct = parse_h3c_standard(outputs, now=_NOW)["alarms"]
+            via_vendor = H3CPlugin().parse(
+                "standard",
+                outputs,
+                model=_LAB_MODEL,
+                software="fixture",
+            )["alarms"]
+        self.assertEqual(direct["inputs"]["alarms"], ["alarm"])
+        self.assertEqual(direct["active_count"], 0)
+        self.assertNotIn("foreign_commands", direct)
+        self.assertEqual(via_vendor["active_count"], 2)
+        self.assertEqual(via_vendor["inputs"]["alarms"], ["alarm", _FALLBACK])
+
     def test_primary_rows_stop_and_do_not_merge_fallback(self) -> None:
         alarms = _alarms({"alarm": _ALARM_ONE, _FALLBACK: _ALARM_TABLE, "logbuffer": _LOG_RECENT})
         self.assertEqual(alarms["active_count"], 1)
@@ -721,7 +963,7 @@ class TestH3cAlarmChain(unittest.TestCase):
             "logbuffer": _read("h3c_s10506_standard", "logbuffer.txt"),
         }
         current = parse_h3c_standard(raw, now=_NOW)
-        named = parse_h3c_standard(raw, now=_NOW, model="S10506")
+        named = H3CPlugin().parse("standard", raw, model="S10506", software=None)
         self.assertEqual(current["alarms"]["active_count"], 2)
         self.assertEqual(named["alarms"]["active_count"], 2)
         self.assertEqual(current["alarms"]["inputs"]["alarms"], ["alarm"])
@@ -892,15 +1134,24 @@ class TestH3cAlarmChain(unittest.TestCase):
 class TestH3cSingleAlarmCommand(unittest.TestCase):
     """Production H3C models have one ``alarm`` candidate and no fallback."""
 
-    _MODEL = "S5120-28C-EI"
-
     def _single(self, text: str) -> dict[str, Any]:
-        return parse_h3c_standard({"alarm": text}, now=_NOW, model=self._MODEL)["alarms"]
+        return parse_h3c_standard({"alarm": text}, now=_NOW)["alarms"]
 
     def _alarm_warnings(self, alarms: dict[str, Any]) -> list[dict[str, Any]]:
         meta = _meta([_cmd("alarm", ok=True)])
         rows = _warnings(_root_with("sw-1", vendor="H3C", alarms=alarms, meta=meta), "sw-1")
         return [row for row in rows if row["code"] == "command_failed"]
+
+    def test_foreign_alarm_text_emits_one_command_failed_warning(self) -> None:
+        alarms = self._single("not an alarm table\n")
+        self.assertEqual(alarms["foreign_commands"], ["alarm"])
+        self.assertEqual(alarms["inputs"]["alarms"], [])
+        failed = self._alarm_warnings(alarms)
+        self.assertEqual(len(failed), 1, failed)
+        self.assertEqual(failed[0]["file"], "alarms.json")
+        self.assertIn("不是告警表", failed[0]["message"])
+        self.assertIn("未评估", failed[0]["message"])
+        self.assertNotIn("全部失败", failed[0]["message"])
 
     def test_nonempty_foreign_text_is_unevaluated(self) -> None:
         # Four fields like a data row, but no alarm-table header.
@@ -975,7 +1226,6 @@ class TestH3cSingleAlarmCommand(unittest.TestCase):
             parsed = parse_h3c_standard(
                 {**common, "alarm": f"{header}\n{row}\n"},
                 now=_NOW,
-                model=self._MODEL,
             )
             alarms = parsed["alarms"]
             with self.subTest(header=header):

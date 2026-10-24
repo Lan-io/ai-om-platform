@@ -37,8 +37,9 @@ class VendorPlugin(Protocol):
         """Parse collected raw outputs for ``profile``.
 
         ``model`` is the inventory model. ``software`` is the same-day basic
-        identity version when standard collect has one. Series-aware parsers
-        may use both. Unknown or omitted values keep the generic parse.
+        identity version when standard collect has one. A plugin may use both
+        to choose candidate names before calling the parser. Unknown or
+        omitted values keep the generic parse.
         """
         ...
 

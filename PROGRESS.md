@@ -50,8 +50,14 @@
   software token. Missing identity and any other release keep the generic
   command. Collect passes the inventory `model` and that software string into
   `get_standard_commands` and `plugin.parse`. Basic accepts both and ignores
-  them. Parser section names are produced by the same `_apply_one` edit collect
-  uses. Huawei USG9560 collects `display temperature` instead of
+  them. A `replaces` edit applies only when the existing command's `section`
+  is the profile's section. A missing target, or a target in another section,
+  leaves the table unchanged and does not append, so that other command and
+  its unevaluated warning stay. A blank `verified_software` matches nothing.
+  The H3C plugin asks `section_command_names` for the alarm candidates and
+  passes that tuple into the parser. The parser does not import profiles.
+  Those names and the collected commands both come from `_apply_one`.
+  Huawei USG9560 collects `display temperature` instead of
   `display temperature all` only for token `V500R001C60SPC500` (the recorded
   identity string is `5.160 (USG9560 V500R001C60SPC500)`). The parser reads the SlotID sensor table:
   current °C is the Temp column, `upper_c` stores Fatal, and a status other
@@ -171,7 +177,20 @@
     devices stay unevaluated. No Basic command, P0–P3, threshold, deduction,
     Task Scheduler, or production data change. `pytest tests`: 671 passed,
     0 failed, 0 skipped, 36 subtests. pyright `src tests`: 0 errors.
-    Do not merge until review.
+  - Review round 7 (PR #90): a series `replaces` edit applies only when the
+    existing command's `section` is the profile's section. A missing target,
+    or a target in another section, leaves the table unchanged and does not
+    append. An alarms profile cannot drop `logbuffer`, and the logs
+    unevaluated warning still fires. A blank `verified_software`, missing
+    identity, or any other release keeps `display temperature all` and does
+    not clear a failed temperature warning. `_warn_foreign_alarm_text` is
+    removed; the one foreign-alarm `command_failed` hint still comes from
+    `_alarm_section_warning`. `parse_h3c_standard` no longer imports
+    `aion.profiles`. The H3C plugin passes the series-edited alarm names.
+    The five rejecting H3C devices stay unevaluated. No Basic command,
+    P0–P3, threshold, deduction, Task Scheduler, or production data change.
+    `pytest tests`: 677 passed, 0 failed, 0 skipped, 36 subtests. pyright
+    `src tests`: 0 errors. Do not merge until review.
 - **LAN-148 (Done)**: Merged on main as `38208d9`. Huawei standard environment parsing now
   reads the USG `No Present mode State Num` power row and the `Slotid` /
   `Present` / `FanSpeed` fan block, and the AC sensor-name temperature row,

@@ -170,6 +170,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   data change.
 - **Tests (round 6)**: `pytest tests` 671 passed, 0 failed, 0 skipped,
   36 subtests, exit 0. `pyright src tests` 0 errors.
+- **Review round 7 (PR #90)**: A series `replaces` edit applies only when the
+  existing command's `section` is the profile's section. A missing target, or
+  a target in another section, leaves the command table unchanged and does
+  not append, so another section's command and its unevaluated warning stay.
+  `verified_software` is the selection gate: a blank token, missing identity,
+  or any other release keeps the generic command and does not clear an
+  unevaluated temperature warning. The unreachable
+  `_warn_foreign_alarm_text` helper is removed. The single `command_failed`
+  hint for foreign alarm text still comes from `_alarm_section_warning`.
+  `parse_h3c_standard` no longer imports `aion.profiles`. The H3C plugin
+  passes the series-edited alarm names. No Basic command, P0–P3, threshold,
+  deduction, Task Scheduler, or production data change. The five rejecting
+  H3C devices stay unevaluated.
+- **Tests (round 7)**: `pytest tests` 677 passed, 0 failed, 0 skipped,
+  36 subtests, exit 0. `pyright src tests` 0 errors.
 
 ### LAN-148: Parse USG9560 and AC6005 standard environment tables (2026-10-21)
 - **Scope**: `src/aion/parsers/huawei_standard.py` (power, fan, and temperature

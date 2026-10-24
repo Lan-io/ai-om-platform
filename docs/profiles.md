@@ -105,6 +105,10 @@ USG9560 软件 V500R001C60SPC500 不接受 `display temperature all`
 仍为 unrecognized。选择依据是厂商、库存型号里的系列词（`USG9560`，也匹配
 `Secospace USG9560`）和该软件令牌，不是 device id、主机名或地址。
 未登记型号继续使用 `display temperature all`；该命令失败且没有温度行时，温度仍报未评估。
+`verified_software` 为空时不匹配任何软件版本，缺少身份或版本对不上时也不换成系列命令。
+系列配置里的 `replaces` 只替换该分区已声明 `section` 的逻辑命令。目标写错、目标不存在，
+或目标属于别的分区（例如告警配置去替换 `logbuffer`）时，命令表保持原样，不追加这条命令。
+错误的系列登记因此不能删掉另一分区的采集，也不能压掉该分区的未评估提示。
 
 ### 禁止采集
 

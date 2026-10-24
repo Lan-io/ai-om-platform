@@ -63,7 +63,7 @@ IRF is mapped into the shared stack shape with `stack_type: "irf"`. `irf_configu
   level is a known word (`EMERGENCY` to `INFO`, the order used for `max_severity`). A wrapped Info
   line is not a row just because it contains `ERROR`, `WARNING`, or `CRITICAL`. F-5 (multi-chassis
   header counted, `max_severity` null) is closed by this.
-- The single production `alarm` command goes through the same candidate check as a registered chain.
+- The H3C plugin passes the alarm candidate names. The parser walks that tuple and does not import profiles. The single production `alarm` command goes through the same candidate check as a registered chain.
   Text with no alarm header, or a header whose rows do not fit, is `foreign_commands` and stays
   unevaluated. `No alarm information.` is a valid zero.
 - `logbuffer` is oldest first in Comware. `filter_recent_lines()` sorts recent lines newest first, so the sample and events do not depend on buffer order. Timestamps look like `%Aug 14 08:43:20:084 2026`. They carry no offset, so the device clock's zone is used.

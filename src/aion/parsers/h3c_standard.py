@@ -22,7 +22,6 @@ from aion.parsers._common import (
     resolve_reference,
     section_inputs,
 )
-from aion.profiles.capabilities import section_command_names
 
 _ENV_INPUTS = {
     "power": ("power", "power_supply"),
@@ -31,11 +30,13 @@ _ENV_INPUTS = {
     "fans": ("fan",),
     "temperature": ("environment",),
 }
-# ``alarms`` is the generic candidate chain; registered series edit it through
-# ``section_command_names``. No current-alarm fallback is registered: Release
-# 2202 / 1513 / 6113 reject ``display alarm``, and trapbuffer is a historical
-# trap buffer, not a current-alarm table.
-_ALARM_INPUTS = {"alarms": ("alarm",), "logs": ("logbuffer",)}
+# Generic active-alarm candidate. The H3C plugin passes series-edited names
+# into ``parse_h3c_standard``. This module does not import profiles. No
+# current-alarm fallback is registered: Release 2202 / 1513 / 6113 reject
+# ``display alarm``, and trapbuffer is a historical trap buffer, not a
+# current-alarm table.
+H3C_ALARM_CANDIDATES = ("alarm",)
+_ALARM_INPUTS = {"alarms": H3C_ALARM_CANDIDATES, "logs": ("logbuffer",)}
 _CLOCK_INPUTS = {"ntp": ("ntp", "ntp_service")}
 
 # %Aug 14 08:43:20:084 2026 hostname MSG
@@ -154,8 +155,7 @@ def parse_h3c_standard(
     raw_outputs: dict[str, str],
     *,
     now: datetime | None = None,
-    model: str | None = None,
-    software: str | None = None,
+    alarm_names: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """
     Parse H3C standard raw outputs into stack / environment / alarms / clock.
@@ -173,7 +173,7 @@ def parse_h3c_standard(
         clock.get("device_time"),
         naive_tz=_tz_from_clock(clock) or DEFAULT_TZ,
     )
-    alarms = _parse_alarms(outputs, ref=ref, model=model, software=software)
+    alarms = _parse_alarms(outputs, ref=ref, alarm_names=alarm_names)
     return {
         "stack": stack,
         "environment": environment,
@@ -586,12 +586,11 @@ def _parse_alarms(
     outputs: dict[str, str],
     *,
     ref: datetime,
-    model: str | None = None,
-    software: str | None = None,
+    alarm_names: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    names = section_command_names(
-        "H3C", "alarms", _ALARM_INPUTS["alarms"], model, software=software
-    )
+    # ``None`` is the generic chain. An explicit tuple, including empty, is
+    # the chain the caller already selected.
+    names = H3C_ALARM_CANDIDATES if alarm_names is None else tuple(alarm_names)
     # The single production ``alarm`` command goes through the same validation
     # as a chain, so non-table text cannot read as zero alarms.
     table, alarm_names, foreign = _select_alarm_chain(outputs, names)

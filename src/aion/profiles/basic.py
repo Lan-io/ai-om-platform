@@ -8,12 +8,17 @@ from typing import Literal
 
 @dataclass(frozen=True)
 class CollectCommand:
-    """One command in a collection profile."""
+    """One command in a collection profile.
+
+    ``section`` is the logical section a series profile may replace.
+    ``None`` means no series profile may replace this command.
+    """
 
     name: str  # logical name for structured output
     command: str  # device CLI command
     required: bool = True  # if False, failure is warning only
     is_config: bool = False  # use longer timeout / also write backups/
+    section: str | None = None
 
 
 # Stage-1 Huawei VRP basic profile.

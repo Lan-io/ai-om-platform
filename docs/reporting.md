@@ -139,7 +139,9 @@ HTML「巡检设备一览」备份列展示上述中文。登记表「配置备�
   `counts.parse_warning_devices` 与 `charts.outcome` 的 `parse_warning` 切片，不计入 `ok_devices`；
   `ok` / `parse_warning` / `risk` 三者互斥（有风险即 `risk`），仍不扣分。
 - 已登记系列可以按厂商、型号系列和同一天 basic 身份里的软件版本令牌替换一条 Standard 命令
-  （见 `docs/profiles.md`）。没有版本证据，或其他版本，保持通用命令。选择不使用 device id、主机名或地址。
+  （见 `docs/profiles.md`）。没有版本证据，或其他版本，保持通用命令。`verified_software` 为空时不匹配。
+  选择不使用 device id、主机名或地址。`replaces` 只替换该分区已声明的逻辑命令。目标不存在或属于别的分区时，
+  命令表不变，不追加命令，另一分区的未评估提示仍会发出。
   H3C 活跃告警里，被拒绝或空白的候选仍写入 `inputs`。成功但不是告警表的输出（没有
   `Slot … Level Info` / `Chassis Slot CPU Level Info` 表头，也不是 `NO alarm`；`Info:`、`Info.` 这类标点后缀
   也不是表头），以及有表头但数据行对不上表头列的输出，不写入 `inputs`。单条生产 `alarm` 命令同样适用。

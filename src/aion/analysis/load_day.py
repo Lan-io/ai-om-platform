@@ -431,26 +431,6 @@ def _alarm_section_warning(
     ), "meta_standard.json"
 
 
-def _warn_foreign_alarm_text(
-    warnings: list[dict[str, Any]],
-    sections: list[tuple[str, list[str]]],
-    foreign_alarms: list[str],
-) -> None:
-    """Foreign alarm text when the alarms section was not declared at all.
-
-    The normal chain, including a rejected primary plus an invalid fallback,
-    is reported by ``_alarm_section_warning`` so this does not add a second hint.
-    """
-    if not foreign_alarms or any(key == "alarms" for key, _names in sections):
-        return
-    _append_parse_warning(
-        warnings,
-        code="command_failed",
-        file="alarms.json",
-        message=_foreign_alarm_message(_SECTION_LABELS["alarms"], foreign_alarms),
-    )
-
-
 def _command_failure_warnings(
     warnings: list[dict[str, Any]],
     meta: Any,
@@ -515,7 +495,6 @@ def _command_failure_warnings(
             file="meta_standard.json",
             message=message,
         )
-    _warn_foreign_alarm_text(warnings, sections, foreign_alarms or [])
 
 
 def _maybe_log_timestamp_warning(
