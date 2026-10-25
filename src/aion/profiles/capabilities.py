@@ -101,10 +101,11 @@ def _has_whole_token(text: str | None, wanted: str) -> bool:
 
 
 def model_has_series(model: str | None, series: str) -> bool:
-    """True when ``series`` is a whole token of the inventory or identity model.
+    """True when ``series`` is a whole token of ``model``.
 
-    ``USG9560`` matches ``USG9560`` and ``Secospace USG9560``. It does not
-    match a longer token such as ``USG95600``.
+    Collect passes the inventory ``model``. ``USG9560`` matches ``USG9560``
+    and ``Secospace USG9560``. It does not match a longer token such as
+    ``USG95600``.
     """
     return _has_whole_token(model, series)
 
@@ -136,12 +137,14 @@ def _matching_profiles(
     vendor: str,
     model: str | None,
     software: str | None,
-    section: str | None = None,
 ) -> tuple[SeriesProfile, ...]:
+    """Every registered profile for this vendor, model, and software.
+
+    Collect and ``section_command_names`` both use this list, so a name
+    taken by one section is visible to the next profile.
+    """
     matched: list[SeriesProfile] = []
     for profile in series_profiles():
-        if section is not None and profile.section != section:
-            continue
         if _profile_matches(profile, vendor, model, software):
             matched.append(profile)
     return tuple(matched)
