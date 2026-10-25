@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-24
+**Last Updated**: 2026-10-25
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -51,9 +51,13 @@
   command. Collect passes the inventory `model` and that software string into
   `get_standard_commands` and `plugin.parse`. Basic accepts both and ignores
   them. A `replaces` edit applies only when the existing command's `section`
-  is the profile's section. A missing target, or a target in another section,
-  leaves the table unchanged and does not append, so that other command and
-  its unevaluated warning stay. A blank `verified_software` matches nothing.
+  is the profile's section. A missing target, a target in another section,
+  or a new logical name that already belongs to another command leaves the
+  table unchanged and does not append, so that other command and its
+  unevaluated warning stay. A rename applies only where the parser recomputes
+  names through `section_command_names` (H3C alarms). Other sections may
+  change the CLI string and must keep the logical name. A blank
+  `verified_software` matches nothing.
   The H3C plugin asks `section_command_names` for the alarm candidates and
   passes that tuple into the parser. The parser does not import profiles.
   Those names and the collected commands both come from `_apply_one`.
@@ -190,6 +194,28 @@
     The five rejecting H3C devices stay unevaluated. No Basic command,
     P0–P3, threshold, deduction, Task Scheduler, or production data change.
     `pytest tests`: 677 passed, 0 failed, 0 skipped, 36 subtests. pyright
+    `src tests`: 0 errors. Do not merge until review.
+  - Review round 8 (PR #90): a `replaces` edit whose new logical name already
+    belongs to another command leaves the table unchanged, so collect cannot
+    record two rows with the same name. `section_command_names` sees the
+    vendor's other logical names and rejects that collision too. A rename
+    applies only for H3C alarms, the section whose parser recomputes names.
+    Other sections may change the CLI string and must keep the logical name,
+    so a logs rename cannot drop `logbuffer` without a `command_failed`
+    warning. A command the parser declares for exactly one section carries
+    that section tag. A command declared for several sections (DPtech
+    `environment`) stays untagged. `docs/reporting.md` keeps the
+    `foreign_commands` and single merged `command_failed` warning and points
+    at `docs/profiles.md` for series selection and H3C alarm layout.
+    `tests/fixtures/huawei_usg9560_standard/temperature.txt` is the stored
+    2026-10-22 `display temperature` capture: 61 NORMAL sensors, `abnormal`
+    0, max 61 °C. The previous file was a trimmed excerpt whose E3MB row
+    mixed two stored rows (I2C addr 73 with temp 31; the stored addr 73 row
+    is temp 36). Wide Slot1 headers, narrow SlotID18/19 headers, and empty
+    SlotID16/17 are in that capture. The USG9560 `V500R001C60SPC500` gate
+    and the five rejecting H3C devices stay unevaluated. No Basic command,
+    P0–P3, threshold, deduction, Task Scheduler, or production data change.
+    `pytest tests`: 681 passed, 0 failed, 0 skipped, 40 subtests. pyright
     `src tests`: 0 errors. Do not merge until review.
 - **LAN-148 (Done)**: Merged on main as `38208d9`. Huawei standard environment parsing now
   reads the USG `No Present mode State Num` power row and the `Slotid` /

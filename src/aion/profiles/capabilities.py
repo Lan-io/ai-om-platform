@@ -3,12 +3,15 @@
 Collect asks this module for a copy of the vendor command table. A registered
 series may replace or append logical commands. A ``replaces`` edit applies
 only when the existing command's ``section`` is the profile's section. A
-missing target, or a target in another section, leaves the table unchanged
-and does not append a command. Selection uses the inventory ``model`` text
-and a software version string. It does not read device id, hostname,
-address, or the report date. An unknown model, or a model whose recorded
-software does not contain the verified token, keeps the generic table.
-Missing or blank software is not verified.
+missing target, a target in another section, or a new name that already
+belongs to another command leaves the table unchanged and does not append.
+A rename (the new logical name differs from the replaced name) applies only
+for sections in ``RENAME_PLUMBED_SECTIONS``. Other sections may change the
+CLI string and must keep the logical name. Selection uses the inventory
+``model`` text and a software version string. It does not read device id,
+hostname, address, or the report date. An unknown model, or a model whose
+recorded software does not contain the verified token, keeps the generic
+table. Missing or blank software is not verified.
 """
 
 from __future__ import annotations
@@ -28,9 +31,11 @@ class SeriesCommand:
 
     ``replaces`` swaps that logical name only when the existing command's
     ``section`` is the profile's section, and keeps the generic ``required``
-    flag. A missing target, or a target in another section, leaves the table
-    unchanged and does not append. ``None`` appends a new optional command
-    in the profile's section.
+    flag. A missing target, a target in another section, or a new name that
+    already names another command leaves the table unchanged and does not
+    append. A different logical name is applied only for a plumbed section.
+    ``None`` appends a new optional command in the profile's section when
+    that name is absent.
     """
 
     name: str
@@ -47,6 +52,14 @@ class SeriesProfile:
     section: str
     commands: tuple[SeriesCommand, ...]
     verified_software: str
+
+
+# Sections whose parsers recompute logical names through
+# ``section_command_names``. A ``replaces`` edit may change the logical name
+# only here. Elsewhere it may change the CLI string and must keep the name,
+# because the parser still reads the original key and would otherwise see
+# empty text with no ``command_failed``.
+RENAME_PLUMBED_SECTIONS: frozenset[tuple[str, str]] = frozenset({("H3C", "alarms")})
 
 
 # USG9560 software V500R001C60SPC500 accepts ``display temperature`` and
@@ -141,7 +154,9 @@ def _apply_profiles(
     out = list(commands)
     for profile in profiles:
         for spec in profile.commands:
-            out = _apply_one(out, spec, section=profile.section)
+            out = _apply_one(
+                out, spec, vendor=profile.vendor, section=profile.section
+            )
     return out
 
 
@@ -159,16 +174,23 @@ def _apply_one(
     commands: list[CollectCommand],
     spec: SeriesCommand,
     *,
+    vendor: str,
     section: str,
 ) -> list[CollectCommand]:
     """Apply one series edit inside ``section``.
 
     ``replaces`` swaps a command only when its name is the target and its
-    ``section`` is ``section``. A missing target, or a command that belongs
-    to another section, returns ``commands`` unchanged. ``replaces is None``
+    ``section`` is ``section``. A missing target, a command that belongs to
+    another section, or a new name that already names a different command
+    returns ``commands`` unchanged. A rename (``spec.name != spec.replaces``)
+    outside ``RENAME_PLUMBED_SECTIONS`` does the same. ``replaces is None``
     appends an optional command in ``section`` when that name is absent.
     """
     if spec.replaces is not None:
+        if any(old.name == spec.name and old.name != spec.replaces for old in commands):
+            return commands
+        if spec.name != spec.replaces and (vendor, section) not in RENAME_PLUMBED_SECTIONS:
+            return commands
         found = False
         replaced: list[CollectCommand] = []
         for old in commands:
@@ -214,18 +236,51 @@ def section_command_names(
     generic chain has one owner and a new vendor or section needs no entry
     here. Each name is edited as a member of ``section`` by ``_apply_one``,
     the same helper collect uses, and only profiles for ``section`` apply.
-    A ``replaces`` target outside those names leaves this chain unchanged and
-    does not append. Order is the candidate order. A name that is not in the
-    collected meta is ignored by ``command_failed``.
+    The vendor's other logical names are visible to that helper, so a new
+    name that already belongs to another command is rejected here as well as
+    in collect. A ``replaces`` target outside the generic names leaves this
+    chain unchanged and does not append. Order is the candidate order. A
+    name that is not in the collected meta is ignored by ``command_failed``.
     """
     if not generic_names:
         return ()
-    generic = [
-        CollectCommand(name=name, command=name, required=False, section=section)
-        for name in generic_names
-    ]
+    table = _vendor_standard_commands(vendor)
+    by_name = {command.name: command for command in table}
+    generic_rows: list[CollectCommand] = []
+    for name in generic_names:
+        existing = by_name.get(name)
+        if existing is not None and existing.section == section:
+            generic_rows.append(existing)
+        else:
+            generic_rows.append(
+                CollectCommand(
+                    name=name,
+                    command=name if existing is None else existing.command,
+                    required=False if existing is None else existing.required,
+                    is_config=False if existing is None else existing.is_config,
+                    section=section,
+                )
+            )
+    wanted = set(generic_names)
+    context_names = {command.name for command in table if command.name not in wanted}
+    context = [command for command in table if command.name in context_names]
     edited = _apply_profiles(
-        generic,
+        [*context, *generic_rows],
         _matching_profiles(vendor, model, software, section=section),
     )
-    return tuple(command.name for command in edited)
+    return tuple(command.name for command in edited if command.name not in context_names)
+
+
+def _vendor_standard_commands(vendor: str) -> list[CollectCommand]:
+    """Unedited standard table, so a section chain can see other logical names.
+
+    Vendors that need a device type to select a table (DPtech) contribute no
+    context. No series profile is registered for them. Import is local:
+    vendor plugins import this module.
+    """
+    from aion.vendors import get_plugin
+
+    plugin = get_plugin(vendor)
+    if plugin is None or not plugin.supports("standard"):
+        return []
+    return list(plugin.commands("standard"))

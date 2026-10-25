@@ -10,8 +10,9 @@ from typing import Literal
 class CollectCommand:
     """One command in a collection profile.
 
-    ``section`` is the logical section a series profile may replace.
-    ``None`` means no series profile may replace this command.
+    ``section`` is the parser section a series profile may replace.
+    ``None`` means the command is not tied to one section, so no series
+    profile may replace it.
     """
 
     name: str  # logical name for structured output

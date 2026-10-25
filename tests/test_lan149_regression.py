@@ -38,6 +38,7 @@ from aion.parsers.huawei_basic import parse_huawei_basic  # noqa: E402
 from aion.parsers.huawei_standard import parse_huawei_standard  # noqa: E402
 from aion.profiles.basic import get_basic_commands  # noqa: E402
 from aion.profiles.capabilities import (  # noqa: E402
+    RENAME_PLUMBED_SECTIONS,
     SeriesCommand,
     SeriesProfile,
     section_command_names,
@@ -532,6 +533,124 @@ class TestSeriesCommandSelection(unittest.TestCase):
         self.assertIn("logbuffer", hw_logs[0]["message"])
         self.assertIn("未评估", hw_logs[0]["message"])
 
+    def test_replace_does_not_duplicate_an_existing_name(self) -> None:
+        bad = SeriesProfile(
+            vendor="H3C",
+            series=(_LAB_MODEL,),
+            section="alarms",
+            verified_software="fixture",
+            commands=(
+                SeriesCommand(
+                    name="logbuffer",
+                    command="display logbuffer",
+                    replaces="alarm",
+                ),
+            ),
+        )
+        plain = get_standard_commands("H3C", model=_LAB_MODEL, software="fixture")
+        with _extra_series(bad):
+            edited = get_standard_commands("H3C", model=_LAB_MODEL, software="fixture")
+            names = section_command_names(
+                "H3C",
+                "alarms",
+                H3C_ALARM_CANDIDATES,
+                _LAB_MODEL,
+                software="fixture",
+            )
+        self.assertEqual(
+            [(c.name, c.command, c.section) for c in edited],
+            [(c.name, c.command, c.section) for c in plain],
+        )
+        collected = [c.name for c in edited]
+        self.assertEqual(collected.count("logbuffer"), 1)
+        self.assertEqual(collected.count("alarm"), 1)
+        self.assertEqual(
+            {c.name: c.command for c in edited}["logbuffer"],
+            "display logbuffer size 50",
+        )
+        self.assertEqual(names, H3C_ALARM_CANDIDATES)
+
+    def test_rename_outside_plumbed_alarms_is_rejected(self) -> None:
+        verified = "5.160 (USG9560 V500R001C60SPC500)"
+        rename_logs = SeriesProfile(
+            vendor="Huawei",
+            series=("USG9560",),
+            section="logs",
+            verified_software="V500R001C60SPC500",
+            commands=(
+                SeriesCommand(
+                    name="logbuffer_fast",
+                    command="display logbuffer",
+                    replaces="logbuffer",
+                ),
+            ),
+        )
+        plain = get_standard_commands("Huawei", "firewall", model="USG9560", software=verified)
+        with _extra_series(rename_logs):
+            edited = get_standard_commands(
+                "Huawei", "firewall", model="USG9560", software=verified
+            )
+        self.assertEqual(
+            [(c.name, c.command) for c in edited],
+            [(c.name, c.command) for c in plain],
+        )
+        collected = {c.name: c.command for c in edited}
+        self.assertEqual(collected["logbuffer"], "display logbuffer size 50")
+        self.assertNotIn("logbuffer_fast", collected)
+        self.assertEqual(collected["temperature"], "display temperature")
+        alarms = parse_huawei_standard({})["alarms"]
+        self.assertEqual(alarms["inputs"]["logs"], ["logbuffer"])
+        meta = [
+            _cmd(command.name, ok=False, error=_REJECT.strip())
+            if command.name == "logbuffer"
+            else _cmd(command.name, ok=True, nonblank=False, nbytes=0)
+            for command in edited
+        ]
+        root = _root_with("lab-usg", vendor="Huawei", alarms=alarms, meta=_meta(meta))
+        warnings = _warnings(root, "lab-usg")
+        logs = [row for row in warnings if row["message"].startswith("近期日志")]
+        self.assertEqual(len(logs), 1, warnings)
+        self.assertEqual(logs[0]["code"], "command_failed")
+        self.assertIn("logbuffer", logs[0]["message"])
+        self.assertNotIn("logbuffer_fast", logs[0]["message"])
+        self.assertIn("未评估", logs[0]["message"])
+
+        # An unplumbed section may still swap the CLI string under the same name.
+        swap = SeriesProfile(
+            vendor="Huawei",
+            series=("S5720",),
+            section="logs",
+            verified_software="fixture",
+            commands=(
+                SeriesCommand(
+                    name="logbuffer",
+                    command="display logbuffer",
+                    replaces="logbuffer",
+                ),
+            ),
+        )
+        with _extra_series(swap):
+            swapped = get_standard_commands(
+                "Huawei", "switch", model="S5720", software="fixture"
+            )
+        self.assertEqual(
+            {c.name: c.command for c in swapped}["logbuffer"],
+            "display logbuffer",
+        )
+        self.assertEqual([c.name for c in swapped].count("logbuffer"), 1)
+
+    def test_rename_allow_list_matches_section_command_names_call_sites(self) -> None:
+        src = _ROOT / "src"
+        callers: list[str] = []
+        for path in sorted(src.rglob("*.py")):
+            if path.name == "capabilities.py":
+                continue
+            text = path.read_text(encoding="utf-8")
+            if "section_command_names(" in text:
+                callers.append(path.relative_to(src).as_posix())
+        self.assertEqual(callers, ["aion/vendors/h3c.py"])
+        self.assertEqual(RENAME_PLUMBED_SECTIONS, frozenset({("H3C", "alarms")}))
+
 
 class TestUsgTemperature(unittest.TestCase):
     def _text(self) -> str:
@@ -546,23 +665,28 @@ class TestUsgTemperature(unittest.TestCase):
         )["environment"]
         temp = env["temperature"]
         self.assertEqual(temp["source"], "temperature")
-        self.assertEqual(temp["count"], 4)
+        # Stored 2026-10-22 ``display temperature``: 61 NORMAL rows.
+        self.assertEqual(temp["count"], 61)
         self.assertEqual(temp["abnormal"], 0)
-        self.assertEqual(temp["max_c"], 36)
-        by_sensor = {item["sensor"]: item for item in temp["items"]}
-        self.assertEqual(
-            set(by_sensor),
-            {"LPUF240A:0/72/0", "E3MB:3/73/0", "FAN:1/0/0", "FAN:1/0/0"},
-        )
-        # Two FAN rows share the sensor identity and differ by slot.
+        self.assertEqual(temp["max_c"], 61)
+        self.assertTrue(all(item["status"] == "NORMAL" for item in temp["items"]))
         fans = [item for item in temp["items"] if item["sensor"] == "FAN:1/0/0"]
         self.assertEqual(sorted(item["slot"] for item in fans), [18, 19])
         self.assertEqual(sorted(item["current_c"] for item in fans), [28, 29])
-        board = by_sensor["LPUF240A:0/72/0"]
-        self.assertEqual(board["slot"], 1)
+        board = next(
+            item
+            for item in temp["items"]
+            if item["slot"] == 1 and item["sensor"] == "LPUF240A:0/72/0"
+        )
         self.assertEqual(board["status"], "NORMAL")
         self.assertEqual(board["current_c"], 36)
         self.assertEqual(board["upper_c"], 90)
+        e3mb = next(
+            item
+            for item in temp["items"]
+            if item["slot"] == 1 and item["sensor"] == "E3MB:3/73/0"
+        )
+        self.assertEqual(e3mb["current_c"], 36)
         self.assertNotIn(16, {item["slot"] for item in temp["items"]})
         self.assertNotIn(17, {item["slot"] for item in temp["items"]})
         self.assertIn("temperature", env["inputs"]["temperature"])
@@ -711,7 +835,7 @@ class TestUsgTemperature(unittest.TestCase):
             )
         )
         self.assertEqual(environment["temperature"]["source"], "temperature")
-        self.assertEqual(environment["temperature"]["count"], 4)
+        self.assertEqual(environment["temperature"]["count"], 61)
         self.assertEqual(environment["temperature"]["abnormal"], 0)
         meta = json.loads(
             (root / "data" / _DAY.isoformat() / "fw-1" / "meta_standard.json").read_text(

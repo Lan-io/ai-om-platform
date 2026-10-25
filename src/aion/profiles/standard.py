@@ -9,12 +9,14 @@ from aion.profiles.basic import CollectCommand
 # must not fail the device. Selection is by vendor only — never hostname/IP.
 # Dual commands (stack/css, environment/temperature, ntp/ntp_service) are
 # both collected; the parser keeps whichever produced useful output.
+# ``section`` is the parser input section when the command belongs to exactly
+# one section. A command read by several sections stays untagged.
 _HUAWEI_STANDARD: list[CollectCommand] = [
     CollectCommand(name="device", command="display device", required=False),
     CollectCommand(name="stack", command="display stack", required=False),
     CollectCommand(name="css_status", command="display css status", required=False),
-    CollectCommand(name="power", command="display power", required=False),
-    CollectCommand(name="fan", command="display fan", required=False),
+    CollectCommand(name="power", command="display power", required=False, section="power"),
+    CollectCommand(name="fan", command="display fan", required=False, section="fans"),
     CollectCommand(name="environment", command="display environment", required=False),
     CollectCommand(
         name="temperature",
@@ -22,16 +24,23 @@ _HUAWEI_STANDARD: list[CollectCommand] = [
         required=False,
         section="temperature",
     ),
-    CollectCommand(name="health", command="display health", required=False),
+    CollectCommand(
+        name="health",
+        command="display health",
+        required=False,
+        section="temperature",
+    ),
     CollectCommand(
         name="alarm_active",
         command="display alarm active",
         required=False,
+        section="alarms",
     ),
     CollectCommand(
         name="trapbuffer",
         command="display trapbuffer size 50",
         required=False,
+        section="traps",
     ),
     CollectCommand(
         name="logbuffer",
@@ -40,11 +49,17 @@ _HUAWEI_STANDARD: list[CollectCommand] = [
         section="logs",
     ),
     CollectCommand(name="clock", command="display clock", required=False),
-    CollectCommand(name="ntp", command="display ntp status", required=False),
+    CollectCommand(
+        name="ntp",
+        command="display ntp status",
+        required=False,
+        section="ntp",
+    ),
     CollectCommand(
         name="ntp_service",
         command="display ntp-service status",
         required=False,
+        section="ntp",
     ),
 ]
 
@@ -52,6 +67,8 @@ _HUAWEI_STANDARD: list[CollectCommand] = [
 # All required=False. Dual commands (irf / irf_configuration, ntp / ntp-service,
 # power / power-supply) are both collected; parser keeps useful output.
 # Never select by hostname/IP.
+# ``section`` matches the parser input section for a command that belongs to
+# exactly one section. ``environment`` is the H3C temperature table.
 _H3C_STANDARD: list[CollectCommand] = [
     CollectCommand(name="device", command="display device", required=False),
     CollectCommand(name="irf", command="display irf", required=False),
@@ -60,17 +77,19 @@ _H3C_STANDARD: list[CollectCommand] = [
         command="display irf configuration",
         required=False,
     ),
-    CollectCommand(name="power", command="display power", required=False),
+    CollectCommand(name="power", command="display power", required=False, section="power"),
     CollectCommand(
         name="power_supply",
         command="display power-supply",
         required=False,
+        section="power",
     ),
-    CollectCommand(name="fan", command="display fan", required=False),
+    CollectCommand(name="fan", command="display fan", required=False, section="fans"),
     CollectCommand(
         name="environment",
         command="display environment",
         required=False,
+        section="temperature",
     ),
     CollectCommand(
         name="alarm",
@@ -85,17 +104,24 @@ _H3C_STANDARD: list[CollectCommand] = [
         section="logs",
     ),
     CollectCommand(name="clock", command="display clock", required=False),
-    CollectCommand(name="ntp", command="display ntp status", required=False),
+    CollectCommand(
+        name="ntp",
+        command="display ntp status",
+        required=False,
+        section="ntp",
+    ),
     CollectCommand(
         name="ntp_service",
         command="display ntp-service status",
         required=False,
+        section="ntp",
     ),
 ]
 
 # DPtech Conplat LSW — docs/profiles.md (dev-05 LSW6600 点名锁定).
 # All required=False. LSW table only — do not merge ADX commands here.
 # Never select by hostname/IP.
+# ``environment`` is a power, fan, and temperature input, so it stays untagged.
 _DPTECH_LSW_STANDARD: list[CollectCommand] = [
     CollectCommand(name="device", command="show device", required=False),
     CollectCommand(name="stack", command="show vsm", required=False),
@@ -103,11 +129,13 @@ _DPTECH_LSW_STANDARD: list[CollectCommand] = [
         name="power",
         command="show environment power",
         required=False,
+        section="power",
     ),
     CollectCommand(
         name="fan",
         command="show environment fan",
         required=False,
+        section="fans",
     ),
     CollectCommand(
         name="environment",
@@ -118,9 +146,10 @@ _DPTECH_LSW_STANDARD: list[CollectCommand] = [
         name="log",
         command="show logging syslog recent 50",
         required=False,
+        section="logs",
     ),
     CollectCommand(name="clock", command="show clock", required=False),
-    CollectCommand(name="ntp", command="show ntp status", required=False),
+    CollectCommand(name="ntp", command="show ntp status", required=False, section="ntp"),
 ]
 
 # DPtech ADX — docs/profiles.md (dev-03 ADX3000 点名锁定).
@@ -138,11 +167,13 @@ _DPTECH_ADX_STANDARD: list[CollectCommand] = [
         name="power",
         command="show environment power",
         required=False,
+        section="power",
     ),
     CollectCommand(
         name="fan",
         command="show environment fan",
         required=False,
+        section="fans",
     ),
     CollectCommand(
         name="environment",
@@ -153,9 +184,10 @@ _DPTECH_ADX_STANDARD: list[CollectCommand] = [
         name="log",
         command="show logging syslog recent 50",
         required=False,
+        section="logs",
     ),
     CollectCommand(name="clock", command="show clock", required=False),
-    CollectCommand(name="ntp", command="show ntp status", required=False),
+    CollectCommand(name="ntp", command="show ntp status", required=False, section="ntp"),
 ]
 
 # Log/trap buffers can be slow; collect uses config-length timeout.

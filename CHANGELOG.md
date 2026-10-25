@@ -185,6 +185,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   H3C devices stay unevaluated.
 - **Tests (round 7)**: `pytest tests` 677 passed, 0 failed, 0 skipped,
   36 subtests, exit 0. `pyright src tests` 0 errors.
+- **Review round 8 (PR #90)**: A `replaces` edit whose new logical name
+  already belongs to another command leaves the command table unchanged.
+  A rename applies only for H3C alarms, the section whose parser recomputes
+  names through `section_command_names`. Other sections may change the CLI
+  string and must keep the logical name. A command declared for exactly one
+  parser section carries that section tag; a command declared for several
+  sections stays untagged. `docs/reporting.md` keeps `foreign_commands` and
+  the single merged `command_failed` hint and points at `docs/profiles.md`
+  for series selection and H3C alarm layout.
+  `tests/fixtures/huawei_usg9560_standard/temperature.txt` is the stored
+  2026-10-22 `display temperature` capture (61 NORMAL sensors, abnormal 0).
+  The previous fixture was a trimmed excerpt and its E3MB row did not match
+  a stored row. The USG9560 `V500R001C60SPC500` gate and the five rejecting
+  H3C devices stay unevaluated. No Basic command, P0–P3, threshold,
+  deduction, Task Scheduler, or production data change.
+- **Tests (round 8)**: `pytest tests` 681 passed, 0 failed, 0 skipped,
+  40 subtests, exit 0. `pyright src tests` 0 errors.
 
 ### LAN-148: Parse USG9560 and AC6005 standard environment tables (2026-10-21)
 - **Scope**: `src/aion/parsers/huawei_standard.py` (power, fan, and temperature

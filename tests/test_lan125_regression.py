@@ -303,6 +303,53 @@ class TestB2CommandFailedVisibility(unittest.TestCase):
                     "without reading them",
                 )
 
+    def test_command_section_tags_match_unique_parser_inputs(self) -> None:
+        """A command declared for one section carries that section tag.
+
+        A command declared for several sections stays untagged. The series
+        replace guard keys off this tag, so it cannot drift from the parser
+        input tables.
+        """
+        cases = (
+            ("Huawei", "switch", parse_huawei_standard),
+            ("H3C", "switch", parse_h3c_standard),
+            ("DPtech", "switch", parse_dptech_standard),
+            ("DPtech", "loadbalancer", parse_dptech_standard),
+        )
+        for vendor, dtype, parse in cases:
+            with self.subTest(vendor=vendor, device_type=dtype):
+                plugin = get_plugin(vendor)
+                assert plugin is not None
+                commands = {c.name: c for c in plugin.commands("standard", dtype)}
+                parsed = parse({})
+                owners: dict[str, set[str]] = {}
+                for blob in ("environment", "alarms", "clock"):
+                    inputs = parsed[blob]["inputs"]
+                    for section, names in inputs.items():
+                        for name in names:
+                            owners.setdefault(name, set()).add(section)
+                for name, sections in owners.items():
+                    command = commands[name]
+                    if len(sections) == 1:
+                        self.assertEqual(
+                            command.section,
+                            next(iter(sections)),
+                            f"{vendor}/{dtype} {name}",
+                        )
+                    else:
+                        self.assertIsNone(
+                            command.section,
+                            f"{vendor}/{dtype} {name} is shared by {sorted(sections)}",
+                        )
+                for command in commands.values():
+                    if command.section is None:
+                        continue
+                    self.assertIn(
+                        command.section,
+                        owners.get(command.name, set()),
+                        f"{vendor}/{dtype} {command.name} section {command.section}",
+                    )
+
     def _collect_standard(self, root: Path, outputs: dict[str, Any]) -> None:
         inv = root / "inventory.json"
         _write_json(

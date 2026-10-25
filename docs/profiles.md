@@ -108,7 +108,14 @@ USG9560 软件 V500R001C60SPC500 不接受 `display temperature all`
 `verified_software` 为空时不匹配任何软件版本，缺少身份或版本对不上时也不换成系列命令。
 系列配置里的 `replaces` 只替换该分区已声明 `section` 的逻辑命令。目标写错、目标不存在，
 或目标属于别的分区（例如告警配置去替换 `logbuffer`）时，命令表保持原样，不追加这条命令。
+新逻辑名如果已经是另一条命令的名字（例如把 `alarm` 改名为 `logbuffer`），命令表同样保持原样，
+不会出现两个同名逻辑命令。只有解析器已经通过 `section_command_names` 重算逻辑名的分区才允许
+把逻辑名改成另一个名字。当前只有 H3C 活跃告警。其他分区的 `replaces` 只能更换 CLI 字符串，
+逻辑名必须保持不变；改名会被拒绝，原命令和该分区的未评估提示都还在。
 错误的系列登记因此不能删掉另一分区的采集，也不能压掉该分区的未评估提示。
+回归夹具 `tests/fixtures/huawei_usg9560_standard/temperature.txt` 是 2026-10-22
+存档的 `display temperature` 原文（61 条 NORMAL 传感器行，`abnormal` 为 0），不是手写摘录。
+Slot1 的宽表头、SlotID18/19 的窄表头，以及空的 SlotID16/17，都在该原文里。
 
 ### 禁止采集
 
