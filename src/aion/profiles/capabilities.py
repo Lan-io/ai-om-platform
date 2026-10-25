@@ -234,41 +234,33 @@ def section_command_names(
 
     ``generic_names`` are the caller's declared inputs for ``section``, so the
     generic chain has one owner and a new vendor or section needs no entry
-    here. Each name is edited as a member of ``section`` by ``_apply_one``,
-    the same helper collect uses, and only profiles for ``section`` apply.
-    The vendor's other logical names are visible to that helper, so a new
-    name that already belongs to another command is rejected here as well as
-    in collect. A ``replaces`` target outside the generic names leaves this
-    chain unchanged and does not append. Order is the candidate order. A
-    name that is not in the collected meta is ignored by ``command_failed``.
+    here. The edit is the same one collect runs: every matching series
+    profile, not only profiles for ``section``. A new name that another
+    profile already took is rejected here too. A same-section row is renamed
+    exactly as collect renames it, and the new name joins this chain even
+    when the caller did not list the old name. Order follows the edited
+    table. A name that is not in the collected meta is ignored by
+    ``command_failed``.
     """
     if not generic_names:
         return ()
     table = _vendor_standard_commands(vendor)
-    by_name = {command.name: command for command in table}
-    generic_rows: list[CollectCommand] = []
+    original_names = {command.name for command in table}
+    rows = list(table)
+    present = set(original_names)
     for name in generic_names:
-        existing = by_name.get(name)
-        if existing is not None and existing.section == section:
-            generic_rows.append(existing)
-        else:
-            generic_rows.append(
-                CollectCommand(
-                    name=name,
-                    command=name if existing is None else existing.command,
-                    required=False if existing is None else existing.required,
-                    is_config=False if existing is None else existing.is_config,
-                    section=section,
-                )
-            )
+        if name in present:
+            continue
+        rows.append(CollectCommand(name=name, command=name, required=False, section=section))
+        present.add(name)
+    edited = _apply_profiles(rows, _matching_profiles(vendor, model, software))
     wanted = set(generic_names)
-    context_names = {command.name for command in table if command.name not in wanted}
-    context = [command for command in table if command.name in context_names]
-    edited = _apply_profiles(
-        [*context, *generic_rows],
-        _matching_profiles(vendor, model, software, section=section),
-    )
-    return tuple(command.name for command in edited if command.name not in context_names)
+    names: list[str] = []
+    for command in edited:
+        introduced = command.name not in original_names
+        if command.name in wanted or (introduced and command.section == section):
+            names.append(command.name)
+    return tuple(names)
 
 
 def _vendor_standard_commands(vendor: str) -> list[CollectCommand]:

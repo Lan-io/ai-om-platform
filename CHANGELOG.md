@@ -187,6 +187,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   36 subtests, exit 0. `pyright src tests` 0 errors.
 - **Review round 8 (PR #90)**: A `replaces` edit whose new logical name
   already belongs to another command leaves the command table unchanged.
+  `section_command_names` applies the same profiles collect applies, so the
+  parser chain rejects that collision too.
   A rename applies only for H3C alarms, the section whose parser recomputes
   names through `section_command_names`. Other sections may change the CLI
   string and must keep the logical name. A command declared for exactly one
@@ -202,7 +204,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   a stored row. The USG9560 `V500R001C60SPC500` gate and the five rejecting
   H3C devices stay unevaluated. No Basic command, P0–P3, threshold,
   deduction, Task Scheduler, or production data change.
-- **Tests (round 8)**: `pytest tests` 681 passed, 0 failed, 0 skipped,
+- **Tests (round 8)**: `pytest tests` 682 passed, 0 failed, 0 skipped,
   40 subtests, exit 0. `pyright src tests` 0 errors.
 
 ### LAN-148: Parse USG9560 and AC6005 standard environment tables (2026-10-21)

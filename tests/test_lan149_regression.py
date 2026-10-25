@@ -570,6 +570,49 @@ class TestSeriesCommandSelection(unittest.TestCase):
         )
         self.assertEqual(names, H3C_ALARM_CANDIDATES)
 
+    def test_other_section_append_blocks_a_later_rename_to_that_name(self) -> None:
+        logs_append = SeriesProfile(
+            vendor="H3C",
+            series=(_LAB_MODEL,),
+            section="logs",
+            verified_software="fixture",
+            commands=(
+                SeriesCommand(
+                    name="logfile",
+                    command="display logfile",
+                    replaces=None,
+                ),
+            ),
+        )
+        alarm_rename = SeriesProfile(
+            vendor="H3C",
+            series=(_LAB_MODEL,),
+            section="alarms",
+            verified_software="fixture",
+            commands=(
+                SeriesCommand(
+                    name="logfile",
+                    command="display alarm current",
+                    replaces="alarm",
+                ),
+            ),
+        )
+        with _extra_series(logs_append, alarm_rename):
+            edited = get_standard_commands("H3C", model=_LAB_MODEL, software="fixture")
+            names = section_command_names(
+                "H3C",
+                "alarms",
+                H3C_ALARM_CANDIDATES,
+                _LAB_MODEL,
+                software="fixture",
+            )
+        collected = {c.name: c.command for c in edited}
+        self.assertEqual(collected["alarm"], "display alarm")
+        self.assertEqual(collected["logfile"], "display logfile")
+        self.assertEqual([c.name for c in edited].count("logfile"), 1)
+        self.assertNotIn("display alarm current", collected.values())
+        self.assertEqual(names, H3C_ALARM_CANDIDATES)
+
     def test_rename_outside_plumbed_alarms_is_rejected(self) -> None:
         verified = "5.160 (USG9560 V500R001C60SPC500)"
         rename_logs = SeriesProfile(

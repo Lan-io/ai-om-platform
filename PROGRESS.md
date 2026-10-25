@@ -197,8 +197,9 @@
     `src tests`: 0 errors. Do not merge until review.
   - Review round 8 (PR #90): a `replaces` edit whose new logical name already
     belongs to another command leaves the table unchanged, so collect cannot
-    record two rows with the same name. `section_command_names` sees the
-    vendor's other logical names and rejects that collision too. A rename
+    record two rows with the same name. `section_command_names` applies the
+    same profiles collect applies, so a name another section already took is
+    rejected on the parser chain too. A rename
     applies only for H3C alarms, the section whose parser recomputes names.
     Other sections may change the CLI string and must keep the logical name,
     so a logs rename cannot drop `logbuffer` without a `command_failed`
@@ -220,7 +221,7 @@
     alarms label. The warning text is unchanged, so the parameter stays.
     No Basic command,
     P0–P3, threshold, deduction, Task Scheduler, or production data change.
-    `pytest tests`: 681 passed, 0 failed, 0 skipped, 40 subtests. pyright
+    `pytest tests`: 682 passed, 0 failed, 0 skipped, 40 subtests. pyright
     `src tests`: 0 errors. Do not merge until review.
 - **LAN-148 (Done)**: Merged on main as `38208d9`. Huawei standard environment parsing now
   reads the USG `No Present mode State Num` power row and the `Slotid` /
