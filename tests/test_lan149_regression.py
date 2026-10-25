@@ -778,10 +778,11 @@ class TestUsgTemperature(unittest.TestCase):
         """
         path = _FIXTURES / "huawei_usg9560_standard" / "temperature.txt"
         raw = path.read_bytes()
-        self.assertTrue(raw.startswith(b"2026-10-22 14:11:27.630 +08:00\r\n"))
-        self.assertEqual(raw.count(b"\r\n"), 120)
-        self.assertNotIn(b"\n", raw.replace(b"\r\n", b""))
-        text = raw.decode("utf-8")
+        # Checkout may rewrite the stored line endings (0bb445f). The
+        # provenance check compares normalized text, not raw CRLF bytes.
+        text = raw.decode("utf-8").replace("\r\n", "\n")
+        self.assertTrue(text.startswith("2026-10-22 14:11:27.630 +08:00\n"))
+        self.assertEqual(text.count("\n"), 120)
         lines = text.splitlines()
         self.assertEqual(len(lines), 120)
         wide = "PCB       I2C Addr Chl  Status  Minor Major Fatal Adj_speed Temp"
