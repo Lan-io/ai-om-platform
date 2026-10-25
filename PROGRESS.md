@@ -83,9 +83,9 @@
   `command_failed` hint: execution failures and successful invalid output
   are both named, a chain that did run a command is not called "all failed",
   and a second warning is not added.
-  The generic chain is the parser's own declared input (`_ALARM_INPUTS`);
-  `section_command_names` takes it from the caller and only applies series
-  edits, so a new vendor or section needs no registry entry.
+  The generic alarm chain is `H3C_ALARM_CANDIDATES`. `_ALARM_INPUTS` keeps
+  only `logs`. `section_command_names` takes the caller's names and only
+  applies series edits, so a new vendor or section needs no registry entry.
   Every H3C alarm candidate, including the single production `alarm`, is
   read against its own table header: the header's column list places the
   level word, so `Slot Level Info` (3 columns), `Slot CPU Level Info` (4),
@@ -207,13 +207,18 @@
     `environment`) stays untagged. `docs/reporting.md` keeps the
     `foreign_commands` and single merged `command_failed` warning and points
     at `docs/profiles.md` for series selection and H3C alarm layout.
+    H3C `_ALARM_INPUTS` no longer repeats the alarm chain: the only reader
+    was `logs`, and `H3C_ALARM_CANDIDATES` owns the generic alarm names.
     `tests/fixtures/huawei_usg9560_standard/temperature.txt` is the stored
     2026-10-22 `display temperature` capture: 61 NORMAL sensors, `abnormal`
     0, max 61 °C. The previous file was a trimmed excerpt whose E3MB row
     mixed two stored rows (I2C addr 73 with temp 31; the stored addr 73 row
     is temp 36). Wide Slot1 headers, narrow SlotID18/19 headers, and empty
     SlotID16/17 are in that capture. The USG9560 `V500R001C60SPC500` gate
-    and the five rejecting H3C devices stay unevaluated. No Basic command,
+    and the five rejecting H3C devices stay unevaluated.
+    `_foreign_alarm_message` still takes `label`. Its only caller passes the
+    alarms label. The warning text is unchanged, so the parameter stays.
+    No Basic command,
     P0–P3, threshold, deduction, Task Scheduler, or production data change.
     `pytest tests`: 681 passed, 0 failed, 0 skipped, 40 subtests. pyright
     `src tests`: 0 errors. Do not merge until review.

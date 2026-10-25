@@ -36,7 +36,9 @@ _ENV_INPUTS = {
 # ``display alarm``, and trapbuffer is a historical trap buffer, not a
 # current-alarm table.
 H3C_ALARM_CANDIDATES = ("alarm",)
-_ALARM_INPUTS = {"alarms": H3C_ALARM_CANDIDATES, "logs": ("logbuffer",)}
+# Logs only. The generic alarm chain is ``H3C_ALARM_CANDIDATES``, or the
+# tuple the plugin passes in. This mapping does not repeat that chain.
+_ALARM_INPUTS = {"logs": ("logbuffer",)}
 _CLOCK_INPUTS = {"ntp": ("ntp", "ntp_service")}
 
 # %Aug 14 08:43:20:084 2026 hostname MSG

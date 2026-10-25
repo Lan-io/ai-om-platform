@@ -194,6 +194,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   sections stays untagged. `docs/reporting.md` keeps `foreign_commands` and
   the single merged `command_failed` hint and points at `docs/profiles.md`
   for series selection and H3C alarm layout.
+  H3C `_ALARM_INPUTS` keeps only `logs`. The generic alarm chain is
+  `H3C_ALARM_CANDIDATES` alone.
   `tests/fixtures/huawei_usg9560_standard/temperature.txt` is the stored
   2026-10-22 `display temperature` capture (61 NORMAL sensors, abnormal 0).
   The previous fixture was a trimmed excerpt and its E3MB row did not match
