@@ -36,6 +36,39 @@ _ENV_INPUTS = {
 # ``display alarm``, and trapbuffer is a historical trap buffer, not a
 # current-alarm table.
 H3C_ALARM_CANDIDATES = ("alarm",)
+
+
+def h3c_plumbed_inputs() -> dict[str, tuple[str, ...]]:
+    """Sections that read a caller-supplied candidate chain.
+
+    This map is the only rename allow-list. ``parse_h3c_standard`` reads
+    ``alarms`` and no other section. The H3C plugin forwards the map, and
+    command selection asks the plugin before it applies a rename.
+    """
+    return {"alarms": H3C_ALARM_CANDIDATES}
+
+
+def h3c_supplied_alarm_names(
+    chains: Mapping[str, Sequence[str]],
+) -> tuple[str, ...]:
+    """Alarm names from ``chains``, or the generic chain when alarms are absent.
+
+    Any key other than ``alarms`` is a registration error. Command selection
+    calls this before a rename, so an unsupported section does not replace
+    a collected command.
+    """
+    extra = sorted(key for key in chains if key != "alarms")
+    if extra:
+        raise ValueError(
+            "H3C standard parser does not accept renamed candidates for "
+            + ", ".join(extra)
+        )
+    supplied = chains.get("alarms")
+    if supplied is None:
+        return H3C_ALARM_CANDIDATES
+    return tuple(supplied)
+
+
 # Logs only. The generic alarm chain is ``H3C_ALARM_CANDIDATES``, or the
 # tuple the plugin passes in. This mapping does not repeat that chain.
 _ALARM_INPUTS = {"logs": ("logbuffer",)}
@@ -595,7 +628,7 @@ def _parse_alarms(
     names = H3C_ALARM_CANDIDATES if alarm_names is None else tuple(alarm_names)
     # The single production ``alarm`` command goes through the same validation
     # as a chain, so non-table text cannot read as zero alarms.
-    table, alarm_names, foreign = _select_alarm_chain(outputs, names)
+    table, alarm_names, foreign, outcome = _select_alarm_chain(outputs, names)
     active_lines = list(table.rows)
     alarm_inputs: Mapping[str, Sequence[str]] = {
         "alarms": alarm_names,
@@ -631,6 +664,12 @@ def _parse_alarms(
         events=events,
         inputs=alarm_inputs,
     )
+    # ``rows`` / ``empty`` are a real table, including an explicit no-alarm
+    # line and a header with no data rows. ``unevaluated`` is blank, rejected,
+    # or non-table text. load_day uses this field so a trailing blank success
+    # is not a valid zero. Huawei and DPtech do not set it and keep the
+    # older blank-success rule.
+    payload["alarm_outcome"] = outcome
     if foreign:
         # Not an ``inputs`` source and not a valid zero. load_day folds these
         # names into the same ``command_failed`` hint as any rejected or blank
@@ -767,13 +806,17 @@ def _read_alarm_candidate(text: str) -> _AlarmCandidate:
 def _select_alarm_chain(
     outputs: dict[str, str],
     names: Sequence[str],
-) -> tuple[_AlarmCandidate, tuple[str, ...], tuple[str, ...]]:
+) -> tuple[_AlarmCandidate, tuple[str, ...], tuple[str, ...], str]:
     """Walk the candidate chain. Declare only blank, rejected, or alarm-table candidates.
 
     A later candidate is not merged after a valid table. Foreign or unparsed
     text is left out of ``inputs``. When no candidate is an alarm table, those
     names are returned separately so a successful non-table cannot cover the
     section or be described as an execution failure.
+
+    The outcome is ``rows`` or ``empty`` only when a candidate stopped the
+    chain. Blank and rejected text fall through. Falling off the end is
+    ``unevaluated``, not a valid zero.
     """
     declared: list[str] = []
     foreign: list[str] = []
@@ -783,9 +826,11 @@ def _select_alarm_chain(
             foreign.append(name)
             continue
         declared.append(name)
-        if candidate.kind in {"empty", "rows"}:
-            return candidate, tuple(declared), ()
-    return _NO_ALARM_TABLE, tuple(declared), tuple(foreign)
+        if candidate.kind == "rows":
+            return candidate, tuple(declared), (), "rows"
+        if candidate.kind == "empty":
+            return candidate, tuple(declared), (), "empty"
+    return _AlarmCandidate("unevaluated"), tuple(declared), tuple(foreign), "unevaluated"
 
 
 def _max_severity(levels: Sequence[str]) -> str | None:

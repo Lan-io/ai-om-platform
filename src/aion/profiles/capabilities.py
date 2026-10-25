@@ -6,12 +6,13 @@ only when the existing command's ``section`` is the profile's section. A
 missing target, a target in another section, or a new name that already
 belongs to another command leaves the table unchanged and does not append.
 A rename (the new logical name differs from the replaced name) applies only
-for sections in ``RENAME_PLUMBED_SECTIONS``. Other sections may change the
-CLI string and must keep the logical name. Selection uses the inventory
-``model`` text and a software version string. It does not read device id,
-hostname, address, or the report date. An unknown model, or a model whose
-recorded software does not contain the verified token, keeps the generic
-table. Missing or blank software is not verified.
+when the vendor plugin's ``plumbed_sections`` map includes that section.
+The parser owns the map. Other sections may change the CLI string and must
+keep the logical name. Selection uses the inventory ``model`` text and a
+software version string. It does not read device id, hostname, address, or
+the report date. An unknown model, or a model whose recorded software does
+not contain the verified token, keeps the generic table. Missing or blank
+software is not verified.
 """
 
 from __future__ import annotations
@@ -33,9 +34,9 @@ class SeriesCommand:
     ``section`` is the profile's section, and keeps the generic ``required``
     flag. A missing target, a target in another section, or a new name that
     already names another command leaves the table unchanged and does not
-    append. A different logical name is applied only for a plumbed section.
-    ``None`` appends a new optional command in the profile's section when
-    that name is absent.
+    append. A different logical name is applied only when the parser reads
+    that section's renamed candidates. ``None`` appends a new optional
+    command in the profile's section when that name is absent.
     """
 
     name: str
@@ -52,14 +53,6 @@ class SeriesProfile:
     section: str
     commands: tuple[SeriesCommand, ...]
     verified_software: str
-
-
-# Sections whose parsers recompute logical names through
-# ``section_command_names``. A ``replaces`` edit may change the logical name
-# only here. Elsewhere it may change the CLI string and must keep the name,
-# because the parser still reads the original key and would otherwise see
-# empty text with no ``command_failed``.
-RENAME_PLUMBED_SECTIONS: frozenset[tuple[str, str]] = frozenset({("H3C", "alarms")})
 
 
 # USG9560 software V500R001C60SPC500 accepts ``display temperature`` and
@@ -160,7 +153,46 @@ def _apply_profiles(
             out = _apply_one(
                 out, spec, vendor=profile.vendor, section=profile.section
             )
+    _require_unique_names(out)
     return out
+
+
+def _rename_plumbed(vendor: str) -> frozenset[str]:
+    """Sections whose parser reads series-edited logical names.
+
+    The vendor plugin's ``plumbed_sections`` is the owner. A plugin without
+    that map accepts no renames. The method validates the map, so a section
+    the parser does not read raises before a command table changes.
+    """
+    from aion.vendors import get_plugin
+
+    plugin = get_plugin(vendor)
+    if plugin is None:
+        return frozenset()
+    method = getattr(plugin, "plumbed_sections", None)
+    if not callable(method):
+        return frozenset()
+    declared = method()
+    if not isinstance(declared, dict):
+        raise ValueError(f"{vendor} plumbed_sections must return a dict")
+    sections: set[str] = set()
+    for key in declared:
+        if not isinstance(key, str) or not key:
+            raise ValueError(f"{vendor} plumbed section must be a non-empty string")
+        sections.add(key)
+    return frozenset(sections)
+
+
+def _require_unique_names(commands: Sequence[CollectCommand]) -> None:
+    """Reject a table that would store two rows under one logical name."""
+    seen: set[str] = set()
+    for command in commands:
+        if command.name in seen:
+            raise ValueError(
+                "series profile produced duplicate logical command name "
+                f"{command.name!r}"
+            )
+        seen.add(command.name)
 
 
 def apply_series_commands(
@@ -170,6 +202,7 @@ def apply_series_commands(
     software: str | None = None,
 ) -> list[CollectCommand]:
     """Return ``commands`` with registered series replacements applied."""
+    _rename_plumbed(vendor)
     return _apply_profiles(commands, _matching_profiles(vendor, model, software))
 
 
@@ -186,13 +219,13 @@ def _apply_one(
     ``section`` is ``section``. A missing target, a command that belongs to
     another section, or a new name that already names a different command
     returns ``commands`` unchanged. A rename (``spec.name != spec.replaces``)
-    outside ``RENAME_PLUMBED_SECTIONS`` does the same. ``replaces is None``
+    for a section the parser does not read does the same. ``replaces is None``
     appends an optional command in ``section`` when that name is absent.
     """
     if spec.replaces is not None:
         if any(old.name == spec.name and old.name != spec.replaces for old in commands):
             return commands
-        if spec.name != spec.replaces and (vendor, section) not in RENAME_PLUMBED_SECTIONS:
+        if spec.name != spec.replaces and section not in _rename_plumbed(vendor):
             return commands
         found = False
         replaced: list[CollectCommand] = []
@@ -247,6 +280,7 @@ def section_command_names(
     """
     if not generic_names:
         return ()
+    _rename_plumbed(vendor)
     table = _vendor_standard_commands(vendor)
     original_names = {command.name for command in table}
     rows = list(table)

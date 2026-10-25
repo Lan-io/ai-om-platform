@@ -346,17 +346,18 @@ def _split_failed_empty(
     return failed, empty_ok
 
 
-def _uncovered_section_message(
+def _section_gap_message(
     label: str,
     tried: list[str],
     results: dict[str, tuple[bool, str, int | None, bool | None]],
 ) -> str | None:
-    """``command_failed`` text when no attempted command covers the section.
+    """Wording for a section that has no usable command. None when ``tried`` is empty.
 
-    None when the parser's selected command succeeded, including a legitimate
-    empty or whitespace-only result. Callers keep the historical wording.
+    Does not decide coverage. A blank-only chain uses the empty-success
+    sentence. A mix names both groups. An all-failure chain keeps the
+    historical 「全部失败」 sentence.
     """
-    if not tried or _fallback_is_covered(tried, results):
+    if not tried:
         return None
     failed, empty_ok = _split_failed_empty(tried, results)
     error = next((results[name][1] for name in failed if results[name][1]), "")
@@ -367,35 +368,86 @@ def _uncovered_section_message(
             f"{'、'.join(failed)} 失败{detail}），"
             f"{label}状态未评估，不得当作正常。"
         )
+    if empty_ok:
+        return (
+            f"{label}采集无可用输出（{'、'.join(empty_ok)} 成功但为空），"
+            f"{label}状态未评估，不得当作正常。"
+        )
     return (
         f"{label}采集命令全部失败（{'、'.join(tried)}{detail}），"
         f"{label}状态未评估，不得当作正常。"
     )
 
 
+def _uncovered_section_message(
+    label: str,
+    tried: list[str],
+    results: dict[str, tuple[bool, str, int | None, bool | None]],
+) -> str | None:
+    """``command_failed`` text when no attempted command covers the section.
+
+    None when the parser's selected command succeeded, including a legitimate
+    empty or whitespace-only result. Callers keep the historical wording.
+    An H3C alarm chain with ``alarm_outcome`` does not use this coverage rule.
+    """
+    if not tried or _fallback_is_covered(tried, results):
+        return None
+    return _section_gap_message(label, tried, results)
+
+
+def _alarm_chain_outcome(alarms: Any) -> str | None:
+    """Parser chain result, or None when the payload has no outcome field.
+
+    ``rows`` and ``empty`` are an accepted alarm table. ``empty`` includes an
+    explicit no-alarm line and a recognized header with no data rows.
+    ``unevaluated`` means the chain accepted no table. Missing means the
+    older coverage rule, including a Huawei blank ``alarm_active`` success.
+    """
+    if not isinstance(alarms, dict):
+        return None
+    raw = alarms.get("alarm_outcome")
+    if raw in {"rows", "empty", "unevaluated"}:
+        return str(raw)
+    return None
+
+
 def _alarm_section_warning(
     tried: list[str],
     results: dict[str, tuple[bool, str, int | None, bool | None]],
     foreign: list[str],
+    outcome: str | None = None,
 ) -> tuple[str, str] | None:
     """One unevaluated hint for an alarm chain that accepted no table.
 
     ``tried`` are blank or rejected names still declared in ``inputs``.
     ``foreign`` are successful outputs the parser refused as alarm text.
-    A declared command with payload is a real table or a valid zero and
-    stays silent. Rejected, blank, and invalid successes share one warning
-    so a later non-table success is not dropped, and a chain that did
-    execute a command is not described as every command failing.
+    ``outcome`` ``rows`` or ``empty`` is a real table or a valid zero and
+    stays silent. ``unevaluated`` does not treat a trailing blank success as
+    coverage. Without ``outcome``, a declared command with payload stays
+    silent, which keeps the Huawei blank-output rule. Rejected, blank, and
+    invalid successes share one warning so a later non-table success is not
+    dropped, and a chain that did execute a command is not described as
+    every command failing.
     """
     label = _SECTION_LABELS["alarms"]
+    if outcome in {"rows", "empty"}:
+        return None
+    forced = outcome == "unevaluated"
     invalid = [name for name in foreign if name not in tried]
     if not invalid:
-        message = _uncovered_section_message(label, tried, results)
+        if forced:
+            message = _section_gap_message(label, tried, results)
+        else:
+            message = _uncovered_section_message(label, tried, results)
         if message is None:
-            return None
+            if not forced:
+                return None
+            message = f"{label}采集无可用输出，{label}状态未评估，不得当作正常。"
         return message, "meta_standard.json"
     # ``tried`` names are already present in ``results``.
-    if any(
+    # An explicit unevaluated outcome already means none of this payload is
+    # an alarm table. Without that field, payload still covers the section.
+    if not forced and any(
         _command_has_payload(results[name][0], results[name][2], results[name][3])
         for name in tried
     ):
@@ -437,6 +489,7 @@ def _command_failure_warnings(
     sections: list[tuple[str, list[str]]],
     sources: dict[str, str] | None = None,
     foreign_alarms: list[str] | None = None,
+    alarm_outcome: str | None = None,
 ) -> None:
     """Section not evaluated: not the same as a successful empty command.
 
@@ -475,7 +528,9 @@ def _command_failure_warnings(
         tried = [name for name in inputs if name in results]
         label = _SECTION_LABELS[key]
         if key == "alarms":
-            hinted = _alarm_section_warning(tried, results, foreign_alarms or [])
+            hinted = _alarm_section_warning(
+                tried, results, foreign_alarms or [], alarm_outcome
+            )
             if hinted is None:
                 continue
             message, source_file = hinted
@@ -900,6 +955,7 @@ def _build_device(
         _declared_inputs(environment, alarms, clock),
         _environment_sources(environment),
         foreign_alarms=_foreign_alarm_names(alarms),
+        alarm_outcome=_alarm_chain_outcome(alarms),
     )
 
     backup = _read_json_object(device_dir / "config_backup.json", rec.parse_warnings)

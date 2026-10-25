@@ -206,6 +206,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   deduction, Task Scheduler, or production data change.
 - **Tests (round 8)**: `pytest tests` 682 passed, 0 failed, 0 skipped,
   40 subtests, exit 0. `pyright src tests` 0 errors.
+- **Review round 9 (PR #90)**: H3C alarms record `alarm_outcome`. `rows` and
+  `empty` (explicit no-alarm text, or a recognized header with no data rows)
+  are a valid result. `unevaluated` keeps one `command_failed` hint when the
+  only successes are blank, including a rejected primary plus a blank
+  fallback. Huawei and DPtech do not set the field, so a blank Huawei
+  `alarm_active` success stays silent. The rename allow-list is
+  `h3c_plumbed_inputs()` (alarms only), read by the H3C plugin.
+  `RENAME_PLUMBED_SECTIONS` is removed. A section the parser does not read
+  raises when commands are selected, so the generic command is not replaced.
+  `verified_software` still gates USG9560: another release, a missing
+  identity, or an unreadable identity keeps `display temperature all`.
+  `tests/fixtures/huawei_usg9560_standard/temperature.txt` is the full
+  2026-10-22 14:11:27 `display temperature` probe (120 CRLF lines, 61
+  NORMAL sensors), not an excerpt. The five rejecting H3C devices stay
+  unevaluated. No Basic command, P0–P3, threshold, deduction, Task
+  Scheduler, or production data change.
+- **Tests (round 9)**: `pytest tests` 686 passed, 0 failed, 0 skipped,
+  40 subtests, exit 0. `pyright src tests` 0 errors.
 
 ### LAN-148: Parse USG9560 and AC6005 standard environment tables (2026-10-21)
 - **Scope**: `src/aion/parsers/huawei_standard.py` (power, fan, and temperature

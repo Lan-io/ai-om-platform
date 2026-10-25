@@ -9,7 +9,11 @@ from __future__ import annotations
 from typing import Any
 
 from aion.parsers.h3c_basic import parse_h3c_basic
-from aion.parsers.h3c_standard import H3C_ALARM_CANDIDATES, parse_h3c_standard
+from aion.parsers.h3c_standard import (
+    h3c_plumbed_inputs,
+    h3c_supplied_alarm_names,
+    parse_h3c_standard,
+)
 from aion.profiles.basic import CollectCommand, _H3C_BASIC
 from aion.profiles.capabilities import section_command_names
 from aion.profiles.standard import _H3C_STANDARD
@@ -37,6 +41,18 @@ class H3CPlugin:
             return list(_H3C_STANDARD)
         raise ValueError(self.not_implemented_message(profile, device_type))
 
+    def plumbed_sections(self) -> dict[str, tuple[str, ...]]:
+        """Sections whose parser reads series-edited logical names.
+
+        ``h3c_plumbed_inputs`` is the owner. This method rejects a section
+        the parser does not read, before command selection can rename it.
+        """
+        declared = {
+            section: tuple(names) for section, names in h3c_plumbed_inputs().items()
+        }
+        h3c_supplied_alarm_names(declared)
+        return declared
+
     def parse(
         self,
         profile: str,
@@ -47,14 +63,20 @@ class H3CPlugin:
         if profile == "basic":
             return parse_h3c_basic(raw_outputs)
         if profile == "standard":
-            alarm_names = section_command_names(
-                self.vendor,
-                "alarms",
-                H3C_ALARM_CANDIDATES,
-                model,
-                software=software,
+            chains = {
+                section: section_command_names(
+                    self.vendor,
+                    section,
+                    generic,
+                    model,
+                    software=software,
+                )
+                for section, generic in self.plumbed_sections().items()
+            }
+            return parse_h3c_standard(
+                raw_outputs,
+                alarm_names=h3c_supplied_alarm_names(chains),
             )
-            return parse_h3c_standard(raw_outputs, alarm_names=alarm_names)
         return {}
 
     def skip_reason(self, profile: str, device_type: str | None = None) -> str | None:

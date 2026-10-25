@@ -76,7 +76,7 @@ The fallback is chosen by blank text, not by parse success. Each parser keeps th
 
 ### Empty accepted output is success
 
-An accepted command with empty output is success with count 0. An empty `alarm_active` is `active_count=0`, not a failure. Empty logs, `NO alarm`, and `There is no ... information` are all silent. Only a command that failed (or a whitespace-only primary followed by a failed fallback) warns.
+An accepted command with empty output is success with count 0. An empty `alarm_active` is `active_count=0`, not a failure. Empty logs, `NO alarm`, and `There is no ... information` are all silent. Only a command that failed (or a whitespace-only primary followed by a failed fallback) warns. H3C active alarms are the exception: `alarm_outcome=unevaluated` means a blank candidate is not a valid zero, while `empty` (explicit no-alarm text, or a header with no data rows) and `rows` are. Huawei blank `alarm_active` has no `alarm_outcome` and stays silent.
 
 ### Fixtures drive tests
 

@@ -223,6 +223,34 @@
     P0–P3, threshold, deduction, Task Scheduler, or production data change.
     `pytest tests`: 682 passed, 0 failed, 0 skipped, 40 subtests. pyright
     `src tests`: 0 errors. Do not merge until review.
+  - Review round 9 (PR #90): an H3C alarm chain records `alarm_outcome`.
+    `rows` and `empty` (explicit `NO alarm` / `No alarm information.`, or a
+    recognized header with no data rows) are a valid result and do not warn.
+    `unevaluated` is blank, rejected, or non-table text. A blank `ok` primary,
+    and a rejected primary followed by a blank fallback, keep one merged
+    `command_failed` hint. Huawei and DPtech payloads have no
+    `alarm_outcome`, so a blank Huawei `alarm_active` success stays silent.
+    The rename allow-list is `h3c_plumbed_inputs()` (alarms only). Collect
+    reads it from the H3C plugin. `RENAME_PLUMBED_SECTIONS` is gone. A section
+    the parser does not read raises at command selection, before a rename can
+    drop the generic command. Missing, cross-section, and duplicate-name
+    `replaces` edits still leave the table unchanged. `verified_software`
+    remains the USG9560 gate: the verified token selects `display temperature`;
+    another release, a missing identity, and an unreadable identity keep
+    `display temperature all`. Other vendors and unregistered models keep
+    their generic tables.
+    `tests/fixtures/huawei_usg9560_standard/temperature.txt` is byte-for-byte
+    the 2026-10-22 14:11:27 `display temperature` probe (120 CRLF lines, 61
+    NORMAL sensors). Nothing was omitted. Wide headers with a 63-dash rule,
+    narrow SlotID18/19 headers with a 65-dash rule, and bare SlotID16/17 are
+    in that capture. The day's scheduled file is only the rejected
+    `display temperature all`. Later saved copies of the same command keep
+    the layout and differ in the timestamp and a few Temp values.
+    The five rejecting H3C devices stay unevaluated: no verified current-alarm
+    source was added. No Basic command, P0–P3, threshold, deduction, Task
+    Scheduler, or production data change. `pytest tests`: 686 passed,
+    0 failed, 0 skipped, 40 subtests. pyright `src tests`: 0 errors.
+    Do not merge until review.
 - **LAN-148 (Done)**: Merged on main as `38208d9`. Huawei standard environment parsing now
   reads the USG `No Present mode State Num` power row and the `Slotid` /
   `Present` / `FanSpeed` fan block, and the AC sensor-name temperature row,
