@@ -218,12 +218,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `verified_software` still gates USG9560: another release, a missing
   identity, or an unreadable identity keeps `display temperature all`.
   `tests/fixtures/huawei_usg9560_standard/temperature.txt` is the full
-  2026-10-22 14:11:27 `display temperature` probe (120 CRLF lines, 61
-  NORMAL sensors), not an excerpt. The five rejecting H3C devices stay
+  2026-10-22 14:11:27 `display temperature` probe (git blob: 120 LF lines,
+  61 NORMAL sensors), not an excerpt. The five rejecting H3C devices stay
   unevaluated. No Basic command, P0–P3, threshold, deduction, Task
   Scheduler, or production data change.
 - **Tests (round 9)**: `pytest tests` 686 passed, 0 failed, 0 skipped,
   40 subtests, exit 0. `pyright src tests` 0 errors.
+- **Final verification (PR #90)**: The temperature provenance test compares
+  newline-normalized text. The git blob is 120 LF lines; a checkout may
+  rewrite those endings, and the test does not require raw CRLF bytes.
+  `docs/profiles.md` says the same. No command-selection or parser change.
+  No Basic command, P0–P3, threshold, deduction, Task Scheduler, or
+  production data change.
+- **Tests (final verification)**: `pytest tests` 686 passed, 0 failed,
+  0 skipped, 40 subtests, exit 0. `pyright src tests` 0 errors.
 
 ### LAN-148: Parse USG9560 and AC6005 standard environment tables (2026-10-21)
 - **Scope**: `src/aion/parsers/huawei_standard.py` (power, fan, and temperature

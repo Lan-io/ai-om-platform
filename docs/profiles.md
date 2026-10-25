@@ -114,8 +114,9 @@ USG9560 软件 V500R001C60SPC500 不接受 `display temperature all`
 解析器读不到的分区如果被写进这张表，选命令时直接报错，不会先把原命令换掉。
 其他分区的 `replaces` 只能更换 CLI 字符串，逻辑名必须保持不变；改名会被拒绝，原命令和该分区的未评估提示都还在。
 错误的系列登记因此不能删掉另一分区的采集，也不能压掉该分区的未评估提示。
-回归夹具 `tests/fixtures/huawei_usg9560_standard/temperature.txt` 与 2026-10-22 14:11:27
-只读探测保存的 `display temperature` 全文逐字节相同（120 行 CRLF，61 条 NORMAL 传感器，`abnormal` 为 0）。
+回归夹具 `tests/fixtures/huawei_usg9560_standard/temperature.txt` 是 2026-10-22 14:11:27
+只读探测保存的 `display temperature` 全文。Git 对象为 120 行 LF，61 条 NORMAL 传感器，`abnormal` 为 0。
+检出可能改写行尾，回归比较的是换行归一化后的文本，不要求原始 CRLF 字节相同。
 没有删节，也不是按解析器手写的。当日定时采集里只有被拒绝的 `display temperature all`。
 Slot1/4/5/9/10/11 是宽表头加 63 个减号；SlotID18/19 是窄表头加 65 个减号；SlotID16/17 只有槽位标题。
 这些差异都在原文里。之后落盘的同命令文本只改了时间戳和少数 Temp 数值，表头、分隔线和列间距不变。

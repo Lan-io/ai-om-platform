@@ -770,7 +770,9 @@ class TestUsgTemperature(unittest.TestCase):
         """The fixture is the full 2026-10-22 probe, not a rebuilt excerpt.
 
         Compared offline with the saved ``display temperature`` text from
-        2026-10-22 14:11:27.630 +08:00. Same 120 CRLF lines, same headers,
+        2026-10-22 14:11:27.630 +08:00. The git blob stores 120 LF lines.
+        Checkout may rewrite those endings, so this check compares
+        newline-normalized text, not raw CRLF bytes. Same headers,
         separators, column spacing, and sensor rows. Nothing was omitted.
         Slot 1/4/5/9/10/11 use the wide header and a 63-dash rule. Slot 18/19
         use the narrow header and a 65-dash rule. SlotID16 and SlotID17 are
@@ -778,8 +780,8 @@ class TestUsgTemperature(unittest.TestCase):
         """
         path = _FIXTURES / "huawei_usg9560_standard" / "temperature.txt"
         raw = path.read_bytes()
-        # Checkout may rewrite the stored line endings (0bb445f). The
-        # provenance check compares normalized text, not raw CRLF bytes.
+        # The git blob is LF. Checkout may rewrite it as CRLF. Compare
+        # normalized text, not raw line-ending bytes.
         text = raw.decode("utf-8").replace("\r\n", "\n")
         self.assertTrue(text.startswith("2026-10-22 14:11:27.630 +08:00\n"))
         self.assertEqual(text.count("\n"), 120)

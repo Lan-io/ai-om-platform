@@ -239,9 +239,9 @@
     another release, a missing identity, and an unreadable identity keep
     `display temperature all`. Other vendors and unregistered models keep
     their generic tables.
-    `tests/fixtures/huawei_usg9560_standard/temperature.txt` is byte-for-byte
-    the 2026-10-22 14:11:27 `display temperature` probe (120 CRLF lines, 61
-    NORMAL sensors). Nothing was omitted. Wide headers with a 63-dash rule,
+    `tests/fixtures/huawei_usg9560_standard/temperature.txt` is the
+    2026-10-22 14:11:27 `display temperature` probe. The git blob is 120 LF
+    lines and 61 NORMAL sensors. Nothing was omitted. Wide headers with a 63-dash rule,
     narrow SlotID18/19 headers with a 65-dash rule, and bare SlotID16/17 are
     in that capture. The day's scheduled file is only the rejected
     `display temperature all`. Later saved copies of the same command keep
@@ -251,6 +251,12 @@
     Scheduler, or production data change. `pytest tests`: 686 passed,
     0 failed, 0 skipped, 40 subtests. pyright `src tests`: 0 errors.
     Do not merge until review.
+  - Final verification (PR #90): the temperature provenance test compares
+    newline-normalized text. The git blob is LF; checkout may rewrite it
+    as CRLF, so the test does not require raw CRLF bytes. `docs/profiles.md`
+    matches that. Command selection and parsers are unchanged.
+    `pytest tests`: 686 passed, 0 failed, 0 skipped, 40 subtests.
+    pyright `src tests`: 0 errors. Do not merge until review.
 - **LAN-148 (Done)**: Merged on main as `38208d9`. Huawei standard environment parsing now
   reads the USG `No Present mode State Num` power row and the `Slotid` /
   `Present` / `FanSpeed` fan block, and the AC sensor-name temperature row,
