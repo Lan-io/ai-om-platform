@@ -134,11 +134,18 @@ HTML「巡检设备一览」备份列展示上述中文。登记表「配置备�
   `inputs`，因此不能挡住失败的 `temperature`。DPtech 电源/风扇在各自命令为空时读 `environment`。Huawei `trapbuffer` 单独记为
   `inputs.traps`，不是 `logbuffer` 或 `alarm_active` 的回退：这两条成功（包括输出为空）不能压掉 `trapbuffer` 失败；
   `trapbuffer` 本身成功但输出为空或只有空白时不提示。未读取的命令不得写入 `inputs`，否则一条成功的无关命令会压掉
-  `command_failed`。HTML 以 P3
-  提示列出。登记表单独一列「解析提示」展示当日 `analysis.json` 中按 `device_id` 的短摘要；有内容标黄，无则空；**不并入风险/异常摘要，不改
+  `command_failed`。HTML 以 P3 提示列出。登记表单独一列「解析提示」展示当日 `analysis.json` 中按 `device_id` 的短摘要；有内容标黄，无则空；**不并入风险/异常摘要，不改
   `risk_engine`**。仅有解析提示、无风险项的设备在 `inspected[].outcome` 记为 `parse_warning`（HTML 显示「解析待确认」），计入
   `counts.parse_warning_devices` 与 `charts.outcome` 的 `parse_warning` 切片，不计入 `ok_devices`；
   `ok` / `parse_warning` / `risk` 三者互斥（有风险即 `risk`），仍不扣分。
+- 系列选择和 H3C 告警表布局以 `docs/profiles.md` 为准。这里只记未评估提示：被拒绝或空白的候选仍写入
+  `inputs`。成功但不是告警表的输出不写入 `inputs`，记在 `foreign_commands`，不能当成 0 条告警。整条链都没有
+  告警表时，拒绝或空白的候选与这些无效输出合成一条 `command_failed`：写明哪个候选执行失败、哪个成功但为空、
+  哪个成功但不是告警表，不另发第二条，也不把仍有成功候选的链写成「全部失败」。
+  H3C 告警 JSON 带 `alarm_outcome`。`rows` 是有数据行的告警表。`empty` 是明确无告警（`NO alarm` /
+  `No alarm information.`）或有合法表头但没有数据行，这两种都是有效 0 条，不提示。`unevaluated` 表示整条链
+  没有接受告警表：只有空白的成功候选，或主命令失败后回退也只有空白，都保留这一条未评估提示。没有该字段的
+  旧数据和 Huawei / DPtech 仍用原来的覆盖规则，Huawei 空白 `alarm_active` 成功不提示。
 
 ## 跨日风险与资源趋势
 

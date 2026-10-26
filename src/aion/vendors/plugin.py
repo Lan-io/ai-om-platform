@@ -27,8 +27,20 @@ class VendorPlugin(Protocol):
         """Return the command table for ``profile`` (copy; do not mutate shared lists)."""
         ...
 
-    def parse(self, profile: str, raw_outputs: dict[str, str]) -> dict[str, Any]:
-        """Parse collected raw outputs for ``profile``."""
+    def parse(
+        self,
+        profile: str,
+        raw_outputs: dict[str, str],
+        model: str | None = None,
+        software: str | None = None,
+    ) -> dict[str, Any]:
+        """Parse collected raw outputs for ``profile``.
+
+        ``model`` is the inventory model. ``software`` is the same-day basic
+        identity version when standard collect has one. A plugin may use both
+        to choose candidate names before calling the parser. Unknown or
+        omitted values keep the generic parse.
+        """
         ...
 
     def skip_reason(self, profile: str, device_type: str | None = None) -> str | None:

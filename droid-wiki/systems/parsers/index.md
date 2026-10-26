@@ -41,11 +41,11 @@ A parser takes a dict of logical name to text and returns plain dicts. It must n
 
 Each standard parser has module-level tables such as `_ENV_INPUTS`, `_ALARM_INPUTS` and `_CLOCK_INPUTS`. They list, per JSON section, the logical command names the parser actually reads, in fallback order. They are written into each section as `inputs`.
 
-`load_day` (`src/aion/analysis/load_day.py`) compares these names with `meta_standard.json`. If every command a section reads failed, it emits a `command_failed` parse warning. The warning is visibility only and never deducts score.
+`load_day` (`src/aion/analysis/load_day.py`) compares these names with `meta_standard.json`. If every command a section reads failed, it emits a `command_failed` parse warning. The warning is visibility only and never deducts score. `_uncovered_section_message()` and `_alarm_section_warning()` both classify failed commands and successful empty commands through `_split_failed_empty()`, and both clip an error with `_error_detail()`. An alarm chain that mixes an execution failure with successful non-table text still emits one hint. A name in `tried` is already present in the command meta.
 
 The collection side records `nonblank` on each command in meta. `nonblank` is `bool(text.strip())` and is set in `src/aion/collect.py`, not by the parsers. `bytes` stays the raw byte length. A whitespace-only success has `bytes > 0` and `nonblank` false, so the parser falls through to its fallback. If that fallback failed, the section is flagged. Old meta without `nonblank` keeps the older `bytes` rule.
 
-Declared inputs must match what the parser reads. `tests/test_lan125_regression.py` checks that each declared name exists in the vendor command table and that each name the parser reads from that table is declared.
+Declared inputs must match what the parser reads. `tests/test_lan125_regression.py` checks that each declared name exists in the vendor command table and that each name the parser reads from that table is declared. Reads are found from literal `_text(outputs, "...")` calls and from the names the parser asks for at runtime, so a candidate chain that reads a variable name is covered. The H3C plugin calls `section_command_names` with the parser's generic alarm names (`H3C_ALARM_CANDIDATES`) and passes the edited tuple into `parse_h3c_standard`. The parser does not import `aion.profiles`. There is no separate registry of generic names. Series selection and `replaces` rules are owned by `docs/profiles.md`.
 
 ### Fallback chains
 
@@ -76,7 +76,7 @@ The fallback is chosen by blank text, not by parse success. Each parser keeps th
 
 ### Empty accepted output is success
 
-An accepted command with empty output is success with count 0. An empty `alarm_active` is `active_count=0`, not a failure. Empty logs, `NO alarm`, and `There is no ... information` are all silent. Only a command that failed (or a whitespace-only primary followed by a failed fallback) warns.
+An accepted command with empty output is success with count 0. An empty `alarm_active` is `active_count=0`, not a failure. Empty logs, `NO alarm`, and `There is no ... information` are all silent. Only a command that failed (or a whitespace-only primary followed by a failed fallback) warns. H3C active alarms are the exception: `alarm_outcome=unevaluated` means a blank candidate is not a valid zero, while `empty` (explicit no-alarm text, or a header with no data rows) and `rows` are. Huawei blank `alarm_active` has no `alarm_outcome` and stays silent.
 
 ### Fixtures drive tests
 

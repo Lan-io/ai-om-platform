@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
@@ -453,14 +454,42 @@ def collect_standard(
     )
 
 
+def _recorded_software_version(device_id: str, day: date, root: Path) -> str | None:
+    """Same-day basic ``identity.json`` software, or None when it is absent.
+
+    Standard selection may use this string. It does not open SSH and does not
+    read another day's identity. Missing or unreadable JSON fails closed.
+    """
+    path = data_device_dir(device_id, day, root) / "identity.json"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return None
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    software = payload.get("software_version")
+    if not isinstance(software, str):
+        return None
+    software = software.strip()
+    return software or None
+
+
 def _parse_outputs(
-    profile: str, vendor: str, raw_outputs: dict[str, str]
+    profile: str,
+    vendor: str,
+    raw_outputs: dict[str, str],
+    model: str | None = None,
+    software: str | None = None,
 ) -> dict[str, Any]:
     """Vendor parse dispatch via the plugin registry (R1)."""
     plugin = get_plugin(vendor)
     if plugin is None:
         return {}
-    return plugin.parse(profile, raw_outputs)
+    return plugin.parse(profile, raw_outputs, model=model, software=software)
 
 
 def _write_parsed_outputs(
@@ -526,15 +555,25 @@ def _collect_profile(
     device = get_device(inventory_path, device_id)
     vendor = device["vendor"]
     device_type = device.get("device_type")
+    collect_day = day or date.today()
+    software = (
+        _recorded_software_version(device_id, collect_day, root)
+        if name == "standard"
+        else None
+    )
 
     try:
-        commands = spec.get_commands(vendor, device_type=device_type)
+        commands = spec.get_commands(
+            vendor,
+            device_type=device_type,
+            model=device.get("model"),
+            software=software,
+        )
     except ValueError as exc:
         raise InventoryError(str(exc)) from exc
 
     key_path = resolve_device_ssh_key(device)
 
-    collect_day = day or date.today()
     raw_dir = raw_device_dir(device_id, collect_day, root)
     data_dir = data_device_dir(device_id, collect_day, root)
     raw_dir.mkdir(parents=True, exist_ok=True)
@@ -572,7 +611,13 @@ def _collect_profile(
         required_failed = [r for r in cmd_results if r.required and not r.ok]
         success = len(required_failed) == 0
 
-        parsed = _parse_outputs(name, vendor, raw_outputs)
+        parsed = _parse_outputs(
+            name,
+            vendor,
+            raw_outputs,
+            model=device.get("model"),
+            software=software,
+        )
         _write_parsed_outputs(
             spec,
             parsed=parsed,

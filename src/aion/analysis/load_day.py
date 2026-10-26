@@ -300,11 +300,196 @@ def _fallback_is_covered(
     return chosen_ok
 
 
+def _foreign_alarm_names(alarms: Any) -> list[str]:
+    """Commands whose text was not a parsable alarm table and did not stop the chain."""
+    if not isinstance(alarms, dict):
+        return []
+    raw = alarms.get("foreign_commands")
+    if not isinstance(raw, list):
+        return []
+    return [str(item).strip() for item in raw if isinstance(item, str) and str(item).strip()]
+
+
+def _foreign_alarm_message(label: str, names: list[str]) -> str:
+    """Successful text that is not an alarm table."""
+    return (
+        f"{label}命令有输出（{'、'.join(names)}）但不是告警表或行无法解析，"
+        f"{label}状态未评估，不得当作正常。"
+    )
+
+
+def _error_detail(error: str) -> str:
+    """``：`` plus the first 80 characters of a command error, or empty."""
+    if not error:
+        return ""
+    return f"：{error[:80]}"
+
+
+def _split_failed_empty(
+    tried: list[str],
+    results: dict[str, tuple[bool, str, int | None, bool | None]],
+) -> tuple[list[str], list[str]]:
+    """Partition ``tried`` into execution failures and successful empty reads.
+
+    Every name in ``tried`` is already in ``results``. The caller drops
+    names the meta does not contain. An ok command with payload is in
+    neither list: the parser kept that text.
+    """
+    failed: list[str] = []
+    empty_ok: list[str] = []
+    for name in tried:
+        ok, _error, nbytes, nonblank = results[name]
+        if not ok:
+            failed.append(name)
+        elif not _command_has_payload(ok, nbytes, nonblank):
+            empty_ok.append(name)
+    return failed, empty_ok
+
+
+def _section_gap_message(
+    label: str,
+    tried: list[str],
+    results: dict[str, tuple[bool, str, int | None, bool | None]],
+) -> str | None:
+    """Wording for a section that has no usable command. None when ``tried`` is empty.
+
+    Does not decide coverage. A blank-only chain uses the empty-success
+    sentence. A mix names both groups. An all-failure chain keeps the
+    historical 「全部失败」 sentence.
+    """
+    if not tried:
+        return None
+    failed, empty_ok = _split_failed_empty(tried, results)
+    error = next((results[name][1] for name in failed if results[name][1]), "")
+    detail = _error_detail(error)
+    if empty_ok and failed:
+        return (
+            f"{label}采集无可用输出（{'、'.join(empty_ok)} 成功但为空，"
+            f"{'、'.join(failed)} 失败{detail}），"
+            f"{label}状态未评估，不得当作正常。"
+        )
+    if empty_ok:
+        return (
+            f"{label}采集无可用输出（{'、'.join(empty_ok)} 成功但为空），"
+            f"{label}状态未评估，不得当作正常。"
+        )
+    return (
+        f"{label}采集命令全部失败（{'、'.join(tried)}{detail}），"
+        f"{label}状态未评估，不得当作正常。"
+    )
+
+
+def _uncovered_section_message(
+    label: str,
+    tried: list[str],
+    results: dict[str, tuple[bool, str, int | None, bool | None]],
+) -> str | None:
+    """``command_failed`` text when no attempted command covers the section.
+
+    None when the parser's selected command succeeded, including a legitimate
+    empty or whitespace-only result. Callers keep the historical wording.
+    An H3C alarm chain with ``alarm_outcome`` does not use this coverage rule.
+    """
+    if not tried or _fallback_is_covered(tried, results):
+        return None
+    return _section_gap_message(label, tried, results)
+
+
+def _alarm_chain_outcome(alarms: Any) -> str | None:
+    """Parser chain result, or None when the payload has no outcome field.
+
+    ``rows`` and ``empty`` are an accepted alarm table. ``empty`` includes an
+    explicit no-alarm line and a recognized header with no data rows.
+    ``unevaluated`` means the chain accepted no table. Missing means the
+    older coverage rule, including a Huawei blank ``alarm_active`` success.
+    """
+    if not isinstance(alarms, dict):
+        return None
+    raw = alarms.get("alarm_outcome")
+    if raw in {"rows", "empty", "unevaluated"}:
+        return str(raw)
+    return None
+
+
+def _alarm_section_warning(
+    tried: list[str],
+    results: dict[str, tuple[bool, str, int | None, bool | None]],
+    foreign: list[str],
+    outcome: str | None = None,
+) -> tuple[str, str] | None:
+    """One unevaluated hint for an alarm chain that accepted no table.
+
+    ``tried`` are blank or rejected names still declared in ``inputs``.
+    ``foreign`` are successful outputs the parser refused as alarm text.
+    ``outcome`` ``rows`` or ``empty`` is a real table or a valid zero and
+    stays silent. ``unevaluated`` does not treat a trailing blank success as
+    coverage. Without ``outcome``, a declared command with payload stays
+    silent, which keeps the Huawei blank-output rule. Rejected, blank, and
+    invalid successes share one warning so a later non-table success is not
+    dropped, and a chain that did execute a command is not described as
+    every command failing.
+    """
+    label = _SECTION_LABELS["alarms"]
+    if outcome in {"rows", "empty"}:
+        return None
+    forced = outcome == "unevaluated"
+    invalid = [name for name in foreign if name not in tried]
+    if not invalid:
+        if forced:
+            message = _section_gap_message(label, tried, results)
+        else:
+            message = _uncovered_section_message(label, tried, results)
+        if message is None:
+            if not forced:
+                return None
+            message = f"{label}采集无可用输出，{label}状态未评估，不得当作正常。"
+        return message, "meta_standard.json"
+    # ``tried`` names are already present in ``results``.
+    # An explicit unevaluated outcome already means none of this payload is
+    # an alarm table. Without that field, payload still covers the section.
+    if not forced and any(
+        _command_has_payload(results[name][0], results[name][2], results[name][3])
+        for name in tried
+    ):
+        return None
+    failed, empty_ok = _split_failed_empty(tried, results)
+    # Parser foreign text is an invalid table only when collect also succeeded.
+    # An ok=false row is an execution failure even if leftover text was stored.
+    # A foreign name may be absent from meta; that absence is not a ``tried`` gap.
+    invalid_ok = [
+        name for name in invalid if name not in results or results[name][0]
+    ]
+    failed_foreign = [name for name in invalid if name not in invalid_ok]
+    if not failed and not empty_ok and not failed_foreign:
+        return _foreign_alarm_message(label, invalid_ok), "alarms.json"
+    order: list[str] = []
+    seen: set[str] = set()
+    for name in [*results, *tried, *invalid_ok, *failed_foreign]:
+        if name in failed or name in empty_ok or name in invalid_ok or name in failed_foreign:
+            if name not in seen:
+                seen.add(name)
+                order.append(name)
+    clauses: list[str] = []
+    for name in order:
+        if name in failed or name in failed_foreign:
+            clauses.append(f"{name} 失败{_error_detail(results[name][1])}")
+        elif name in invalid_ok:
+            clauses.append(f"{name} 成功但不是告警表或行无法解析")
+        else:
+            clauses.append(f"{name} 成功但为空")
+    return (
+        f"{label}采集无可用输出（{'，'.join(clauses)}），"
+        f"{label}状态未评估，不得当作正常。"
+    ), "meta_standard.json"
+
+
 def _command_failure_warnings(
     warnings: list[dict[str, Any]],
     meta: Any,
     sections: list[tuple[str, list[str]]],
     sources: dict[str, str] | None = None,
+    foreign_alarms: list[str] | None = None,
+    alarm_outcome: str | None = None,
 ) -> None:
     """Section not evaluated: not the same as a successful empty command.
 
@@ -341,29 +526,24 @@ def _command_failure_warnings(
         if parsed_sources.get(key):
             continue
         tried = [name for name in inputs if name in results]
-        if not tried or _fallback_is_covered(tried, results):
-            continue
         label = _SECTION_LABELS[key]
-        failed = [name for name in tried if not results[name][0]]
-        empty_ok = [
-            name
-            for name in tried
-            if not _command_has_payload(results[name][0], results[name][2], results[name][3])
-            and results[name][0]
-        ]
-        error = next((results[name][1] for name in failed if results[name][1]), "")
-        detail = f"：{error[:80]}" if error else ""
-        if empty_ok and failed:
-            message = (
-                f"{label}采集无可用输出（{'、'.join(empty_ok)} 成功但为空，"
-                f"{'、'.join(failed)} 失败{detail}），"
-                f"{label}状态未评估，不得当作正常。"
+        if key == "alarms":
+            hinted = _alarm_section_warning(
+                tried, results, foreign_alarms or [], alarm_outcome
             )
-        else:
-            message = (
-                f"{label}采集命令全部失败（{'、'.join(tried)}{detail}），"
-                f"{label}状态未评估，不得当作正常。"
+            if hinted is None:
+                continue
+            message, source_file = hinted
+            _append_parse_warning(
+                warnings,
+                code="command_failed",
+                file=source_file,
+                message=message,
             )
+            continue
+        message = _uncovered_section_message(label, tried, results)
+        if message is None:
+            continue
         _append_parse_warning(
             warnings,
             code="command_failed",
@@ -774,6 +954,8 @@ def _build_device(
         meta_std,
         _declared_inputs(environment, alarms, clock),
         _environment_sources(environment),
+        foreign_alarms=_foreign_alarm_names(alarms),
+        alarm_outcome=_alarm_chain_outcome(alarms),
     )
 
     backup = _read_json_object(device_dir / "config_backup.json", rec.parse_warnings)

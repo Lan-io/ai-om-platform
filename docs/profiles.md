@@ -87,7 +87,7 @@
 | power | `display power` | no | S5720 LI 可能仅回 `no power information` |
 | fan | `display fan` | no | S12700E：`FAN1`；S5720：Slot/FanID |
 | environment | `display environment` | no | 两台均不可用（incomplete / unrecognized） |
-| temperature | `display temperature all` | no | 两台均可用；S5720 sensor 列为 NA |
+| temperature | `display temperature all` | no | 两台参考交换机可用；S5720 sensor 列为 NA。USG9560 见下方系列替换 |
 | health | `display health` | no | S12700E 可用；S5720 unrecognized；温度回退，仅当输出含温度行 |
 | alarm_active | `display alarm active` | no | **空输出 = 0 条 = 成功**；S5720 可有结构化告警行 |
 | trapbuffer | `display trapbuffer size 50` | no | size 可用；勿无全量 |
@@ -95,6 +95,31 @@
 | clock | `display clock` | no | |
 | ntp | `display ntp status` | no | |
 | ntp_service | `display ntp-service status` | no | 回退；两台均可用 |
+
+USG9560 软件 V500R001C60SPC500 不接受 `display temperature all`
+（too many parameters）。只有同一天 basic `identity.json` 的 `software_version`
+含有令牌 `V500R001C60SPC500` 时，该系列才采集 `display temperature`（无 `all`）。
+现场身份串是 `5.160 (USG9560 V500R001C60SPC500)`。没有身份文件、空版本或其他版本
+保持 `display temperature all`。输出为槽位传感器表，当前温度在 Temp 列。
+`display health` 在该系列仍是 CPU/内存表，不是温度来源。`display environment`
+仍为 unrecognized。选择依据是厂商、库存型号里的系列词（`USG9560`，也匹配
+`Secospace USG9560`）和该软件令牌，不是 device id、主机名或地址。
+未登记型号继续使用 `display temperature all`；该命令失败且没有温度行时，温度仍报未评估。
+`verified_software` 为空时不匹配任何软件版本，缺少身份或版本对不上时也不换成系列命令。
+系列配置里的 `replaces` 只替换该分区已声明 `section` 的逻辑命令。目标写错、目标不存在，
+或目标属于别的分区（例如告警配置去替换 `logbuffer`）时，命令表保持原样，不追加这条命令。
+新逻辑名如果已经是另一条命令的名字（例如把 `alarm` 改名为 `logbuffer`），命令表同样保持原样，
+不会出现两个同名逻辑命令。只有解析器声明会读取改名后候选的分区才允许把逻辑名改成另一个名字。这张表的主人是
+`h3c_plumbed_inputs()`，当前只有 H3C 活跃告警。采集侧向厂商插件要这张表，不再另存一份。
+解析器读不到的分区如果被写进这张表，选命令时直接报错，不会先把原命令换掉。
+其他分区的 `replaces` 只能更换 CLI 字符串，逻辑名必须保持不变；改名会被拒绝，原命令和该分区的未评估提示都还在。
+错误的系列登记因此不能删掉另一分区的采集，也不能压掉该分区的未评估提示。
+回归夹具 `tests/fixtures/huawei_usg9560_standard/temperature.txt` 是 2026-10-22 14:11:27
+只读探测保存的 `display temperature` 全文。Git 对象为 120 行 LF，61 条 NORMAL 传感器，`abnormal` 为 0。
+检出可能改写行尾，回归比较的是换行归一化后的文本，不要求原始 CRLF 字节相同。
+没有删节，也不是按解析器手写的。当日定时采集里只有被拒绝的 `display temperature all`。
+Slot1/4/5/9/10/11 是宽表头加 63 个减号；SlotID18/19 是窄表头加 65 个减号；SlotID16/17 只有槽位标题。
+这些差异都在原文里。之后落盘的同命令文本只改了时间戳和少数 Temp 数值，表头、分隔线和列间距不变。
 
 ### 禁止采集
 
@@ -126,6 +151,25 @@
 
 **禁止采集**：全量 logfile、告警字典。  
 **trapbuffer**：P2T5 再点 `display trapbuffer` / `size 50` → unrecognized，**不纳入**命令表。
+
+S5120-EI Comware 5.20 Release 2202P06、S5120-SI Release 1513P62、S5130S-HI Release 6113
+对 `display alarm` 返回 unrecognized。S5120-EI Release 2210 手册里的 `display alarm`
+是当前告警，但不适用于 2202。Release 2208 信息中心的 `display trapbuffer` 是历史 Trap
+缓冲，不是当前告警，不作为回退。这三族的活跃告警因此保持未评估。只有再登记并核对过的
+系列，才可以在 `alarm` 之后追加当前告警候选。被拒绝或空白的候选仍写入 `inputs`。
+没有 `Slot … Level Info` 表头（含多机框 `Chassis Slot CPU Level Info`）、也不是
+`NO alarm` 的成功输出不是告警表：不写入 `inputs`，并在整条链都没有告警表时保持未评估。
+单条生产 `alarm` 命令也走同一判定。表头行本身不记成告警。`Info:`、`Info.` 这类标点后缀不是
+表头词：该输出不是告警表，保持未评估，不让整台 Standard 解析失败。数据行按该表头的列读取
+（`Slot Level Info` 三列、`Slot CPU Level Info` 四列、`Chassis Slot CPU Level Info` 五列），
+级别词位置随表头确定，多机框 `max_severity` 正常赋值。多机框夹具是 2026-10-22
+S9810 `display alarm` 的脱敏原文（`tests/fixtures/h3c_s9810_standard/alarm.txt`）：
+表头不计入，数据行 1 条，级别 `ERROR`（`Chassis 2 power 4 is faulty.`）。
+行必须填满全部列，级别列之前的字段必须是
+机框号（数字）或槽位 / CPU（数字或 `-`），且级别是已知严重级别词，才计入。普通 Info 续行即使含
+`ERROR`、`WARNING`、`CRITICAL` 也不计入，不增加条数，也不抬高 `max_severity`。有表头但没有一行能对上列、
+又有其他文本时，视为行无法解析：不写入 `inputs`，不当成 0 条，后续候选仍可提供告警表。
+`No alarm information.` 是有效的 0 条。
 
 ### DPtech LSW（dev-05 LSW6600 已实现，2026-08-16）
 

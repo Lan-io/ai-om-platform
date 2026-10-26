@@ -21,7 +21,6 @@ reading as healthy. See [parsers](../systems/parsers/index.md).
 
 | ID | Item | Impact |
 | --- | --- | --- |
-| F-5 | H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) counts as an active alarm. The column shift leaves `max_severity` null. | Scoring is not affected, because `alarm_text` still classifies the ERROR row. |
 | F-6 | `alarm_max_severity` is loaded but not used by scoring. | Dead signal until wired in or dropped. |
 | F-9 | Cockpit shows P1 as 中风险 while the report says HIGH. | Copy and mapping review pending. |
 | B5 | `alarm_text` power and fan "failed" keywords. | Needs a P-level decision. |

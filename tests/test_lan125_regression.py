@@ -55,6 +55,30 @@ _FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 # ``_text(outputs, "name")`` in a standard parser. Completeness is checked
 # against this, not only "declared names exist in the command table".
+class _RecordingOutputs(dict[str, str]):
+    """Empty outputs that remember every logical name a parser asks for."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.asked: set[str] = set()
+
+    # dict.get is overloaded in typeshed; one plain signature is enough to record keys.
+    def get(self, key: str, default: Any = None) -> Any:  # type: ignore[override]
+        self.asked.add(key)
+        return super().get(key, default)
+
+    def __bool__(self) -> bool:
+        # output_text() returns early on falsy outputs; stay truthy so each
+        # read reaches get().
+        return True
+
+
+def _runtime_reads(parse: Any) -> set[str]:
+    outputs = _RecordingOutputs()
+    parse(outputs)
+    return set(outputs.asked)
+
+
 _PARSER_READ_RE = re.compile(
     r"""_text\(\s*outputs\s*,\s*["']([A-Za-z0-9_]+)["']\s*\)"""
 )
@@ -262,6 +286,9 @@ class TestB2CommandFailedVisibility(unittest.TestCase):
                 module = inspect.getmodule(parse)
                 assert module is not None
                 reads = set(_PARSER_READ_RE.findall(inspect.getsource(module)))
+                # A candidate chain reads ``_text(outputs, name)`` with a
+                # variable name, which the source scan cannot see.
+                reads |= _runtime_reads(parse)
                 required = (reads & names) - _NOT_SECTION_INPUTS
                 missing = required - covered
                 self.assertEqual(
@@ -275,6 +302,53 @@ class TestB2CommandFailedVisibility(unittest.TestCase):
                     f"{vendor}/{dtype} declares {sorted(covered - reads)} "
                     "without reading them",
                 )
+
+    def test_command_section_tags_match_unique_parser_inputs(self) -> None:
+        """A command declared for one section carries that section tag.
+
+        A command declared for several sections stays untagged. The series
+        replace guard keys off this tag, so it cannot drift from the parser
+        input tables.
+        """
+        cases = (
+            ("Huawei", "switch", parse_huawei_standard),
+            ("H3C", "switch", parse_h3c_standard),
+            ("DPtech", "switch", parse_dptech_standard),
+            ("DPtech", "loadbalancer", parse_dptech_standard),
+        )
+        for vendor, dtype, parse in cases:
+            with self.subTest(vendor=vendor, device_type=dtype):
+                plugin = get_plugin(vendor)
+                assert plugin is not None
+                commands = {c.name: c for c in plugin.commands("standard", dtype)}
+                parsed = parse({})
+                owners: dict[str, set[str]] = {}
+                for blob in ("environment", "alarms", "clock"):
+                    inputs = parsed[blob]["inputs"]
+                    for section, names in inputs.items():
+                        for name in names:
+                            owners.setdefault(name, set()).add(section)
+                for name, sections in owners.items():
+                    command = commands[name]
+                    if len(sections) == 1:
+                        self.assertEqual(
+                            command.section,
+                            next(iter(sections)),
+                            f"{vendor}/{dtype} {name}",
+                        )
+                    else:
+                        self.assertIsNone(
+                            command.section,
+                            f"{vendor}/{dtype} {name} is shared by {sorted(sections)}",
+                        )
+                for command in commands.values():
+                    if command.section is None:
+                        continue
+                    self.assertIn(
+                        command.section,
+                        owners.get(command.name, set()),
+                        f"{vendor}/{dtype} {command.name} section {command.section}",
+                    )
 
     def _collect_standard(self, root: Path, outputs: dict[str, Any]) -> None:
         inv = root / "inventory.json"

@@ -55,8 +55,21 @@ IRF is mapped into the shared stack shape with `stack_type: "irf"`. `irf_configu
 
 ### Alarms and logs
 
-- `display alarm` is a short table: `Slot CPU Level Info`. Level words are ordered `EMERGENCY` to `INFO` for `max_severity`.
-- **Known pitfall (F-5, `PROGRESS.md`).** On multi-chassis devices the header is `Chassis Slot CPU Level Info`. The header filter only matches `Slot CPU Level Info`, so the header is counted as an active alarm and the shifted columns leave `max_severity` null. Risk scoring is unaffected because the alarm text is still classified. The filter anchors on `Slot` in the source; it has not been re-run against a multi-chassis capture.
+- `display alarm` is a short table. Rows are read with the columns of their own header:
+  `Slot Level Info`, `Slot CPU Level Info`, or the multi-chassis `Chassis Slot CPU Level Info`.
+  The `Info` token must be exact. `Info:` and `Info.` are not headers; that text stays unevaluated
+  and does not fail the rest of the standard parse. A row counts only when it fills every column,
+  the fields before `Level` are a chassis id (digits) or a slot/CPU index (digits or `-`), and its
+  level is a known word (`EMERGENCY` to `INFO`, the order used for `max_severity`). A wrapped Info
+  line is not a row just because it contains `ERROR`, `WARNING`, or `CRITICAL`. F-5 (multi-chassis
+  header counted, `max_severity` null) is closed by this.
+- The H3C plugin passes the alarm candidate names. The parser walks that tuple and does not import profiles. The single production `alarm` command goes through the same candidate check as a registered chain.
+  Text with no alarm header, or a header whose rows do not fit, is `foreign_commands` and stays
+  unevaluated. `No alarm information.` and a recognized header with no data rows are a valid zero
+  (`alarm_outcome=empty`). Blank text is not: `alarm_outcome=unevaluated`, including a blank
+  primary alone and a rejected primary followed by a blank fallback. A later valid table is
+  `alarm_outcome=rows` and does not keep that warning. Rename support is `h3c_plumbed_inputs()`
+  (alarms only). A section the parser does not read is rejected before the command table changes.
 - `logbuffer` is oldest first in Comware. `filter_recent_lines()` sorts recent lines newest first, so the sample and events do not depend on buffer order. Timestamps look like `%Aug 14 08:43:20:084 2026`. They carry no offset, so the device clock's zone is used.
 - `trapbuffer` is read in code for `trap_count` but is not in the H3C command table and not declared as an input, so the count is always 0.
 
@@ -72,7 +85,15 @@ IRF is mapped into the shared stack shape with `stack_type: "irf"`. `irf_configu
 
 ## Entry points for modification
 
-- Fixing F-5: change `_alarm_lines()` in `src/aion/parsers/h3c_standard.py` to skip the chassis header and add a multi-chassis fixture to `tests/test_h3c_standard.py`.
+- Alarm table layout: `_alarm_header_columns()`, `_alarm_row_level()`, and
+  `_read_alarm_candidate()` in `src/aion/parsers/h3c_standard.py`. The multi-chassis
+  fixture is the sanitized 2026-10-22 S9810 `display alarm` capture at
+  `tests/fixtures/h3c_s9810_standard/alarm.txt` (one `ERROR` row:
+  `Chassis 2 power 4 is faulty.`; the header is not a row). Do not put a
+  synthetic sample in another model's fixture directory. The chassis value is
+  kept in the raw row, not as a separate field. Do not strip punctuation off
+  `Info` to force a header, and do not treat a severity word in a continuation
+  as a row.
 - New layout for fans or power: extend `_iter_multiline_units()`,
   `_parse_fan_trays()`, or `_parse_powerid_table()`. Do not count `AboveUpper`
   in `abnormal` unless `docs/reporting.md` adds that deduction.

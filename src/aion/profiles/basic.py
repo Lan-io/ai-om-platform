@@ -8,12 +8,18 @@ from typing import Literal
 
 @dataclass(frozen=True)
 class CollectCommand:
-    """One command in a collection profile."""
+    """One command in a collection profile.
+
+    ``section`` is the parser section a series profile may replace.
+    ``None`` means the command is not tied to one section, so no series
+    profile may replace it.
+    """
 
     name: str  # logical name for structured output
     command: str  # device CLI command
     required: bool = True  # if False, failure is warning only
     is_config: bool = False  # use longer timeout / also write backups/
+    section: str | None = None
 
 
 # Stage-1 Huawei VRP basic profile.
@@ -113,6 +119,8 @@ _DPTECH_SWITCH_INTERFACE_STATUS = CollectCommand(
 def get_basic_commands(
     vendor: str,
     device_type: str | None = None,
+    model: str | None = None,
+    software: str | None = None,
 ) -> list[CollectCommand]:
     """
     Return basic profile commands for the given vendor.
@@ -123,7 +131,10 @@ def get_basic_commands(
     switch / firewall / WLC share one table. DPtech switch adds optional
     ``show interface status``. Selection must not use hostname/IP.
     Dispatch is the vendor plugin registry (R1), not if/elif on vendor.
+    ``model`` and ``software`` are accepted so collect can pass the same
+    arguments to every profile. Basic stays frozen and does not branch on them.
     """
+    _ = model, software
     from aion.vendors import basic_not_implemented_message, get_plugin
 
     plugin = get_plugin(vendor)

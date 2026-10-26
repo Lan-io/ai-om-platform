@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-23
+**Last Updated**: 2026-10-25
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -43,7 +43,221 @@
   `pyright` are dev tools already used locally. No model call, no device SSH, no `--all`, and no
   write to production `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not close
   LAN-121.
-- **LAN-148 (this branch, not merged)**: Huawei standard environment parsing now
+- **LAN-149 (this branch, not merged)**: Standard command selection can replace
+  or append a logical command from a registered vendor and model-series profile
+  (`src/aion/profiles/capabilities.py`). A profile applies only when the same-day
+  basic `identity.json` `software_version` contains that profile's verified
+  software token. Missing identity and any other release keep the generic
+  command. Collect passes the inventory `model` and that software string into
+  `get_standard_commands` and `plugin.parse`. Basic accepts both and ignores
+  them. A `replaces` edit applies only when the existing command's `section`
+  is the profile's section. A missing target, a target in another section,
+  or a new logical name that already belongs to another command leaves the
+  table unchanged and does not append, so that other command and its
+  unevaluated warning stay. A rename applies only where the parser recomputes
+  names through `section_command_names` (H3C alarms). Other sections may
+  change the CLI string and must keep the logical name. A blank
+  `verified_software` matches nothing.
+  The H3C plugin asks `section_command_names` for the alarm candidates and
+  passes that tuple into the parser. The parser does not import profiles.
+  Those names and the collected commands both come from `_apply_one`.
+  Huawei USG9560 collects `display temperature` instead of
+  `display temperature all` only for token `V500R001C60SPC500` (the recorded
+  identity string is `5.160 (USG9560 V500R001C60SPC500)`). The parser reads the SlotID sensor table:
+  current °C is the Temp column, `upper_c` stores Fatal, and a status other
+  than NORMAL still uses the existing `temperature_abnormal` deduction of 5.
+  `display health` on this series stays a CPU/memory table and is not a
+  temperature source. H3C active alarms stay the single `display alarm`
+  candidate. S5120-EI Comware 5.20 Release 2202P06, S5120-SI Release 1513P62,
+  and S5130S-HI Release 6113 reject that command. Release 2210 `display alarm`
+  is a current-alarm command and does not apply to Release 2202. Release 2208
+  `display trapbuffer` is a historical trap buffer, not a current-alarm
+  fallback, and is not in the H3C command table. Those five P3 warnings stay
+  unevaluated. A test-only series covers the alarm candidate walker: a table
+  with rows, or `NO alarm` / a header with no rows, stops the chain. Ordinary
+  logs are omitted from `inputs.alarms`. When no candidate is an alarm table,
+  those foreign names are `foreign_commands` and stay unevaluated; they are not
+  a valid source. A rejected or blank candidate stays declared in `inputs`.
+  A successful non-table stays in `foreign_commands` and out of `inputs`.
+  When the chain accepts no alarm table, those outcomes share one
+  `command_failed` hint: execution failures and successful invalid output
+  are both named, a chain that did run a command is not called "all failed",
+  and a second warning is not added.
+  The generic alarm chain is `H3C_ALARM_CANDIDATES`. `_ALARM_INPUTS` keeps
+  only `logs`. `section_command_names` takes the caller's names and only
+  applies series edits, so a new vendor or section needs no registry entry.
+  Every H3C alarm candidate, including the single production `alarm`, is
+  read against its own table header: the header's column list places the
+  level word, so `Slot Level Info` (3 columns), `Slot CPU Level Info` (4),
+  and `Chassis Slot CPU Level Info` (5) all parse and set `max_severity`. The
+  `Info` token must be exact. `Info:` / `Info.` stay non-table text: the
+  alarm section stays unevaluated and the standard parse does not raise. A
+  row counts only when it fills every column, the fields before `Level` are
+  a chassis id (digits) or a slot/CPU index (digits or `-`), and the level
+  is a known severity word. A header with no fitting row, but other text, is
+  `unparsed`: treated like foreign text, never a valid zero. `No alarm
+  information.` is a valid zero. Wrapped Info lines are not extra alarms,
+  even when they contain `ERROR`, `WARNING`, or `CRITICAL`.
+  No device id, hostname, or address branch. No Basic, P0–P3, threshold,
+  deduction, planned-shutdown, or alarm-classification change. No `--all`,
+  no Task Scheduler edit, and no write to production `raw/` `data/` `reports/`
+  `backups/` `logs/` or SQLite. Does not close LAN-121. Do not merge until
+  review.
+  - Offline replay of stored 2026-10-22 under `temp/lan149-replay` kept all
+    six `command_failed` rows. The five H3C alarm warnings are confirmed
+    unevaluable. The USG warning remains because the stored command is the
+    rejected `display temperature all`. A temp-only simulation of the verified
+    `display temperature` text parses 61 NORMAL sensors, `abnormal` 0, and
+    drops the temperature warning. That clear happens on the next natural
+    standard run, which this change does not trigger. Production hashes were
+    unchanged. Review round 2 (PR #90, head `88bd7bf`, changes requested):
+    software token gates the USG replacement; foreign alarm text cannot cover
+    the section; header and `NO alarm` predicates are shared; section names use
+    `_apply_one`; the unused Huawei temperature default is gone; the temperature
+    fixture lives in `tests/fixtures/huawei_usg9560_standard/`.
+  - Review round 3 (PR #90, head `24a9c87`, changes requested): the single
+    `alarm` path no longer bypasses candidate validation (non-table text on an
+    ordinary model is `foreign_commands` and stays unevaluated); header-driven
+    columns parse 3-column rows and fix multi-chassis `max_severity` (F-5
+    closed); `model_has_series` and `software_has_token` share
+    `_has_whole_token`. Read-only re-parse of stored 2026-10-22 H3C
+    `display alarm` text: S10506, SecPath, and the five rejecting S5120/S5130S
+    are unchanged; S9810 drops the header row it used to count (2 → 1) and
+    `max_severity` goes from null to `ERROR`. `parse_alarm_samples` gives the
+    same single `power_fault` before and after, so scoring is unchanged.
+    `pytest tests`: 668 passed, 0 failed, 0 skipped, 29 subtests. pyright
+    `src tests`: 0 errors.
+  - Round 3 follow-up (inline finding 4345735082, still open after round 2):
+    `_SECTION_DEFAULTS` in `capabilities.py` repeated the H3C generic alarm
+    chain already owned by the parser and the command table. It is removed;
+    `section_command_names(vendor, section, generic_names, model, software)`
+    takes the parser's declared names. `tests/test_lan125_regression.py`
+    now records the names a parser actually reads at runtime, so a chain that
+    reads `_text(outputs, name)` with a variable name is still checked
+    against the command table. `pytest tests`: 668 passed, 29 subtests.
+    pyright `src tests`: 0 errors.
+  - Review round 4 (PR #90): merged `origin/main` `8ac01d4` (LAN-150 `db79593`
+    / PR #92, and LAN-151) into `fix/LAN-149`. Merge commit `a16cd28` has
+    parents `5561c33` and `8ac01d4`. Conflicts were only `CHANGELOG.md` and
+    `PROGRESS.md`. `.github/workflows/ci.yml`, `.github/workflows/droid-review.yml`,
+    and the conventions CI bullet match main. A rejected `alarm` candidate
+    plus a fallback that succeeds with non-table text used to emit
+    "all commands failed (alarm)" and omit the fallback. That chain now
+    emits one `command_failed` hint naming the execution failure and the
+    successful invalid output. The fallback stays out of `inputs.alarms`.
+    All-failed, all-invalid, a valid fallback table, and a valid zero keep
+    their previous messages. No Basic command, P0–P3, threshold, deduction,
+    Task Scheduler, or production data change. `pytest tests`: 668 passed,
+    0 failed, 0 skipped, 29 subtests. pyright `src tests`: 0 errors.
+  - Review round 5 (PR #90, head `c566988`, changes requested): a header such
+    as `Info:` matched the table regex and `tokens.index("info")` raised
+    `ValueError`, failing the device's whole standard parse. Header tokens
+    that are not the exact column words now return no header, so the alarm
+    text stays unevaluated (`foreign_commands`, not a valid zero) and stack,
+    environment, and clock still parse. `_alarm_row_level` required only a
+    severity word at the level index, so `port link error on board 3` (four
+    columns) and `link error detected at 08:00` (three columns) counted as
+    alarms and could raise `max_severity`. Those fields must now be the
+    chassis/slot/CPU indexes for that header. Real three-column, four-column,
+    and multi-chassis rows, including the saved S10506 fixtures and a dashed
+    slot/CPU row, keep their levels. The five rejecting H3C devices stay
+    unevaluated. No Basic command, P0–P3, threshold, deduction, Task
+    Scheduler, workflow, or production data change. `pytest tests`: 671
+    passed, 0 failed, 0 skipped, 36 subtests. pyright `src tests`: 0 errors.
+  - Review round 6 (PR #90): the synthetic multi-chassis sample
+    `tests/fixtures/h3c_s10506_standard/alarm_chassis.txt` is removed. The
+    fixture is the sanitized 2026-10-22 S9810 `display alarm` capture at
+    `tests/fixtures/h3c_s9810_standard/alarm.txt`. The file is the stored
+    command text: header `Chassis Slot   CPU   Level   Info`, then one data
+    row `2 - - ERROR` / `Chassis 2 power 4 is faulty.` The header is not an
+    alarm row. `active_count` is 1 and `max_severity` is `ERROR`. No second
+    alarm row was added. `_split_failed_empty` classifies failed commands
+    and successful empty commands for both `_uncovered_section_message` and
+    `_alarm_section_warning`. `_error_detail` clips the error text. Names in
+    `tried` are already in `results`, so those membership checks are gone.
+    Warning wording is unchanged, and a mixed chain still emits one
+    `command_failed` hint. The USG9560 `V500R001C60SPC500` gate and the
+    round 5 header and continuation checks stay. The five rejecting H3C
+    devices stay unevaluated. No Basic command, P0–P3, threshold, deduction,
+    Task Scheduler, or production data change. `pytest tests`: 671 passed,
+    0 failed, 0 skipped, 36 subtests. pyright `src tests`: 0 errors.
+  - Review round 7 (PR #90): a series `replaces` edit applies only when the
+    existing command's `section` is the profile's section. A missing target,
+    or a target in another section, leaves the table unchanged and does not
+    append. An alarms profile cannot drop `logbuffer`, and the logs
+    unevaluated warning still fires. A blank `verified_software`, missing
+    identity, or any other release keeps `display temperature all` and does
+    not clear a failed temperature warning. `_warn_foreign_alarm_text` is
+    removed; the one foreign-alarm `command_failed` hint still comes from
+    `_alarm_section_warning`. `parse_h3c_standard` no longer imports
+    `aion.profiles`. The H3C plugin passes the series-edited alarm names.
+    The five rejecting H3C devices stay unevaluated. No Basic command,
+    P0–P3, threshold, deduction, Task Scheduler, or production data change.
+    `pytest tests`: 677 passed, 0 failed, 0 skipped, 36 subtests. pyright
+    `src tests`: 0 errors. Do not merge until review.
+  - Review round 8 (PR #90): a `replaces` edit whose new logical name already
+    belongs to another command leaves the table unchanged, so collect cannot
+    record two rows with the same name. `section_command_names` applies the
+    same profiles collect applies, so a name another section already took is
+    rejected on the parser chain too. A rename
+    applies only for H3C alarms, the section whose parser recomputes names.
+    Other sections may change the CLI string and must keep the logical name,
+    so a logs rename cannot drop `logbuffer` without a `command_failed`
+    warning. A command the parser declares for exactly one section carries
+    that section tag. A command declared for several sections (DPtech
+    `environment`) stays untagged. `docs/reporting.md` keeps the
+    `foreign_commands` and single merged `command_failed` warning and points
+    at `docs/profiles.md` for series selection and H3C alarm layout.
+    H3C `_ALARM_INPUTS` no longer repeats the alarm chain: the only reader
+    was `logs`, and `H3C_ALARM_CANDIDATES` owns the generic alarm names.
+    `tests/fixtures/huawei_usg9560_standard/temperature.txt` is the stored
+    2026-10-22 `display temperature` capture: 61 NORMAL sensors, `abnormal`
+    0, max 61 °C. The previous file was a trimmed excerpt whose E3MB row
+    mixed two stored rows (I2C addr 73 with temp 31; the stored addr 73 row
+    is temp 36). Wide Slot1 headers, narrow SlotID18/19 headers, and empty
+    SlotID16/17 are in that capture. The USG9560 `V500R001C60SPC500` gate
+    and the five rejecting H3C devices stay unevaluated.
+    `_foreign_alarm_message` still takes `label`. Its only caller passes the
+    alarms label. The warning text is unchanged, so the parameter stays.
+    No Basic command,
+    P0–P3, threshold, deduction, Task Scheduler, or production data change.
+    `pytest tests`: 682 passed, 0 failed, 0 skipped, 40 subtests. pyright
+    `src tests`: 0 errors. Do not merge until review.
+  - Review round 9 (PR #90): an H3C alarm chain records `alarm_outcome`.
+    `rows` and `empty` (explicit `NO alarm` / `No alarm information.`, or a
+    recognized header with no data rows) are a valid result and do not warn.
+    `unevaluated` is blank, rejected, or non-table text. A blank `ok` primary,
+    and a rejected primary followed by a blank fallback, keep one merged
+    `command_failed` hint. Huawei and DPtech payloads have no
+    `alarm_outcome`, so a blank Huawei `alarm_active` success stays silent.
+    The rename allow-list is `h3c_plumbed_inputs()` (alarms only). Collect
+    reads it from the H3C plugin. `RENAME_PLUMBED_SECTIONS` is gone. A section
+    the parser does not read raises at command selection, before a rename can
+    drop the generic command. Missing, cross-section, and duplicate-name
+    `replaces` edits still leave the table unchanged. `verified_software`
+    remains the USG9560 gate: the verified token selects `display temperature`;
+    another release, a missing identity, and an unreadable identity keep
+    `display temperature all`. Other vendors and unregistered models keep
+    their generic tables.
+    `tests/fixtures/huawei_usg9560_standard/temperature.txt` is the
+    2026-10-22 14:11:27 `display temperature` probe. The git blob is 120 LF
+    lines and 61 NORMAL sensors. Nothing was omitted. Wide headers with a 63-dash rule,
+    narrow SlotID18/19 headers with a 65-dash rule, and bare SlotID16/17 are
+    in that capture. The day's scheduled file is only the rejected
+    `display temperature all`. Later saved copies of the same command keep
+    the layout and differ in the timestamp and a few Temp values.
+    The five rejecting H3C devices stay unevaluated: no verified current-alarm
+    source was added. No Basic command, P0–P3, threshold, deduction, Task
+    Scheduler, or production data change. `pytest tests`: 686 passed,
+    0 failed, 0 skipped, 40 subtests. pyright `src tests`: 0 errors.
+    Do not merge until review.
+  - Final verification (PR #90): the temperature provenance test compares
+    newline-normalized text. The git blob is LF; checkout may rewrite it
+    as CRLF, so the test does not require raw CRLF bytes. `docs/profiles.md`
+    matches that. Command selection and parsers are unchanged.
+    `pytest tests`: 686 passed, 0 failed, 0 skipped, 40 subtests.
+    pyright `src tests`: 0 errors. Do not merge until review.
+- **LAN-148 (Done)**: Merged on main as `38208d9`. Huawei standard environment parsing now
   reads the USG `No Present mode State Num` power row and the `Slotid` /
   `Present` / `FanSpeed` fan block, and the AC sensor-name temperature row,
   `PWRI` power row, and `Slot N: Fan N is normal.` fan sentence. The USG
@@ -57,7 +271,7 @@
   unchanged. No command table, P0–P3, threshold, deduction, inventory,
   wrapper, or Task Scheduler change. No device SSH, no `--all`, and no write
   to production `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does
-  not close LAN-121. Do not merge until review.
+  not close LAN-121.
   - Review round 1 (docs only): `droid-wiki/systems/parsers/index.md` (mermaid
     graph, declared-inputs table, fallback paragraph) now states that
     `temperature` is preferred whenever it is non-blank and that `health` is a
@@ -459,10 +673,10 @@
      S5120 `SlotNo` temperature, S5120-SI `hotspot` without a slot column, and
      S5130S `PowerID` are parsed on main. Huawei AC6005 `Slot 0: Fan 0 is normal.` /
      `PWRI` / sensor-name temperature, and USG9560 `Slotid` / `No Present mode State`,
-     are parsed on this branch (LAN-148, not merged). A CPU/memory `display health`
+     are parsed on main (LAN-148, `38208d9`). A CPU/memory `display health`
      table is not a temperature source. Other unrecognized environment text still
      emits `environment_unparsed`.
-   - F-5 H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is counted as an active alarm and the column shift leaves `max_severity` null; risk scoring is unaffected (alarm_text still classifies the ERROR row).
+   - F-5 (closed on this branch, LAN-149): the H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is not counted as an active alarm, and rows are read with the header's own columns, so `max_severity` is set. The fixture is the sanitized 2026-10-22 S9810 capture `tests/fixtures/h3c_s9810_standard/alarm.txt` (one data row, `ERROR`). Risk scoring is unaffected (alarm_text still classifies the row).
    - F-6 `alarm_max_severity` is loaded but still unused by scoring.
    - F-8: `StartWhenAvailable=True` is set. Same-second starts on 2026-09-25, 2026-09-26, and 2026-10-08
      overlapped, and those starts predate the pipeline lock. The four wrappers now take

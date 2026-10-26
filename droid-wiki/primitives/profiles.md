@@ -44,6 +44,14 @@ Models differ: a core with CSS has no `display stack`, an access switch with iSt
 
 Log commands use a longer timeout (`STANDARD_LONG_TIMEOUT_NAMES`). Logs are limited to 50 lines at collection. The last-24h filter is applied at parse time from the timestamp in each line. If lines carry no timestamp the parser records `time_filter: none`. The buffer is not guaranteed to cover 24 hours.
 
+Huawei USG9560 replaces `display temperature all` with `display temperature` only
+when the same-day basic identity `software_version` contains the token
+`V500R001C60SPC500`. The selector is that token plus the inventory model series,
+not a device id. Missing identity and any other release keep the generic command.
+S5120 Comware 5.20 Release 2202 and 1513, and S5130S Release 6113, reject
+`display alarm`. No current-alarm fallback is registered for those trains.
+`display trapbuffer` is a historical trap buffer, not an active-alarm source.
+
 Not collected: full logfile, `display alarm information` (alarm dictionary), `display environment version`, neighbors, routes, optics (deep scope).
 
 ### Command table ownership

@@ -31,6 +31,7 @@ See [scheduling](../features/scheduling.md) and [daily inspection workflow](../f
 | Whitespace-only success has `bytes > 0` but no content. | Use the `nonblank` meta field (`bool(text.strip())`). Old meta without it keeps the `bytes` rule, so history is not reclassified. | `PROGRESS.md` |
 | A field that is parsed but never consumed is a dead signal. `environment.fans` was parsed for 42 days. dev-14 and dev-15 showed `healthy` with `State : Fault` until it was wired into risks. | Wire every new parsed field into `load_day` or the risk engine. | `PROGRESS.md` |
 | A CPU/memory `display health` table is not a temperature reading. | Use it as the temperature source only when it contains temperature rows. Otherwise leave it out of `inputs.temperature` so a failed `temperature` command still warns. Parsed USG and AC environment rows are not `environment_unparsed`. Other unrecognized text must still warn. `AboveUpper` is not a new P2. | `PROGRESS.md` (LAN-148) |
+| A registered series may replace one standard command only when the verified software token is present. Text that is not an alarm table must not be declared as H3C `inputs.alarms`. | Read the token from the same-day basic identity. Unknown software keeps the generic command. Do not treat ordinary logs, or a CPU/memory `display health` table, as the missing partition. | `PROGRESS.md` (LAN-149) |
 | `too many parameters` is now a CLI reject phrase, so Huawei `Error:Too many parameters found` marks a command not-ok. | Keep this in mind when a command seems to fail without output. | `PROGRESS.md` |
 
 See [parsers](../systems/parsers/index.md), [day loading](../systems/analysis/day-loading.md) and [risk engine](../systems/analysis/risk-engine.md).
@@ -64,7 +65,7 @@ See [sqlite index](../systems/cockpit/sqlite-index.md) and [read model and api](
 
 | Item | State | Source |
 | --- | --- | --- |
-| H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) is counted as an active alarm, and `max_severity` becomes null. Scoring is unaffected. | Open (F-5) | `PROGRESS.md` Next Steps |
+| H3C multi-chassis `display alarm` header (`Chassis Slot CPU Level Info`) was counted as an active alarm, and `max_severity` was null. | Closed on `fix/LAN-149` (not merged). Fixture is the sanitized 2026-10-22 S9810 capture `tests/fixtures/h3c_s9810_standard/alarm.txt`: one `ERROR` row, header not counted. | `PROGRESS.md` |
 | `alarm_max_severity` is loaded but unused by scoring. | Open (F-6) | same |
 | dev-05 `show running-config` idle-timed out at 300s on 2026-10-13, 2026-10-14 and 2026-10-16 (P0 `collect_fail`, P1 `backup_missing`). The stored raw shows an erased pager that hid the redrawn prompt; the reader now judges the visible screen. | Synthetic tests do not prove the live miss is gone. An open device record, not a code verdict. | `PROGRESS.md` |
 | A device that an interrupted batch never reached has no `meta_<profile>.json` and no row status. | Open | `PROGRESS.md` |

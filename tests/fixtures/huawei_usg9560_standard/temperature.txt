@@ -1,0 +1,120 @@
+2026-10-22 14:11:27.630 +08:00
+SlotID1 :
+ Base-Board, Unit:C, Slot1
+PCB       I2C Addr Chl  Status  Minor Major Fatal Adj_speed Temp
+ TMin Tmax (C)
+---------------------------------------------------------------
+LPUF240A  0   72   0    NORMAL  82    85    90    70   80   36   
+LPUF240A  0   73   0    NORMAL  88    92    100   75   85   41   
+LPUF240A  0   74   0    NORMAL  85    90    95    73   83   42   
+LPUF240A  0   75   0    NORMAL  90    96    100   78   88   42   
+LPUF240A  0   79   0    NORMAL  88    93    100   75   85   41   
+LPUF240A  7   175  0    NORMAL  95    100   105   82   92   47   
+LPUF240A  7   175  1    NORMAL  95    100   105   82   92   47   
+LPUF240A  7   175  2    NORMAL  97    102   105   85   95   55   
+LPUF240A  7   175  3    NORMAL  97    102   105   85   95   51   
+LPUF240A  0   76   0    NORMAL  88    92    98    76   86   45   
+E3MB      3   73   0    NORMAL  85    90    105   72   82   36   
+E3MB      3   74   0    NORMAL  85    90    105   72   82   31   
+E3MB      7   176  0    NORMAL  105   110   115   85   100  46   
+E3MB      5   73   0    NORMAL  85    90    105   72   82   40   
+E3MB      5   74   0    NORMAL  85    90    105   72   82   38   
+E3MB      7   177  0    NORMAL  105   110   115   85   100  52   
+
+
+SlotID4 :
+ Base-Board, Unit:C, Slot4
+PCB       I2C Addr Chl  Status  Minor Major Fatal Adj_speed Temp
+ TMin Tmax (C)
+---------------------------------------------------------------
+LPUF240A  0   72   0    NORMAL  82    85    90    70   80   37   
+LPUF240A  0   73   0    NORMAL  88    92    100   75   85   38   
+LPUF240A  0   74   0    NORMAL  85    90    95    73   83   40   
+LPUF240A  0   75   0    NORMAL  90    96    100   78   88   38   
+LPUF240A  0   79   0    NORMAL  88    93    100   75   85   38   
+LPUF240A  7   175  0    NORMAL  95    100   105   82   92   47   
+LPUF240A  7   175  1    NORMAL  95    100   105   82   92   47   
+LPUF240A  7   175  2    NORMAL  97    102   105   85   95   52   
+LPUF240A  7   175  3    NORMAL  97    102   105   85   95   48   
+LPUF240A  0   76   0    NORMAL  88    92    98    76   86   42   
+LBXFB     7   176  0    NORMAL  102   105   110   90   100  54   
+LBXFB     3   73   0    NORMAL  57    60    65    45   55   29   
+LBXFB     3   74   0    NORMAL  80    85    90    68   78   32   
+LBXFB     7   177  0    NORMAL  102   105   110   90   100  56   
+LBXFB     5   73   0    NORMAL  57    60    65    45   55   26   
+LBXFB     5   74   0    NORMAL  80    85    90    68   78   33   
+
+
+SlotID5 :
+ Base-Board, Unit:C, Slot5
+PCB       I2C Addr Chl  Status  Minor Major Fatal Adj_speed Temp
+ TMin Tmax (C)
+---------------------------------------------------------------
+SPUD      0   73   0    NORMAL  70    80    85    55   65   26   
+SPUD      0   74   0    NORMAL  78    82    86    67   77   40   
+SPUD      0   75   0    NORMAL  70    75    85    53   63   30   
+SPUD      0   76   1    NORMAL  90    95    100   80   90   36   
+SPCC      7   175  3    NORMAL  90    95    102   75   85   61   
+SPCC      4   73   0    NORMAL  85    95    105   75   85   37   
+SPCC      4   74   0    NORMAL  95    100   110   55   65   34   
+
+
+SlotID9 :
+ Base-Board, Unit:C, Slot9
+PCB       I2C Addr Chl  Status  Minor Major Fatal Adj_speed Temp
+ TMin Tmax (C)
+---------------------------------------------------------------
+RPUA      0   78   0    NORMAL  45    50    55    27   40   22   
+RPUA      0   76   0    NORMAL  65    71    90    49   60   28   
+RPUA      0   76   1    NORMAL  85    95    102   72   82   42   
+FRA200A   0   72   0    NORMAL  79    85    96    66   76   33   
+FRA200A   0   73   0    NORMAL  79    85    96    66   76   32   
+FRA200A   0   74   0    NORMAL  58    64    74    45   55   34   
+FRA200A   7   175  0    NORMAL  95    100   105   82   92   37   
+FRA200A   7   175  1    NORMAL  95    100   105   82   92   32   
+
+
+SlotID10 :
+ Base-Board, Unit:C, Slot10
+PCB       I2C Addr Chl  Status  Minor Major Fatal Adj_speed Temp
+ TMin Tmax (C)
+---------------------------------------------------------------
+RPUA      0   78   0    NORMAL  45    50    55    27   40   22   
+RPUA      0   76   0    NORMAL  65    71    90    49   60   27   
+RPUA      0   76   1    NORMAL  85    95    102   72   82   43   
+FRA200A   0   72   0    NORMAL  79    85    96    66   76   34   
+FRA200A   0   73   0    NORMAL  79    85    96    66   76   33   
+FRA200A   0   74   0    NORMAL  58    64    74    45   55   35   
+FRA200A   7   175  0    NORMAL  95    100   105   82   92   38   
+FRA200A   7   175  1    NORMAL  95    100   105   82   92   33   
+
+
+SlotID11 :
+ Base-Board, Unit:C, Slot11
+PCB       I2C Addr Chl  Status  Minor Major Fatal Adj_speed Temp
+ TMin Tmax (C)
+---------------------------------------------------------------
+SFU200C   0   72   0    NORMAL  79    85    96    66   76   28   
+SFU200C   0   73   0    NORMAL  58    64    74    45   55   28   
+SFU200C   7   175  0    NORMAL  95    100   105   82   92   36   
+SFU200C   7   175  1    NORMAL  95    100   105   82   92   34   
+
+
+SlotID16 :
+
+SlotID17 :
+
+SlotID18 :
+ Base-Board, Unit:C, SlotID18
+PCB   I2C Addr Chl  Status  Minor Major Fatal Adj_speed Temp 
+ TMin Tmax (C)  
+-----------------------------------------------------------------
+FAN   1   0    0    NORMAL  70    80    95    32   45   29 
+
+
+SlotID19 :
+ Base-Board, Unit:C, SlotID19
+PCB   I2C Addr Chl  Status  Minor Major Fatal Adj_speed Temp 
+ TMin Tmax (C)  
+-----------------------------------------------------------------
+FAN   1   0    0    NORMAL  70    80    95    32   45   28 

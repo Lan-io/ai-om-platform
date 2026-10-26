@@ -127,6 +127,19 @@ _AC_TEMP_RE = re.compile(
     r"(?P<upper>-?\d+)\s+(?P<lower>-?\d+)\s+(?P<current>-?\d+)\s*$",
     re.IGNORECASE,
 )
+# USG9560 ``display temperature`` (no ``all``). PCB starts with a letter, so
+# slot-leading S-series and AC rows do not match. Six integers follow the
+# status word: Minor, Major, Fatal, Adj_speed, an unlabeled mid value, Temp.
+# current_c is Temp. upper_c stores Fatal only. The mid value is not a limit.
+_USG_SLOT_RE = re.compile(r"^SlotID\s*(?P<slot>\d+)\s*:?\s*$", re.IGNORECASE)
+_USG_TEMP_RE = re.compile(
+    r"^(?P<pcb>[A-Za-z][A-Za-z0-9]*)\s+"
+    r"(?P<i2c>\d+)\s+(?P<addr>\d+)\s+(?P<chl>\d+)\s+"
+    r"(?P<status>Normal|Abnormal|Minor|Major|Fatal)\s+"
+    r"\d+\s+\d+\s+(?P<fatal>\d+)\s+"
+    r"\d+\s+\d+\s+(?P<current>-?\d+)\s*$",
+    re.IGNORECASE,
+)
 
 _ALARM_ROW_RE = re.compile(
     r"^\d+/(Independent|RootCause|nonRootCause)/",
@@ -440,6 +453,21 @@ def _parse_fans(text: str) -> dict[str, Any]:
     }
 
 
+def _usg_temperature_item(line: str, slot: int | None, chassis: int | None) -> dict[str, Any] | None:
+    """One USG sensor row, or None when the line is a header or another layout."""
+    m = _USG_TEMP_RE.match(line)
+    if not m:
+        return None
+    return {
+        "chassis": chassis,
+        "slot": slot,
+        "sensor": f"{m.group('pcb')}:{m.group('i2c')}/{m.group('addr')}/{m.group('chl')}",
+        "status": m.group("status"),
+        "current_c": int(m.group("current")),
+        "upper_c": int(m.group("fatal")),
+    }
+
+
 def _temperature_item(chassis: int | None, line: str) -> dict[str, Any] | None:
     ac = _AC_TEMP_RE.match(line)
     if ac:
@@ -476,7 +504,16 @@ def _temperature_item(chassis: int | None, line: str) -> dict[str, Any] | None:
 
 def _parse_temperature(text: str, *, source: str | None) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
+    slot_id: int | None = None
     for chassis, line in _iter_chassis_lines(text):
+        slot_header = _USG_SLOT_RE.match(line)
+        if slot_header:
+            slot_id = int(slot_header.group("slot"))
+            continue
+        usg = _usg_temperature_item(line, slot_id, chassis)
+        if usg is not None:
+            items.append(usg)
+            continue
         if "Current(C)" in line or "Temperature.(C)" in line or line.startswith("Slot"):
             continue
         item = _temperature_item(chassis, line)
