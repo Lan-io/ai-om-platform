@@ -45,6 +45,10 @@ class DPtechPlugin:
             raise ValueError(self.not_implemented_message(profile, device_type))
         raise ValueError(self.not_implemented_message(profile, device_type))
 
+    def plumbed_sections(self) -> dict[str, tuple[str, ...]]:
+        """DPtech does not rename logical command names."""
+        return {}
+
     def parse(
         self,
         profile: str,

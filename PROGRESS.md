@@ -8,6 +8,40 @@
 
 ## 1. Current Status & Active Issues
 
+- **LAN-153 (PR #99)**: Zero-behavior import guard (GitHub
+  issue #97). `tests/test_import_boundaries.py` scans every `import` under
+  `src/aion/**/*.py` with stdlib `ast`, including function bodies and
+  `if TYPE_CHECKING` blocks. This branch has no `TYPE_CHECKING` import of
+  `aion`. `aion.parsers.*` must not import `aion.profiles`, `aion.vendors`,
+  `aion.collect`, or `aion.ssh`. Allowlisted edges are removed and that
+  package graph must have no cycle. On the full graph the only strong
+  components with more than one package are `{aion.config, aion.thresholds}`
+  and `{aion.profiles, aion.vendors}`. LAN-154 deletes only the capabilities
+  edge. The basic and standard facades stay, so the profiles/vendors
+  component stays. An extra or larger component fails and names its packages.
+  On an allowlisted edge the functions
+  that import the target must equal the listed set. A missing name fails as
+  a stale exception. Any other function, and any module-level import, fails
+  as `unlisted site <source> -> <target>: <function or <module>>:<line>`:
+  - `aion.profiles.capabilities` → `aion.vendors` (temporary; delete when
+    LAN-154 (PR2) merges; `_rename_plumbed` and `_vendor_standard_commands`).
+  - `aion.profiles.basic` → `aion.vendors` (long-term registry facade since
+    R1; `get_basic_commands`, `supports_basic_profile`).
+  - `aion.profiles.standard` → `aion.vendors` (long-term, same reason;
+    `get_standard_commands`, `supports_standard_profile`).
+  - `aion.config` → `aion.thresholds` (long-term; `_validate_settings` reuses
+    threshold parsing; this ticket does not break that cycle).
+  `VendorPlugin.plumbed_sections() -> dict[str, tuple[str, ...]]` is the
+  rename allowlist. Huawei and DPtech return `{}`. H3C's method is unchanged.
+  `capabilities._rename_plumbed` calls that method; the `getattr` probe is
+  gone. The dict and non-empty-string key checks stay. The local
+  `from aion.vendors import get_plugin` stays for PR2. No parser, command
+  table, SeriesProfile, collect, Basic, P0–P3, risk-rule, or stored JSON
+  change. `section_command_names` and `_vendor_standard_commands` are
+  unchanged. No new dependency. No device SSH, no `--all`, and no write to
+  production `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not
+  close LAN-121. `pytest tests`: 694 passed, 40 subtests. `pyright src tests`:
+  0 errors.
 - **LAN-151 (Done)**: Merged on main as `8ac01d4` (PR #94). CI venv alignment, follow-up to LAN-150. The
   GitHub runner had no `.venv`, so pyright (repo `pyrightconfig.json` sets
   `venvPath: "."` / `venv: ".venv"`) resolved imports from the setup-python

@@ -7,6 +7,53 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-153: Import boundary test and VendorPlugin.plumbed_sections (2026-10-27)
+- **Scope**: `tests/test_import_boundaries.py` (new, stdlib `ast` only).
+  `VendorPlugin.plumbed_sections() -> dict[str, tuple[str, ...]]` is the
+  rename allowlist. `HuaweiPlugin` and `DPtechPlugin` return `{}`.
+  `capabilities._rename_plumbed` calls that method instead of probing with
+  `getattr`. H3C's `plumbed_sections` is unchanged. The dict and
+  non-empty-string key checks stay. The local `from aion.vendors import
+  get_plugin` in `_rename_plumbed` stays for PR2. No parser, command table,
+  SeriesProfile, collect, Basic, P0–P3, risk-rule, or stored JSON change.
+  `section_command_names` and `_vendor_standard_commands` are unchanged. No
+  new dependency. No device SSH, no `--all`, and no write to production
+  `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not close
+  LAN-121.
+- **Allowlist** (source module → target package). The functions that import
+  the target must equal the listed set. A missing name is a stale exception.
+  Any other function, and any module-level import, fails as
+  `unlisted site <source> -> <target>: <function or <module>>:<line>`:
+  - `aion.profiles.capabilities` → `aion.vendors`: temporary. Delete this
+    entry when LAN-154 (PR2) merges. Sites: `_rename_plumbed`,
+    `_vendor_standard_commands`.
+  - `aion.profiles.basic` → `aion.vendors`: long-term registry facade since
+    R1. Sites: `get_basic_commands`, `supports_basic_profile`.
+  - `aion.profiles.standard` → `aion.vendors`: long-term, same reason.
+    Sites: `get_standard_commands`, `supports_standard_profile`.
+  - `aion.config` → `aion.thresholds`: long-term. `_validate_settings` reuses
+    threshold parsing. This ticket does not break that cycle.
+- **Cycles**: Allowlisted edges are removed and that package graph must have
+  no cycle. On the full graph, strong components with more than one package
+  must equal `{aion.config, aion.thresholds}` and
+  `{aion.profiles, aion.vendors}`. LAN-154 deletes only the capabilities edge.
+  The basic and standard facades stay, so the profiles/vendors component
+  stays. An extra or larger component fails and names its packages. The
+  unused `type_checking_imports` helper is gone.
+- **Tests**: `pytest tests`: 694 passed, 40 subtests. `pyright src tests`:
+  0 errors. Guard checks were reverted and are not in this change. A
+  function-local `from aion.profiles import standard` in
+  `src/aion/parsers/h3c_basic.py` failed
+  `test_parsers_do_not_import_forbidden_packages`. Removing the local import
+  in `_vendor_standard_commands` failed
+  `test_allowlist_entries_are_not_stale`. An extra function importing
+  `aion.vendors` from `capabilities.py`, and a module-level
+  `import aion.vendors` in `profiles/basic.py`, failed the same test as
+  unlisted sites. A function-local `from aion import paths` in
+  `src/aion/thresholds.py` failed
+  `test_full_package_components_match_the_known_set`. Those probes were
+  reverted.
+
 ### Docs: Sync ticket and merge status (2026-10-27)
 - **Scope**: `AGENTS.md` (active ticket), `PROGRESS.md` (status lines and a
   2026-10-27 decision entry), this file. No code, test, profile, report, or

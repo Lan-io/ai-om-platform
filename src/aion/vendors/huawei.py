@@ -32,6 +32,10 @@ class HuaweiPlugin:
             return list(_HUAWEI_STANDARD)
         raise ValueError(self.not_implemented_message(profile, device_type))
 
+    def plumbed_sections(self) -> dict[str, tuple[str, ...]]:
+        """Huawei does not rename logical command names."""
+        return {}
+
     def parse(
         self,
         profile: str,

@@ -160,19 +160,17 @@ def _apply_profiles(
 def _rename_plumbed(vendor: str) -> frozenset[str]:
     """Sections whose parser reads series-edited logical names.
 
-    The vendor plugin's ``plumbed_sections`` is the owner. A plugin without
-    that map accepts no renames. The method validates the map, so a section
-    the parser does not read raises before a command table changes.
+    The vendor plugin's ``plumbed_sections`` is the owner. An unregistered
+    vendor accepts no renames. The map must be a dict whose keys are
+    non-empty strings. A section the parser does not read raises before a
+    command table changes.
     """
     from aion.vendors import get_plugin
 
     plugin = get_plugin(vendor)
     if plugin is None:
         return frozenset()
-    method = getattr(plugin, "plumbed_sections", None)
-    if not callable(method):
-        return frozenset()
-    declared = method()
+    declared = plugin.plumbed_sections()
     if not isinstance(declared, dict):
         raise ValueError(f"{vendor} plumbed_sections must return a dict")
     sections: set[str] = set()
