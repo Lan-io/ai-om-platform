@@ -1,0 +1,111 @@
+{
+  "stack": {
+    "stack_type": null,
+    "members": [],
+    "raw_source": null
+  },
+  "environment": {
+    "power": {
+      "present": 1,
+      "supplying": 1,
+      "count": 1,
+      "items": [
+        {
+          "chassis": 1,
+          "id": "PWR1",
+          "online": "Present",
+          "mode": null,
+          "state": "Normal",
+          "role": null
+        }
+      ],
+      "source": "power"
+    },
+    "fans": {
+      "present": 1,
+      "count": 1,
+      "items": [
+        {
+          "chassis": 1,
+          "id": "FAN1",
+          "online": "Present",
+          "speed": null,
+          "mode": null,
+          "state": "Fault"
+        }
+      ],
+      "source": "fan"
+    },
+    "temperature": {
+      "source": "environment",
+      "count": 2,
+      "abnormal": 0,
+      "max_c": 59,
+      "items": [
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": null,
+          "status": "Normal",
+          "current_c": 37,
+          "lower_c": 0,
+          "upper_c": 55
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": null,
+          "status": "AboveUpper",
+          "current_c": 59,
+          "lower_c": 0,
+          "upper_c": 55
+        }
+      ]
+    },
+    "inputs": {
+      "power": [
+        "power",
+        "power_supply"
+      ],
+      "fans": [
+        "fan"
+      ],
+      "temperature": [
+        "environment"
+      ]
+    }
+  },
+  "alarms": {
+    "active_count": 0,
+    "max_severity": null,
+    "active_sample": [],
+    "trap_count": 0,
+    "log_count": 0,
+    "recent_log_count": 0,
+    "recent_log_last_24h_count": 0,
+    "recent_log_sample": [],
+    "recent_log_events": [],
+    "time_filter": "none",
+    "inputs": {
+      "alarms": [
+        "alarm"
+      ],
+      "logs": [
+        "logbuffer"
+      ]
+    },
+    "alarm_outcome": "unevaluated"
+  },
+  "clock": {
+    "device_time": null,
+    "timezone": null,
+    "ntp_synchronized": null,
+    "ntp_detail": null,
+    "inputs": {
+      "ntp": [
+        "ntp",
+        "ntp_service"
+      ]
+    }
+  }
+}

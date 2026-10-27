@@ -1,0 +1,197 @@
+{
+  "stack": {
+    "stack_type": "vsm",
+    "members": [
+      {
+        "chassis_id": 0,
+        "role": "Master",
+        "priority": null
+      },
+      {
+        "chassis_id": 1,
+        "role": "Slave",
+        "priority": null
+      }
+    ],
+    "raw_source": "stack"
+  },
+  "environment": {
+    "power": {
+      "present": 4,
+      "supplying": 4,
+      "count": 4,
+      "items": [
+        {
+          "chassis": 0,
+          "id": "PWR0",
+          "online": "Present",
+          "mode": null,
+          "state": "Normal",
+          "role": null
+        },
+        {
+          "chassis": 0,
+          "id": "PWR1",
+          "online": "Present",
+          "mode": null,
+          "state": "Normal",
+          "role": null
+        },
+        {
+          "chassis": 1,
+          "id": "PWR0",
+          "online": "Present",
+          "mode": null,
+          "state": "Normal",
+          "role": null
+        },
+        {
+          "chassis": 1,
+          "id": "PWR1",
+          "online": "Present",
+          "mode": null,
+          "state": "Normal",
+          "role": null
+        }
+      ],
+      "source": "power"
+    },
+    "fans": {
+      "present": 4,
+      "count": 4,
+      "items": [
+        {
+          "chassis": 0,
+          "id": "FAN0",
+          "online": "Present",
+          "speed": "3132~3828",
+          "mode": "Low",
+          "state": "Normal"
+        },
+        {
+          "chassis": 0,
+          "id": "FAN1",
+          "online": "Present",
+          "speed": "3132~3828",
+          "mode": "Low",
+          "state": "Normal"
+        },
+        {
+          "chassis": 1,
+          "id": "FAN0",
+          "online": "Present",
+          "speed": "3132~3828",
+          "mode": "Low",
+          "state": "Normal"
+        },
+        {
+          "chassis": 1,
+          "id": "FAN1",
+          "online": "Present",
+          "speed": "3132~3828",
+          "mode": "Low",
+          "state": "Normal"
+        }
+      ],
+      "source": "fan"
+    },
+    "temperature": {
+      "source": "environment",
+      "count": 6,
+      "abnormal": 0,
+      "max_c": 54,
+      "items": [
+        {
+          "chassis": null,
+          "slot": 0,
+          "sensor": "board",
+          "status": "Normal",
+          "current_c": 26,
+          "upper_c": null
+        },
+        {
+          "chassis": null,
+          "slot": 0,
+          "sensor": "cpu",
+          "status": "Normal",
+          "current_c": 53,
+          "upper_c": null
+        },
+        {
+          "chassis": null,
+          "slot": 0,
+          "sensor": "switch-chip",
+          "status": "Normal",
+          "current_c": 54,
+          "upper_c": null
+        },
+        {
+          "chassis": null,
+          "slot": 2,
+          "sensor": "board",
+          "status": "Normal",
+          "current_c": 24,
+          "upper_c": null
+        },
+        {
+          "chassis": null,
+          "slot": 2,
+          "sensor": "cpu",
+          "status": "Normal",
+          "current_c": 48,
+          "upper_c": null
+        },
+        {
+          "chassis": null,
+          "slot": 2,
+          "sensor": "switch-chip",
+          "status": "Normal",
+          "current_c": 48,
+          "upper_c": null
+        }
+      ]
+    },
+    "inputs": {
+      "power": [
+        "power",
+        "environment"
+      ],
+      "fans": [
+        "fan",
+        "environment"
+      ],
+      "temperature": [
+        "environment"
+      ]
+    }
+  },
+  "alarms": {
+    "active_count": 0,
+    "max_severity": null,
+    "active_sample": [],
+    "trap_count": 0,
+    "log_count": 50,
+    "recent_log_count": 50,
+    "recent_log_last_24h_count": 0,
+    "recent_log_sample": [],
+    "recent_log_events": [],
+    "time_filter": "parsed",
+    "inputs": {
+      "alarms": [],
+      "logs": [
+        "log"
+      ]
+    }
+  },
+  "clock": {
+    "device_time": "2026-08-16 20:52:44+08:00",
+    "timezone": "UTC+08:00",
+    "ntp_synchronized": true,
+    "ntp_detail": "synchronized; stratum=4; ref=172.16.2.245",
+    "inputs": {
+      "ntp": [
+        "ntp"
+      ]
+    }
+  }
+}

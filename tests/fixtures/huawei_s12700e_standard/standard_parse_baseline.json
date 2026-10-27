@@ -1,0 +1,414 @@
+{
+  "stack": {
+    "stack_type": "css",
+    "members": [
+      {
+        "chassis_id": 1,
+        "role": "Master",
+        "priority": 100,
+        "css_enable": "On",
+        "css_mode": "LPU",
+        "master_force": "Off"
+      },
+      {
+        "chassis_id": 2,
+        "role": "Standby",
+        "priority": 10,
+        "css_enable": "On",
+        "css_mode": "LPU",
+        "master_force": "Off"
+      }
+    ],
+    "raw_source": "css_status"
+  },
+  "environment": {
+    "power": {
+      "present": 8,
+      "supplying": 4,
+      "count": 12,
+      "items": [
+        {
+          "chassis": 1,
+          "id": "PWR1",
+          "online": "Present",
+          "mode": "AC",
+          "state": "Supply",
+          "role": "M"
+        },
+        {
+          "chassis": 1,
+          "id": "PWR2",
+          "online": "Present",
+          "mode": "AC",
+          "state": "Supply",
+          "role": "S"
+        },
+        {
+          "chassis": 1,
+          "id": "PWR3",
+          "online": "Present",
+          "mode": "AC",
+          "state": "NotSupply",
+          "role": null
+        },
+        {
+          "chassis": 1,
+          "id": "PWR4",
+          "online": "Present",
+          "mode": "AC",
+          "state": "NotSupply",
+          "role": null
+        },
+        {
+          "chassis": 1,
+          "id": "PWR5",
+          "online": "Absent",
+          "mode": "-",
+          "state": "-",
+          "role": null
+        },
+        {
+          "chassis": 1,
+          "id": "PWR6",
+          "online": "Absent",
+          "mode": "-",
+          "state": "-",
+          "role": null
+        },
+        {
+          "chassis": 2,
+          "id": "PWR1",
+          "online": "Present",
+          "mode": "AC",
+          "state": "Supply",
+          "role": "M"
+        },
+        {
+          "chassis": 2,
+          "id": "PWR2",
+          "online": "Present",
+          "mode": "AC",
+          "state": "Supply",
+          "role": "S"
+        },
+        {
+          "chassis": 2,
+          "id": "PWR3",
+          "online": "Present",
+          "mode": "AC",
+          "state": "NotSupply",
+          "role": null
+        },
+        {
+          "chassis": 2,
+          "id": "PWR4",
+          "online": "Present",
+          "mode": "AC",
+          "state": "NotSupply",
+          "role": null
+        },
+        {
+          "chassis": 2,
+          "id": "PWR5",
+          "online": "Absent",
+          "mode": "-",
+          "state": "-",
+          "role": null
+        },
+        {
+          "chassis": 2,
+          "id": "PWR6",
+          "online": "Absent",
+          "mode": "-",
+          "state": "-",
+          "role": null
+        }
+      ],
+      "source": "power"
+    },
+    "fans": {
+      "present": 8,
+      "count": 8,
+      "items": [
+        {
+          "chassis": 1,
+          "id": "FAN1",
+          "online": "Present",
+          "speed": "30%",
+          "mode": "AUTO",
+          "state": null
+        },
+        {
+          "chassis": 1,
+          "id": "FAN2",
+          "online": "Present",
+          "speed": "30%",
+          "mode": "AUTO",
+          "state": null
+        },
+        {
+          "chassis": 1,
+          "id": "FAN3",
+          "online": "Present",
+          "speed": "30%",
+          "mode": "AUTO",
+          "state": null
+        },
+        {
+          "chassis": 1,
+          "id": "FAN4",
+          "online": "Present",
+          "speed": "30%",
+          "mode": "AUTO",
+          "state": null
+        },
+        {
+          "chassis": 2,
+          "id": "FAN1",
+          "online": "Present",
+          "speed": "30%",
+          "mode": "AUTO",
+          "state": null
+        },
+        {
+          "chassis": 2,
+          "id": "FAN2",
+          "online": "Present",
+          "speed": "30%",
+          "mode": "AUTO",
+          "state": null
+        },
+        {
+          "chassis": 2,
+          "id": "FAN3",
+          "online": "Present",
+          "speed": "30%",
+          "mode": "AUTO",
+          "state": null
+        },
+        {
+          "chassis": 2,
+          "id": "FAN4",
+          "online": "Present",
+          "speed": "30%",
+          "mode": "AUTO",
+          "state": null
+        }
+      ],
+      "source": "fan"
+    },
+    "temperature": {
+      "source": "temperature",
+      "count": 14,
+      "abnormal": 0,
+      "max_c": 41,
+      "items": [
+        {
+          "chassis": 1,
+          "slot": 6,
+          "status": "Normal",
+          "current_c": 36,
+          "upper_c": 68
+        },
+        {
+          "chassis": 1,
+          "slot": 7,
+          "status": "Normal",
+          "current_c": 32,
+          "upper_c": 62
+        },
+        {
+          "chassis": 1,
+          "slot": 8,
+          "status": "Normal",
+          "current_c": 31,
+          "upper_c": 62
+        },
+        {
+          "chassis": 1,
+          "slot": 9,
+          "status": "Normal",
+          "current_c": 26,
+          "upper_c": 72
+        },
+        {
+          "chassis": 1,
+          "slot": 10,
+          "status": "Normal",
+          "current_c": 26,
+          "upper_c": 72
+        },
+        {
+          "chassis": 1,
+          "slot": 11,
+          "status": "Normal",
+          "current_c": 38,
+          "upper_c": 64
+        },
+        {
+          "chassis": 1,
+          "slot": 12,
+          "status": "Normal",
+          "current_c": 40,
+          "upper_c": 64
+        },
+        {
+          "chassis": 2,
+          "slot": 6,
+          "status": "Normal",
+          "current_c": 37,
+          "upper_c": 68
+        },
+        {
+          "chassis": 2,
+          "slot": 7,
+          "status": "Normal",
+          "current_c": 32,
+          "upper_c": 62
+        },
+        {
+          "chassis": 2,
+          "slot": 8,
+          "status": "Normal",
+          "current_c": 31,
+          "upper_c": 62
+        },
+        {
+          "chassis": 2,
+          "slot": 9,
+          "status": "Normal",
+          "current_c": 26,
+          "upper_c": 72
+        },
+        {
+          "chassis": 2,
+          "slot": 10,
+          "status": "Normal",
+          "current_c": 25,
+          "upper_c": 72
+        },
+        {
+          "chassis": 2,
+          "slot": 11,
+          "status": "Normal",
+          "current_c": 38,
+          "upper_c": 64
+        },
+        {
+          "chassis": 2,
+          "slot": 12,
+          "status": "Normal",
+          "current_c": 41,
+          "upper_c": 64
+        }
+      ]
+    },
+    "inputs": {
+      "power": [
+        "power"
+      ],
+      "fans": [
+        "fan"
+      ],
+      "temperature": [
+        "temperature",
+        "health"
+      ]
+    }
+  },
+  "alarms": {
+    "active_count": 0,
+    "max_severity": null,
+    "active_sample": [],
+    "trap_count": 40,
+    "log_count": 50,
+    "recent_log_count": 50,
+    "recent_log_last_24h_count": 50,
+    "recent_log_sample": [
+      "Aug 14 2026 14:31:23+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[0]:System stratum changes from 5 to 4. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 13:54:52+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[1]:System stratum changes from 16 to 5. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 13:54:52+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/LEAP_CHANGE(l)[2]:System leap changes from 3 to 0 after clock update.",
+      "Aug 14 2026 13:54:52+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[3]:The peer selected by the system is 172.16.2.245.",
+      "Aug 14 2026 13:54:51+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[4]:The peer selected by the system is 127.127.1.0.",
+      "Aug 14 2026 13:53:46+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/SOURCE_LOST(l)[5]:System synchronization source lost. (SourceAddress=172.16.2.245, Reason=Stratum increase detected)",
+      "Aug 14 2026 13:35:24+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[6]:System stratum changes from 5 to 4. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 13:19:15+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[7]:System stratum changes from 16 to 5. (SourceAddress=172.16.2.245)"
+    ],
+    "recent_log_events": [
+      "Aug 14 2026 14:31:23+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[0]:System stratum changes from 5 to 4. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 13:54:52+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[1]:System stratum changes from 16 to 5. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 13:54:52+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/LEAP_CHANGE(l)[2]:System leap changes from 3 to 0 after clock update.",
+      "Aug 14 2026 13:54:52+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[3]:The peer selected by the system is 172.16.2.245.",
+      "Aug 14 2026 13:54:51+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[4]:The peer selected by the system is 127.127.1.0.",
+      "Aug 14 2026 13:53:46+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/SOURCE_LOST(l)[5]:System synchronization source lost. (SourceAddress=172.16.2.245, Reason=Stratum increase detected)",
+      "Aug 14 2026 13:35:24+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[6]:System stratum changes from 5 to 4. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 13:19:15+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[7]:System stratum changes from 16 to 5. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 13:19:15+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/LEAP_CHANGE(l)[8]:System leap changes from 3 to 0 after clock update.",
+      "Aug 14 2026 13:19:15+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[9]:The peer selected by the system is 172.16.2.245.",
+      "Aug 14 2026 13:18:15+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[10]:The peer selected by the system is 127.127.1.0.",
+      "Aug 14 2026 13:18:11+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/SOURCE_LOST(l)[11]:System synchronization source lost. (SourceAddress=172.16.2.245, Reason=Stratum increase detected)",
+      "Aug 14 2026 13:01:02+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[12]:System stratum changes from 5 to 4. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 12:48:09+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[13]:System stratum changes from 16 to 5. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 12:48:09+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/LEAP_CHANGE(l)[14]:System leap changes from 3 to 0 after clock update.",
+      "Aug 14 2026 12:48:09+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[15]:The peer selected by the system is 172.16.2.245.",
+      "Aug 14 2026 12:47:07+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[16]:The peer selected by the system is 127.127.1.0.",
+      "Aug 14 2026 12:47:06+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/SOURCE_LOST(l)[17]:System synchronization source lost. (SourceAddress=172.16.2.245, Reason=Stratum increase detected)",
+      "Aug 14 2026 12:09:34+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[18]:System stratum changes from 5 to 4. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 12:02:05+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[19]:System stratum changes from 16 to 5. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 12:02:05+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/LEAP_CHANGE(l)[20]:System leap changes from 3 to 0 after clock update.",
+      "Aug 14 2026 12:02:05+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[21]:The peer selected by the system is 172.16.2.245.",
+      "Aug 14 2026 12:02:00+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[22]:The peer selected by the system is 127.127.1.0.",
+      "Aug 14 2026 12:00:59+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/SOURCE_LOST(l)[23]:System synchronization source lost. (SourceAddress=172.16.2.245, Reason=Stratum increase detected)",
+      "Aug 14 2026 11:35:24+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[24]:System stratum changes from 5 to 4. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 11:01:54+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[25]:System stratum changes from 16 to 5. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 11:01:54+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/LEAP_CHANGE(l)[26]:System leap changes from 3 to 0 after clock update.",
+      "Aug 14 2026 11:01:54+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[27]:The peer selected by the system is 172.16.2.245.",
+      "Aug 14 2026 11:01:39+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[28]:The peer selected by the system is 127.127.1.0.",
+      "Aug 14 2026 11:00:51+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/SOURCE_LOST(l)[29]:System synchronization source lost. (SourceAddress=172.16.2.245, Reason=Stratum increase detected)",
+      "Aug 14 2026 10:43:40+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[30]:System stratum changes from 5 to 4. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 10:35:05+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[31]:System stratum changes from 16 to 5. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 10:35:05+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/LEAP_CHANGE(l)[32]:System leap changes from 3 to 0 after clock update.",
+      "Aug 14 2026 10:35:05+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[33]:The peer selected by the system is 172.16.2.245.",
+      "Aug 14 2026 10:34:46+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[34]:The peer selected by the system is 127.127.1.0.",
+      "Aug 14 2026 10:34:02+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/SOURCE_LOST(l)[35]:System synchronization source lost. (SourceAddress=172.16.2.245, Reason=Stratum increase detected)",
+      "Aug 14 2026 10:08:25+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[36]:System stratum changes from 5 to 4. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 09:34:59+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[37]:System stratum changes from 16 to 5. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 09:34:59+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/LEAP_CHANGE(l)[38]:System leap changes from 3 to 0 after clock update.",
+      "Aug 14 2026 09:34:59+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[39]:The peer selected by the system is 172.16.2.245.",
+      "Aug 14 2026 09:34:35+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[40]:The peer selected by the system is 127.127.1.0.",
+      "Aug 14 2026 09:33:54+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/SOURCE_LOST(l)[41]:System synchronization source lost. (SourceAddress=172.16.2.245, Reason=Stratum increase detected)",
+      "Aug 14 2026 09:16:44+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[42]:System stratum changes from 5 to 4. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 09:06:27+08:00 JYFWZX-9F-Core-S12700E-stack %%01SSH/4/SSH_FAIL(s)[43]:Failed to login through SSH. (IP=172.16.107.145, VpnInstanceName=MGT, UserName=xlyclx, Times=1, FailedReason=User password authentication failed)",
+      "Aug 14 2026 09:00:36+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[44]:System stratum changes from 16 to 5. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 09:00:36+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/LEAP_CHANGE(l)[45]:System leap changes from 3 to 0 after clock update.",
+      "Aug 14 2026 09:00:36+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[46]:The peer selected by the system is 172.16.2.245.",
+      "Aug 14 2026 09:00:14+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/PEER_SELE(l)[47]:The peer selected by the system is 127.127.1.0.",
+      "Aug 14 2026 08:59:33+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/SOURCE_LOST(l)[48]:System synchronization source lost. (SourceAddress=172.16.2.245, Reason=Stratum increase detected)",
+      "Aug 14 2026 08:42:29+08:00 JYFWZX-9F-Core-S12700E-stack %%01NTP/4/STRATUM_CHANGE(l)[49]:System stratum changes from 5 to 4. (SourceAddress=172.16.2.245)"
+    ],
+    "time_filter": "parsed",
+    "inputs": {
+      "alarms": [
+        "alarm_active"
+      ],
+      "traps": [
+        "trapbuffer"
+      ],
+      "logs": [
+        "logbuffer"
+      ]
+    }
+  },
+  "clock": {
+    "device_time": "2026-08-14 14:45:11+08:00",
+    "timezone": "UTC+08:00",
+    "ntp_synchronized": true,
+    "ntp_detail": "synchronized; stratum=4; ref=172.16.2.245",
+    "inputs": {
+      "ntp": [
+        "ntp",
+        "ntp_service"
+      ]
+    }
+  }
+}

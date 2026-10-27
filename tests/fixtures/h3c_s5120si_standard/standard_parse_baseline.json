@@ -1,0 +1,93 @@
+{
+  "stack": {
+    "stack_type": null,
+    "members": [],
+    "raw_source": null
+  },
+  "environment": {
+    "power": {
+      "present": 0,
+      "supplying": 0,
+      "count": 0,
+      "items": [],
+      "source": null
+    },
+    "fans": {
+      "present": 0,
+      "count": 0,
+      "items": [],
+      "source": null
+    },
+    "temperature": {
+      "source": "environment",
+      "count": 2,
+      "abnormal": 0,
+      "max_c": 60,
+      "items": [
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "hotspot 1",
+          "status": "Normal",
+          "current_c": 45,
+          "lower_c": null,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 2,
+          "sensor": "hotspot 1",
+          "status": "Normal",
+          "current_c": 60,
+          "lower_c": null,
+          "upper_c": 105
+        }
+      ]
+    },
+    "inputs": {
+      "power": [
+        "power",
+        "power_supply"
+      ],
+      "fans": [
+        "fan"
+      ],
+      "temperature": [
+        "environment"
+      ]
+    }
+  },
+  "alarms": {
+    "active_count": 0,
+    "max_severity": null,
+    "active_sample": [],
+    "trap_count": 0,
+    "log_count": 0,
+    "recent_log_count": 0,
+    "recent_log_last_24h_count": 0,
+    "recent_log_sample": [],
+    "recent_log_events": [],
+    "time_filter": "none",
+    "inputs": {
+      "alarms": [
+        "alarm"
+      ],
+      "logs": [
+        "logbuffer"
+      ]
+    },
+    "alarm_outcome": "unevaluated"
+  },
+  "clock": {
+    "device_time": null,
+    "timezone": null,
+    "ntp_synchronized": null,
+    "ntp_detail": null,
+    "inputs": {
+      "ntp": [
+        "ntp",
+        "ntp_service"
+      ]
+    }
+  }
+}

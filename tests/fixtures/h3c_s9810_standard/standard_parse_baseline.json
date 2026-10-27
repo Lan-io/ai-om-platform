@@ -1,0 +1,194 @@
+{
+  "stack": {
+    "stack_type": null,
+    "members": [],
+    "raw_source": null
+  },
+  "environment": {
+    "power": {
+      "present": 4,
+      "supplying": 3,
+      "count": 4,
+      "items": [
+        {
+          "chassis": 1,
+          "id": "PWR1",
+          "online": "Present",
+          "mode": null,
+          "state": "Normal",
+          "role": null
+        },
+        {
+          "chassis": 1,
+          "id": "PWR4",
+          "online": "Present",
+          "mode": null,
+          "state": "Normal",
+          "role": null
+        },
+        {
+          "chassis": 2,
+          "id": "PWR1",
+          "online": "Present",
+          "mode": null,
+          "state": "Normal",
+          "role": null
+        },
+        {
+          "chassis": 2,
+          "id": "PWR4",
+          "online": "Present",
+          "mode": null,
+          "state": "Fault",
+          "role": null
+        }
+      ],
+      "source": "power"
+    },
+    "fans": {
+      "present": 7,
+      "count": 7,
+      "items": [
+        {
+          "chassis": 1,
+          "id": "TRAY1",
+          "online": "Present",
+          "speed": null,
+          "mode": null,
+          "state": "Normal"
+        },
+        {
+          "chassis": 1,
+          "id": "FAN1",
+          "online": "Present",
+          "speed": "7828",
+          "mode": null,
+          "state": "Normal"
+        },
+        {
+          "chassis": 1,
+          "id": "FAN2",
+          "online": "Present",
+          "speed": "7684",
+          "mode": null,
+          "state": "Normal"
+        },
+        {
+          "chassis": 1,
+          "id": "TRAY2",
+          "online": "Present",
+          "speed": null,
+          "mode": null,
+          "state": "Normal"
+        },
+        {
+          "chassis": 1,
+          "id": "FAN1",
+          "online": "Present",
+          "speed": "7953",
+          "mode": null,
+          "state": "Normal"
+        },
+        {
+          "chassis": 2,
+          "id": "TRAY1",
+          "online": "Present",
+          "speed": null,
+          "mode": null,
+          "state": "Normal"
+        },
+        {
+          "chassis": 2,
+          "id": "FAN1",
+          "online": "Present",
+          "speed": "6973",
+          "mode": null,
+          "state": "Normal"
+        }
+      ],
+      "source": "fan"
+    },
+    "temperature": {
+      "source": "environment",
+      "count": 3,
+      "abnormal": 0,
+      "max_c": 48,
+      "items": [
+        {
+          "chassis": 1,
+          "slot": 1,
+          "sensor": "hotspot 1",
+          "status": "Normal",
+          "current_c": 28,
+          "lower_c": 0,
+          "upper_c": 80
+        },
+        {
+          "chassis": 1,
+          "slot": 10,
+          "sensor": "hotspot 2",
+          "status": "Normal",
+          "current_c": 48,
+          "lower_c": 0,
+          "upper_c": 75
+        },
+        {
+          "chassis": 2,
+          "slot": 5,
+          "sensor": "hotspot 3",
+          "status": "Normal",
+          "current_c": 45,
+          "lower_c": 0,
+          "upper_c": 80
+        }
+      ]
+    },
+    "inputs": {
+      "power": [
+        "power",
+        "power_supply"
+      ],
+      "fans": [
+        "fan"
+      ],
+      "temperature": [
+        "environment"
+      ]
+    }
+  },
+  "alarms": {
+    "active_count": 1,
+    "max_severity": "ERROR",
+    "active_sample": [
+      "2       -      -     ERROR   Chassis 2 power 4 is faulty."
+    ],
+    "trap_count": 0,
+    "log_count": 0,
+    "recent_log_count": 0,
+    "recent_log_last_24h_count": 0,
+    "recent_log_sample": [],
+    "recent_log_events": [],
+    "time_filter": "none",
+    "inputs": {
+      "alarms": [
+        "alarm"
+      ],
+      "logs": [
+        "logbuffer"
+      ]
+    },
+    "alarm_outcome": "rows"
+  },
+  "clock": {
+    "device_time": null,
+    "timezone": null,
+    "ntp_synchronized": null,
+    "ntp_detail": null,
+    "inputs": {
+      "ntp": [
+        "ntp",
+        "ntp_service"
+      ]
+    }
+  }
+}

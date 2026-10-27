@@ -1,0 +1,314 @@
+{
+  "stack": {
+    "stack_type": "irf",
+    "members": [
+      {
+        "chassis_id": 1,
+        "role": null,
+        "priority": 1,
+        "irf_port1": "disable",
+        "irf_port2": "disable"
+      }
+    ],
+    "raw_source": "irf_configuration"
+  },
+  "environment": {
+    "power": {
+      "present": 2,
+      "supplying": 2,
+      "count": 4,
+      "items": [
+        {
+          "chassis": null,
+          "id": "PWR0",
+          "online": "Present",
+          "mode": null,
+          "state": "Normal",
+          "role": null
+        },
+        {
+          "chassis": null,
+          "id": "PWR1",
+          "online": "Present",
+          "mode": null,
+          "state": "Normal",
+          "role": null
+        },
+        {
+          "chassis": null,
+          "id": "PWR2",
+          "online": "Absent",
+          "mode": null,
+          "state": "Absent",
+          "role": null
+        },
+        {
+          "chassis": null,
+          "id": "PWR3",
+          "online": "Absent",
+          "mode": null,
+          "state": "Absent",
+          "role": null
+        }
+      ],
+      "source": "power"
+    },
+    "fans": {
+      "present": 1,
+      "count": 1,
+      "items": [
+        {
+          "chassis": null,
+          "id": "FAN0",
+          "online": "Present",
+          "speed": null,
+          "mode": null,
+          "state": "Normal"
+        }
+      ],
+      "source": "fan"
+    },
+    "temperature": {
+      "source": "environment",
+      "count": 14,
+      "abnormal": 0,
+      "max_c": 47,
+      "items": [
+        {
+          "chassis": null,
+          "slot": 0,
+          "sensor": "hotspot 1",
+          "status": "Normal",
+          "current_c": 35,
+          "lower_c": 0,
+          "upper_c": 80
+        },
+        {
+          "chassis": null,
+          "slot": 0,
+          "sensor": "hotspot 2",
+          "status": "Normal",
+          "current_c": 43,
+          "lower_c": 0,
+          "upper_c": 80
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "outflow 1",
+          "status": "Normal",
+          "current_c": 30,
+          "lower_c": 0,
+          "upper_c": 72
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "hotspot 1",
+          "status": "Normal",
+          "current_c": 44,
+          "lower_c": 0,
+          "upper_c": 88
+        },
+        {
+          "chassis": null,
+          "slot": 6,
+          "sensor": "inflow 1",
+          "status": "Normal",
+          "current_c": 24,
+          "lower_c": 0,
+          "upper_c": 71
+        },
+        {
+          "chassis": null,
+          "slot": 6,
+          "sensor": "outflow 1",
+          "status": "Normal",
+          "current_c": 32,
+          "lower_c": 0,
+          "upper_c": 80
+        },
+        {
+          "chassis": null,
+          "slot": 6,
+          "sensor": "hotspot 1",
+          "status": "Normal",
+          "current_c": 38,
+          "lower_c": 0,
+          "upper_c": 88
+        },
+        {
+          "chassis": null,
+          "slot": 7,
+          "sensor": "inflow 1",
+          "status": "Normal",
+          "current_c": 25,
+          "lower_c": 0,
+          "upper_c": 71
+        },
+        {
+          "chassis": null,
+          "slot": 7,
+          "sensor": "outflow 1",
+          "status": "Normal",
+          "current_c": 38,
+          "lower_c": 0,
+          "upper_c": 80
+        },
+        {
+          "chassis": null,
+          "slot": 7,
+          "sensor": "hotspot 1",
+          "status": "Normal",
+          "current_c": 44,
+          "lower_c": 0,
+          "upper_c": 88
+        },
+        {
+          "chassis": null,
+          "slot": 8,
+          "sensor": "outflow 1",
+          "status": "Normal",
+          "current_c": 35,
+          "lower_c": 0,
+          "upper_c": 73
+        },
+        {
+          "chassis": null,
+          "slot": 8,
+          "sensor": "hotspot 1",
+          "status": "Normal",
+          "current_c": 46,
+          "lower_c": 0,
+          "upper_c": 88
+        },
+        {
+          "chassis": null,
+          "slot": 9,
+          "sensor": "outflow 1",
+          "status": "Normal",
+          "current_c": 34,
+          "lower_c": 0,
+          "upper_c": 73
+        },
+        {
+          "chassis": null,
+          "slot": 9,
+          "sensor": "hotspot 1",
+          "status": "Normal",
+          "current_c": 47,
+          "lower_c": 0,
+          "upper_c": 88
+        }
+      ]
+    },
+    "inputs": {
+      "power": [
+        "power",
+        "power_supply"
+      ],
+      "fans": [
+        "fan"
+      ],
+      "temperature": [
+        "environment"
+      ]
+    }
+  },
+  "alarms": {
+    "active_count": 2,
+    "max_severity": "INFO",
+    "active_sample": [
+      "-      -     INFO    Power 2 is absent.",
+      "-      -     INFO    Power 3 is absent."
+    ],
+    "trap_count": 0,
+    "log_count": 50,
+    "recent_log_count": 50,
+    "recent_log_last_24h_count": 50,
+    "recent_log_sample": [
+      "%Aug 14 16:38:33:067 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/6/SHELL_CMD: -Line=vty0-IPAddr=172.16.107.228-User=nmclaw; Command is display logbuffer size 50",
+      "%Aug 14 16:38:32:011 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/6/SHELL_CMD: -Line=vty0-IPAddr=172.16.107.228-User=nmclaw; Command is display alarm",
+      "%Aug 14 16:38:30:872 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/6/SHELL_CMD: -Line=vty0-IPAddr=172.16.107.228-User=nmclaw; Command is display environment",
+      "%Aug 14 16:38:29:829 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/6/SHELL_CMD: -Line=vty0-IPAddr=172.16.107.228-User=nmclaw; Command is display fan",
+      "%Aug 14 16:38:28:742 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/6/SHELL_CMD: -Line=vty0-IPAddr=172.16.107.228-User=nmclaw; Command is display power",
+      "%Aug 14 16:38:27:667 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/6/SHELL_CMD: -Line=vty0-IPAddr=172.16.107.228-User=nmclaw; Command is display irf configuration",
+      "%Aug 14 16:38:26:143 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/6/SHELL_CMD: -Line=vty0-IPAddr=172.16.107.228-User=nmclaw; Command is display device",
+      "%Aug 14 16:38:26:420 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/4/SHELL_CMD_MATCHFAIL: -User=nmclaw-IPAddr=172.16.107.228; Command display irf in view shell failed to be matched."
+    ],
+    "recent_log_events": [
+      "%Aug 14 16:38:33:067 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/6/SHELL_CMD: -Line=vty0-IPAddr=172.16.107.228-User=nmclaw; Command is display logbuffer size 50",
+      "%Aug 14 16:38:32:011 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/6/SHELL_CMD: -Line=vty0-IPAddr=172.16.107.228-User=nmclaw; Command is display alarm",
+      "%Aug 14 16:38:30:872 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/6/SHELL_CMD: -Line=vty0-IPAddr=172.16.107.228-User=nmclaw; Command is display environment",
+      "%Aug 14 16:38:29:829 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/6/SHELL_CMD: -Line=vty0-IPAddr=172.16.107.228-User=nmclaw; Command is display fan",
+      "%Aug 14 16:38:28:742 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/6/SHELL_CMD: -Line=vty0-IPAddr=172.16.107.228-User=nmclaw; Command is display power",
+      "%Aug 14 16:38:27:667 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/6/SHELL_CMD: -Line=vty0-IPAddr=172.16.107.228-User=nmclaw; Command is display irf configuration",
+      "%Aug 14 16:38:26:143 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/6/SHELL_CMD: -Line=vty0-IPAddr=172.16.107.228-User=nmclaw; Command is display device",
+      "%Aug 14 16:38:26:420 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/4/SHELL_CMD_MATCHFAIL: -User=nmclaw-IPAddr=172.16.107.228; Command display irf in view shell failed to be matched.",
+      "%Aug 14 16:38:26:655 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/4/SHELL_CMD_MATCHFAIL: -User=nmclaw-IPAddr=172.16.107.228; Command display irf topology in view shell failed to be matched.",
+      "%Aug 14 16:38:25:091 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/5/SHELL_CMDDENY: -Line=vty0-IPAddr=172.16.107.228-User=nmclaw; Command screen-length disable is permission denied.",
+      "%Aug 14 16:38:24:612 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/5/SHELL_LOGIN: nmclaw logged in from 172.16.107.228.",
+      "%Aug 14 16:38:24:863 2026 JYFWZX-9F-BG-Agg-S10506 SHELL/4/SHELL_CMD_MATCHFAIL: -User=nmclaw-IPAddr=172.16.107.228; Command screen-length 0 temporary in view shell failed to be matched.",
+      "%Aug 14 16:38:23:650 2026 JYFWZX-9F-BG-Agg-S10506 SSHS/6/SSHS_CONNECT: SSH user nmclaw (IP: 172.16.107.228) connected to the server successfully.",
+      "%Aug 14 16:38:22:621 2026 JYFWZX-9F-BG-Agg-S10506 SSHS/6/SSHS_LOG: Accepted publickey for nmclaw from 172.16.107.228 port 2504.",
+      "%Aug 14 15:40:52:906 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_SOURCE_CHANGE: NTP server's IP address changed from 172.16.2.245 to 172.16.2.246.",
+      "%Aug 14 15:40:52:906 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 5 to 4 after clock update.",
+      "%Aug 14 15:37:17:905 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 4 to 5 after clock update.",
+      "%Aug 14 15:19:04:905 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 5 to 4 after clock update.",
+      "%Aug 14 15:01:40:906 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 4 to 5 after clock update.",
+      "%Aug 14 14:58:20:905 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_SOURCE_CHANGE: NTP server's IP address changed from 172.16.2.246 to 172.16.2.245.",
+      "%Aug 14 14:58:20:906 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 5 to 4 after clock update.",
+      "%Aug 14 14:55:46:905 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 4 to 5 after clock update.",
+      "%Aug 14 14:03:48:906 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_SOURCE_CHANGE: NTP server's IP address changed from 172.16.2.245 to 172.16.2.246.",
+      "%Aug 14 14:03:48:906 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 5 to 4 after clock update.",
+      "%Aug 14 13:52:56:905 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 4 to 5 after clock update.",
+      "%Aug 14 13:39:53:017 2026 JYFWZX-9F-BG-Agg-S10506 STP/6/STP_NOTIFIED_TC: -Slot=1; Instance 0's port Ten-GigabitEthernet1/0/7 was notified a topology change.",
+      "%Aug 14 13:39:53:584 2026 JYFWZX-9F-BG-Agg-S10506 STP/6/STP_NOTIFIED_TC: -Slot=1; Instance 0's port Ten-GigabitEthernet1/0/7 was notified a topology change.",
+      "%Aug 14 13:39:50:040 2026 JYFWZX-9F-BG-Agg-S10506 STP/6/STP_NOTIFIED_TC: -Slot=1; Instance 0's port Ten-GigabitEthernet1/0/7 was notified a topology change.",
+      "%Aug 14 13:35:37:905 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 5 to 4 after clock update.",
+      "%Aug 14 13:18:11:906 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 4 to 5 after clock update.",
+      "%Aug 14 13:13:49:905 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_SOURCE_CHANGE: NTP server's IP address changed from 172.16.2.246 to 172.16.2.245.",
+      "%Aug 14 12:46:24:905 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_SOURCE_CHANGE: NTP server's IP address changed from 172.16.2.245 to 172.16.2.246.",
+      "%Aug 14 12:46:24:905 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 5 to 4 after clock update.",
+      "%Aug 14 12:44:24:904 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 4 to 5 after clock update.",
+      "%Aug 14 12:32:44:920 2026 JYFWZX-9F-BG-Agg-S10506 STP/6/STP_NOTIFIED_TC: -Slot=1; Instance 0's port Ten-GigabitEthernet1/0/7 was notified a topology change.",
+      "%Aug 14 12:32:42:410 2026 JYFWZX-9F-BG-Agg-S10506 STP/6/STP_NOTIFIED_TC: -Slot=1; Instance 0's port Ten-GigabitEthernet1/0/7 was notified a topology change.",
+      "%Aug 14 12:32:41:934 2026 JYFWZX-9F-BG-Agg-S10506 STP/6/STP_NOTIFIED_TC: -Slot=1; Instance 0's port Ten-GigabitEthernet1/0/7 was notified a topology change.",
+      "%Aug 14 12:20:16:905 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_SOURCE_CHANGE: NTP server's IP address changed from 172.16.2.246 to 172.16.2.245.",
+      "%Aug 14 12:20:16:906 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 5 to 4 after clock update.",
+      "%Aug 14 12:20:09:907 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 4 to 5 after clock update.",
+      "%Aug 14 11:27:59:906 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 5 to 4 after clock update.",
+      "%Aug 14 11:10:25:905 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 4 to 5 after clock update.",
+      "%Aug 14 11:00:29:906 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_SOURCE_CHANGE: NTP server's IP address changed from 172.16.2.245 to 172.16.2.246.",
+      "%Aug 14 10:43:06:909 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_SOURCE_CHANGE: NTP server's IP address changed from 172.16.2.246 to 172.16.2.245.",
+      "%Aug 14 10:43:06:910 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 5 to 4 after clock update.",
+      "%Aug 14 10:36:39:906 2026 JYFWZX-9F-BG-Agg-S10506 NTP/5/NTP_STRATUM_CHANGE: System stratum changed from 4 to 5 after clock update.",
+      "%Aug 14 08:46:18:535 2026 JYFWZX-9F-BG-Agg-S10506 STP/6/STP_NOTIFIED_TC: -Slot=1; Instance 0's port Ten-GigabitEthernet1/0/7 was notified a topology change.",
+      "%Aug 14 08:46:16:008 2026 JYFWZX-9F-BG-Agg-S10506 STP/6/STP_NOTIFIED_TC: -Slot=1; Instance 0's port Ten-GigabitEthernet1/0/7 was notified a topology change.",
+      "%Aug 14 08:46:15:546 2026 JYFWZX-9F-BG-Agg-S10506 STP/6/STP_NOTIFIED_TC: -Slot=1; Instance 0's port Ten-GigabitEthernet1/0/7 was notified a topology change.",
+      "%Aug 14 08:43:20:084 2026 JYFWZX-9F-BG-Agg-S10506 OPTMOD/4/PHONY_MODULE: -Slot=1; Ten-GigabitEthernet1/0/24: This transceiver is NOT sold by H3C. H3C therefore shall NOT guarantee the normal function of the device or assume the maintenance responsibility thereof!"
+    ],
+    "time_filter": "parsed",
+    "inputs": {
+      "alarms": [
+        "alarm"
+      ],
+      "logs": [
+        "logbuffer"
+      ]
+    },
+    "alarm_outcome": "rows"
+  },
+  "clock": {
+    "device_time": "2026-08-14 16:38:34+08:00",
+    "timezone": "bj+08:00",
+    "ntp_synchronized": true,
+    "ntp_detail": "synchronized; stratum=4; ref=172.16.2.246",
+    "inputs": {
+      "ntp": [
+        "ntp",
+        "ntp_service"
+      ]
+    }
+  }
+}
