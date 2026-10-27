@@ -31,9 +31,6 @@ _SRC = _REPO / "src"
 
 # source module -> target package
 _ALLOWED_EDGES: tuple[tuple[str, str], ...] = (
-    # Temporary exception. Delete this entry when LAN-154 (PR2) merges.
-    # Live only while _rename_plumbed and _vendor_standard_commands import vendors.
-    ("aion.profiles.capabilities", "aion.vendors"),
     # Long-term exception. Registry facade query, present since R1.
     # get_basic_commands and supports_basic_profile.
     ("aion.profiles.basic", "aion.vendors"),
@@ -49,10 +46,6 @@ _ALLOWED_EDGES: tuple[tuple[str, str], ...] = (
 # this tuple. A missing name is a stale exception. Any other function, and
 # any module-level import, is an unlisted site.
 _ALLOWED_SITES: dict[tuple[str, str], tuple[str, ...]] = {
-    ("aion.profiles.capabilities", "aion.vendors"): (
-        "_rename_plumbed",
-        "_vendor_standard_commands",
-    ),
     ("aion.profiles.basic", "aion.vendors"): (
         "get_basic_commands",
         "supports_basic_profile",
@@ -65,7 +58,7 @@ _ALLOWED_SITES: dict[tuple[str, str], tuple[str, ...]] = {
 }
 
 # Strong components on the full package graph (allowlisted edges kept).
-# LAN-154 deletes only the capabilities edge. The basic and standard
+# The capabilities edge is gone (LAN-154). The basic and standard
 # facades stay, so the profiles/vendors component stays.
 _EXPECTED_COMPONENTS: frozenset[frozenset[str]] = frozenset(
     {
@@ -240,6 +233,20 @@ def scan_aion() -> list[ImportRef]:
         text = path.read_text(encoding="utf-8")
         refs.extend(imports_in_source(module, text, is_package=is_package))
     return refs
+
+
+def root_package_violations(refs: Iterable[ImportRef]) -> list[str]:
+    """The ``aion`` package module must not import any ``aion.*`` module."""
+    problems: list[str] = []
+    for ref in refs:
+        if ref.source_module != "aion":
+            continue
+        where = ref.function or "<module>"
+        problems.append(
+            f"aion:{ref.lineno} ({where}) imports {ref.target_module}; "
+            "the root package must not import aion.*"
+        )
+    return problems
 
 
 def parser_violations(refs: Iterable[ImportRef]) -> list[str]:
@@ -451,27 +458,52 @@ class TestImportBoundaries(unittest.TestCase):
         targets = {ref.target_module for ref in refs}
         self.assertEqual(targets, {"aion.profiles", "aion.vendors"})
 
+    def test_capabilities_does_not_import_vendors(self) -> None:
+        hits = [
+            ref
+            for ref in scan_aion()
+            if ref.source_module == "aion.profiles.capabilities"
+            and _top_level(ref.target_module) == "aion.vendors"
+        ]
+        self.assertEqual(hits, [])
+
+    def test_root_package_does_not_import_aion(self) -> None:
+        problems = root_package_violations(scan_aion())
+        self.assertEqual(problems, [])
+
+    def test_root_package_import_is_reported(self) -> None:
+        refs = imports_in_source("aion", "import aion.vendors\n", is_package=True)
+        self.assertEqual(
+            root_package_violations(refs),
+            [
+                "aion:1 (<module>) imports aion.vendors; "
+                "the root package must not import aion.*"
+            ],
+        )
+
     def test_unlisted_import_sites_fail_the_allowlist(self) -> None:
+        # The capabilities exception was the example until LAN-154 deleted it.
+        # basic -> vendors is the remaining facade edge with two allowed sites.
         source = (
             "import aion.vendors\n"
-            "def _rename_plumbed() -> None:\n"
+            "def get_basic_commands() -> None:\n"
             "    from aion.vendors import get_plugin\n"
-            "def _vendor_standard_commands() -> None:\n"
+            "def supports_basic_profile() -> None:\n"
             "    from aion.vendors import get_plugin\n"
             "def extra_site() -> None:\n"
             "    from aion.vendors import get_plugin\n"
         )
-        refs = imports_in_source("aion.profiles.capabilities", source, is_package=False)
+        refs = imports_in_source("aion.profiles.basic", source, is_package=False)
         unlisted = [
             item
             for item in stale_exceptions(refs)
-            if item.startswith("unlisted site aion.profiles.capabilities -> ")
+            if item.startswith("unlisted site aion.profiles.basic -> ")
         ]
         self.assertEqual(
             unlisted,
             [
-                "unlisted site aion.profiles.capabilities -> aion.vendors: <module>:1",
-                "unlisted site aion.profiles.capabilities -> aion.vendors: extra_site:7",
+                "unlisted site aion.profiles.basic -> aion.vendors: <module>:1",
+                "unlisted site aion.profiles.basic -> aion.vendors: extra_site:7",
             ],
         )
 

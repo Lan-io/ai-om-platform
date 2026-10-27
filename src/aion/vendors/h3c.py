@@ -1,11 +1,12 @@
 """H3C Comware plugin — command tables from profiles, parsers from parsers.
 
-Standard parse selects the alarm candidate names and passes that tuple into
-the parser. The parser does not import profiles.
+Standard parse takes alarm names from the planned command table and passes
+that tuple into the parser. The parser does not import profiles.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from aion.parsers.h3c_basic import parse_h3c_basic
@@ -15,13 +16,31 @@ from aion.parsers.h3c_standard import (
     parse_h3c_standard,
 )
 from aion.profiles.basic import CollectCommand, _H3C_BASIC
-from aion.profiles.capabilities import section_command_names
 from aion.profiles.standard import _H3C_STANDARD
 from aion.vendors.plugin import (
     basic_not_implemented_message,
     default_skip_reason,
     standard_not_implemented_message,
 )
+
+
+def _plumbed_chains(
+    commands: Sequence[CollectCommand],
+    sections: Mapping[str, Sequence[str]],
+) -> dict[str, tuple[str, ...]]:
+    """Planned logical names for each plumbed section, in table order.
+
+    Every row whose ``section`` is plumbed stays in the chain. A rejected
+    command is still planned, so this does not look at raw output or meta.
+    A section with no rows is an empty tuple, not the generic candidate list.
+    """
+    chains: dict[str, list[str]] = {section: [] for section in sections}
+    for command in commands:
+        bucket = chains.get(command.section or "")
+        if bucket is None:
+            continue
+        bucket.append(command.name)
+    return {section: tuple(names) for section, names in chains.items()}
 
 
 class H3CPlugin:
@@ -59,24 +78,22 @@ class H3CPlugin:
         raw_outputs: dict[str, str],
         model: str | None = None,
         software: str | None = None,
+        *,
+        commands: Sequence[CollectCommand] | None = None,
     ) -> dict[str, Any]:
+        # Model and software already selected the planned table. Basic parse
+        # does not read that table.
+        _ = model, software
         if profile == "basic":
             return parse_h3c_basic(raw_outputs)
         if profile == "standard":
-            chains = {
-                section: section_command_names(
-                    self.vendor,
-                    section,
-                    generic,
-                    model,
-                    software=software,
+            if commands is None:
+                alarm_names = h3c_supplied_alarm_names({})
+            else:
+                alarm_names = h3c_supplied_alarm_names(
+                    _plumbed_chains(commands, self.plumbed_sections())
                 )
-                for section, generic in self.plumbed_sections().items()
-            }
-            return parse_h3c_standard(
-                raw_outputs,
-                alarm_names=h3c_supplied_alarm_names(chains),
-            )
+            return parse_h3c_standard(raw_outputs, alarm_names=alarm_names)
         return {}
 
     def skip_reason(self, profile: str, device_type: str | None = None) -> str | None:
