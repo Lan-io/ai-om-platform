@@ -14,8 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Registration correction**: LAN-151 (`8ac01d4`, PR #94) and LAN-149
   (`0f6a474`, PR #90) were recorded as "this branch, not merged"; their status
   lines and changelog entries now say merged. LAN-121 is Done in Linear since
-  2026-10-20; `AGENTS.md` now names LAN-152 as the active ticket instead of
-  LAN-121. The Linear project AI-OM-Platform is back to In Progress with a
+  2026-10-20; `AGENTS.md` no longer names it as active: no ticket is In Progress,
+  and LAN-152 (Todo) is named as next. The Linear project AI-OM-Platform is back to In Progress with a
   current summary.
 
 ### LAN-151: Align CI dependency resolution with pyrightconfig.json (2026-10-23)
