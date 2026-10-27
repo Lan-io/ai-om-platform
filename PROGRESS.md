@@ -101,8 +101,7 @@
   No device id, hostname, or address branch. No Basic, P0–P3, threshold,
   deduction, planned-shutdown, or alarm-classification change. No `--all`,
   no Task Scheduler edit, and no write to production `raw/` `data/` `reports/`
-  `backups/` `logs/` or SQLite. Does not close LAN-121. Do not merge until
-  review.
+  `backups/` `logs/` or SQLite. Does not close LAN-121. Merged after review (PR #90).
   - Offline replay of stored 2026-10-22 under `temp/lan149-replay` kept all
     six `command_failed` rows. The five H3C alarm warnings are confirmed
     unevaluable. The USG warning remains because the stored command is the
@@ -674,17 +673,18 @@
 
 ## 5. Next Steps
 
-1. LAN-121 Phase 4 is CONDITIONAL PASS
+1. LAN-121 is closed (stale, 2026-10-20). Its last state, kept for the operational rules below:
+   Phase 4 is CONDITIONAL PASS
    (`docs/LAN-121-phase4-followup-2026-10-16.md`). Isolated cockpit HTTP and
    the rendered pages for 2026-10-14 pass. Section 10 identifies the dev-05
    idle timeout: the pager erase was not treated as a finished prompt.
    LAN-132 is on main and renders the visible screen before that decision. Synthetic tests
-   do not prove the live device and do not close LAN-121. Do not backfill
+   do not prove the live device. Do not backfill
    2026-10-15. Do not treat missed-window catch-up as fixed.
    `StartWhenAvailable` is already set on the four daily tasks and is not ordered recovery.
    Do not add `EndBoundary` to force a release. The recovery coordinator is on main and is
    not registered. Serial recovery was not run.
-   Do not re-collect past dates. Ticket stays open.
+   Do not re-collect past dates.
 2. Decide on report-only regeneration for 2026-10-08 (LAN-121 Phase 2 plan); no historical re-collection.
 3. **LAN-124 leftovers (ticket Done, not reopened)**:
    - F-4 parser coverage: H3C S9810 `Fan-tray`/`PowerID`/chassis temperature,
