@@ -6,8 +6,11 @@ The scan uses the stdlib ``ast`` module. It counts every ``import`` and
 
 Package nodes are the first module under ``aion`` (``aion.profiles``,
 ``aion.config``, and so on). An allowlisted edge is one source module
-importing one target package. A listed edge that the source no longer
-imports is a stale exception and fails the test.
+importing one target package. The functions that import that target must
+be exactly the names in ``_ALLOWED_SITES``. A missing name is a stale
+exception. A module-level import is never an allowed site. Any other
+function, and any module-level import, fails as
+``unlisted site <source> -> <target>: <function or <module>>:<line>``.
 """
 
 from __future__ import annotations
@@ -37,8 +40,9 @@ _ALLOWED_EDGES: tuple[tuple[str, str], ...] = (
     ("aion.config", "aion.thresholds"),
 )
 
-# Each named function must still import the target package. Dropping one
-# site without deleting the edge above is a stale exception.
+# Functions that import the target on this edge. The live set must equal
+# this tuple. A missing name is a stale exception. Any other function, and
+# any module-level import, is an unlisted site.
 _ALLOWED_SITES: dict[tuple[str, str], tuple[str, ...]] = {
     ("aion.profiles.capabilities", "aion.vendors"): (
         "_rename_plumbed",
@@ -256,8 +260,16 @@ def stale_exceptions(refs: Iterable[ImportRef]) -> list[str]:
         if not hits:
             problems.append(f"stale exception {source} -> {target}: import not found")
             continue
+        allowed = set(_ALLOWED_SITES[edge])
+        seen: set[str] = set()
+        for ref in hits:
+            if ref.function is None or ref.function not in allowed:
+                where = ref.function or "<module>"
+                problems.append(f"unlisted site {source} -> {target}: {where}:{ref.lineno}")
+                continue
+            seen.add(ref.function)
         for site in _ALLOWED_SITES[edge]:
-            if any(ref.function == site for ref in hits):
+            if site in seen:
                 continue
             problems.append(
                 f"stale exception {source} -> {target}: {site} no longer imports {target}"
@@ -343,6 +355,30 @@ class TestImportBoundaries(unittest.TestCase):
         self.assertEqual(len(problems), 2, problems)
         targets = {ref.target_module for ref in refs}
         self.assertEqual(targets, {"aion.profiles", "aion.vendors"})
+
+    def test_unlisted_import_sites_fail_the_allowlist(self) -> None:
+        source = (
+            "import aion.vendors\n"
+            "def _rename_plumbed() -> None:\n"
+            "    from aion.vendors import get_plugin\n"
+            "def _vendor_standard_commands() -> None:\n"
+            "    from aion.vendors import get_plugin\n"
+            "def extra_site() -> None:\n"
+            "    from aion.vendors import get_plugin\n"
+        )
+        refs = imports_in_source("aion.profiles.capabilities", source, is_package=False)
+        unlisted = [
+            item
+            for item in stale_exceptions(refs)
+            if item.startswith("unlisted site aion.profiles.capabilities -> ")
+        ]
+        self.assertEqual(
+            unlisted,
+            [
+                "unlisted site aion.profiles.capabilities -> aion.vendors: <module>:1",
+                "unlisted site aion.profiles.capabilities -> aion.vendors: extra_site:7",
+            ],
+        )
 
     def test_import_and_from_import_resolve_to_packages(self) -> None:
         source = (

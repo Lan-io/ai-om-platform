@@ -20,8 +20,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   new dependency. No device SSH, no `--all`, and no write to production
   `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not close
   LAN-121.
-- **Allowlist** (source module → target package). A listed edge whose named
-  function no longer imports the target fails the test:
+- **Allowlist** (source module → target package). The functions that import
+  the target must equal the listed set. A missing name is a stale exception.
+  Any other function, and any module-level import, fails as
+  `unlisted site <source> -> <target>: <function or <module>>:<line>`:
   - `aion.profiles.capabilities` → `aion.vendors`: temporary. Delete this
     entry when LAN-154 (PR2) merges. Sites: `_rename_plumbed`,
     `_vendor_standard_commands`.
@@ -31,13 +33,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     Sites: `get_standard_commands`, `supports_standard_profile`.
   - `aion.config` → `aion.thresholds`: long-term. `_validate_settings` reuses
     threshold parsing. This ticket does not break that cycle.
-- **Tests**: `pytest tests`: 691 passed, 40 subtests. `pyright src tests`:
+- **Tests**: `pytest tests`: 692 passed, 40 subtests. `pyright src tests`:
   0 errors. Guard checks were reverted and are not in this change. A
   function-local `from aion.profiles import standard` in
   `src/aion/parsers/h3c_basic.py` failed
   `test_parsers_do_not_import_forbidden_packages`. Removing the local import
   in `_vendor_standard_commands` failed
-  `test_allowlist_entries_are_not_stale`.
+  `test_allowlist_entries_are_not_stale`. An extra function importing
+  `aion.vendors` from `capabilities.py`, and a module-level
+  `import aion.vendors` in `profiles/basic.py`, failed the same test as
+  unlisted sites. Those probes were reverted.
 
 ### Docs: Sync ticket and merge status (2026-10-27)
 - **Scope**: `AGENTS.md` (active ticket), `PROGRESS.md` (status lines and a
