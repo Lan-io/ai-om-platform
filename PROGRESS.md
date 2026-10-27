@@ -13,8 +13,13 @@
   `src/aion/**/*.py` with stdlib `ast`, including function bodies and
   `if TYPE_CHECKING` blocks. This branch has no `TYPE_CHECKING` import of
   `aion`. `aion.parsers.*` must not import `aion.profiles`, `aion.vendors`,
-  `aion.collect`, or `aion.ssh`. Package cycles are rejected except four
-  source-module → target-package edges. On an allowlisted edge the functions
+  `aion.collect`, or `aion.ssh`. Allowlisted edges are removed and that
+  package graph must have no cycle. On the full graph the only strong
+  components with more than one package are `{aion.config, aion.thresholds}`
+  and `{aion.profiles, aion.vendors}`. LAN-154 deletes only the capabilities
+  edge. The basic and standard facades stay, so the profiles/vendors
+  component stays. An extra or larger component fails and names its packages.
+  On an allowlisted edge the functions
   that import the target must equal the listed set. A missing name fails as
   a stale exception. Any other function, and any module-level import, fails
   as `unlisted site <source> -> <target>: <function or <module>>:<line>`:
@@ -35,7 +40,7 @@
   change. `section_command_names` and `_vendor_standard_commands` are
   unchanged. No new dependency. No device SSH, no `--all`, and no write to
   production `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not
-  close LAN-121. `pytest tests`: 692 passed, 40 subtests. `pyright src tests`:
+  close LAN-121. `pytest tests`: 694 passed, 40 subtests. `pyright src tests`:
   0 errors.
 - **LAN-151 (Done)**: Merged on main as `8ac01d4` (PR #94). CI venv alignment, follow-up to LAN-150. The
   GitHub runner had no `.venv`, so pyright (repo `pyrightconfig.json` sets

@@ -11,6 +11,11 @@ be exactly the names in ``_ALLOWED_SITES``. A missing name is a stale
 exception. A module-level import is never an allowed site. Any other
 function, and any module-level import, fails as
 ``unlisted site <source> -> <target>: <function or <module>>:<line>``.
+
+Allowlisted edges are removed before the cycle search. That search must
+find no cycle. The full package graph, with those edges kept, must have
+exactly the strong components in ``_EXPECTED_COMPONENTS``. A component
+that is new or larger fails and lists its packages.
 """
 
 from __future__ import annotations
@@ -58,6 +63,16 @@ _ALLOWED_SITES: dict[tuple[str, str], tuple[str, ...]] = {
     ),
     ("aion.config", "aion.thresholds"): ("_validate_settings",),
 }
+
+# Strong components on the full package graph (allowlisted edges kept).
+# LAN-154 deletes only the capabilities edge. The basic and standard
+# facades stay, so the profiles/vendors component stays.
+_EXPECTED_COMPONENTS: frozenset[frozenset[str]] = frozenset(
+    {
+        frozenset({"aion.config", "aion.thresholds"}),
+        frozenset({"aion.profiles", "aion.vendors"}),
+    }
+)
 
 _PARSER_FORBIDDEN = frozenset(
     {
@@ -277,7 +292,11 @@ def stale_exceptions(refs: Iterable[ImportRef]) -> list[str]:
     return problems
 
 
-def package_edges(refs: Iterable[ImportRef]) -> dict[str, set[str]]:
+def package_edges(
+    refs: Iterable[ImportRef],
+    *,
+    keep_allowed: bool = False,
+) -> dict[str, set[str]]:
     allowed = set(_ALLOWED_EDGES)
     graph: dict[str, set[str]] = {}
     for ref in refs:
@@ -287,7 +306,7 @@ def package_edges(refs: Iterable[ImportRef]) -> dict[str, set[str]]:
             continue
         graph.setdefault(source, set())
         graph.setdefault(target, set())
-        if (ref.source_module, target) in allowed:
+        if not keep_allowed and (ref.source_module, target) in allowed:
             continue
         graph[source].add(target)
     return graph
@@ -323,8 +342,57 @@ def package_cycles(graph: dict[str, set[str]]) -> list[tuple[str, ...]]:
     return sorted(set(found))
 
 
-def type_checking_imports(refs: Iterable[ImportRef]) -> list[ImportRef]:
-    return [ref for ref in refs if ref.type_checking]
+def package_components(graph: dict[str, set[str]]) -> set[frozenset[str]]:
+    """Strong components with more than one package."""
+    index = 0
+    stack: list[str] = []
+    on_stack: set[str] = set()
+    indices: dict[str, int] = {}
+    lowlink: dict[str, int] = {}
+    found: set[frozenset[str]] = set()
+
+    def strongconnect(node: str) -> None:
+        nonlocal index
+        indices[node] = index
+        lowlink[node] = index
+        index += 1
+        stack.append(node)
+        on_stack.add(node)
+        for nxt in graph.get(node, ()):
+            if nxt not in indices:
+                strongconnect(nxt)
+                lowlink[node] = min(lowlink[node], lowlink[nxt])
+            elif nxt in on_stack:
+                lowlink[node] = min(lowlink[node], indices[nxt])
+        if lowlink[node] == indices[node]:
+            member: list[str] = []
+            while True:
+                item = stack.pop()
+                on_stack.remove(item)
+                member.append(item)
+                if item == node:
+                    break
+            if len(member) > 1:
+                found.add(frozenset(member))
+
+    for node in sorted(graph):
+        if node not in indices:
+            strongconnect(node)
+    return found
+
+
+def component_violations(graph: dict[str, set[str]]) -> list[str]:
+    actual = package_components(graph)
+    problems: list[str] = []
+    extra = actual - _EXPECTED_COMPONENTS
+    missing = _EXPECTED_COMPONENTS - actual
+    for component in sorted(extra, key=lambda item: sorted(item)):
+        names = ", ".join(sorted(component))
+        problems.append(f"unexpected component: {names}")
+    for component in sorted(missing, key=lambda item: sorted(item)):
+        names = ", ".join(sorted(component))
+        problems.append(f"missing component: {names}")
+    return problems
 
 
 class TestImportBoundaries(unittest.TestCase):
@@ -340,6 +408,33 @@ class TestImportBoundaries(unittest.TestCase):
         cycles = package_cycles(package_edges(scan_aion()))
         rendered = [" -> ".join(cycle) for cycle in cycles]
         self.assertEqual(rendered, [], "\n".join(rendered))
+
+    def test_full_package_components_match_the_known_set(self) -> None:
+        problems = component_violations(package_edges(scan_aion(), keep_allowed=True))
+        self.assertEqual(problems, [], "\n".join(problems))
+
+    def test_cycle_closed_by_an_allowlisted_edge_is_rejected(self) -> None:
+        # thresholds -> paths -> config closes through config -> thresholds.
+        # Dropping that edge, and the profiles -> vendors facade edges, leaves
+        # no cycle. The full graph grows the config/thresholds component.
+        full = {
+            "aion.thresholds": {"aion.paths", "aion.config"},
+            "aion.paths": {"aion.config"},
+            "aion.config": {"aion.thresholds"},
+            "aion.profiles": {"aion.vendors"},
+            "aion.vendors": {"aion.profiles"},
+        }
+        opened = {node: set(targets) for node, targets in full.items()}
+        opened["aion.config"].discard("aion.thresholds")
+        opened["aion.profiles"].discard("aion.vendors")
+        self.assertEqual(package_cycles(opened), [])
+        self.assertEqual(
+            component_violations(full),
+            [
+                "unexpected component: aion.config, aion.paths, aion.thresholds",
+                "missing component: aion.config, aion.thresholds",
+            ],
+        )
 
     def test_type_checking_imports_are_edges(self) -> None:
         source = (
