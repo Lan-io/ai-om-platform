@@ -27,6 +27,13 @@ class VendorPlugin(Protocol):
         """Return the command table for ``profile`` (copy; do not mutate shared lists)."""
         ...
 
+    def plumbed_sections(self) -> dict[str, tuple[str, ...]]:
+        """Owner of the rename allowlist.
+
+        A vendor that does not support renames returns an empty dict.
+        """
+        ...
+
     def parse(
         self,
         profile: str,
