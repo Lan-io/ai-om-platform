@@ -7,13 +7,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Docs: Sync ticket and merge status (2026-10-27)
+- **Scope**: `AGENTS.md` (active ticket), `PROGRESS.md` (status lines and a
+  2026-10-27 decision entry), this file. No code, test, profile, report, or
+  wrapper change. No collection, no device SSH, no `--all`.
+- **Registration correction**: LAN-151 (`8ac01d4`, PR #94) and LAN-149
+  (`0f6a474`, PR #90) were recorded as "this branch, not merged"; their status
+  lines and changelog entries now say merged. LAN-121 is Done in Linear since
+  2026-10-20 (closed by the owner as stale); `AGENTS.md` now names LAN-152, which
+  is In Progress in Linear, as the active ticket. The Linear project AI-OM-Platform is back to In Progress with a
+  current summary.
+
 ### LAN-151: Align CI dependency resolution with pyrightconfig.json (2026-10-23)
 - **Scope**: `.github/workflows/ci.yml` (creates `.venv`, installs dependencies
   into it, runs pytest and pyright from it), `docs/conventions.md` (CI bullet
   notes the venv). No source, test, parser, profile, report, or wrapper change.
   No runtime dependency added. No model call, no device SSH, no `--all`, and no
   write to production `raw/` `data/` `reports/` `backups/` `logs/` or SQLite.
-  Does not close LAN-121. This branch is not merged.
+  Does not close LAN-121. Merged on main as `8ac01d4` (PR #94).
 - **Before**: CI installed requirements into the runner's setup-python
   environment. `pyrightconfig.json` points `venvPath: "."` / `venv: ".venv"` at
   a venv the runner never created, so pyright logged
@@ -73,7 +84,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `docs/profiles.md`, `docs/reporting.md`. No Basic command added. No P0–P3,
   threshold, deduction, inventory, wrapper, or Task Scheduler change. No
   `--all`. No write to production `raw/` `data/` `reports/` `backups/` `logs/`
-  or SQLite. Does not close LAN-121. This branch is not merged.
+  or SQLite. Does not close LAN-121. Squash-merged on main as `0f6a474` (PR #90).
 - **Before**: USG9560 `display temperature all` failed with too many parameters,
   so temperature stayed unevaluated. `display health` on that device is a
   CPU/memory table. Five H3C devices on three software trains (Comware 5.20 Release

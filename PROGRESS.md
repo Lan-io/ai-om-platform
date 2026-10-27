@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-25
+**Last Updated**: 2026-10-27
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -8,7 +8,7 @@
 
 ## 1. Current Status & Active Issues
 
-- **LAN-151 (this branch, not merged)**: CI venv alignment, follow-up to LAN-150. The
+- **LAN-151 (Done)**: Merged on main as `8ac01d4` (PR #94). CI venv alignment, follow-up to LAN-150. The
   GitHub runner had no `.venv`, so pyright (repo `pyrightconfig.json` sets
   `venvPath: "."` / `venv: ".venv"`) resolved imports from the setup-python
   site-packages and logged `venv .venv subdirectory not found`; the check still
@@ -43,7 +43,7 @@
   `pyright` are dev tools already used locally. No model call, no device SSH, no `--all`, and no
   write to production `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not close
   LAN-121.
-- **LAN-149 (this branch, not merged)**: Standard command selection can replace
+- **LAN-149 (Done)**: Squash-merged on main as `0f6a474` (PR #90). Standard command selection can replace
   or append a logical command from a registered vendor and model-series profile
   (`src/aion/profiles/capabilities.py`). A profile applies only when the same-day
   basic `identity.json` `software_version` contains that profile's verified
@@ -101,8 +101,7 @@
   No device id, hostname, or address branch. No Basic, P0–P3, threshold,
   deduction, planned-shutdown, or alarm-classification change. No `--all`,
   no Task Scheduler edit, and no write to production `raw/` `data/` `reports/`
-  `backups/` `logs/` or SQLite. Does not close LAN-121. Do not merge until
-  review.
+  `backups/` `logs/` or SQLite. Does not close LAN-121. Merged after review (PR #90).
   - Offline replay of stored 2026-10-22 under `temp/lan149-replay` kept all
     six `command_failed` rows. The five H3C alarm warnings are confirmed
     unevaluable. The USG warning remains because the stored command is the
@@ -429,7 +428,7 @@
   - Round 4 offline replay (no SSH; production `raw/` `data/` `reports/` `backups/` SHA-256 unchanged, 30805 files). Re-parsed ok standard raw for 2026-10-11 and 2026-10-12, then generated the report with and without `inputs.traps`. Both days are identical across that cut: 2026-10-11 stays health 41, 12 risks, 14 `environment_unparsed`, 5 H3C `alarm` `command_failed`; 2026-10-12 is health 53, 8 risks, the same 14 + 5 warnings. All 11 Huawei `trapbuffer` commands on each day are `ok` with payload, so this round adds no production warning. Stored meta has no Huawei `trapbuffer` failure on any collected day. A temp-only edit of dev-02 (siblings left `ok`; `trapbuffer` set `ok=false`) emits one `Trap 缓冲` `command_failed` on both the 2026-10-12 meta (`nonblank` present) and the 2026-10-11 meta (`nonblank` absent).
 - **LAN-123 (Done)**: Merged on main as `e6ab7b8` (PR #51). Cockpit SQLite concurrency and read-model hardening. Do not treat PR #51 as an open merge.
 - **LAN-124 (Done)**: Merged on main as `27c8f92` (PR #53). Environment false-healthy fix and the LAN-121 Phase 2 follow-ups that landed in code. Open leftovers (F-4–F-9) are next-step notes, not an open ticket.
-- **LAN-121 (In Review)**: Parser field corrections and doc alignment completed. The 2026-10-10 read-only Phase 2 pass on the 02:30 artifacts returned FAIL; follow-ups landed in LAN-124 (`27c8f92`). The same-evening supplementary serial rerun returned CONDITIONAL PASS (22/22 basic and standard, report/registration/index/API agree, dev-14/dev-15 `env_fan_fault`, Eth-Trunk excluded from Huawei error sums). Missed-window scheduler catch-up was not exercised and is not claimed fixed. Ticket left open. Report: `docs/LAN-121-phase2-supplementary-2026-10-10.md`.
+- **LAN-121 (Done in Linear 2026-10-20 00:13 +08:00; closed by the owner as stale after a long block)**: The "ticket left open" / "stays open" notes in this entry are history from before that close. Parser field corrections and doc alignment completed. The 2026-10-10 read-only Phase 2 pass on the 02:30 artifacts returned FAIL; follow-ups landed in LAN-124 (`27c8f92`). The same-evening supplementary serial rerun returned CONDITIONAL PASS (22/22 basic and standard, report/registration/index/API agree, dev-14/dev-15 `env_fan_fault`, Eth-Trunk excluded from Huawei error sums). Missed-window scheduler catch-up was not exercised and is not claimed fixed. At that point (2026-10-10) the ticket was left open. Report: `docs/LAN-121-phase2-supplementary-2026-10-10.md`.
   - Phase 2 found no valid daily report for 2026-09-25 ~ 2026-10-08 (scheduler catch-up started all four jobs together; batches interrupted or failed; 10-08 report ran before data existed). Do NOT re-collect past dates (it would label today's device state with a past date). Optional report-only regeneration for 2026-10-08 awaits authorization.
   - Scheduled jobs (basic 02:30 -> standard 03:30 -> report 04:00 -> registration 04:15).
   - Phase 3 (2026-10-15, read-only, no rerun) on main `8897656`: **CONDITIONAL PASS** for the 2026-10-14 natural chain. Order held with no overlap (Basic 02:30:01–02:39:05 exit 1, Standard 03:30:01–03:33:22 exit 0, report 04:00:01–04:00:03 exit 0, registration 04:15:01–04:15:02 exit 0). Basic 21/22 because dev-05 `show running-config` idle-timed out at 300s; the device is tag `critical`, so the report has P0 `collect_fail` plus P1 `backup_missing` and the read model status is `collect_failed`. Standard 22/22. Health 18, 13 risk rows, `risk_total` 10 devices. dev-14/dev-15 `env_fan_fault` and Huawei Eth-Trunk exclusion still hold. Registration, `day_index`, and `assemble_day` match `analysis.json`. Cockpit HTTP was not opened in that pass (`127.0.0.1:8766` was down; the API wrapper rebuilds the index, so it was not started). The 2026-10-15 Basic run finished 22/22 at 02:34:06, then Windows Update rebooted at 02:59 and 03:01; Standard, report, and registration did not run and `StartWhenAvailable` did not catch them up by 13:55. That gap was not backfilled. Ticket stays open. Report: `docs/LAN-121-phase3-2026-10-14.md`.
@@ -452,6 +451,24 @@
 ---
 
 ## 3. Active Decisions (Phase 6)
+
+### Decisions (2026-10-27, ticket status registration — no Linear ticket)
+
+- User-requested registration correction. No code, test, profile, command-table, threshold, or
+  scheduling change. No collection, no device SSH, no Task Scheduler edit.
+- LAN-151 was still recorded as "this branch, not merged" although it is on main as `8ac01d4`
+  (PR #94, merged 2026-10-23). LAN-149 was recorded the same way although its squash merge is
+  `0f6a474` (PR #90, merged 2026-10-26). The status lines here and both `CHANGELOG.md` entries
+  now say merged.
+- LAN-121 is Done in Linear since 2026-10-20 00:13 +08:00 (moved from In Review). The owner
+  confirmed on 2026-10-27 that it was closed on purpose: it stayed blocked for a long time and
+  became stale. Its open acceptance items are not carried forward by this note. Earlier entries that say "LAN-121 stays open" are history and were not
+  rewritten. `AGENTS.md` named LAN-121 as the active ticket; it now names LAN-152
+  (architecture research), which the owner confirmed is the work in flight and which is now
+  In Progress in Linear. LAN-110 is still Todo.
+- The Linear project AI-OM-Platform was set to Completed on 2026-10-18 while LAN-152 and
+  LAN-110 were open. It is back to In Progress, and its summary no longer says that
+  LAN-123 / PR #50 is unmerged (LAN-123 is Done as `e6ab7b8`, PR #51).
 
 ### Decisions (2026-10-21, wiki refresh and video removal — no Linear ticket)
 
@@ -656,17 +673,18 @@
 
 ## 5. Next Steps
 
-1. LAN-121 Phase 4 is CONDITIONAL PASS
+1. LAN-121 is closed (stale, 2026-10-20). Its last state, kept for the operational rules below:
+   Phase 4 is CONDITIONAL PASS
    (`docs/LAN-121-phase4-followup-2026-10-16.md`). Isolated cockpit HTTP and
    the rendered pages for 2026-10-14 pass. Section 10 identifies the dev-05
    idle timeout: the pager erase was not treated as a finished prompt.
    LAN-132 is on main and renders the visible screen before that decision. Synthetic tests
-   do not prove the live device and do not close LAN-121. Do not backfill
+   do not prove the live device. Do not backfill
    2026-10-15. Do not treat missed-window catch-up as fixed.
    `StartWhenAvailable` is already set on the four daily tasks and is not ordered recovery.
    Do not add `EndBoundary` to force a release. The recovery coordinator is on main and is
    not registered. Serial recovery was not run.
-   Do not re-collect past dates. Ticket stays open.
+   Do not re-collect past dates.
 2. Decide on report-only regeneration for 2026-10-08 (LAN-121 Phase 2 plan); no historical re-collection.
 3. **LAN-124 leftovers (ticket Done, not reopened)**:
    - F-4 parser coverage: H3C S9810 `Fan-tray`/`PowerID`/chassis temperature,
