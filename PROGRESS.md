@@ -19,11 +19,11 @@
   not `None` and has no `alarms` rows is an empty chain and stays
   unevaluated: it does not fall back to the candidate names (fail-closed).
   The chain is not filtered by `result.ok`, raw keys, or meta.
-  `rename_sections(vendor, declared)` checks that the plugin map is a dict of
-  non-empty string keys and does not look up a plugin.
+  `plumbed_rename_sections(vendor, declared)` checks that the plugin map is a
+  dict of non-empty string keys and does not look up a plugin.
   `apply_series_commands(..., rename_sections=...)` defaults to an empty set,
   which accepts no renames. `get_standard_commands` passes
-  `rename_sections(vendor, plugin.plumbed_sections())`.
+  `plumbed_rename_sections(vendor, plugin.plumbed_sections())`.
   `section_command_names`, `_vendor_standard_commands`, and `_rename_plumbed`
   are deleted, so `capabilities.py` no longer imports `aion.vendors`. The
   `capabilities → vendors` allowlist exception is removed. The root package
@@ -34,7 +34,9 @@
   No new dependency. No device SSH, no `--all`, and no write to production
   `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not close
   LAN-121. `pytest tests`: 701 passed, 51 subtests. `pyright src tests`:
-  0 errors.
+  0 errors. Pitfall: a planned table with no `alarms` rows must still reach
+  `load_day` as one `command_failed` 未评估 hint; the LAN-154 empty-chain
+  test asserts this end to end.
 - **LAN-153 (PR #99)**: Zero-behavior import guard (GitHub
   issue #97). `tests/test_import_boundaries.py` scans every `import` under
   `src/aion/**/*.py` with stdlib `ast`, including function bodies and

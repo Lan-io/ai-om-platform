@@ -7,14 +7,14 @@ missing target, a target in another section, or a new name that already
 belongs to another command leaves the table unchanged and does not append.
 A rename (the new logical name differs from the replaced name) applies only
 when the caller passes that section in ``rename_sections``. The caller builds
-that set from the vendor plugin's ``plumbed_sections`` map. The parser owns
-the map. An empty set accepts no renames. Other sections may change the CLI
-string and must
-keep the logical name. Selection uses the inventory ``model`` text and a
-software version string. It does not read device id, hostname, address, or
-the report date. An unknown model, or a model whose recorded software does
-not contain the verified token, keeps the generic table. Missing or blank
-software is not verified.
+that set with ``plumbed_rename_sections`` from the vendor plugin's
+``plumbed_sections`` map. The parser owns the map. An empty set accepts no
+renames. Other sections may change the CLI string and must keep the logical
+name. Selection uses the inventory ``model`` text and a software version
+string. It does not read device id, hostname, address, or the report date.
+An unknown model, or a model whose recorded software does not contain the
+verified token, keeps the generic table. Missing or blank software is not
+verified.
 """
 
 from __future__ import annotations
@@ -164,7 +164,7 @@ def _apply_profiles(
     return out
 
 
-def rename_sections(vendor: str, declared: object) -> frozenset[str]:
+def plumbed_rename_sections(vendor: str, declared: object) -> frozenset[str]:
     """Sections whose parser reads series-edited logical names.
 
     ``declared`` is the vendor plugin's ``plumbed_sections`` value. This

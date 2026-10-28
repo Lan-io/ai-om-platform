@@ -12,6 +12,7 @@ field depends on the clock.
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -184,8 +185,14 @@ def _cmd(name: str, *, ok: bool, error: str = "") -> dict[str, Any]:
     return row
 
 
-def _root_with(device_id: str, alarms: dict[str, Any], meta: dict[str, Any]) -> Path:
+def _root_with(
+    case: unittest.TestCase,
+    device_id: str,
+    alarms: dict[str, Any],
+    meta: dict[str, Any],
+) -> Path:
     root = Path(tempfile.mkdtemp())
+    case.addCleanup(shutil.rmtree, root, ignore_errors=True)
     _write_json(
         root / "docs" / "device-inventory.json",
         [
@@ -281,6 +288,7 @@ class TestRejectedAlarmStaysUnevaluated(unittest.TestCase):
         self.assertEqual(alarms["alarm_outcome"], "unevaluated")
         self.assertEqual(alarms["inputs"]["alarms"], ["alarm"])
         root = _root_with(
+            self,
             "lab-ei",
             alarms,
             _meta([_cmd("alarm", ok=False, error=_REJECT_ERROR)]),
@@ -330,6 +338,16 @@ class TestRejectedAlarmStaysUnevaluated(unittest.TestCase):
         )["alarms"]
         self.assertEqual(alarms["alarm_outcome"], "unevaluated")
         self.assertEqual(alarms["inputs"]["alarms"], [])
+        # An empty chain must still reach the daily report as unevaluated.
+        root = _root_with(self, "lab-ei", alarms, _meta([_cmd("logbuffer", ok=True)]))
+        warnings = _warnings(root, "lab-ei")
+        failed = [row for row in warnings if row["code"] == "command_failed"]
+        self.assertEqual(len(failed), 1, warnings)
+        self.assertIn("未评估", failed[0]["message"])
+        self.assertIn("不得当作正常", failed[0]["message"])
+        analysis = _analyze(root)
+        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
 
 
 if __name__ == "__main__":

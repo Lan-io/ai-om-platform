@@ -17,11 +17,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `commands is None` falls back to `H3C_ALARM_CANDIDATES`. A non-None table
   with no `alarms` rows is an empty chain and stays unevaluated (fail-closed;
   it does not restore the candidate names). The chain is not filtered by
-  `result.ok`, raw keys, or meta. `rename_sections(vendor, declared)` is the
-  dict/key check from the old `_rename_plumbed` and does not look up a
+  `result.ok`, raw keys, or meta. `plumbed_rename_sections(vendor, declared)`
+  is the dict/key check from the old `_rename_plumbed` and does not look up a
   plugin. `apply_series_commands` takes `rename_sections` (default empty, so
   no renames). `get_standard_commands` passes
-  `rename_sections(vendor, plugin.plumbed_sections())`.
+  `plumbed_rename_sections(vendor, plugin.plumbed_sections())`.
   `section_command_names`, `_vendor_standard_commands`, and `_rename_plumbed`
   are deleted. `capabilities.py` no longer imports `aion.vendors`.
 - **Allowlist**: the `aion.profiles.capabilities` → `aion.vendors` exception
@@ -42,6 +42,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Filtering the H3C alarm chain by `raw_outputs` keys failed
   `test_rejected_alarm_absent_from_raw_stays_on_the_chain` (`inputs.alarms`
   became `[]` instead of `["alarm"]`). Those probes were reverted.
+- **Review follow-up**: the helper is named `plumbed_rename_sections`, so it
+  no longer shares a name with the `rename_sections=` keyword. The module
+  docstring in `capabilities.py` is reflowed. The empty-chain test now also
+  runs `load_day` / `analyze_day` and asserts one `command_failed` 未评估
+  hint, health score 100, and outcome `parse_warning`. LAN-154 test temp
+  roots are removed after each test.
 
 ### LAN-153: Import boundary test and VendorPlugin.plumbed_sections (2026-10-27)
 - **Scope**: `tests/test_import_boundaries.py` (new, stdlib `ast` only).
