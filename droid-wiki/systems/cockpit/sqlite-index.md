@@ -1,7 +1,5 @@
 # SQLite index
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 `data/cockpit.sqlite` is a derived cache of per-day and per-device results. It exists so the API can answer overview and history requests without opening every `analysis.json`. It is gitignored and safe to delete. The module header in `src/aion/cockpit/index.py` states the rule: filesystem JSON is the truth, and the index never calls a model, SSH or the risk engine.
@@ -85,7 +83,7 @@ Readers never repair. `open_index_readonly` in `src/aion/cockpit/queries.py` use
 ## Integration points
 
 - Called nightly from `scripts/run_registration_daily.ps1` (skipped if registration exited 2) and at server start from `scripts/run_cockpit_api.ps1`.
-- Read by `src/aion/cockpit/read_model.py` through `load_day`, `load_devices`, `get_schema_version`. See [Read model and API](read-model-and-api.md).
+- Read by `src/aion/cockpit/read_model.py` through `load_day`, `load_devices`, `get_schema_version`. See [Read model](read-model.md).
 - Tested by `tests/test_cockpit_index.py`.
 
 ## Entry points for modification

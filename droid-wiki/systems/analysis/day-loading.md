@@ -1,7 +1,5 @@
 # Day loading
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 `src/aion/analysis/load_day.py` reads one `data/YYYY-MM-DD/` directory and the inventory. It returns a `DaySnapshot` of plain records. It decides nothing about risk. Its main job is to be honest about gaps: a missing or damaged file must never look like a healthy empty value. Damage is recorded as a parse warning. The next stage is the [risk engine](risk-engine.md). The overview is on the [analysis index](index.md).
@@ -65,19 +63,22 @@ The parsers write two lists into `alarms.json` (see `filter_recent_lines` in `sr
 
 ### Section warnings from meta
 
-`_command_failure_warnings` handles the case where an optional command failed but the meta still says success. Collect hands only successful output to parsers, so a failed `display alarm` would otherwise read as "no alarms". For each section, the function looks at the commands the parser declared in `inputs`. It adds a `command_failed` warning when the command the parser would actually read did not succeed, or when all candidates were blank and a fallback failed. It reads `bytes` and `nonblank` from the meta command rows. Old meta without `nonblank` falls back to `bytes != 0`. A section whose environment parser recorded a `source` is skipped, because `environment_unparsed` covers that case (text present, zero items parsed).
+`_command_failure_warnings` covers optional commands that failed while the device still succeeded. Collect hands only successful output to parsers, so a failed `display alarm` would otherwise read as "no alarms". For each section it takes the commands the parser declared in `inputs` and the matching rows of `meta_standard.json` (`ok`, `bytes`, `nonblank`; old meta without `nonblank` uses `bytes != 0`):
+
+- **Generic sections.** One `command_failed` warning when the command the parser would read did not deliver: it failed, or it was blank and the fallback failed. The message distinguishes "all failed" from "succeeded but empty". A section whose environment parser recorded a `source` is skipped; `environment_unparsed` covers that case.
+- **H3C alarm chain.** Driven by the parser's `alarm_outcome`. `rows` and `empty` are silent. `unevaluated` always warns, even when a trailing candidate succeeded blank. Candidates that succeeded but were not an alarm table (`foreign_commands`) join the same single warning, which names each candidate as failed, empty, or not an alarm table. Payloads without `alarm_outcome` (Huawei, DPtech, older days) keep the generic rule, so a blank Huawei `alarm_active` stays silent.
 
 ### Backup fields
 
-`backup_applicable` is true when the device has a data directory or was attempted. `backup_on_disk` is true when a non-empty `backups/YYYY-MM-DD/<id>.cfg` exists. `backup_present` is `collected is True` or `backup_on_disk`. If `config_backup.json` is absent, an applicable device with no file on disk gets `backup_collected = False`. After all records are built, `apply_backup_continuity` fills `backup_status`. See [trends and backup](trends-and-backup.md).
+`backup_applicable` is true when the device has a data directory or was attempted. `backup_on_disk` is true when a non-empty `backups/YYYY-MM-DD/<id>.cfg` exists. `backup_present` is `collected is True` or `backup_on_disk`. If `config_backup.json` is absent, an applicable device with no file on disk gets `backup_collected = False`. After all records are built, `apply_backup_continuity` fills `backup_status`. See [Trends, age and backup](trends.md).
 
 ### Outcome and deltas
 
-Outcome classification and CPU/memory deltas are not computed here. `_roster_row` in `src/aion/analysis/risk_engine.py` sets `outcome`: `risk` if the device has any risk row, else `parse_warning` if it has any warning, else `ok`. The deltas start as `None` and are filled by `apply_day_trends`. See [trends and backup](trends-and-backup.md).
+Outcome classification and CPU/memory deltas are not computed here. `_roster_row` in `src/aion/analysis/risk_engine.py` sets `outcome`: `risk` if the device has any risk row, else `parse_warning` if it has any warning, else `ok`. The deltas start as `None` and are filled by `apply_day_trends`. See [Trends, age and backup](trends.md).
 
 ## Integration points
 
-- Called by `src/aion/report/cli.py`, `src/aion/registration/assemble.py` and `src/aion/cockpit/read_model.py`.
+- Called by `src/aion/report/cli.py`, and by `src/aion/registration/assemble.py` when the day has no `analysis.json`.
 - `collect_parse_warnings(snapshot)` flattens batch-level and device-level warnings for the report. See [the report system](../report.md).
 - `as_float` and `as_int` (reject bools) are reused by `src/aion/analysis/day_trends.py` and the registration module.
 - File shapes are defined in [the data contract](../../primitives/data-contract.md). Writers are in [the parsers](../parsers/index.md).
@@ -94,4 +95,4 @@ Outcome classification and CPU/memory deltas are not computed here. `_roster_row
 | --- | --- |
 | `src/aion/analysis/load_day.py` | Everything on this page |
 | `src/aion/parsers/_common.py` | `SAMPLE_LIMIT`, `EVENT_LIMIT`, `filter_recent_lines`, `alarms_payload` |
-| `tests/test_daily_report.py` | Behaviour anchors for loading and risk output |
+| `tests/test_daily_report.py`, `tests/test_lan125_regression.py`, `tests/test_lan149_regression.py` | Loading, missing-summary and section-warning anchors |

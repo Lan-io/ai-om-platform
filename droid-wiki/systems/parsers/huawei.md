@@ -1,11 +1,9 @@
 # Huawei parsers
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
-Parse VRP output from the 11 Huawei devices: S12700E core switches (CSS), S5720 access
-switches, the AC6005 WLAN controller and the USG9560 firewall. One basic parser and
+Parse VRP output from the 11 Huawei devices: the S12700E core (CSS), S5720 and S5735S
+access switches, the AC6005 WLAN controller and the USG9560 firewall. One basic parser and
 one standard parser cover all models. The generic command table is shared by the
 firewall and the WLC. A registered series can replace one standard command: USG9560
 uses `display temperature` instead of `display temperature all` only when the
@@ -73,4 +71,4 @@ are on the [parsers index](index.md). Sibling pages: [H3C](h3c.md), [DPtech](dpt
 | `src/aion/parsers/huawei_standard.py` | Standard parser. |
 | `src/aion/parsers/_common.py` | Shared helpers ([index](index.md)). |
 | `tests/test_huawei_standard.py` | S12700E and S5720 standard tests. |
-| `tests/fixtures/huawei_s12700e_standard`, `huawei_s5720_standard` | Real output. |
+| `tests/fixtures/huawei_*` (S12700E, S5720, AC6005, USG9560; basic and standard) | Real output. |

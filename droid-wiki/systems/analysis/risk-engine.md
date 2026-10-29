@@ -1,10 +1,8 @@
 # Risk engine
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
-`src/aion/analysis/risk_engine.py` applies the P0 to P3 rules to each `DeviceRecord`. `src/aion/analysis/alarm_text.py` parses alarm and log lines into typed findings and writes the operator text. Both are deterministic and make no model calls. The authoritative rule text is `docs/reporting.md`. This page maps it to code. Neighbours: [day loading](day-loading.md), [trends and backup](trends-and-backup.md), [analysis index](index.md). For the user-facing view see [risk detection](../../features/risk-detection.md).
+`src/aion/analysis/risk_engine.py` applies the P0 to P3 rules to each `DeviceRecord`. `src/aion/analysis/alarm_text.py` parses alarm and log lines into typed findings and writes the operator text. Both are deterministic and make no model calls. The authoritative rule text is `docs/reporting.md`. This page maps it to code. Neighbours: [day loading](day-loading.md), [Trends, age and backup](trends.md), [analysis index](index.md). For the user-facing view see [risk detection](../../features/risk-detection.md).
 
 ## Key abstractions
 
@@ -86,7 +84,7 @@ Backup missing uses `backup_applicable and not backup_present`, set during [day 
 ## Integration points
 
 - Input: `DaySnapshot` from [day loading](day-loading.md).
-- After scoring, `analyze_day` calls the steps on [trends and backup](trends-and-backup.md).
+- After scoring, `analyze_day` calls the steps on [Trends, age and backup](trends.md).
 - Output shape is consumed by [the report renderer](../report.md).
 - Thresholds: `src/aion/thresholds.py`.
 

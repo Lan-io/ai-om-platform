@@ -1,7 +1,5 @@
 # Configuration
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 This page lists every setting the platform reads. Settings live in `config/settings.yaml`, loaded by `src/aion/config.py`. The template is `config/settings.example.yaml`. If `config/settings.yaml` does not exist, the built-in defaults from `_default_settings()` apply and nothing fails.
@@ -13,7 +11,7 @@ Loading rules:
 - Bad YAML, a non-UTF-8 file, a non-mapping top level, or a wrong type raises `ConfigError`. CLIs map this to exit code 2.
 - Numeric values may be written as quoted numeric strings (`"20"`). Booleans and `null` are rejected for numeric keys.
 
-See also [Platform services](../systems/platform-services.md) and [Licensing and data root](../features/licensing-and-data-root.md).
+See also [Platform services](../systems/platform-services.md) and [Offline license](../deployment.md#offline-license-optional).
 
 ## ssh section
 

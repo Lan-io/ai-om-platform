@@ -1,7 +1,5 @@
 # Cockpit workbench
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 The cockpit workbench is the user-facing side of the cockpit: an offline, read-only, desktop-first web app for looking at inspection results that the daily batches already wrote to disk. It shows today's situation, a 14-day health history, one day at a time with filtering and export, and a drill-down per device.
@@ -75,7 +73,7 @@ Frontend tests are source-assertion tests in Python, with no Playwright and no b
 
 - Reads only the cockpit API from [cockpit backend](../systems/cockpit/index.md); the API reads a derived SQLite index plus `reports/` archives.
 - Data comes from the [daily inspection workflow](daily-inspection-workflow.md) batches.
-- The server start checks the offline license and honors the data root. See [licensing and data root](licensing-and-data-root.md).
+- The server start checks the offline license and honors the data root. See [Offline license](../deployment.md#offline-license-optional).
 
 ## Entry points for modification
 

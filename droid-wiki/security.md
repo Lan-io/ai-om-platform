@@ -1,7 +1,5 @@
 # Security
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 This page gathers the trust boundaries of AI-OM-Platform in one place. The platform runs on one Windows machine. It reaches network devices over SSH, writes files, and serves a local web page. It has no cloud side and no model at runtime. The rules below come from `AGENTS.md` (Hard Rules), `docs/ops-ssh-hostkeys.md` and `docs/conventions.md`.
@@ -61,13 +59,13 @@ The server answers `GET` only. Other methods get 405. It sets `nosniff`, `X-Fram
 
 ## Runtime data is never committed
 
-`raw/`, `data/`, `logs/`, `temp/`, `backups/` and `reports/` are gitignored, with only `.gitkeep` files tracked. The derived `data/cockpit.sqlite` and its sidecar files are ignored too. The data root can be moved outside the repo. See [Licensing and data root](features/licensing-and-data-root.md) and [Data retention](features/data-retention.md).
+`raw/`, `data/`, `logs/`, `temp/`, `backups/` and `reports/` are gitignored, with only `.gitkeep` files tracked. The derived `data/cockpit.sqlite` and its sidecar files are ignored too. The data root can be moved outside the repo. See [Offline license](deployment.md#offline-license-optional) and [Data retention](features/data-retention.md).
 
 ## Input validation
 
 - The inventory is checked strictly when loaded. A bad file stops the run.
 - Config values have strict types. A wrong type raises `ConfigError`, and scripts exit with code 2. One example is `license.required` which must be a boolean.
-- The cockpit validates `analysis.json` strictly. A corrupt or invalid file is not trusted. The read model falls back to filesystem truth and never reports a corrupt day as healthy. See [Read model and API](systems/cockpit/read-model-and-api.md).
+- The cockpit validates `analysis.json` strictly. A corrupt or invalid file is not trusted. The read model falls back to filesystem truth and never reports a corrupt day as healthy. See [Read model](systems/cockpit/read-model.md).
 - API parameters are validated. Dates must be ISO, `days` must be an integer and is clamped to 1 to 90. Device ids are limited to `[A-Za-z0-9_-]`. Paths with `..` are refused.
 
 ## License is an expiry check, not authentication

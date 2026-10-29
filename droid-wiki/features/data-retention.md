@@ -1,7 +1,5 @@
 # Data retention and cleanup
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 The collection machine keeps day directories for a limited number of days, then deletes them. The policy counts days. It is not a grandfather-father-son scheme, and monthly backup snapshots are not implemented. Cleanup is pure Python, collects nothing and calls no model.
@@ -29,7 +27,7 @@ Default windows: `raw/` 30 days, `data/` 90, `backups/` 180, `logs/` 90, `report
 
 Without `--root`, the target is the data root resolved from settings, so a separated data root is respected (the repo root when none is set). With `--root`, that tree is used, with `config/settings.yaml` under it if present, otherwise the code defaults.
 
-`scripts/run_cleanup.ps1` is the weekly wrapper for the Sunday 05:00 task `AI-OM-cleanup-weekly`. It runs a real delete, not a dry-run, and logs to `logs/cleanup-YYYY-MM-DD.log`. It should not be slotted into a manual catch-up of the nightly chain. See [Scheduling and day batches](scheduling.md).
+`scripts/run_cleanup.ps1` is the weekly wrapper for the Sunday 05:00 task `AI-OM-cleanup-weekly`. It runs a real delete, not a dry-run, and logs to `logs/cleanup-YYYY-MM-DD.log`. It should not be slotted into a manual catch-up of the nightly chain. See [Daily inspection workflow](daily-inspection-workflow.md).
 
 Preview first:
 

@@ -1,7 +1,5 @@
 # Data models
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 This page lists the fields of every file the platform writes or derives. Field names come from the writers in `src/aion/collect.py`, `src/aion/analysis/risk_engine.py`, `src/aion/registration/assemble.py` and `src/aion/cockpit/index.py`, and were checked against a real day under `data/2026-10-14/`. The file layout rules are in [Data contract](../primitives/data-contract.md). Readers are described in [Day loading](../systems/analysis/day-loading.md) and [SQLite index](../systems/cockpit/sqlite-index.md).
@@ -81,7 +79,7 @@ Parsers write these next to the meta files. Fields below are from a real H3C dev
 | --- | --- |
 | `stack.json` | `stack_type` (for example `irf`), `members[]` (`chassis_id`, `role`, `priority`, `irf_port1`, `irf_port2`), `raw_source`. |
 | `environment.json` | `power` (`present`, `supplying`, `count`, `items[]` with `chassis`, `id`, `online`, `mode`, `state`, `role`, plus `source`); `fans` (`present`, `count`, `items[]`, `source`); `temperature` (`source`, `count`, `abnormal`, `max_c`, `items[]` with `chassis`, `slot`, `sensor`, `status`, `current_c`, `lower_c`, `upper_c`). `abnormal` counts status `Alarm` and `Warning` only. H3C `AboveUpper` means the four-column upper limit was exceeded and is not a scored abnormal. `inputs` (`power`, `fans`, `temperature`: lists of command names the data came from). |
-| `alarms.json` | `active_count`, `max_severity`, `active_sample[]`, `trap_count`, `log_count`, `recent_log_count`, `recent_log_last_24h_count`, `recent_log_sample[]`, `recent_log_events[]`, `time_filter`, `inputs` (`alarms`, `logs`). |
+| `alarms.json` | `active_count`, `max_severity`, `active_sample[]`, `trap_count`, `log_count`, `recent_log_count`, `recent_log_last_24h_count`, `recent_log_sample[]`, `recent_log_events[]`, `time_filter`, `inputs` (`alarms`, `logs`; Huawei also `traps`). H3C adds `alarm_outcome` (`rows`, `empty`, `unevaluated`) and `foreign_commands` (candidates that succeeded but were not an alarm table). |
 | `clock.json` | `device_time`, `timezone`, `ntp_synchronized`, `ntp_detail`, `inputs.ntp[]`. |
 
 The `inputs` keys record which collected commands fed each section. They are what you check when a value looks wrong.
@@ -218,7 +216,7 @@ File `data/cockpit.sqlite` under the data root. `SCHEMA_VERSION = "2"` in `src/a
 | `parse_warnings` | TEXT | JSON array of the device's parse warnings. |
 | `parse_warning_count` | INTEGER, default 0 | Count. |
 
-Older databases that lack the later columns are upgraded in place with `ALTER TABLE`; see `src/aion/cockpit/index.py`. The read side is covered in [Read model and API](../systems/cockpit/read-model-and-api.md).
+Older databases that lack the later columns are upgraded in place with `ALTER TABLE`; see `src/aion/cockpit/index.py`. The read side is covered in [Read model](../systems/cockpit/read-model.md).
 
 ## Notes on doc and code differences
 

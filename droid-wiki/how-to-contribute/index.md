@@ -1,70 +1,60 @@
 # How to contribute
 
-Active contributors: LanPZ, Lan-io
+How a change gets from a ticket to `main`, and what "done" means here. Code-level rules are on [Patterns and conventions](patterns-and-conventions.md); test layout on [Testing](testing.md); first-run setup on [Getting started](../overview/getting-started.md).
 
-## Purpose
+## Before you start
 
-This page explains how a change gets from idea to `main`, and what "done" means in this repository. For the code-level
-rules (types, bytes at the SSH boundary, one source of truth per fact) see
-[Patterns and conventions](patterns-and-conventions.md). For the first-run setup see
-[Getting started](../overview/getting-started.md).
+1. **Ticket.** Every product change has a Linear ticket (`LAN-NNN`). Linear is the spec, not Notion.
+2. **Read only what the task needs.** `PROGRESS.md` for the current state, then the domain doc named in the `AGENTS.md` "Session Start" table (`docs/profiles.md`, `docs/reporting.md`, `docs/conventions.md`, `docs/ops-ssh-hostkeys.md`). Not the whole inventory, not `docs/archive/`.
+3. **Check for other agents.** Grok, Factory Droid and Claude Code share the repo. Run `git status` and `git worktree list`; if the main checkout has someone else's work, use your own worktree and branch, and do not touch files another ticket is changing.
+4. **Doc vs code conflict?** Report it. Code is the implementation truth, but do not silently pick a side.
 
-## How work is picked up
+## The cycle
 
-Every change starts from a Linear ticket (`LAN-XXX`). The ticket is the task spec. Notion is not. `AGENTS.md` says so
-directly: "任务规格以 Linear 为准，不以 Notion 为准". The commit subject, the regression test file and the
-`PROGRESS.md` entry all cite the same ticket number.
+```mermaid
+flowchart LR
+    T["Ticket"] --> B["Branch / worktree"]
+    B --> R["Reproduce:<br/>failing test first"]
+    R --> C["Smallest change"]
+    C --> V["pytest + pyright"]
+    V --> P["Replay real days offline<br/>if report output can move"]
+    P --> D["PROGRESS.md + CHANGELOG.md"]
+    D --> PR["PR, CI green"]
+    PR --> M["Merge, update Linear"]
+```
 
-`AGENTS.md` names the ticket that is active at the moment. The current
-phase is Phase 6: hardening, stability and delivery. Before you start, read `PROGRESS.md` for the phase and the
-decision log, then only the domain doc that matches your task (`docs/profiles.md`, `docs/reporting.md`,
-`docs/conventions.md`, `docs/ops-ssh-hostkeys.md`). `AGENTS.md` has a "Session start" table that maps task types to
-documents. You do not need to read all docs or the 22-device inventory every time.
+- **Minimal verifiable unit.** New capability goes one device end to end, then a second device of the same vendor, then the next vendor. No big multi-vendor script in one go.
+- **New command?** Probe it read-only on one real device first (`scripts/probe_*_standard.py`), save the real output as a fixture with a `PROBE_RESULTS.md`, then add it to `src/aion/profiles/standard.py` as optional, then the parser. Never add to `basic`.
+- **Offline replay.** Copy a data root, set `AION_DATA_ROOT` to the copy, re-parse `ok` raw files, regenerate the report, and compare with the original. Production hashes must not change. See [Debugging](debugging.md#offline-replay).
+- **Never** run `--all`, widen concurrency, or send a configuration command to a device unless the owner asks.
 
-If code and docs disagree, report it. Do not pick a side and change the code on your own. Code is the implementation
-truth, but a conflict is a finding for the ticket.
+## Commits and PRs
 
-## The pull request process
-
-Branches follow `fix/LAN-NNN` where a branch is used. Merges are normal GitHub pull request merges. Direct pushes to
-`main` and unticketed `chore:` commits exist for tooling only. Product changes carry a ticket.
-
-Commit subjects look like `Fixes LAN-NNN: <what changed>` or `LAN-NNN: <record-keeping change>`. See
-[Development workflow](development-workflow.md) for the full cycle.
-
-## Review expectations
-
-Review is multi-round and that is normal. Each round gets its own fix and its own entry in `PROGRESS.md`, and the
-offline replay of production days is re-run after rounds that could move the report. Expect reviewers to
-ask:
-
-- Does a regression test reproduce the bug without the fix? (`AGENTS.md`: for a bug, add the reproducing test first.)
-- Did you change a test to match the implementation? That is not allowed. See [Testing](testing.md).
-- Does the change alter P0-P3 meaning, deductions or the command tables? If yes, it needs an explicit decision, not a
-  side effect. The risk rules live in `docs/reporting.md`.
-- Did runtime data stay out of the commit? `raw/`, `data/`, `logs/`, `temp/`, `backups/` and `reports/` are never
-  committed.
-- Does the change keep the hard rules: read-only device access, device list from `docs/device-inventory.json`, no
-  host key bypass, no new banned dependencies, no `--all` or wider concurrency unless the user asked?
+- Subject: `Fixes LAN-NNN: <what changed>` when the commit closes the problem, `LAN-NNN: <…>` for partial or record-keeping commits, `docs:` / `chore:` / `ci:` for unticketed housekeeping.
+- Body: the cause and the boundary, including what did **not** change (for example "no P0–P3, deduction or command-table change").
+- The only PR gate is CI (`.github/workflows/ci.yml`: pytest + pyright on `windows-latest`). Droid review is paid and on demand; do not write `@droid` in a title, body or comment unless the owner asks.
 
 ## Definition of done
 
-The closure protocol is a hard rule in `AGENTS.md` (sections "Hard Rules" and "Development Approach", "任务交接闭环").
-A change is done when all of these are true:
+From `AGENTS.md` ("任务交接闭环"):
 
-1. The full or relevant test suite passes at 100%. (The suite is about 620 tests; pyright reports 0 errors.)
-2. The Git commit is detailed and strict: it says what changed and which ticket it belongs to.
-3. `PROGRESS.md` has a short technical-English entry: current state, core decisions, and pitfalls to avoid.
-4. `CHANGELOG.md` has an entry in Keep a Changelog style, naming the ticket and the boundary of the change.
-5. The Linear ticket status is updated where needed.
+1. Relevant and full tests pass; `pyright src tests` reports 0 errors.
+2. A clear commit that names the ticket.
+3. `PROGRESS.md` updated within its write budget (status board ≤ 150 lines: active ticket ≤ 5 lines while open; one row in "Recently Done" after merge; one line per new pitfall).
+4. `CHANGELOG.md` entry at the top of `[Unreleased]`, ≤ 15 lines, technical English, ticket and boundary.
+5. Linear status synced where needed.
 
-`AGENTS.md` is blunt about this: closing a task without updating the docs is not allowed. The reason is practical. The
-next agent or person starts cold, and `PROGRESS.md` is where they find the context.
+A task is not closed until the docs are updated: the next agent starts cold and reads `PROGRESS.md` first.
 
-## Where to go next
+## Review checklist
 
-- [Development workflow](development-workflow.md): the branch-to-merge cycle in practice.
-- [Testing](testing.md): layout, per-module regression map, integrity rules.
-- [Debugging](debugging.md): where the evidence lives when something fails.
-- [Tooling](tooling.md): pyright, markdown lint, frontend build, probe scripts.
-- [Architecture](../overview/architecture.md) and [Glossary](../overview/glossary.md) for the system picture and terms.
+- Does a test reproduce the bug without the fix? Was any test changed to fit the implementation (not allowed) or deleted (not allowed)?
+- Does the change move P0–P3 meaning, deductions or command tables? That needs an explicit decision.
+- Are runtime trees (`raw/ data/ logs/ temp/ backups/ reports/`) out of the commit?
+- Are the hard rules intact: read-only devices, inventory as the only device source, host keys verified, no banned dependency?
+
+## Pages in this section
+
+- [Testing](testing.md) — layout, regression map, CI, lint, integrity rules.
+- [Debugging](debugging.md) — where the evidence is when something fails.
+- [Patterns and conventions](patterns-and-conventions.md) — exit codes, layers, bytes at I/O, typing, naming.

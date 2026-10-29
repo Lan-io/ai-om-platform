@@ -1,12 +1,10 @@
 # Cockpit HTTP API
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 The cockpit server gives the offline workbench a small, read-only HTTP surface. It answers `GET` requests only. It serves the committed React build from `frontend/dist`, a JSON API under `/api/`, and two file downloads under `/export/`. It never collects, never calls a model and never writes. This page lists every route and the contract the JSON keeps.
 
-For how the read model is built, see [Read model and API](../systems/cockpit/read-model-and-api.md) and [SQLite index](../systems/cockpit/sqlite-index.md). For the user view, see [Cockpit workbench](../features/cockpit-workbench.md).
+For how the read model is built, see [Read model](../systems/cockpit/read-model.md) and [SQLite index](../systems/cockpit/sqlite-index.md). For the user view, see [Cockpit workbench](../features/cockpit-workbench.md).
 
 ## Key abstractions
 
@@ -14,7 +12,7 @@ For how the read model is built, see [Read model and API](../systems/cockpit/rea
 | --- | --- | --- |
 | `GET /api/overview` | `date` | Day summary without the device list, plus an `attention` list of compact devices that need a look |
 | `GET /api/day` | `date` | Full day summary with every device (`load_details=False`) |
-| `GET /api/history` | `date`, `days` | Per-day summaries ending at `date` |
+| `GET /api/history` | `date`, `days` | Device × day status matrix ending at `date`: `end`, `days`, `devices[].cells[]` (`date`, `status`, `parse_warning`) |
 | `GET /api/device/{id}` | `date` | One `DeviceDay` with details loaded |
 | `GET /api/device/{id}/history` | `date`, `days` | History for one device |
 | `GET /export/daily_inspection.html` | `date` | Archived daily report, sent as an attachment |
@@ -111,11 +109,11 @@ There is no `--host`. The bind address is the constant `BIND_HOST = "127.0.0.1"`
 | 0 | Server stopped (Ctrl+C) |
 | 2 | Bad arguments, port out of range, `--root` not a directory, `ConfigError` (including a failed license check), or the port could not be bound |
 
-At startup the script loads settings and calls `enforce_license`. See [Security](../security.md) and [Licensing and data root](../features/licensing-and-data-root.md).
+At startup the script loads settings and calls `enforce_license`. See [Security](../security.md) and [Offline license](../deployment.md#offline-license-optional).
 
 ## Integration points
 
-- The read model reads the derived SQLite index and falls back to filesystem truth. See [Read model and API](../systems/cockpit/read-model-and-api.md).
+- The read model reads the derived SQLite index and falls back to filesystem truth. See [Read model](../systems/cockpit/read-model.md).
 - The index is rebuilt from `data/` and `reports/`. See [SQLite index](../systems/cockpit/sqlite-index.md).
 - Exports are the files written by [Report](../systems/report.md) and [Registration](../systems/registration.md).
 - The React workbench is described in [Cockpit workbench](../features/cockpit-workbench.md).

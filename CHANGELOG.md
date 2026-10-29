@@ -7,6 +7,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Docs: Refresh and restructure droid-wiki (2026-10-29, no Linear ticket)
+- **Changed**: `droid-wiki/` re-synced to main `b9a8584` (was `d007dd5`). Vendor
+  registry, collection, parser and day-loading pages now describe series command
+  selection (`profiles/capabilities.py`), `plumbed_sections()`, `parse(commands=...)`
+  as the planned table, the H3C `alarm_outcome` / `foreign_commands` chain, and the
+  import-boundary rules. Stale `section_command_names` references removed.
+- **Changed**: `overview/architecture.md` rewritten as C4-style views (context,
+  containers, layered packages + exact dependency table from the import graph,
+  runtime sequence, nightly Gantt, data lineage, deployment) plus an
+  invariants-to-tests table. All Mermaid diagrams render-checked.
+- **Removed/merged**: 59 → 49 pages; `fun-facts`, `by-the-numbers`,
+  `cleanup-opportunities/*` (→ `background/tech-debt.md`), `features/scheduling`
+  and `features/licensing-and-data-root` (→ daily workflow / deployment),
+  `development-workflow` and `tooling` (→ contribute index / testing). Contributor
+  lines, ticket citations and dated incident logs dropped. `.wiki-meta.json` updated.
+- No code, test, profile, threshold, CI, or scheduling change. No device SSH.
+
 ### Docs: Slim agent instruction files (2026-10-29, no Linear ticket)
 - **Changed**: `PROGRESS.md` is a short status board (769 → ~110 lines): active
   tickets, done index, production prohibitions, pitfalls, follow-ups. Former
