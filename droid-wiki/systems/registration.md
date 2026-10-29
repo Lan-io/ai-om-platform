@@ -1,7 +1,5 @@
 # Registration
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 The registration package builds `reports/YYYY-MM-DD/registration.xlsx`. It lists every device in the inventory, then overlays that day's inspection results where they exist. A missing day still produces a full workbook, with the inspection columns set to `无`. It uses openpyxl only, reads files from disk, never touches devices, and never calls a model.

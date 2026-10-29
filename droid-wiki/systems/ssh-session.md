@@ -1,7 +1,5 @@
 # SSH session layer
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 `src/aion/ssh/client.py` is the project's own Paramiko-based client. It opens an interactive shell on a network device, runs read-only commands, handles vendor paging, and returns cleaned text. Netmiko is deliberately not used. The three vendors (Huawei, H3C, DPtech) differ too much in prompts, paging and legacy crypto for a generic library.
@@ -89,7 +87,7 @@ The check runs right after `start_client`, before any authentication, in `_open_
 
 Old Huawei S5720 access switches offer only SHA-1 key exchange. Paramiko 4 removed it, which is why `requirements` pin `paramiko>=3.5,<4`. With `allow_legacy_algorithms` true (the default), `apply_ssh_algorithm_policy` appends `diffie-hellman-group14-sha1`, `diffie-hellman-group-exchange-sha1` and `diffie-hellman-group1-sha1` after the modern list. It also appends `ssh-rsa` to key types and disables `rsa-sha2-512` and `rsa-sha2-256` for that connection so classic RSA auth works.
 
-One correction to a common assumption: the code does not write `cast(Any, paramiko.Transport)._preferred_kex`. It changes `get_security_options()` on the Transport instance, and the docstring says it never assigns class-level `_preferred_*` attributes. `cast(Any, ...)` is used elsewhere in the file for untyped Paramiko internals (the two-step auth handler and `client._transport`). A test (`test_legacy_enabled_connect_path_restores_class_preferences`) checks that class state is untouched. With the setting false, no SHA-1 KEX is offered.
+The policy is applied through `get_security_options()` on the Transport **instance**; class-level `_preferred_*` attributes are never assigned (`test_legacy_enabled_connect_path_restores_class_preferences` checks this). With the setting false, no SHA-1 KEX is offered.
 
 ### The read loop
 

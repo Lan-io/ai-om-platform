@@ -1,7 +1,5 @@
 # Platform services
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 A handful of small modules under `src/aion/` are shared by every command-line entry point: settings, inventory, license, path helpers, thresholds, storage and retention cleanup. None of them touch devices or call a model. This page describes what each does and where its failures surface. Key-by-key settings detail is in [Configuration reference](../reference/configuration.md).
@@ -35,7 +33,7 @@ A handful of small modules under `src/aion/` are shared by every command-line en
 2. Non-empty `paths.data_root` in settings.
 3. The program root (repository root).
 
-Relative values are resolved against the program root. `src/aion/paths.py` uses the resolved root as the default for every helper (`data_day_dir`, `raw_device_dir`, `backups_device_file`, `daily_analysis_file`, `daily_inspection_html_file`, `registration_xlsx_file`, `cockpit_index_file` and others). The license file always stays under the program root, never the data root. Background: [Licensing and data root](../features/licensing-and-data-root.md).
+Relative values are resolved against the program root. `src/aion/paths.py` uses the resolved root as the default for every helper (`data_day_dir`, `raw_device_dir`, `backups_device_file`, `daily_analysis_file`, `daily_inspection_html_file`, `registration_xlsx_file`, `cockpit_index_file` and others). The license file always stays under the program root, never the data root. Background: [Offline license](../deployment.md#offline-license-optional).
 
 ### Inventory
 

@@ -1,7 +1,5 @@
 # Data contract
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 The contract fixes where every artifact lives and what its truth files say. Collection writes it, analysis and the cockpit read it. The filesystem is the truth. `data/cockpit.sqlite` is a derived cache and can be rebuilt from the dated directories at any time.
@@ -66,26 +64,13 @@ Section JSON files may declare `inputs`: a map from a section (`power`, `fans`, 
 
 ### analysis.json
 
-Top-level keys written by `src/aion/analysis/risk_engine.py`:
+`reports/YYYY-MM-DD/analysis.json` is the day's analysis truth, built by `analyze_day` plus `parse_warnings` from the report CLI. Its consumers rely on three semantics:
 
-| Key | Content |
-| --- | --- |
-| `date`, `generated_at`, `inventory_total`, `inspected_count` | Identity and size |
-| `profiles` | Per-profile block for `basic` and `standard` |
-| `health_score`, `risk_level` | Rolled up from risks per `docs/reporting.md` |
-| `counts` | `fail_devices`, `alarm_devices`, `resource_high`, `ntp_unsync`, `backup_missing`, `backup_changed`, `inspected`, `ok_devices`, `parse_warning_devices`, `risk_devices` |
-| `risks` | Rows with severity (P0 to P3), code, device and port; later gain `trend` and age |
-| `alarm_lines` | Sampled alarm text rows |
-| `inspected` | One row per inspected device |
-| `charts` | `outcome` and `severity` series |
-| `trend` | Comparison with the previous day: `available`, `previous_date`, `new`, `continuing`, `resolved`, `counts`, `resources` |
-| `backup_summary`, `recommendations`, `top_cpu`, `top_memory` | Text and rankings |
+- `inspected[]` has one row per inspected device with an `outcome` of `risk`, `parse_warning` or `ok` (mutually exclusive).
+- `basic_status_source` / `standard_status_source` say whether a status came from the batch `summary` or fell back to per-device `meta` (interrupted batch).
+- `risks[]` severities are P0–P3 only; the cockpit rejects a file that violates this (`is_valid_analysis`).
 
-`parse_warnings` come from each device record and surface as `parse_warning_count` in the `inspected` row.
-
-Each `inspected[]` row holds identity fields plus `basic_status`, `standard_status`, `backup_present`, `backup_status`, `backup_previous_date`, `backup_change_summary`, `cpu_percent`, `memory_percent`, `risk_count`, `worst_severity`, `parse_warning_count` and `outcome` (`ok`, `risk` or `parse_warning`).
-
-Status sources: `basic_status_source` and `standard_status_source` are `summary` when the day's `summary_<profile>.json` has a row for the device, and `meta` when it falls back to `meta_<profile>.json`. This keeps a device with a single-device run visible even without a batch summary.
+Every key and field is listed on [Data models](../reference/data-models.md#analysisjson).
 
 ## Integration points
 

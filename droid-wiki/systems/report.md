@@ -1,7 +1,5 @@
 # Report rendering
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 The report package turns one day of on-disk results into the formal daily deliverables: `reports/YYYY-MM-DD/analysis.json` and `reports/YYYY-MM-DD/daily_inspection.html`. It can also write `daily_inspection.md`, which is a debug copy only. It reads `data/YYYY-MM-DD/` and the device inventory. It never connects to a device and never calls a model.

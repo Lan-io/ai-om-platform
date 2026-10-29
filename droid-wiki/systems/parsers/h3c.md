@@ -1,10 +1,8 @@
 # H3C parsers
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
-Parse Comware output from the 8 H3C devices (S10506 core, S5120-EI and S5130S access). Both Comware 5 and 7 syntax appear, so the parsers accept several layouts. Shared contract and helpers are on the [parsers index](index.md). Sibling pages: [Huawei](huawei.md), [DPtech](dptech.md).
+Parse Comware output from the 8 H3C devices: S10506 and S9810 chassis switches, the SecPath M9006 firewall, and S5120-EI, S5120-SI and S5130S access switches. Both Comware 5 and 7 syntax appear, so the parsers accept several layouts. Shared contract and helpers are on the [parsers index](index.md). Sibling pages: [Huawei](huawei.md), [DPtech](dptech.md).
 
 ## Key abstractions
 
@@ -61,9 +59,9 @@ IRF is mapped into the shared stack shape with `stack_type: "irf"`. `irf_configu
   and does not fail the rest of the standard parse. A row counts only when it fills every column,
   the fields before `Level` are a chassis id (digits) or a slot/CPU index (digits or `-`), and its
   level is a known word (`EMERGENCY` to `INFO`, the order used for `max_severity`). A wrapped Info
-  line is not a row just because it contains `ERROR`, `WARNING`, or `CRITICAL`. F-5 (multi-chassis
-  header counted, `max_severity` null) is closed by this.
-- The H3C plugin passes the alarm candidate names. The parser walks that tuple and does not import profiles. The single production `alarm` command goes through the same candidate check as a registered chain.
+  line is not a row just because it contains `ERROR`, `WARNING`, or `CRITICAL`. The header line is
+  never counted as an alarm.
+- The H3C plugin builds the candidate chain from the planned command table (rows tagged `section="alarms"`, in table order) and passes it as `alarm_names`. The parser walks that tuple and does not import profiles. The single production `alarm` command goes through the same check as a longer chain.
   Text with no alarm header, or a header whose rows do not fit, is `foreign_commands` and stays
   unevaluated. `No alarm information.` and a recognized header with no data rows are a valid zero
   (`alarm_outcome=empty`). Blank text is not: `alarm_outcome=unevaluated`, including a blank
@@ -81,7 +79,7 @@ IRF is mapped into the shared stack shape with `stack_type: "irf"`. `irf_configu
 
 - Dispatched by `src/aion/vendors/h3c.py` ([vendor registry](../vendor-registry.md)).
 - Command table: `src/aion/profiles/standard.py` ([profiles](../../primitives/profiles.md)).
-- A failed `alarm` command raised five `command_failed` warnings in the 2026-10-11 replay recorded in `PROGRESS.md`. See [risk detection](../../features/risk-detection.md) for how parsed alarms score.
+- S5120-EI Release 2202, S5120-SI Release 1513 and S5130S Release 6113 reject `display alarm`. No verified current-alarm fallback exists (`display trapbuffer` is history, not active alarms), so those devices keep one `command_failed` hint each and stay unevaluated. See [risk detection](../../features/risk-detection.md) for how parsed alarms score.
 
 ## Entry points for modification
 

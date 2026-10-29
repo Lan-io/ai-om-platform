@@ -1,7 +1,5 @@
 # Debugging
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 When a nightly job or the cockpit misbehaves, the evidence is already on disk. This page lists where to look and in what
@@ -86,7 +84,7 @@ Full detail: [SSH session](../systems/ssh-session.md).
   not rewrite the standard to match a bad state.
 
 See [SQLite index](../systems/cockpit/sqlite-index.md) and
-[Read model and API](../systems/cockpit/read-model-and-api.md).
+[Read model](../systems/cockpit/read-model.md).
 
 ## Offline replay
 
@@ -98,4 +96,4 @@ To test a theory about the report without SSH:
 4. Never run it against the production tree, and check production hashes are unchanged afterwards if you worked near it.
 
 See
-[Development workflow](development-workflow.md) and [Testing](testing.md).
+[How to contribute](index.md) and [Testing](testing.md).

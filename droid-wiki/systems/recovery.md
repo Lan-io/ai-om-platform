@@ -1,7 +1,5 @@
 # Missed-window recovery
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 `src/aion/recovery/` is a serial catch-up coordinator for the four daily stages. When a scheduled window is missed, a check re-reads that local business day's artifacts, runs the next stage that is due and still incomplete, and stops fail-closed on anything ambiguous. The code is on `main` and is not deployed: no Task Scheduler task points at it, and `config/recovery.yaml` does not exist. `StartWhenAvailable` on the four daily tasks is not this coordinator and is not ordered catch-up. The operator runbook, including the not-yet-authorized deployment steps, is `docs/ops-windows-recovery.md`.
@@ -60,7 +58,7 @@ A recovery run writes the stage's stdout/stderr to `logs/recovery-{stage}-{day}.
 
 ## Integration points
 
-- The four daily wrappers take the same pipeline lock through `scripts/_pipeline_lock.ps1` and exit 3 on a busy conflict before their `start` line, appending a `skip=lock` line to `temp/recovery/pipeline-skips.log` and the stage log. See [Scheduling](../features/scheduling.md).
+- The four daily wrappers take the same pipeline lock through `scripts/_pipeline_lock.ps1` and exit 3 on a busy conflict before their `start` line, appending a `skip=lock` line to `temp/recovery/pipeline-skips.log` and the stage log. See [Daily inspection workflow](../features/daily-inspection-workflow.md).
 - Stage commands are the same scripts the wrappers run, executed in-process; see [Collection](collection.md), [Report](report.md) and [Registration](registration.md).
 - Probe rules come from `config/recovery.yaml` (gitignored); the committed template is `config/recovery.example.yaml` with `approved: false` and no targets. See [Configuration](../reference/configuration.md).
 - Wrapper logs and artifact expectations are on [Debugging](../how-to-contribute/debugging.md) and [Monitoring](../how-to-monitor.md).

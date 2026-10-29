@@ -1,10 +1,8 @@
 # DPtech parsers
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
-Parse Conplat output from the 3 DPtech devices: LSW switches and ADX load balancers. The two families have different command tables and different table shapes, so the parsers handle each shape separately and no code selects by hostname or IP. Shared contract: [parsers index](index.md). Sibling pages: [Huawei](huawei.md), [H3C](h3c.md).
+Parse Conplat output from the 3 DPtech devices: one LSW6600 switch and two ADX3000 load balancers. The two families have different command tables and different table shapes, so the parsers handle each shape separately and no code selects by hostname or IP. Shared contract: [parsers index](index.md). Sibling pages: [Huawei](huawei.md), [H3C](h3c.md).
 
 ## Key abstractions
 

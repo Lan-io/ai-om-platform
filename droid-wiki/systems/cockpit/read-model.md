@@ -1,10 +1,8 @@
-# Read model and API
-
-Active contributors: LanPZ, Lan-io
+# Read model
 
 ## Purpose
 
-This layer reads the [SQLite index](sqlite-index.md), `analysis.json` and the inventory, and builds the objects the browser needs. It then exposes them over a loopback-only HTTP server. The package overview is on the [Cockpit](index.md) page. Endpoint-by-endpoint reference lives in [HTTP API](../../api/index.md). This page covers the rules behind it.
+The read model reads the [SQLite index](sqlite-index.md), `analysis.json` and the inventory, and builds the typed objects the API returns. This page covers its rules: status mapping, index-vs-file trust, lazy loading and history. Endpoints are on [Cockpit HTTP API](../../api/index.md).
 
 ## Key abstractions
 
@@ -59,53 +57,9 @@ Defaults are `load_details=False` for `assemble_day`, `assemble_overview` and th
 
 `assemble_device_history` returns `None` only when the device is neither in inventory nor found on any day in the span. The API turns that into a 404 `unknown_device`.
 
-### Routes
+### HTTP surface
 
-`dispatch` in `src/aion/cockpit/api.py` handles these paths:
-
-| Path | Behavior |
-| --- | --- |
-| `GET /api/overview` | Day summary without devices, plus an `attention` list of compact devices in `critical`, `warning` or `collect_failed`. |
-| `GET /api/day` | Full `DaySummary` with devices, `load_details=False`. |
-| `GET /api/history?days=N` | History matrix. |
-| `GET /api/device/{id}` | One `DeviceDay` with details. |
-| `GET /api/device/{id}/history?days=N` | Per-device list across the span. |
-| `GET /export/daily_inspection.html` | Attachment from `reports/<day>/`. |
-| `GET /export/registration.xlsx` | Attachment from `reports/<day>/`. |
-| any other `/api/...` | 404 `not_found`. |
-| everything else | Static frontend. |
-
-All take an optional `date=YYYY-MM-DD`, defaulting to today.
-
-Error handling:
-
-- Bad `date`: 400 `invalid_date`. Bad `days`: 400 `invalid_days`.
-- Method other than GET: 405 `method_not_allowed`.
-- A path containing `..`, or a device id outside `[A-Za-z0-9_-]`: 404.
-- Unknown device: 404 `unknown_device`.
-- Missing export: 404 `export_missing`.
-- A day with no data is a 200 response with `day_status: "no_data"`, not an error.
-
-### Exports
-
-`resolve_export_file` allows only the two names in `_EXPORT_TYPES`. It resolves the target and requires it to sit inside `reports/<day>/` inside `reports/`, and the file name to match. The handler reads the file into memory and sends it with `Content-Disposition: attachment`. It is not chunked streaming; the files are small daily artifacts.
-
-### Static hosting
-
-`serve_frontend` serves `frontend/dist` from the program root. Rules:
-
-- URL prefixes `raw`, `data`, `backups`, `reports`, `logs`, `temp` return 404.
-- Resolved paths must stay inside `dist`.
-- An existing file is returned with a content type from a fixed map, falling back to `mimetypes`.
-- A missing file with an asset suffix (`.js`, `.css`, `.png`, and so on) is 404.
-- Any other missing path returns `index.html`, so client-side routes work.
-- If `dist` or `index.html` is absent, the response is a 200 JSON body with `error: "frontend_missing"`, a hint to `git pull`, and a pointer to `/api/overview`.
-
-Every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and `Content-Security-Policy: default-src 'self'`. The handler suppresses stdlib access logging.
-
-### Server process
-
-`scripts/serve_cockpit_api.py` calls `aion.cockpit.serve.main`. Options: `--port` (1 to 65535, default 8766) and `--root`. With `--root`, the same directory is used as both data root and program root. Without it, the data root comes from `resolve_data_root()` and the program root is the project root. The server checks the license through `enforce_license`, binds `127.0.0.1`, and prints the available routes. Exit code 2 covers invalid arguments, a bad root, config errors, and a port that cannot be bound.
+Routes, parameter rules, error codes, static hosting, exports, response headers and server flags are documented once, on [Cockpit HTTP API](../../api/index.md). `dispatch` in `src/aion/cockpit/api.py` is a pure function (method + path in, `ApiResponse` out), so the whole surface is tested without a socket.
 
 ## Integration points
 

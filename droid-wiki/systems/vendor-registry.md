@@ -1,85 +1,98 @@
 # Vendor plugin registry
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
-The registry maps the inventory `vendor` string to a plugin object. Collection asks the plugin whether it supports a profile, which commands to run and how to parse the output. Vendor differences live in plugins and parsers. Collect code never branches on vendor name, hostname or IP.
+The registry maps an inventory `vendor` string to a plugin. Collection asks the plugin whether a profile is supported, which commands to run, and how to parse the output. Vendor differences therefore live in plugins, command tables and parsers. `aion.collect` never branches on vendor, hostname or IP.
 
-## Key abstractions
+Three packages share the work and have a fixed dependency direction:
 
-| Name | Where | Role |
-| --- | --- | --- |
-| `VendorPlugin` | `src/aion/vendors/plugin.py` | Runtime-checkable protocol with a `vendor` attribute and five methods. |
-| `PluginRegistry` | `src/aion/vendors/plugin.py` | Name to plugin map: `register`, `get`, `names`, `all_plugins`. |
-| `REGISTRY` / `get_plugin` | `src/aion/vendors/__init__.py` | The shared registry instance and lookup helper. |
-| `HuaweiPlugin` | `src/aion/vendors/huawei.py` | `vendor = "Huawei"`. |
-| `H3CPlugin` | `src/aion/vendors/h3c.py` | `vendor = "H3C"`. |
-| `DPtechPlugin` | `src/aion/vendors/dptech.py` | `vendor = "DPtech"`. Branches on `device_type`. |
-| `basic_not_implemented_message`, `standard_not_implemented_message`, `default_skip_reason` | `src/aion/vendors/plugin.py` | Shared message text. |
+```mermaid
+flowchart LR
+    COL["collect"] --> FAC["profiles.basic / profiles.standard<br/>get_*_commands facades"]
+    FAC -.->|"lazy lookup"| REG["vendors<br/>REGISTRY"]
+    FAC --> CAP["profiles.capabilities<br/>series edits"]
+    REG --> TAB["profiles tables<br/>_HUAWEI_STANDARD, ..."]
+    REG --> PAR["parsers.*"]
+    COL -->|"parse(..., commands=planned)"| REG
+```
 
-### Protocol methods
+`capabilities` does not import `vendors`, and parsers import neither `profiles` nor `vendors` (`tests/test_import_boundaries.py`).
 
-| Method | Meaning |
+## The plugin protocol
+
+`VendorPlugin` in `src/aion/vendors/plugin.py` is a runtime-checkable `Protocol` with a `vendor` attribute and:
+
+| Method | Contract |
 | --- | --- |
-| `supports(profile, device_type=None)` | True when the plugin can collect that profile for that device type. |
-| `commands(profile, device_type=None)` | A copy of the command table. Raises `ValueError` when unsupported. |
-| `parse(profile, raw_outputs)` | Returns the parsed sections, or `{}` for an unknown profile. |
-| `skip_reason(profile, device_type=None)` | Batch skip text, or `None` when supported. |
-| `not_implemented_message(profile, device_type=None)` | Text of the `ValueError` for single-device collect. The CLI turns it into exit 2. |
+| `supports(profile, device_type=None)` | True when the plugin can collect that profile for that device type |
+| `commands(profile, device_type=None)` | A **copy** of the generic command table. `ValueError` when unsupported |
+| `plumbed_sections()` | Sections whose parser reads caller-supplied command names, mapped to the default names. Empty dict means no renames are allowed |
+| `parse(profile, raw_outputs, model=None, software=None, *, commands=None)` | Parsed sections. `commands` is the **planned** table for this run, not the execution result; `None` means the caller passed no table |
+| `skip_reason(profile, device_type=None)` | Batch skip text, or `None` when supported |
+| `not_implemented_message(profile, device_type=None)` | Text of the `ValueError` for single-device collect (CLI exit 2) |
 
-## How it works
+`PluginRegistry` is a plain name → plugin map. `src/aion/vendors/__init__.py` registers the three built-ins, one line each; a duplicate vendor raises `ValueError`, an unknown one returns `None`.
 
-### Registration
+## Support matrix
 
-`src/aion/vendors/__init__.py` creates one `PluginRegistry` and registers three plugins, one line each. `register` raises `ValueError` on a duplicate vendor name. `get` returns `None` for an unknown vendor.
+| Vendor | basic | standard | `plumbed_sections()` |
+| --- | --- | --- | --- |
+| Huawei | any type, one table | any type, one table | `{}` |
+| H3C | any type, one table | any type, one table | `{"alarms": ("alarm",)}` |
+| DPtech | any type; switches get one extra `show interface status` before the running config | `switch` → LSW table, `loadbalancer` → ADX table, anything else skipped | `{}` |
 
-### Lookup flow
+DPtech `device_type` is stripped and lower-cased before comparison. Tables themselves are on [Profiles](../primitives/profiles.md).
 
-1. `collect_batch` calls `profile_skip_reason` per device. It uses `get_plugin(vendor)` and then `plugin.skip_reason(profile, device_type)`. No plugin means a skip with a "not implemented for vendor" message.
-2. `_collect_profile` calls `get_basic_commands` or `get_standard_commands`. These live in `src/aion/profiles/basic.py` and `standard.py` and import `get_plugin` lazily. They call `plugin.commands(...)`, and raise `ValueError` with the plugin's message for unknown vendors or unsupported types.
-3. After the SSH run, `_parse_outputs` calls `plugin.parse(profile, raw_outputs)`.
+## Command selection
 
-Plugins import the command lists (`_HUAWEI_BASIC`, `_HUAWEI_STANDARD`, `_H3C_BASIC`, `_H3C_STANDARD`, `_DPTECH_BASIC`, `_DPTECH_LSW_STANDARD`, `_DPTECH_ADX_STANDARD`) from the profile modules and parsers from `src/aion/parsers/`. Plugins return `list(...)` copies so callers cannot mutate the shared tables. The tables themselves are documented in [Profiles](../primitives/profiles.md).
+`get_standard_commands(vendor, device_type, model, software)` in `src/aion/profiles/standard.py`:
 
-### Support matrix
+1. Looks up the plugin. Unknown vendor or unsupported type raises `ValueError`.
+2. Takes `plugin.commands("standard", device_type)`.
+3. Calls `apply_series_commands(vendor, table, model, software, rename_sections=plumbed_rename_sections(vendor, plugin.plumbed_sections()))`.
 
-Taken from each plugin's `supports` method.
+`software` is the `software_version` of the same day's basic `identity.json`; collect reads it before planning standard and never opens SSH for it. Basic ignores model and software.
 
-| Vendor | basic | standard |
-| --- | --- | --- |
-| Huawei | any device type | any device type (one table) |
-| H3C | any device type | any device type (one table) |
-| DPtech | any device type | `switch` (LSW table) and `loadbalancer` (ADX table) only |
+### Series profiles
 
-Other profile names are unsupported for every vendor. For DPtech, `device_type` is stripped and lower-cased before comparison. Any other type, or a missing one, is skipped in a batch with `standard profile not implemented for vendor='DPtech' device_type=...`.
+`profiles/capabilities.py` holds `SeriesProfile(vendor, series, section, commands, verified_software)` entries. A profile applies only when the vendor matches, a series token is a **whole token** of the inventory `model` (`USG9560` matches `Secospace USG9560`, not `USG95600`), and `verified_software` is a whole token of the recorded software. Blank software never matches.
 
-DPtech basic adds one optional command for switches: `_DPTECH_SWITCH_INTERFACE_STATUS` is inserted before the last command so the running config stays last.
+Edit rules, all fail-safe (the table is left unchanged, nothing is appended):
 
-## Integration points
+| Edit | Applies only when |
+| --- | --- |
+| `replaces=X`, same name | Command `X` exists and its `section` equals the profile's section. CLI string changes; `required` is kept |
+| `replaces=X`, new name | As above, the section is in `rename_sections`, and the new name is not already used |
+| `replaces=None` (append) | The name is absent; the new row is optional |
 
-- [Collection engine](collection.md) is the only caller of the registry in the run path.
-- Parsers are in [Parsers](parsers/index.md). Command tables are in [Profiles](../primitives/profiles.md).
-- `device_type` and `vendor` come from the [Device inventory](../primitives/device-inventory.md).
+A final check rejects duplicate logical names. The single registered profile today is Huawei USG9560 / `V500R001C60SPC500`: `display temperature all` → `display temperature`.
 
-## Entry points for modification
+## Parse dispatch
 
-To add a vendor:
+After the SSH run, `collect._parse_outputs` calls `plugin.parse(profile, raw_outputs, model=..., software=..., commands=planned)`. `raw_outputs` holds only commands with `ok=true`.
 
-1. Write `src/aion/vendors/<vendor>.py` with a class that has `vendor` and the five methods. Import its command tables from the profile modules and its parsers from `src/aion/parsers/`.
-2. Add one `REGISTRY.register(...)` line in `src/aion/vendors/__init__.py`.
-3. Add command tables to `src/aion/profiles/` (not to basic, which is frozen) and parser modules with fixtures. Follow the testing rules in `AGENTS.md`.
+- **Huawei and DPtech** ignore `model`, `software` and `commands`. Their parsers recognise layouts from the text itself.
+- **H3C standard** builds the alarm chain from the planned table: every row whose `section` is a plumbed section, in table order, regardless of whether it succeeded. The chain is validated by `h3c_supplied_alarm_names` and passed to `parse_h3c_standard(alarm_names=...)`. A planned table with no `alarms` rows is an empty chain and stays unevaluated; it does not fall back to the generic names. Only `commands=None` uses `H3C_ALARM_CANDIDATES`.
+
+The owner of the H3C rename allowlist is `h3c_plumbed_inputs()` in the parser; the plugin forwards it, so there is one copy.
+
+## Adding a vendor
+
+1. Add `src/aion/parsers/<vendor>_basic.py` and `<vendor>_standard.py` against real fixtures under `tests/fixtures/`.
+2. Add command tables to `src/aion/profiles/` (never to the frozen basic set of an existing vendor).
+3. Add `src/aion/vendors/<vendor>.py` implementing all six methods; return list copies.
+4. Register it in `src/aion/vendors/__init__.py`.
+5. Run `tests/test_vendor_registry.py`, `tests/test_import_boundaries.py`, `tests/test_lan125_regression.py` and the new vendor tests.
 
 Do not add vendor checks to `src/aion/collect.py`.
 
 ## Key source files
 
-| File | Purpose |
+| File | Role |
 | --- | --- |
-| `src/aion/vendors/plugin.py` | Protocol, registry, shared messages. |
-| `src/aion/vendors/__init__.py` | Registry instance and registration lines. |
-| `src/aion/vendors/huawei.py` | Huawei plugin. |
-| `src/aion/vendors/h3c.py` | H3C plugin. |
-| `src/aion/vendors/dptech.py` | DPtech plugin. |
-| `src/aion/profiles/basic.py` | Basic command tables and `get_basic_commands`. |
-| `src/aion/profiles/standard.py` | Standard command tables and `get_standard_commands`. |
+| `src/aion/vendors/plugin.py` | Protocol, registry, shared messages |
+| `src/aion/vendors/__init__.py` | Registry instance and registrations |
+| `src/aion/vendors/huawei.py`, `h3c.py`, `dptech.py` | Plugins |
+| `src/aion/profiles/basic.py`, `standard.py` | Tables and `get_*_commands` facades |
+| `src/aion/profiles/capabilities.py` | Series profiles and edit rules |
+| `tests/test_vendor_registry.py`, `tests/test_lan149_regression.py`, `tests/test_lan154_regression.py` | Registry, series selection, planned-table parsing |

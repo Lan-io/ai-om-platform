@@ -1,20 +1,31 @@
 # Systems
 
-Active contributors: LanPZ, Lan-io
+The internal building blocks, in data-flow order. The layering and the allowed imports between them are on [Architecture § 3](../overview/architecture.md#3-package-structure).
 
-The `aion` package splits into subsystems that follow the data flow. A nightly run opens a read-only SSH session, runs a command table chosen through the vendor registry, writes raw text and parsed JSON, then feeds analysis, reports, the registration workbook and the local cockpit index. No step calls a model at runtime.
+```mermaid
+flowchart LR
+    SSH["SSH session"] --> COL["Collection engine"]
+    VR["Vendor registry<br/>+ profiles"] --> COL
+    COL --> PAR["Parsers"]
+    PAR --> FS[("data/")]
+    FS --> AN["Analysis"]
+    AN --> REP["Report<br/>analysis.json + HTML"]
+    REP --> REG["Registration"]
+    REP --> IDX["Cockpit index"]
+    IDX --> API["Cockpit API"]
+```
 
-| Page | Covers |
-| --- | --- |
-| [SSH session](ssh-session.md) | The paramiko client in `src/aion/ssh/`: keys, host-key checks, paging, timeouts. |
-| [Collection engine](collection.md) | `src/aion/collect.py` and the CLI: single-device lifecycle, batch runs, exit codes, meta and summary files. |
-| [Vendor plugin registry](vendor-registry.md) | How Huawei, H3C and DPtech plug in through `supports` / `commands` / `parse`, and the standard support matrix. |
-| [Parsers](parsers/index.md) | Vendor output parsers that turn raw text into section JSON. |
-| [Analysis](analysis/index.md) | Risk and health calculation over stored data. |
-| [Report](report.md) | Daily HTML and JSON report rendering. |
-| [Registration](registration.md) | The device registration workbook (`registration.xlsx`). |
-| [Missed-window recovery](recovery.md) | `src/aion/recovery/`: the pipeline lock, day-artifact classification, and the serial catch-up coordinator (code on main, not registered). |
-| [Platform services](platform-services.md) | Shared config, paths, inventory, license and other support code. |
-| [Cockpit](cockpit/index.md) | The read-only SQLite index and local web workbench. |
+| Page | Package | Responsibility |
+| --- | --- | --- |
+| [SSH session](ssh-session.md) | `aion.ssh` | Paramiko client: host-key policy, auth, paging, idle timeout, output cleanup |
+| [Collection engine](collection.md) | `aion.collect`, `aion.cli`, `aion.storage` | One device or the whole inventory: commands, raw files, parse, meta, summary, backups |
+| [Vendor plugin registry](vendor-registry.md) | `aion.vendors`, `aion.profiles` | Vendor dispatch, command tables, series command selection |
+| [Parsers](parsers/index.md) | `aion.parsers` | Raw text to section JSON, per vendor ([Huawei](parsers/huawei.md), [H3C](parsers/h3c.md), [DPtech](parsers/dptech.md)) |
+| [Analysis](analysis/index.md) | `aion.analysis` | Day loading, P0–P3 rules, trends, risk age, backup continuity |
+| [Report](report.md) | `aion.report` | `analysis.json` and `daily_inspection.html` |
+| [Registration](registration.md) | `aion.registration` | `registration.xlsx` |
+| [Cockpit](cockpit/index.md) | `aion.cockpit` | SQLite index, read model, loopback HTTP server |
+| [Missed-window recovery](recovery.md) | `aion.recovery` | Pipeline lock and serial catch-up coordinator (not registered) |
+| [Platform services](platform-services.md) | `config`, `inventory`, `license`, `paths`, `thresholds`, `cleanup` | Shared settings, data root, inventory, license, retention |
 
-Command tables live with the profiles, see [Profiles](../primitives/profiles.md). The inventory schema is in [Device inventory](../primitives/device-inventory.md). The nightly sequence that ties these together is in [Daily inspection workflow](../features/daily-inspection-workflow.md).
+Foundations used by all of these: [Device inventory](../primitives/device-inventory.md), [Profiles](../primitives/profiles.md), [Data contract](../primitives/data-contract.md).

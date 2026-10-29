@@ -1,7 +1,5 @@
 # Device inventory
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 `docs/device-inventory.json` is the only list of devices the platform knows about. Collection, reports, the registration workbook and the cockpit all take their device set from it. Code must not guess devices, hardcode hostnames or IPs, or branch on a single device. Vendor differences go through the `vendor` field and the vendor plugin registry instead.

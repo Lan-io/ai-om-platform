@@ -1,7 +1,5 @@
 # Cockpit
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 The cockpit backend turns the day folders written by nightly collection into something a browser can query. It has three jobs:
@@ -52,7 +50,7 @@ The read model never trusts the index blindly. `assemble_day` accepts the index 
 - every stored `inspected`, `risks` and `parse_warnings` blob parses as the expected JSON type,
 - a day that has `analysis.json` also has analysis columns filled in.
 
-Otherwise it reads `analysis.json` straight from `reports/<day>/` and runs it through the same `is_valid_analysis` check. An `analysis.json` that exists but fails validation marks the day as corrupted. Devices then show `not_run` and the day cannot report `healthy`. A day with no `data/` and no `reports/` folder returns `no_data` as ordinary JSON, not an error. See [Read model and API](read-model-and-api.md).
+Otherwise it reads `analysis.json` straight from `reports/<day>/` and runs it through the same `is_valid_analysis` check. An `analysis.json` that exists but fails validation marks the day as corrupted. Devices then show `not_run` and the day cannot report `healthy`. A day with no `data/` and no `reports/` folder returns `no_data` as ordinary JSON, not an error. See [Read model](read-model.md).
 
 ### Offline serving model
 
@@ -102,4 +100,4 @@ Do not add a write path, a collect call or a non-loopback bind. These are hard r
 | `scripts/serve_cockpit_api.py` | Thin launcher for the server CLI. |
 | `tests/test_cockpit_index.py`, `tests/test_cockpit_api.py`, `tests/test_cockpit_behavior.py` | Contract tests. |
 
-Sub-pages: [SQLite index](sqlite-index.md), [Read model and API](read-model-and-api.md).
+Sub-pages: [SQLite index](sqlite-index.md), [Read model](read-model.md).

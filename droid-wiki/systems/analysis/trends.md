@@ -1,10 +1,8 @@
-# Trends and backup
-
-Active contributors: LanPZ, Lan-io
+# Trends, age and backup continuity
 
 ## Purpose
 
-Three modules add cross-day context to a day's analysis without changing any score: `src/aion/analysis/day_trends.py` (new, continuing, resolved), `src/aion/analysis/risk_age.py` (age labels and device clock handling) and `src/aion/analysis/backup_continuity.py` (backup change status). The scoring is on the [risk engine page](risk-engine.md). The overview is on the [analysis index](index.md).
+Three modules add cross-day context without changing any score: `day_trends.py` (new, continuing, resolved), `risk_age.py` (age labels and device clock handling) and `backup_continuity.py` (config change status). Scoring is on [Risk engine](risk-engine.md); the operator view of backups is [Config backup](../../features/config-backup.md).
 
 ## Key abstractions
 

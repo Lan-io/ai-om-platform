@@ -1,10 +1,8 @@
 # Dependencies
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
-This page lists what the project depends on and what it refuses to depend on. The principle is simple: fewer dependencies is a goal. Every new one must be justified against `AGENTS.md`. See [Dependency freshness](../cleanup-opportunities/dependency-freshness.md) for aging pins and [Design decisions](../background/design-decisions.md) for the reasoning.
+This page lists what the project depends on and what it refuses to depend on. The principle is simple: fewer dependencies is a goal. Every new one must be justified against `AGENTS.md`. See [Tech debt](../background/tech-debt.md#dependency-hygiene) for aging pins and [Design decisions](../background/design-decisions.md) for the reasoning.
 
 ## Runtime (Python 3.11+)
 
@@ -57,9 +55,10 @@ The root `.gitignore` ignores `/dist/` only at the repository root so that `fron
 | --- | --- | --- |
 | pytest | tests under `tests/`, fixtures in `tests/fixtures/` | Unit and regression tests. See [Testing](../how-to-contribute/testing.md). |
 | pyright | `pyrightconfig.json` (basic mode, Python 3.11, `src` and `scripts`) | Type checking. Use `cast(Any, ...)` or a commented `type: ignore` for paramiko internals. |
-| markdownlint / pymarkdown | `.markdownlint.json`, `.pymarkdown.json` | Markdown style. Line length 120, ATX headings. |
+| markdownlint / pymarkdown | `.markdownlint.json`, `.pymarkdown.json`, `scripts/lint_markdown.ps1` | Markdown style for project docs (not this wiki). Line length 120, ATX headings. |
+| GitHub Actions | `.github/workflows/ci.yml` | pytest + pyright on `windows-latest` for every push to `main` and every PR |
 
-pytest and pyright are not listed in `requirements.txt`. Install them in the local `.venv`. See [Tooling](../how-to-contribute/tooling.md).
+pytest and pyright are not listed in `requirements.txt`. Install them in the local `.venv`; CI pins the versions it uses. See [Testing](../how-to-contribute/testing.md).
 
 ## Adding a dependency
 

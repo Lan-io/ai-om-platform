@@ -1,89 +1,65 @@
 # Testing
 
-Active contributors: LanPZ, Lan-io
+Plain pytest, no custom framework: 44 test files, about 20k lines, 701 tests. Tests build data under temporary roots and use fake SSH channels and clocks; none touches a device or the real data tree.
 
-## Purpose
-
-How the test suite is laid out, how to run the part you need, and the integrity rules. The suite is plain pytest: 40 files,
-about 17,400 lines, about 620 tests. There is no separate test framework (`AGENTS.md`: "不另造测试框架"). Process
-context is on [How to contribute](index.md) and [Development workflow](development-workflow.md).
-
-## Running tests
+## Commands
 
 ```powershell
-.venv\Scripts\python.exe -m pytest
-.venv\Scripts\python.exe -m pytest tests/test_ssh_client.py
+.venv\Scripts\python.exe -m pytest tests                       # full suite
+.venv\Scripts\python.exe -m pytest tests/test_ssh_client.py    # one module
 .venv\Scripts\python.exe -m pytest tests/test_lan125_regression.py -k trapbuffer
+.venv\Scripts\python.exe -m pyright src tests                  # type check, 0 errors
+powershell -File scripts/lint_markdown.ps1                     # project docs, 120 columns
 ```
 
-Run the module's set while you work, then the full suite before commit. The definition of done needs 100% pass.
+CI (`.github/workflows/ci.yml`) runs the first and fourth commands on every push to `main` and every PR, on `windows-latest` with Python 3.11, from a `.venv` with pinned pytest and pyright. Windows is required: the pipeline lock uses `kernel32`, and `pyrightconfig.json` targets Windows.
 
-## Per-module regression map
+## Regression map
 
-From `AGENTS.md` "Testing & QA":
-
-| Changed area | Run |
+| Changed area | Run at least |
 | --- | --- |
-| `src/aion/ssh/` | `tests/test_ssh_client.py` |
-| `src/aion/profiles/` | profile and collection tests (`tests/test_collect_cli.py`, vendor tests) |
-| `src/aion/parsers/` | vendor fixture tests: `tests/test_huawei_standard.py`, `tests/test_huawei_basic_firewall.py`, `tests/test_huawei_wlc.py`, `tests/test_h3c_standard.py`, `tests/test_dptech_standard.py`, `tests/test_dptech_basic_switch.py` |
-| `src/aion/analysis/` and `src/aion/report/` | `tests/test_daily_report.py` (the largest file, about 76 KB), `tests/test_thresholds.py` |
-| `src/aion/registration/` | `tests/test_registration.py` |
-| `src/aion/cockpit/` | `tests/test_cockpit_*.py` (api, index, day, device, dashboard, density, polish, quality, migrate, offline runtime) |
+| `aion/ssh/` | `test_ssh_client.py`, `test_lan132_pager.py` |
+| `aion/collect.py`, `aion/cli.py` | `test_collect_cli.py`, `test_lan127_regression.py`, `test_p3t9_correctness.py` |
+| `aion/profiles/`, `aion/vendors/` | `test_vendor_registry.py`, `test_lan149_regression.py`, `test_lan154_regression.py`, `test_import_boundaries.py` |
+| `aion/parsers/` | `test_huawei_standard.py`, `test_huawei_basic_firewall.py`, `test_huawei_wlc.py`, `test_h3c_standard.py`, `test_dptech_standard.py`, `test_dptech_basic_switch.py`, `test_lan125_regression.py`, `test_lan147_regression.py`, `test_lan148_regression.py` |
+| `aion/analysis/`, `aion/report/` | `test_daily_report.py`, `test_thresholds.py`, `test_lan123_regression.py`, `test_lan124_regression.py`, `test_lan144_regression.py`, `test_lan146_regression.py` |
+| `aion/registration/` | `test_registration.py` |
+| `aion/cockpit/`, `frontend/` | `test_cockpit_*.py` |
+| `aion/recovery/`, wrappers | `test_lan130_recovery.py` |
+| config, inventory, license, data root, cleanup | `test_inventory_config.py`, `test_license.py`, `test_data_root.py`, `test_cleanup.py` |
 
-Others: `tests/test_vendor_registry.py`, `tests/test_inventory_config.py`, `tests/test_data_root.py`,
-`tests/test_license.py`, `tests/test_cleanup.py`.
+Hardening tickets get their own `test_lanNNN_regression.py`, pinning the cases found in review. Add a new case to the matching file, or start a new one.
 
-## Per-ticket regression files
+## Architecture tests
 
-Hardening tickets get their own file named after the ticket: `tests/test_lan123_regression.py`,
-`tests/test_lan124_regression.py`, `tests/test_lan125_regression.py`, `tests/test_lan127_regression.py`,
-`tests/test_lan130_recovery.py`, `tests/test_lan132_pager.py`, `tests/test_lan144_regression.py`,
-`tests/test_lan146_regression.py`, `tests/test_lan147_regression.py`. Each pins the cases found in review: for
-example `test_lan123_regression.py` covers transient SQLite lock versus confirmed corruption, readonly mode and schema
-migration; `test_lan125_regression.py` covers false-healthy paths in the report; `test_lan130_recovery.py` pins the
-recovery coordinator and the wrapper pipeline lock. When you fix a bug in one of those areas, add the case to the
-matching file or start a new `test_lanNNN_regression.py`. See [Risk engine](../systems/analysis/risk-engine.md),
-[SQLite index](../systems/cockpit/sqlite-index.md) and [Missed-window recovery](../systems/recovery.md).
+Some tests guard structure rather than behaviour; the full list is on [Architecture § 9](../overview/architecture.md#9-architectural-invariants-and-their-guards).
 
-## Fixture-driven parser tests
+- `test_import_boundaries.py` scans every `import` with `ast` (including function-level and `TYPE_CHECKING` imports): parsers may not import `profiles`, `vendors`, `collect` or `ssh`; only the allowlisted cycles may exist; allowlist entries must not go stale.
+- `test_lan125_regression.py` checks that parser-declared inputs exist in the command tables and that every name a parser reads is declared.
+- `test_lan154_regression.py` compares each standard fixture with its stored `standard_parse_baseline.json`.
 
-`tests/fixtures/` holds real device output, one directory per model and profile (15 directories: Huawei S5720, S12700E,
-AC6005, USG9560; H3C S5120EI, S5120SI, S5130S, S9810, S10506; DPtech LSW6600 and ADX3000; basic and standard variants). Parser tests
-load these files and assert on the structured result. Rules:
+## Fixtures
 
-- Real output only. Do not fabricate or hand-edit device text.
-- A new parser follows the existing fixture pattern.
-- A parser change means re-checking the vendor's fixtures and regression tests.
+`tests/fixtures/` holds real device output, 17 directories by model and profile. Rules:
 
-See [Parsers](../systems/parsers/index.md).
+- Real captures only. Never invent or hand-edit device text, and never put a synthetic sample in a real model's directory.
+- A parser change re-checks that vendor's fixtures and regression tests.
+- Line endings may be normalised by checkout; comparisons use normalised text.
 
-## Frontend: source-assertion tests
+## Dates, roots and wrappers
 
-The built frontend is not tested with a browser. `tests/test_cockpit_frontend.py` and `tests/test_cockpit_behavior.py`
-assert on the frontend source and built output. Playwright is banned as a dependency. Real-browser acceptance is
-the manual `verify-cockpit` skill, see [Debugging](debugging.md) and
-[Cockpit workbench](../features/cockpit-workbench.md).
+- `datetime.date.today` cannot be patched on 3.11; tests patch `aion.cli._local_today`.
+- Data-root behaviour runs under temp roots (`test_data_root.py`); CI pins long-form `TEMP` because short 8.3 paths break path comparisons.
+- Wrapper lock tests copy `run_basic_all.ps1` and `_pipeline_lock.ps1` into a temp repo. Never execute source-tree `scripts/run_*.ps1` from a test: holding the real lock makes a production stage exit 3.
 
-## Deterministic dates and temp roots
+## Frontend
 
-Tests build their data under a temporary root and never touch the real data tree. Collection entry points
-(`collect_one`, `collect_batch`) take an explicit day. An explicit day must equal the local today, so
-tests that need a fixed day patch `aion.cli._local_today`. Patching `datetime.date.today` does not work (the built-in
-type cannot be patched), which is why the helper exists. See `tests/test_lan127_regression.py`.
-
-Data-root behavior is covered by `tests/test_data_root.py`; see
-[Licensing and data root](../features/licensing-and-data-root.md).
+No browser tests and no Playwright (banned). `test_cockpit_frontend.py` and `test_cockpit_behavior.py` assert on the API, the static host, the committed `dist`, and frontend source. Real-browser acceptance is the manual `verify-cockpit` skill.
 
 ## Integrity rules
 
-From `AGENTS.md`:
+From `AGENTS.md`: fix a bug with a test that reproduces it; check existing coverage before changing behaviour; never change a test to fit a wrong implementation; never delete a test to clear a failure; never fabricate device output.
 
-- Do not change a test to fit a wrong implementation.
-- Do not delete a test to make a failure go away.
-- Do not fabricate device output.
-- Fix a bug with a test that reproduces it.
-- Check what an existing test already covers before changing existing behavior.
+## Type checking
 
-Also run pyright, which is expected to report 0 errors ([Tooling](tooling.md)). More conventions:
-[Patterns and conventions](patterns-and-conventions.md). First run: [Getting started](../overview/getting-started.md).
+`pyrightconfig.json` is the only type configuration (Pylance and the CLI both read it). Paramiko internals missing from stubs are wrapped in `cast(Any, ...)` or `# type: ignore[attr-defined]` with a reason. Never leave a `reportAttributeAccessIssue`, and never lower `typeCheckingMode` globally.

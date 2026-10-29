@@ -1,7 +1,5 @@
 # Profiles
 
-Active contributors: LanPZ, Lan-io
-
 ## Purpose
 
 A profile is a named set of read-only commands with a stated goal and a success rule. It is the unit that collection runs, that parsers target, and that meta and summary files are named after. Profiles keep the command boundary explicit so a new model never silently widens what runs on production devices.
@@ -14,7 +12,7 @@ A profile is a named set of read-only commands with a stated goal and a success 
 | standard | Implemented for Huawei, H3C, DPtech LSW (switch) and ADX (loadbalancer) | Stack or HA state, power, fans, temperature, active alarms, limited log sampling, clock and NTP | `stack`, `environment`, `alarms`, `clock` |
 | deep | Placeholder | On-demand special checks | None |
 
-Each command is a `CollectCommand` with `name`, `command` and `required`.
+Each command is a `CollectCommand`: logical `name` (the key parsers read), CLI `command`, `required`, `is_config` (long timeout, also written to `backups/`) and an optional `section` that ties a standard command to exactly one parser section. Only a command with a `section` can be edited by a series profile.
 
 ## How it works
 
@@ -44,13 +42,17 @@ Models differ: a core with CSS has no `display stack`, an access switch with iSt
 
 Log commands use a longer timeout (`STANDARD_LONG_TIMEOUT_NAMES`). Logs are limited to 50 lines at collection. The last-24h filter is applied at parse time from the timestamp in each line. If lines carry no timestamp the parser records `time_filter: none`. The buffer is not guaranteed to cover 24 hours.
 
-Huawei USG9560 replaces `display temperature all` with `display temperature` only
-when the same-day basic identity `software_version` contains the token
-`V500R001C60SPC500`. The selector is that token plus the inventory model series,
-not a device id. Missing identity and any other release keep the generic command.
-S5120 Comware 5.20 Release 2202 and 1513, and S5130S Release 6113, reject
-`display alarm`. No current-alarm fallback is registered for those trains.
-`display trapbuffer` is a historical trap buffer, not an active-alarm source.
+### Model-specific commands
+
+The generic table is the default. A **series profile** (`src/aion/profiles/capabilities.py`) may edit one section for a model series, and only when the same-day basic identity proves a verified software release:
+
+| Vendor / series | Verified software token | Edit |
+| --- | --- | --- |
+| Huawei USG9560 | `V500R001C60SPC500` | `display temperature all` → `display temperature` (the release rejects `all`) |
+
+Missing identity, blank software or another release keeps the generic command. The selector is model + software, never device id, hostname or address. Edit rules are on [Vendor plugin registry](../systems/vendor-registry.md#series-profiles).
+
+Known gaps without a verified fallback: H3C S5120-EI Release 2202, S5120-SI Release 1513 and S5130S Release 6113 reject `display alarm`, so their active alarms stay unevaluated. `display trapbuffer` is trap history, not an active-alarm source.
 
 Not collected: full logfile, `display alarm information` (alarm dictionary), `display environment version`, neighbors, routes, optics (deep scope).
 
@@ -58,7 +60,7 @@ Not collected: full logfile, `display alarm information` (alarm dictionary), `di
 
 - `src/aion/profiles/basic.py` and `src/aion/profiles/standard.py` hold the tables.
 - `docs/profiles.md` is the boundary source: it records which commands were probed, with fixtures under `tests/fixtures/*_standard/PROBE_RESULTS.md`.
-- Vendor dispatch goes through `src/aion/vendors/` (`supports`, `commands`, `parse`). The tables stay in `profiles/`. Collect only looks things up.
+- Vendor dispatch goes through `src/aion/vendors/`; the plugin returns a copy of its table and `get_standard_commands` applies series edits. Collect only looks things up.
 
 ## Integration points
 

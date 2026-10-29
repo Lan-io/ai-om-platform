@@ -1,7 +1,5 @@
 # Primitives
 
-Active contributors: LanPZ, Lan-io
-
 Three ideas sit under everything else in AI-OM-Platform: which devices exist, what we collect from them, and where the results are written. Collection, parsing, analysis and the cockpit all read from these.
 
 ```text
