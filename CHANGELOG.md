@@ -129,10 +129,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   0 errors. On the PR, the CI run must be green and the `Type check` step log
   must not contain the venv warning.
 
-### LAN-150: Commit-level CI workflow and Droid Auto Review synchronize trigger (2026-10-22)
+### LAN-150: Commit-level CI workflow (2026-10-22)
 - **Scope**: `.github/workflows/ci.yml` (new: `pytest tests` and `pyright src tests` on push to
-  `main` and on `pull_request`), `.github/workflows/droid-review.yml` (adds the `synchronize`
-  trigger type), `docs/conventions.md` (CI pyright bullet points at the workflow). No source,
+  `main` and on `pull_request`), `docs/conventions.md` (CI pyright bullet points at the
+  workflow). No source,
   parser, profile, report, registration, or wrapper change. No runtime dependency added;
   `pytest` and `pyright` are dev tools already used locally and are pinned in the workflow to
   the local versions. No model call, no device SSH, no `--all`, and no write to production
@@ -141,13 +141,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Before**: Actions was enabled (`allowed_actions: all`), but no workflow ran on push or on
   `pull_request` `synchronize`. PR #90 head `5561c33` reported 0 check runs and an empty
   `statusCheckRollup`, so API-based PR reviewers saw no CI status for the head commit.
-  Droid Auto Review triggered only on `opened`, `ready_for_review`, and `reopened`, so later
-  pushes to a PR triggered nothing at all.
 - **After**: Every push to `main` and every PR update (including `synchronize`) runs the unit
   suite and the type check on GitHub and posts check runs on the head commit, so reviewers
-  and the GitHub API see CI status. Droid Auto Review also re-runs on every PR push, matching
-  the Factory template's documented trigger set (opened, synchronize, ready for review,
-  reopened). The CI job runs on `windows-latest`: the LAN-130 recovery lock is
+  and the GitHub API see CI status. The CI job runs on `windows-latest`: the LAN-130 recovery
+  lock is
   kernel32-based (`src/aion/recovery/lock.py`), so its tests cannot run on a Linux
   runner. The first run on `ubuntu-latest` failed 33 of them (`LockError(0)`) while
   601 passed. The job also pins `TEMP`/`TMP` to the long form

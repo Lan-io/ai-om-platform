@@ -15,7 +15,6 @@ The tools a contributor uses, and the ones that are deliberately missing. Most g
 | `pyrightconfig.json` | Type checking config (basic mode, Python 3.11, `extraPaths: src`, includes `src` and `scripts`) |
 | `.markdownlint.json` | Markdown rules: ATX headings, 120-column prose, code blocks and tables exempt from line length |
 | `scripts/lint_markdown.ps1` | Runs `pymarkdown` then the line-length check over `AGENTS.md`, `CHANGELOG.md`, `PROJECT.md`, `PROGRESS.md`, `docs/`, skill docs |
-| `.github/workflows/droid-review.yml` | Automatic review plus security review on non-draft pull requests (Droid) |
 | `.github/workflows/droid.yml` | Runs Droid when an issue, PR or review comment mentions `@droid` |
 | `scripts/_pipeline_lock.ps1` | PowerShell side of the shared pipeline lock used by the four daily wrappers |
 | `scripts/check_markdown_line_length.py` | 120-column check that matches the MD013 rule |
@@ -88,9 +87,9 @@ before writing a profile entry or parser. They are never called by the runtime p
 
 ## What is deliberately absent
 
-- **Agent-driven CI, not test CI.** `.github/workflows/droid-review.yml` reviews every non-draft pull request (with a
-  security review) and `.github/workflows/droid.yml` answers `@droid` mentions in issues, PRs and review comments.
-  Neither runs pytest or pyright; the contributor runs the suite and the type check before commit.
+- **Droid review is on demand.** `.github/workflows/droid.yml` answers `@droid` mentions in issues, PRs and review
+  comments; no workflow reviews a pull request automatically. The Droid workflow runs no pytest or pyright; CI does
+  that on the pull request.
 - **No pre-commit hooks.** Nothing runs automatically on commit.
 - **No linter besides markdownlint.** No flake8, ruff, black or isort config.
 - **No banned dependencies.** No Netmiko, ntc-templates, pandas, matplotlib, Playwright or WeasyPrint

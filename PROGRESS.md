@@ -98,9 +98,7 @@
   `test_data_root.py::test_settings_override_absolute_and_relative` for that reason
   (631 passed). The merged head `f55ff47` then passed CI: `tests` green in 1m32s on
   `windows-latest`. `pytest` / `pyright` are pinned to the versions used locally
-  (the repo `pyrightconfig.json` still governs the type check). `droid-review.yml` adds
-  `synchronize` to its `pull_request`
-  trigger types, so Droid Auto Review re-runs on every PR push, matching the Factory template.
+  (the repo `pyrightconfig.json` still governs the type check).
   `docs/conventions.md` no longer defers CI pyright as a future enhancement. No source, parser,
   profile, report, registration, or wrapper change. No runtime dependency added; `pytest` and
   `pyright` are dev tools already used locally. No model call, no device SSH, no `--all`, and no
@@ -201,7 +199,7 @@
   - Review round 4 (PR #90): merged `origin/main` `8ac01d4` (LAN-150 `db79593`
     / PR #92, and LAN-151) into `fix/LAN-149`. Merge commit `a16cd28` has
     parents `5561c33` and `8ac01d4`. Conflicts were only `CHANGELOG.md` and
-    `PROGRESS.md`. `.github/workflows/ci.yml`, `.github/workflows/droid-review.yml`,
+    `PROGRESS.md`. `.github/workflows/ci.yml`
     and the conventions CI bullet match main. A rejected `alarm` candidate
     plus a fallback that succeeds with non-table text used to emit
     "all commands failed (alarm)" and omit the fallback. That chain now
