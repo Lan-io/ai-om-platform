@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Docs: Slim agent instruction files (2026-10-29, no Linear ticket)
+- **Changed**: `PROGRESS.md` is a short status board (769 → ~110 lines): active
+  tickets, done index, production prohibitions, pitfalls, follow-ups. Former
+  sections 1–5 moved verbatim to `docs/archive/progress-phase6.md`.
+- **Changed**: `AGENTS.md` adds `Commands`, a write budget for `PROGRESS.md` /
+  `CHANGELOG.md`, multi-agent worktree rules, and a no-`@droid` rule (Droid
+  review is paid and on demand); the handoff rule now points to the budget.
+- **Added**: `CLAUDE.md` imports `AGENTS.md`, so all agents share one rule file.
+- **Moved**: closed LAN-121 validation reports and the LAN-144 bug report from
+  `docs/` to `docs/archive/`; path mentions in `CHANGELOG.md` and the archive
+  are updated (the only change to the verbatim snapshot).
+- **Fixed**: stale `.cursor/` path in `verify-cockpit/MARKDOWN.md`;
+  `docs/conventions.md` names the three agents that share `AGENTS.md`.
+- No code, test, profile, threshold, CI, or scheduling change. No device SSH.
+
 ### LAN-154 follow-up: Tighten review-flagged tests (2026-10-29)
 - **Scope**: tests only, from the last Droid review of PR #100. The
   empty-chain check in `test_parser_names_follow_the_collect_edit` removed
@@ -494,7 +509,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   (`Brief information...`, `Link: ADM - ...`, Speed/Duplex/Type) was counted as
   rows, and `Link:` became a false `admin_down`. Those lines are skipped. A real
   `ADM` link row is unchanged.
-- **Review**: `docs/bug-report-2026-10-19.md`. Baseline before the fix:
+- **Review**: `docs/archive/bug-report-2026-10-19.md`. Baseline before the fix:
   `pytest tests` 596 passed, 21 subtests, exit 0; `pyright src tests` 0 errors.
 - **Tests**: `tests/test_lan144_regression.py` calls `parse_h3c_basic` and
   `analyze_day(load_day(...))`. `pytest tests`: 599 passed, 21 subtests, exit 0.
@@ -735,26 +750,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **No code or task change**: Read stored `show running-config` partials only. No new SSH session, no scheduled-task edit, no historical re-collection.
 - **2026-10-16 natural chain**: basic 02:30:01–02:39:09 exit 1 (21/22, dev-05 only); standard 03:30:01–03:33:22 exit 0 (22/22, including dev-05); report 04:00:01–04:00:03 exit 0; registration 04:15:01–04:15:02 exit 0. Health 18, `CRITICAL`, 13 risk rows, 10 risk devices. dev-05 is P0 `collect_fail` and P1 `backup_missing`. One ed25519 signature exception on dev-03 was followed by a completed command set; the failure list is only dev-05.
 - **Cause**: On 2026-10-13, 2026-10-14, and 2026-10-16 the partial ends with the same 595-byte trailer after `--More(CTRL+C break)--`: 24 backspaces, 24 spaces, 24 backspaces, then the angle-bracket prompt padded to the 200-column PTY. `_paging_more_span` looks only at the last 512 bytes, so it does not send a page-continue space. `_looks_like_prompt` rejects the line while the More text remains, because backspaces are applied too late. Applying them makes the prompt check succeed. Forty-eight earlier 24-backspace runs show that previous pages were consumed. The 2026-10-15 success file is cleaned and does not keep the trailer. The 300s idle timeout is this miss. The reader change is LAN-132. This entry stays the field record. LAN-121 stays open.
-- **Record**: `docs/LAN-121-phase4-followup-2026-10-16.md` section 10. LAN-121 stays open. Missed-window catch-up is still not claimed fixed.
+- **Record**: `docs/archive/LAN-121-phase4-followup-2026-10-16.md` section 10. LAN-121 stays open. Missed-window catch-up is still not claimed fixed.
 
 ### LAN-121 Phase 4: isolated HTTP, missed-batch evidence, dev-05 record (2026-10-16)
 - **No code or production change**: Did not collect, did not start the four scheduled tasks, did not rebuild production `data/cockpit.sqlite`, and did not edit task definitions. LAN-121 stays open.
 - **Cockpit HTTP on a fresh isolate of 2026-10-14**: `serve_cockpit_api.py --root` on `127.0.0.1:8767`, copied sqlite, no index rebuild. Overview, day, history, device detail, the 13 risk rows (`risk_total` 10 devices), and html/xlsx export match `analysis.json`. dev-05 stays `collect_failed` / P0 `collect_fail` plus P1 `backup_missing`. dev-14/dev-15 stay `env_fan_fault`. Forbidden static paths and traversal return 404. Headless Chrome rendered the home, day, and device pages. The numeric health score is the API field and the exported HTML label. Production sqlite hash unchanged.
 - **2026-10-15 miss**: Still Basic-only. At 2026-10-16 00:23, Standard, report, and registration still had `NumberOfMissedRuns=1` after the 08:59 logon. The operational log is disabled. A temporary one-shot task with `StartWhenAvailable` did not start and was removed. That test does not reproduce the reboot-then-later-logon case. Proposal only: one serial recovery with predecessor checks. Not applied.
 - **dev-05**: 2026-10-13 and 2026-10-14 `show running-config` idle timeouts are kept (about 11.9 KB buffered, 300s). 2026-10-15 succeeded in about 11s. That pass did not assign a cause. The later same-day entry does.
-- **Verdict**: CONDITIONAL PASS. Report: `docs/LAN-121-phase4-followup-2026-10-16.md`.
+- **Verdict**: CONDITIONAL PASS. Report: `docs/archive/LAN-121-phase4-followup-2026-10-16.md`.
 
 ### LAN-121 follow-up: isolated cockpit, missed catch-up, dev-05 record (2026-10-15)
 - **No code or production change**: Did not collect, did not start the four scheduled tasks, and did not rebuild production `data/cockpit.sqlite`. LAN-121 stays open.
 - **Cockpit on an isolated copy of 2026-10-14**: `run_cockpit_api.ps1` was not used because it rebuilds the production index. The copy was served with `AION_DATA_ROOT` on `127.0.0.1:8766`. Overview, day, history, device detail, the 13 risk rows, and html/xlsx export match `analysis.json`. dev-05 is `collect_failed` / P0 `collect_fail` plus P1 `backup_missing`. dev-14/dev-15 stay `env_fan_fault`. `/raw/` and `/backups/` return 404. Production sqlite hash unchanged.
 - **2026-10-15 miss**: At 16:46, Standard, report, and registration still had `NumberOfMissedRuns=1` after the 08:59 interactive logon. The machine was up at 03:30/04:00/04:15 with no interactive session. Daily triggers have no end boundary and no repetition, so `StartWhenAvailable` did not release them. The 2026-09-25, 2026-09-26, and 2026-10-08 same-second starts remain the overlap case (report exit 2, registration rebuilds before data exists). Proposal only: one serial recovery, predecessor guards, no four-task catch-up. Not applied.
 - **dev-05**: 2026-10-13 and 2026-10-14 `show running-config` idle timeouts are kept. 2026-10-15 succeeded in 11s. The other six basic commands match across the three days. No separate session log. Root cause not assigned.
-- **Report**: `docs/LAN-121-phase3-followup-2026-10-15.md`.
+- **Report**: `docs/archive/LAN-121-phase3-followup-2026-10-15.md`.
 
 ### LAN-121 Phase 3 natural-schedule validation (2026-10-15)
 - **Read-only, no code change**: Checked the 2026-10-14 unattended chain on main `8897656`. Basic 02:30 exit 1 (21/22; dev-05 required `show running-config` idle timeout), Standard 03:30 exit 0 (22/22), report 04:00 exit 0, registration 04:15 exit 0. No overlap. Health 18, 13 risk rows, `risk_total` 10 devices. dev-05 is P0 `collect_fail` / display `collect_failed`. dev-14/dev-15 `env_fan_fault` and Huawei Eth-Trunk exclusion still match the raw files. Registration, `day_index`, and the in-process read model match `analysis.json`.
 - **2026-10-15 gap**: Basic finished 22/22 at 02:34 before the Windows Update reboots at 02:59 and 03:01. Standard, report, and registration have no log. `StartWhenAvailable` did not catch them up. Not backfilled.
-- **Verdict**: CONDITIONAL PASS. Cockpit HTTP was not verified. Missed-window recovery is still not claimed fixed. LAN-121 was not closed. Report: `docs/LAN-121-phase3-2026-10-14.md`.
+- **Verdict**: CONDITIONAL PASS. Cockpit HTTP was not verified. Missed-window recovery is still not claimed fixed. LAN-121 was not closed. Report: `docs/archive/LAN-121-phase3-2026-10-14.md`.
 
 ### LAN-127: Guard Collection CLI Against Historical/Future Dates (2026-10-12)
 - **Today-only collection CLI**: `aion.cli.main` accepts `--date` only when it equals local `date.today()`.
@@ -788,7 +803,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### LAN-121 Phase 2 supplementary live-chain validation (2026-10-10)
 - **Ops rerun, no code change**: After `27c8f92` (LAN-124 merged), one serial production pass used `scripts/run_basic_all.ps1`, `run_standard_all.ps1`, `run_report_daily.ps1`, and `run_registration_daily.ps1`. Basic and standard were 22/22, exit 0. Report, registration, `day_index`, cockpit API, and the dev-14 page agree. dev-14/dev-15 now emit `env_fan_fault` (P1/8). Huawei `error_in_sum` excludes Eth-Trunk rows (dev-02 morning 2847 = members 2397 + trunk 450; stored value is now 2397).
-- **Verdict**: CONDITIONAL PASS. Missed-window Task Scheduler catch-up was not exercised and is not claimed fixed. LAN-121 was not closed. Report: `docs/LAN-121-phase2-supplementary-2026-10-10.md`.
+- **Verdict**: CONDITIONAL PASS. Missed-window Task Scheduler catch-up was not exercised and is not claimed fixed. LAN-121 was not closed. Report: `docs/archive/LAN-121-phase2-supplementary-2026-10-10.md`.
 
 ### LAN-124: Environment False-Healthy Fix & LAN-121 Phase 2 Follow-ups (2026-10-10)
 - **H3C Multi-Line Fan/Power Parsing (F-0)**: `h3c_standard._parse_power`/`_parse_fans` keep the single-line regex path and fall back to a `Slot n` / `FAN|Power n` / `State : X` state machine covering S5120-EI and S5130S outputs. Previously `fans.count=0` on dev-14/dev-15 while `State : Fault` was real — and `environment.fans` had no consumer, so both devices reported `healthy` for 42 days. New fixtures copied verbatim from 2026-10-10 raw (`tests/fixtures/h3c_s5120ei_standard`, `tests/fixtures/h3c_s5130s_standard`).

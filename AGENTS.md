@@ -20,7 +20,8 @@
   - `src/aion/cockpit/`：驾驶舱只读索引、Read Model 与查询
   - `scripts/`：CLI 入口、调度包装、独立工具
   - `tests/`：测试与设备输出 fixtures
-- **默认部署**：单台 Windows 一体（采集 + 文件真源 + 驾驶舱只读索引）。不以独立平台服务器或麒麟 VM 为现行方案。本机驾驶舱 Web 为离线只读工作台（Python stdlib HTTP + `frontend/dist`，无 Node / 无外网 / 无采集 / 无模型）。
+- **默认部署**：单台 Windows 一体（采集 + 文件真源 + 驾驶舱只读索引）。不以独立平台服务器或麒麟 VM 为现行方案。
+  本机驾驶舱 Web 为离线只读工作台（Python stdlib HTTP + `frontend/dist`，无 Node / 无外网 / 无采集 / 无模型）。
 - **数据流**：本机采集 → 本地 `raw/` + `data/` → 日报 / 登记表 → 驾驶舱只读索引。无「向平台推送 API」。
 - **运行时原则**：日常定时巡检、日报、登记表由纯 Python 脚本执行（不调用模型）。模型仅用于开发、迭代脚本和复杂故障分析。
 - **离线与断网约束**：采集机不在办公网时不要采集。补采与异常恢复顺序以 `PROGRESS.md` 及对应日程说明为准。工作约定以本文件为准，不要再建已删除的规则目录。
@@ -32,13 +33,14 @@
 | 问题 | 读哪里 |
 | --- | --- |
 | 项目目标与阶段摘要 | `PROJECT.md` |
-| 当前阶段、已完成工作、历史决策 | `PROGRESS.md` |
+| 当前阶段、活跃票、生产禁区、踩坑 | `PROGRESS.md`（状态看板，短） |
+| 某张已完成票的完整历史 | `CHANGELOG.md` 对应条目、PR 描述、`docs/archive/progress-*.md` |
 | 目录、CLI、依赖、类型、ignore | `docs/conventions.md` |
 | Profile 命令边界与成功标准 | `docs/profiles.md` |
 | 日报与风险规则 | `docs/reporting.md` |
 | 设备清单 | `docs/device-inventory.json` |
 | SSH 主机密钥 / legacy | `docs/ops-ssh-hostkeys.md` |
-| 当前阶段与活跃任务 | `PROGRESS.md` 及对应 Linear 票（当前活跃: LAN-152） |
+| 当前活跃任务 | `PROGRESS.md` §1；票据状态以 Linear 为准 |
 
 不要把上述文档中的摘要扩展成新规则，也不要把命令表、进度、阈值数字复制进本文件。
 
@@ -49,7 +51,7 @@
 - 厂商差异通过 vendor 字段 + 解析策略处理，禁止写死单一厂商逻辑。
 - 所有采集结果必须同时保存：原始输出（raw/）+ 结构化 JSON（data/）。
 - 目录结构必须严格遵循 docs/conventions.md（日期优先 + 设备 id），禁止自行发明其他组织方式。
-- **任务交接与文档同步规范**：每次针对代码仓库产生变更的任务在执行完毕提交 PR/合并前，必须在 `PROGRESS.md`（当前状态、核心决策与防踩坑要点）和 `CHANGELOG.md`（按 Keep a Changelog 规范记录变更条目）中完成**简洁、规范的技术英文记录**，明确票号与改动边界，严禁任务完工后不登记导致后续 Agent 丢失上下文或重复踩坑。
+- **任务交接与文档同步**：每个改动仓库的任务在提交 PR 前，必须按下文「文档同步与写入预算」更新 `PROGRESS.md` 与 `CHANGELOG.md`（技术英文，写明票号与改动边界）。未登记不得结项。
 - 不提交 raw/、data/、logs/、temp/、backups/、reports/ 下的运行时数据。
 - 脚本必须模块化，可独立命令行运行，返回明确成功/失败状态。
 - `资料库/` 默认不参与索引；编写采集与解析时可 `@` 打开对应手册或 `资料库/**/*.md` 链接页，优先以官方文档为准。
@@ -74,7 +76,38 @@
 - 阶段 1 采用「最小可验证单元」：先选一台设备打通完整公共框架（连接、采集、落盘、基础解析），验证通过后再扩展同厂商，最后引入新厂商。
 - 禁止一上来就写全量多厂商大脚本。
 - basic 冻结后：standard 先实机点名验证命令，再写 `profiles/standard.py` 与对应 parser。
-- **任务交接闭环**：代码或配置修改完成后，在提交 PR 前必须执行闭环：(1) 运行全量/相关单元测试保证 100% 通过；(2) 撰写详细严谨的 Git Commit；(3) 在 `PROGRESS.md` 与 `CHANGELOG.md` 做好精炼技术英文记录；(4) 必要时同步更新 Linear 票据状态。严禁未更新文档即结项。
+- **任务交接闭环**（提交 PR 前）：(1) 相关/全量测试 100% 通过，pyright 0 errors；(2) 写清楚的 Git Commit；
+  (3) 按「文档同步与写入预算」更新文档；(4) 必要时同步 Linear 票据状态。
+
+## Commands
+
+在仓库根目录、使用仓库 `.venv`（与 CI 一致，见 `.github/workflows/ci.yml`）：
+
+- 测试：`.venv/Scripts/python.exe -m pytest tests`（改单模块时可先跑对应测试文件）
+- 类型检查：`.venv/Scripts/python.exe -m pyright src tests`
+
+## 文档同步与写入预算
+
+目的：让每个会话读得少、又不丢关键记忆。各工具（Claude / Grok / Factory 等）共用此规则。
+
+- **`PROGRESS.md` 是状态看板，不是日志**，总长 ≤ 150 行。只写：活跃票、近期完成索引、生产禁区、踩坑、待办。
+  - 进行中的票：§1 写 ≤ 5 行（目标、边界、下一步）。
+  - 合并后：从 §1 移除，在 §2 表格加**一行**（票号、main commit、PR、一句话）。
+  - 新的长期踩坑：§4 加**一行**；新的生产禁区或待决事项：§3 / §5 各一行。
+  - 测试数、哈希、回放细节、评审轮次**不写进 PROGRESS.md**，写进 CHANGELOG 条目或 PR 描述。
+  - 超出预算时：把 §2 最旧的行与过时内容原文移入 `docs/archive/progress-phase<N>.md`。
+- **`CHANGELOG.md`**：每张票一条，放在 `[Unreleased]` 顶部，≤ 15 行（Added / Changed / Fixed 要点、边界、验证结果一行）。
+  - 编辑时**只读文件开头约 80 行**找插入点，不要整文件读取。
+- 默认不读：`docs/archive/`、`droid-wiki/`、`temp/`、`资料库/`、`CHANGELOG.md` 全文。需要某票历史时再按票号搜索。
+
+## 多 Agent 协作
+
+本仓库同时被多个 Agent 使用。动手前先 `git status` 与 `git worktree list`：
+
+- 主目录有其它 Agent 的未提交改动或其它票正在进行时，在**独立 git worktree / 分支**里工作，不要切换主目录分支、不要改动别人正在改的文件。
+- 文档整理类改动（`PROGRESS.md` / `CHANGELOG.md` 重排）应避开正在进行的票，在其合并后再 rebase 落地。
+- PR 门禁只有 CI（`ci.yml`：pytest + pyright）。Droid 无自动审查；PR / issue 标题、正文、评论中
+  **不要写 `@droid`**，除非用户明确要求一次 Droid 审查（每次触发都计费）。
 
 ## Testing & QA
 
@@ -117,8 +150,7 @@
    （`profiles` / `reporting` / `conventions` / `ops-ssh-hostkeys` / `PROJECT.md`）。
    未读不得假设命令表、阈值、进度。
 2. **只出方案**：代码是实现真相；文档冲突先报告，不自行选边改代码或编造未实现能力。
-3. **规划禁令**：不得建议运行时调用模型；未经用户明确要求不得建议 `--all`、批量真机、扩大并发；
-   不得建议 Netmiko / ntc-templates / pandas / matplotlib / playwright / weasyprint。
+3. **规划禁令**：上文 Hard Rules 同样约束建议本身（不建议运行时调用模型、未经要求的 `--all` / 批量真机 / 扩大并发、被禁依赖）。
 4. **领域对齐**：采集/parser/profile → `docs/profiles.md`；日报/登记/风险 → `docs/reporting.md`；目录/CLI/ignore → `docs/conventions.md`。
 5. **可落地性**：规划代码变更时，说明 fixtures/回归测试范围（见本文件 `Testing & QA`）；涉及 SSH/采集时再对齐相关规范。
 6. **不复制事实源**：不要把 docs 摘要扩写成新规则；细节留在 `docs/`。
