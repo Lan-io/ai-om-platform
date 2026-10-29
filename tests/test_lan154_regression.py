@@ -33,6 +33,9 @@ from aion.profiles.basic import CollectCommand  # noqa: E402
 from aion.profiles.standard import get_standard_commands  # noqa: E402
 from aion.vendors import get_plugin  # noqa: E402
 from aion.vendors.h3c import H3CPlugin  # noqa: E402
+from test_dptech_standard import _load_dev03_raw, _load_dev05_raw  # noqa: E402
+from test_h3c_standard import _load_dev01_raw  # noqa: E402
+from test_huawei_standard import _load_dev02_raw, _load_s5720_raw  # noqa: E402
 
 _FIXTURES = Path(__file__).resolve().parent / "fixtures"
 _DAY = date(2026, 10, 22)
@@ -56,81 +59,9 @@ class _FrozenDateTime(_REAL_DATETIME):
         return _REAL_DATETIME.astimezone(self, tz)
 
 
-def _read(folder: Path, name: str) -> str:
-    path = folder / name
-    return path.read_text(encoding="utf-8") if path.is_file() else ""
-
-
-def _load_huawei_s12700e(folder: Path) -> dict[str, str]:
-    return {
-        "device": _read(folder, "device.txt"),
-        "css_status": _read(folder, "stack.txt"),
-        "power": _read(folder, "power.txt"),
-        "fan": _read(folder, "fan.txt"),
-        "temperature": _read(folder, "environment.txt"),
-        "health": _read(folder, "health.txt"),
-        "alarm_active": _read(folder, "alarm_active.txt"),
-        "trapbuffer": _read(folder, "trapbuffer.txt"),
-        "logbuffer": _read(folder, "logbuffer.txt"),
-        "clock": _read(folder, "clock.txt"),
-        "ntp": _read(folder, "ntp.txt"),
-    }
-
-
-def _load_huawei_s5720(folder: Path) -> dict[str, str]:
-    return {
-        "device": _read(folder, "device.txt"),
-        "stack": _read(folder, "stack.txt"),
-        "power": _read(folder, "power.txt"),
-        "fan": _read(folder, "fan.txt"),
-        "temperature": _read(folder, "environment.txt"),
-        "alarm_active": _read(folder, "alarm_active.txt"),
-        "trapbuffer": _read(folder, "trapbuffer.txt"),
-        "logbuffer": _read(folder, "logbuffer.txt"),
-        "clock": _read(folder, "clock.txt"),
-        "ntp": _read(folder, "ntp.txt"),
-    }
-
-
-def _load_h3c_s10506(folder: Path) -> dict[str, str]:
-    return {
-        "device": _read(folder, "device.txt"),
-        "irf_configuration": _read(folder, "irf.txt"),
-        "power": _read(folder, "power.txt"),
-        "fan": _read(folder, "fan.txt"),
-        "environment": _read(folder, "environment.txt"),
-        "alarm": _read(folder, "alarm.txt"),
-        "logbuffer": _read(folder, "logbuffer.txt"),
-        "clock": _read(folder, "clock.txt"),
-        "ntp": _read(folder, "ntp.txt"),
-    }
-
-
-def _load_dptech_lsw(folder: Path) -> dict[str, str]:
-    return {
-        "device": _read(folder, "device.txt"),
-        "stack": _read(folder, "stack.txt"),
-        "power": _read(folder, "power.txt"),
-        "fan": _read(folder, "fan.txt"),
-        "environment": _read(folder, "environment.txt"),
-        "log": _read(folder, "log.txt"),
-        "clock": _read(folder, "clock.txt"),
-        "ntp": _read(folder, "ntp.txt"),
-    }
-
-
-def _load_dptech_adx(folder: Path) -> dict[str, str]:
-    return {
-        "device": _read(folder, "device.txt"),
-        "ha": _read(folder, "ha.txt"),
-        "ha_config": _read(folder, "ha_config.txt"),
-        "power": _read(folder, "power.txt"),
-        "fan": _read(folder, "fan.txt"),
-        "environment": _read(folder, "environment.txt"),
-        "log": _read(folder, "log.txt"),
-        "clock": _read(folder, "clock.txt"),
-        "ntp": _read(folder, "ntp.txt"),
-    }
+def _fixed(load: Callable[[], dict[str, str]]) -> Callable[[Path], dict[str, str]]:
+    """Adapt a vendor test's own fixture loader, which knows its folder."""
+    return lambda _folder: load()
 
 
 def _load_present_txt(folder: Path) -> dict[str, str]:
@@ -148,16 +79,16 @@ _CASES: tuple[
     tuple[str, str, str, str, str | None, Callable[[Path], dict[str, str]]],
     ...,
 ] = (
-    ("dptech_adx3000_standard", "DPtech", "ADX3000-TS-XI", "loadbalancer", None, _load_dptech_adx),
-    ("dptech_lsw6600_standard", "DPtech", "LSW6600-24XGS2CQ", "switch", None, _load_dptech_lsw),
-    ("h3c_s10506_standard", "H3C", "S10506", "switch", None, _load_h3c_s10506),
+    ("dptech_adx3000_standard", "DPtech", "ADX3000-TS-XI", "loadbalancer", None, _fixed(_load_dev03_raw)),
+    ("dptech_lsw6600_standard", "DPtech", "LSW6600-24XGS2CQ", "switch", None, _fixed(_load_dev05_raw)),
+    ("h3c_s10506_standard", "H3C", "S10506", "switch", None, _fixed(_load_dev01_raw)),
     ("h3c_s5120ei_standard", "H3C", "S5120-28C-EI", "switch", None, _load_present_txt),
     ("h3c_s5120si_standard", "H3C", "S5120-52P-SI", "switch", None, _load_present_txt),
     ("h3c_s5130s_standard", "H3C", "S5130S-52S-HI", "switch", None, _load_present_txt),
     ("h3c_s9810_standard", "H3C", "S9810", "switch", None, _load_present_txt),
     ("huawei_ac6005_standard", "Huawei", "AC6005-8-PWR", "wlc", None, _load_present_txt),
-    ("huawei_s12700e_standard", "Huawei", "S12700E-8", "switch", None, _load_huawei_s12700e),
-    ("huawei_s5720_standard", "Huawei", "S5720", "switch", None, _load_huawei_s5720),
+    ("huawei_s12700e_standard", "Huawei", "S12700E-8", "switch", None, _fixed(_load_dev02_raw)),
+    ("huawei_s5720_standard", "Huawei", "S5720", "switch", None, _fixed(_load_s5720_raw)),
     ("huawei_usg9560_standard", "Huawei", "USG9560", "firewall", None, _load_present_txt),
 )
 

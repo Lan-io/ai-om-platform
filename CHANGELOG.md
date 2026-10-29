@@ -7,8 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-### LAN-154 (PR #100): Pass the planned command table into plugin.parse (2026-10-27)
-- **Scope**: `collect._parse_outputs` and `_collect_profile` pass the planned
+### LAN-154: Pass the planned command table into plugin.parse (2026-10-27)
+- **Scope** (PR #100): `collect._parse_outputs` and `_collect_profile` pass the planned
   `commands` into `plugin.parse`. `VendorPlugin.parse` gains keyword-only
   `commands: Sequence[CollectCommand] | None = None` (the plan for this run,
   not the execution result; plugins that do not use it ignore it). H3C
@@ -47,7 +47,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   docstring in `capabilities.py` is reflowed. The empty-chain test now also
   runs `load_day` / `analyze_day` and asserts one `command_failed` 未评估
   hint, health score 100, and outcome `parse_warning`. LAN-154 test temp
-  roots are removed after each test.
+  roots are removed after each test. The baseline test reuses the vendor
+  tests' fixture loaders instead of copying them; the S5720 mapping moved
+  from a `setUp` into `test_huawei_standard._load_s5720_raw`.
 
 ### LAN-153: Import boundary test and VendorPlugin.plumbed_sections (2026-10-27)
 - **Scope**: `tests/test_import_boundaries.py` (new, stdlib `ast` only).
