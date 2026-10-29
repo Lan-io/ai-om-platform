@@ -22,5 +22,5 @@ powershell -NoProfile -File scripts/lint_markdown.ps1
 改完本目录后折行：
 
 ```text
-python scripts/wrap_markdown_lines.py .cursor/skills/verify-cockpit/SKILL.md .cursor/skills/verify-cockpit/features/*.md
+python scripts/wrap_markdown_lines.py .agents/skills/verify-cockpit/SKILL.md .agents/skills/verify-cockpit/features/*.md
 ```

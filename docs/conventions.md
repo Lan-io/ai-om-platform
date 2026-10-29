@@ -332,7 +332,8 @@ cast(Any, self.transport)._send_message(msg)
 
 ### 4. 编辑器与类型检查（建议，非阻断门禁）
 
-- 当前主用 Factory Droid；仓库不再有共享 IDE 配置（`.vscode/`、`.devin/` 已于 2026-10-16 删除，
+- Grok build、Factory Droid、Claude Code 并用，共用 `AGENTS.md`（`CLAUDE.md` 仅导入它）。
+  仓库不再有共享 IDE 配置（`.vscode/`、`.devin/` 已于 2026-10-16 删除，
   见 CHANGELOG）。编辑器/类型检查统一用程序根 `.venv` 解释器，确保能解析已安装的 `paramiko`
 - Markdown：根目录 `.markdownlint.json`（正文 120 列；代码块/表格不计 MD013）。校验：
   `powershell -File scripts/lint_markdown.ps1`。技能文件须 YAML frontmatter；见

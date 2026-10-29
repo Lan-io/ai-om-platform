@@ -7,7 +7,7 @@
 - This pass did not start a scheduled task, did not collect, did not rebuild `data/cockpit.sqlite`, and did not change code, settings, or Task Scheduler. LAN-121 is not closed.
 - Hostnames, management addresses, and configuration text are omitted. Devices are inventory ids.
 
-The Phase 3 note (`docs/LAN-121-phase3-2026-10-14.md`) left three items open. This note covers those three only.
+The Phase 3 note (`docs/archive/LAN-121-phase3-2026-10-14.md`) left three items open. This note covers those three only.
 
 ## 1. Verdict
 
@@ -182,6 +182,6 @@ The report already keeps the failure as P0 `collect_fail` and P1 `backup_missing
 | API extracts, page screenshots, listener note | `temp/verify-cockpit/lan121-20261014-isolate/` |
 | Task settings and session events | `temp/lan121-phase3-followup/tasks.json`, `session-events-20261015.txt` |
 | dev-05 metadata comparison | `temp/lan121-phase3-followup/dev05-compare.json` |
-| Production chain already recorded | `docs/LAN-121-phase3-2026-10-14.md` |
+| Production chain already recorded | `docs/archive/LAN-121-phase3-2026-10-14.md` |
 
 `temp/` is gitignored. Production raw, data, reports, backups, and `data/cockpit.sqlite` were not modified.
