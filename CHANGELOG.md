@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Docs: Slim agent instruction files (2026-10-29, no Linear ticket)
+- **Changed**: `PROGRESS.md` is a short status board (769 → ~110 lines): active
+  tickets, done index, production prohibitions, pitfalls, follow-ups. Former
+  sections 1–5 moved verbatim to `docs/archive/progress-phase6.md`.
+- **Changed**: `AGENTS.md` adds `Commands`, a write budget for `PROGRESS.md` /
+  `CHANGELOG.md`, multi-agent worktree rules, and a no-`@droid` rule (Droid
+  review is paid and on demand); the handoff rule now points to the budget.
+- **Added**: `CLAUDE.md` imports `AGENTS.md`, so all agents share one rule file.
+- No code, test, profile, threshold, CI, or scheduling change. No device SSH.
+
 ### LAN-154 follow-up: Tighten review-flagged tests (2026-10-29)
 - **Scope**: tests only, from the last Droid review of PR #100. The
   empty-chain check in `test_parser_names_follow_the_collect_edit` removed
