@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-27
+**Last Updated**: 2026-10-29
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archive**: See [Historical Decisions (Phase 0 — Phase 5)](docs/archive/progress-phase0-5.md) for completed historical milestones.
 
@@ -36,7 +36,10 @@
   LAN-121. `pytest tests`: 701 passed, 51 subtests. `pyright src tests`:
   0 errors. Pitfall: a planned table with no `alarms` rows must still reach
   `load_day` as one `command_failed` 未评估 hint; the LAN-154 empty-chain
-  test asserts this end to end.
+  test asserts this end to end. Merged on main as `ecf063f` (PR #100). A
+  tests-only follow-up makes the LAN-149 empty-chain check go through
+  `H3CPlugin.parse`; the old form filtered the rows itself and could not
+  fail.
 - **LAN-153 (PR #99)**: Zero-behavior import guard (GitHub
   issue #97). `tests/test_import_boundaries.py` scans every `import` under
   `src/aion/**/*.py` with stdlib `ast`, including function bodies and
