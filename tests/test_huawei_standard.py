@@ -52,6 +52,28 @@ def _load_dev02_raw() -> dict[str, str]:
     }
 
 
+def _load_s5720_raw() -> dict[str, str]:
+    """Map logical names to the dev-08 S5720 fixtures."""
+    d = Path(__file__).resolve().parent / "fixtures" / "huawei_s5720_standard"
+
+    def read(name: str) -> str:
+        path = d / name
+        return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+    return {
+        "device": read("device.txt"),
+        "stack": read("stack.txt"),
+        "power": read("power.txt"),
+        "fan": read("fan.txt"),
+        "temperature": read("environment.txt"),
+        "alarm_active": read("alarm_active.txt"),
+        "trapbuffer": read("trapbuffer.txt"),
+        "logbuffer": read("logbuffer.txt"),
+        "clock": read("clock.txt"),
+        "ntp": read("ntp.txt"),
+    }
+
+
 class TestStandardCommandTable(unittest.TestCase):
     def test_huawei_all_optional_and_locked_commands(self) -> None:
         cmds = get_standard_commands("Huawei", device_type="switch")
@@ -239,24 +261,7 @@ class TestHuaweiS5720StandardParser(unittest.TestCase):
     """Non-CSS access switch fixtures (dev-08)."""
 
     def setUp(self) -> None:
-        d = Path(__file__).resolve().parent / "fixtures" / "huawei_s5720_standard"
-
-        def read(name: str) -> str:
-            path = d / name
-            return path.read_text(encoding="utf-8") if path.is_file() else ""
-
-        self.raw = {
-            "device": read("device.txt"),
-            "stack": read("stack.txt"),
-            "power": read("power.txt"),
-            "fan": read("fan.txt"),
-            "temperature": read("environment.txt"),
-            "alarm_active": read("alarm_active.txt"),
-            "trapbuffer": read("trapbuffer.txt"),
-            "logbuffer": read("logbuffer.txt"),
-            "clock": read("clock.txt"),
-            "ntp": read("ntp.txt"),
-        }
+        self.raw = _load_s5720_raw()
         self.now = datetime(2026, 8, 14, 16, 20, 0, tzinfo=_TZ8)
         self.parsed = parse_huawei_standard(self.raw, now=self.now)
 

@@ -1,0 +1,165 @@
+{
+  "stack": {
+    "stack_type": "hotbackup",
+    "members": [
+      {
+        "chassis_id": null,
+        "role": "Master",
+        "priority": 255,
+        "mode": "silence",
+        "enabled": true,
+        "neighbor_priority": 255,
+        "heartbeat_if": "bond0",
+        "sync_port": "bond0"
+      }
+    ],
+    "raw_source": "ha+ha_config"
+  },
+  "environment": {
+    "power": {
+      "present": 2,
+      "supplying": 2,
+      "count": 2,
+      "items": [
+        {
+          "chassis": null,
+          "id": "PWR0",
+          "online": "Present",
+          "mode": null,
+          "state": "Normal",
+          "role": null
+        },
+        {
+          "chassis": null,
+          "id": "PWR1",
+          "online": "Present",
+          "mode": null,
+          "state": "Normal",
+          "role": null
+        }
+      ],
+      "source": "power"
+    },
+    "fans": {
+      "present": 4,
+      "count": 4,
+      "items": [
+        {
+          "chassis": null,
+          "id": "FAN0",
+          "online": "Present",
+          "speed": "3132~3828",
+          "mode": "Low",
+          "state": "Normal"
+        },
+        {
+          "chassis": null,
+          "id": "FAN1",
+          "online": "Present",
+          "speed": "3132~3828",
+          "mode": "Low",
+          "state": "Normal"
+        },
+        {
+          "chassis": null,
+          "id": "FAN2",
+          "online": "Present",
+          "speed": "3132~3828",
+          "mode": "Low",
+          "state": "Normal"
+        },
+        {
+          "chassis": null,
+          "id": "FAN3",
+          "online": "Present",
+          "speed": "3132~3828",
+          "mode": "Low",
+          "state": "Normal"
+        }
+      ],
+      "source": "fan"
+    },
+    "temperature": {
+      "source": "environment",
+      "count": 3,
+      "abnormal": 0,
+      "max_c": 41,
+      "items": [
+        {
+          "chassis": null,
+          "slot": 0,
+          "sensor": "board",
+          "status": "Normal",
+          "current_c": 33,
+          "upper_c": null
+        },
+        {
+          "chassis": null,
+          "slot": 0,
+          "sensor": "cpu",
+          "status": "Normal",
+          "current_c": 36,
+          "upper_c": null
+        },
+        {
+          "chassis": null,
+          "slot": 0,
+          "sensor": "switch-chip",
+          "status": "Normal",
+          "current_c": 41,
+          "upper_c": null
+        }
+      ]
+    },
+    "inputs": {
+      "power": [
+        "power",
+        "environment"
+      ],
+      "fans": [
+        "fan",
+        "environment"
+      ],
+      "temperature": [
+        "environment"
+      ]
+    }
+  },
+  "alarms": {
+    "active_count": 0,
+    "max_severity": null,
+    "active_sample": [],
+    "trap_count": 0,
+    "log_count": 50,
+    "recent_log_count": 50,
+    "recent_log_last_24h_count": 3,
+    "recent_log_sample": [
+      "| 2026-08-16 00:00:01  | Warnings | SYSM | PublicSystem | OperLog20260815.l文件无内容，已被删除",
+      "| 2026-08-16 00:00:01  | Warnings | SYSM | PublicSystem | DiaLog20260815.l文件无内容，已被删除",
+      "| 2026-08-16 00:00:01  | Warnings | SYSM | PublicSystem | SysLog20260815.l文件无内容，已被删除"
+    ],
+    "recent_log_events": [
+      "| 2026-08-16 00:00:01  | Warnings | SYSM | PublicSystem | OperLog20260815.l文件无内容，已被删除",
+      "| 2026-08-16 00:00:01  | Warnings | SYSM | PublicSystem | DiaLog20260815.l文件无内容，已被删除",
+      "| 2026-08-16 00:00:01  | Warnings | SYSM | PublicSystem | SysLog20260815.l文件无内容，已被删除"
+    ],
+    "time_filter": "parsed",
+    "inputs": {
+      "alarms": [],
+      "logs": [
+        "log"
+      ]
+    }
+  },
+  "clock": {
+    "device_time": "2026-08-16 23:36:19+08:00",
+    "timezone": "UTC+08:00",
+    "ntp_synchronized": false,
+    "ntp_detail": "unsynchronized; stratum=16",
+    "inputs": {
+      "ntp": [
+        "ntp"
+      ]
+    }
+  }
+}

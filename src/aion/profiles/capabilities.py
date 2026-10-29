@@ -6,13 +6,15 @@ only when the existing command's ``section`` is the profile's section. A
 missing target, a target in another section, or a new name that already
 belongs to another command leaves the table unchanged and does not append.
 A rename (the new logical name differs from the replaced name) applies only
-when the vendor plugin's ``plumbed_sections`` map includes that section.
-The parser owns the map. Other sections may change the CLI string and must
-keep the logical name. Selection uses the inventory ``model`` text and a
-software version string. It does not read device id, hostname, address, or
-the report date. An unknown model, or a model whose recorded software does
-not contain the verified token, keeps the generic table. Missing or blank
-software is not verified.
+when the caller passes that section in ``rename_sections``. The caller builds
+that set with ``plumbed_rename_sections`` from the vendor plugin's
+``plumbed_sections`` map. The parser owns the map. An empty set accepts no
+renames. Other sections may change the CLI string and must keep the logical
+name. Selection uses the inventory ``model`` text and a software version
+string. It does not read device id, hostname, address, or the report date.
+An unknown model, or a model whose recorded software does not contain the
+verified token, keeps the generic table. Missing or blank software is not
+verified.
 """
 
 from __future__ import annotations
@@ -133,8 +135,8 @@ def _matching_profiles(
 ) -> tuple[SeriesProfile, ...]:
     """Every registered profile for this vendor, model, and software.
 
-    Collect and ``section_command_names`` both use this list, so a name
-    taken by one section is visible to the next profile.
+    Profiles are applied in registration order, so a name taken by one
+    section is visible to the next profile.
     """
     matched: list[SeriesProfile] = []
     for profile in series_profiles():
@@ -146,31 +148,29 @@ def _matching_profiles(
 def _apply_profiles(
     commands: list[CollectCommand],
     profiles: tuple[SeriesProfile, ...],
+    *,
+    rename_sections: frozenset[str],
 ) -> list[CollectCommand]:
     out = list(commands)
     for profile in profiles:
         for spec in profile.commands:
             out = _apply_one(
-                out, spec, vendor=profile.vendor, section=profile.section
+                out,
+                spec,
+                section=profile.section,
+                rename_sections=rename_sections,
             )
     _require_unique_names(out)
     return out
 
 
-def _rename_plumbed(vendor: str) -> frozenset[str]:
+def plumbed_rename_sections(vendor: str, declared: object) -> frozenset[str]:
     """Sections whose parser reads series-edited logical names.
 
-    The vendor plugin's ``plumbed_sections`` is the owner. An unregistered
-    vendor accepts no renames. The map must be a dict whose keys are
-    non-empty strings. A section the parser does not read raises before a
-    command table changes.
+    ``declared`` is the vendor plugin's ``plumbed_sections`` value. This
+    function does not look up a plugin. The value must be a dict whose keys
+    are non-empty strings. An empty dict accepts no renames.
     """
-    from aion.vendors import get_plugin
-
-    plugin = get_plugin(vendor)
-    if plugin is None:
-        return frozenset()
-    declared = plugin.plumbed_sections()
     if not isinstance(declared, dict):
         raise ValueError(f"{vendor} plumbed_sections must return a dict")
     sections: set[str] = set()
@@ -198,18 +198,27 @@ def apply_series_commands(
     commands: list[CollectCommand],
     model: str | None,
     software: str | None = None,
+    *,
+    rename_sections: frozenset[str] = frozenset(),
 ) -> list[CollectCommand]:
-    """Return ``commands`` with registered series replacements applied."""
-    _rename_plumbed(vendor)
-    return _apply_profiles(commands, _matching_profiles(vendor, model, software))
+    """Return ``commands`` with registered series replacements applied.
+
+    ``rename_sections`` is the only set of sections that may change a logical
+    name. The default is empty, so a caller that omits the set cannot rename.
+    """
+    return _apply_profiles(
+        commands,
+        _matching_profiles(vendor, model, software),
+        rename_sections=rename_sections,
+    )
 
 
 def _apply_one(
     commands: list[CollectCommand],
     spec: SeriesCommand,
     *,
-    vendor: str,
     section: str,
+    rename_sections: frozenset[str],
 ) -> list[CollectCommand]:
     """Apply one series edit inside ``section``.
 
@@ -223,7 +232,7 @@ def _apply_one(
     if spec.replaces is not None:
         if any(old.name == spec.name and old.name != spec.replaces for old in commands):
             return commands
-        if spec.name != spec.replaces and section not in _rename_plumbed(vendor):
+        if spec.name != spec.replaces and section not in rename_sections:
             return commands
         found = False
         replaced: list[CollectCommand] = []
@@ -255,59 +264,3 @@ def _apply_one(
             section=section,
         ),
     ]
-
-
-def section_command_names(
-    vendor: str,
-    section: str,
-    generic_names: Sequence[str],
-    model: str | None,
-    software: str | None = None,
-) -> tuple[str, ...]:
-    """Logical command names a section reads, generic chain plus series edits.
-
-    ``generic_names`` are the caller's declared inputs for ``section``, so the
-    generic chain has one owner and a new vendor or section needs no entry
-    here. The edit is the same one collect runs: every matching series
-    profile, not only profiles for ``section``. A new name that another
-    profile already took is rejected here too. A same-section row is renamed
-    exactly as collect renames it, and the new name joins this chain even
-    when the caller did not list the old name. Order follows the edited
-    table. A name that is not in the collected meta is ignored by
-    ``command_failed``.
-    """
-    if not generic_names:
-        return ()
-    _rename_plumbed(vendor)
-    table = _vendor_standard_commands(vendor)
-    original_names = {command.name for command in table}
-    rows = list(table)
-    present = set(original_names)
-    for name in generic_names:
-        if name in present:
-            continue
-        rows.append(CollectCommand(name=name, command=name, required=False, section=section))
-        present.add(name)
-    edited = _apply_profiles(rows, _matching_profiles(vendor, model, software))
-    wanted = set(generic_names)
-    names: list[str] = []
-    for command in edited:
-        introduced = command.name not in original_names
-        if command.name in wanted or (introduced and command.section == section):
-            names.append(command.name)
-    return tuple(names)
-
-
-def _vendor_standard_commands(vendor: str) -> list[CollectCommand]:
-    """Unedited standard table, so a section chain can see other logical names.
-
-    Vendors that need a device type to select a table (DPtech) contribute no
-    context. No series profile is registered for them. Import is local:
-    vendor plugins import this module.
-    """
-    from aion.vendors import get_plugin
-
-    plugin = get_plugin(vendor)
-    if plugin is None or not plugin.supports("standard"):
-        return []
-    return list(plugin.commands("standard"))

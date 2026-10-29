@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
@@ -484,12 +485,24 @@ def _parse_outputs(
     raw_outputs: dict[str, str],
     model: str | None = None,
     software: str | None = None,
+    *,
+    commands: Sequence[CollectCommand] | None = None,
 ) -> dict[str, Any]:
-    """Vendor parse dispatch via the plugin registry (R1)."""
+    """Vendor parse dispatch via the plugin registry (R1).
+
+    ``commands`` is the table this run planned to execute. It is not filtered
+    by success. Plugins that do not read it ignore the argument.
+    """
     plugin = get_plugin(vendor)
     if plugin is None:
         return {}
-    return plugin.parse(profile, raw_outputs, model=model, software=software)
+    return plugin.parse(
+        profile,
+        raw_outputs,
+        model=model,
+        software=software,
+        commands=commands,
+    )
 
 
 def _write_parsed_outputs(
@@ -617,6 +630,7 @@ def _collect_profile(
             raw_outputs,
             model=device.get("model"),
             software=software,
+            commands=commands,
         )
         _write_parsed_outputs(
             spec,

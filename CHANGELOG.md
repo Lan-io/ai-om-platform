@@ -7,6 +7,50 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-154: Pass the planned command table into plugin.parse (2026-10-27)
+- **Scope** (PR #100): `collect._parse_outputs` and `_collect_profile` pass the planned
+  `commands` into `plugin.parse`. `VendorPlugin.parse` gains keyword-only
+  `commands: Sequence[CollectCommand] | None = None` (the plan for this run,
+  not the execution result; plugins that do not use it ignore it). H3C
+  standard builds the alarm chain from `plumbed_sections()` rows in that
+  table, in table order, and still checks it with `h3c_supplied_alarm_names`.
+  `commands is None` falls back to `H3C_ALARM_CANDIDATES`. A non-None table
+  with no `alarms` rows is an empty chain and stays unevaluated (fail-closed;
+  it does not restore the candidate names). The chain is not filtered by
+  `result.ok`, raw keys, or meta. `plumbed_rename_sections(vendor, declared)`
+  is the dict/key check from the old `_rename_plumbed` and does not look up a
+  plugin. `apply_series_commands` takes `rename_sections` (default empty, so
+  no renames). `get_standard_commands` passes
+  `plumbed_rename_sections(vendor, plugin.plumbed_sections())`.
+  `section_command_names`, `_vendor_standard_commands`, and `_rename_plumbed`
+  are deleted. `capabilities.py` no longer imports `aion.vendors`.
+- **Allowlist**: the `aion.profiles.capabilities` → `aion.vendors` exception
+  is removed. A new check rejects any `aion.*` import from the root package
+  `aion`. The basic and standard facade exceptions stay, so
+  `{aion.profiles, aion.vendors}` stays. The synthetic unlisted-site example
+  moved from the deleted capabilities edge to `aion.profiles.basic` →
+  `aion.vendors` because that exception was removed.
+- **Unchanged**: `parse_h3c_standard` signature, regexes, Huawei and DPtech
+  parse logic, `SeriesProfile`, the USG9560 registration, meta/data/analysis
+  JSON fields, the basic command table, and P0–P3. No new dependency. No
+  device SSH, no `--all`, and no write to production `raw/` `data/`
+  `reports/` `backups/` `logs/` or SQLite. Does not close LAN-121.
+- **Tests**: `pytest tests`: 701 passed, 51 subtests. `pyright src tests`:
+  0 errors. Standard fixture baselines were recorded on `bbd52fb` before the
+  source change. A function-local `from aion.vendors import get_plugin` in
+  `capabilities.py` failed `test_capabilities_does_not_import_vendors`.
+  Filtering the H3C alarm chain by `raw_outputs` keys failed
+  `test_rejected_alarm_absent_from_raw_stays_on_the_chain` (`inputs.alarms`
+  became `[]` instead of `["alarm"]`). Those probes were reverted.
+- **Review follow-up**: the helper is named `plumbed_rename_sections`, so it
+  no longer shares a name with the `rename_sections=` keyword. The module
+  docstring in `capabilities.py` is reflowed. The empty-chain test now also
+  runs `load_day` / `analyze_day` and asserts one `command_failed` 未评估
+  hint, health score 100, and outcome `parse_warning`. LAN-154 test temp
+  roots are removed after each test. The baseline test reuses the vendor
+  tests' fixture loaders instead of copying them; the S5720 mapping moved
+  from a `setUp` into `test_huawei_standard._load_s5720_raw`.
+
 ### LAN-153: Import boundary test and VendorPlugin.plumbed_sections (2026-10-27)
 - **Scope**: `tests/test_import_boundaries.py` (new, stdlib `ast` only).
   `VendorPlugin.plumbed_sections() -> dict[str, tuple[str, ...]]` is the

@@ -6,6 +6,7 @@ Collect and profile facades look up plugins here. Command tables stay in
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any, Protocol, runtime_checkable
 
 from aion.profiles.basic import CollectCommand
@@ -40,13 +41,18 @@ class VendorPlugin(Protocol):
         raw_outputs: dict[str, str],
         model: str | None = None,
         software: str | None = None,
+        *,
+        commands: Sequence[CollectCommand] | None = None,
     ) -> dict[str, Any]:
         """Parse collected raw outputs for ``profile``.
 
         ``model`` is the inventory model. ``software`` is the same-day basic
-        identity version when standard collect has one. A plugin may use both
-        to choose candidate names before calling the parser. Unknown or
-        omitted values keep the generic parse.
+        identity version when standard collect has one. Unknown or omitted
+        values keep the generic parse.
+
+        ``commands`` is the command table planned for this run, not the
+        execution result. A plugin that does not use the argument ignores it.
+        ``None`` means the caller did not pass a table.
         """
         ...
 

@@ -1,0 +1,161 @@
+{
+  "stack": {
+    "stack_type": "stack",
+    "members": [
+      {
+        "chassis_id": 0,
+        "role": "Master",
+        "priority": 100
+      }
+    ],
+    "raw_source": "stack"
+  },
+  "environment": {
+    "power": {
+      "present": 0,
+      "supplying": 0,
+      "count": 0,
+      "items": [],
+      "source": null
+    },
+    "fans": {
+      "present": 1,
+      "count": 1,
+      "items": [
+        {
+          "chassis": 0,
+          "id": "FAN1",
+          "online": "Present",
+          "speed": "30%",
+          "mode": "AUTO",
+          "state": "Normal"
+        }
+      ],
+      "source": "fan"
+    },
+    "temperature": {
+      "source": "temperature",
+      "count": 1,
+      "abnormal": 0,
+      "max_c": 46,
+      "items": [
+        {
+          "chassis": null,
+          "slot": 0,
+          "status": "Normal",
+          "current_c": 46,
+          "upper_c": 65
+        }
+      ]
+    },
+    "inputs": {
+      "power": [
+        "power"
+      ],
+      "fans": [
+        "fan"
+      ],
+      "temperature": [
+        "temperature",
+        "health"
+      ]
+    }
+  },
+  "alarms": {
+    "active_count": 1,
+    "max_severity": "WARNING",
+    "active_sample": [
+      "7/Independent/2025-12-25 08:51:29+08:00/-/0x40c12014/hwPortPhysicalEthHalfDuplexAlarm/Warning/Start/OID 1.3.6.1.4.1.2011.5.25.129.2.5.11 The port works in half duplex mode. (EntityPhysicalIndex=43, BaseTrapSeverity=4, BaseTrapProbableCause=1024, BaseTrapEventType=8, EntPhysicalName=GigabitEthernet0/0/39, RelativeResource=interface GigabitEthernet0/0/39)"
+    ],
+    "trap_count": 50,
+    "log_count": 50,
+    "recent_log_count": 50,
+    "recent_log_last_24h_count": 50,
+    "recent_log_sample": [
+      "Aug 14 2026 16:08:18+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFPDT/4/IF_STATE(l)[0]:Interface GigabitEthernet0/0/33 has turned into DOWN state.",
+      "Aug 14 2026 16:08:18+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFADP/4/PORTDOWNINFO(l)[1]:Interface GigabitEthernet0/0/33 has turned into DOWN state. (Information=Physical state: DOWN, Negotiation: ENABLE, Negotiation complete: No, Local full-duplex(10M: Yes, 100M: Yes, 1000M: Yes, 2.5G: No, 10G: No), Local half-duplex(10M: Yes, 100M: Yes, 1000M: No, 2.5G: No, 10G: No), Remote full-duplex(10M: No, 100M: No, 1000M: No, 2.5G: No, 10G: No), Remote half-duplex(10M: No, 100M: No, 1000M: No, 2.5G: No, 10G: No))",
+      "Aug 14 2026 15:37:19+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/STRATUM_CHANGE(l)[2]:System stratum changes from 16 to 4. (SourceAddress=172.16.2.246)",
+      "Aug 14 2026 15:37:19+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/LEAP_CHANGE(l)[3]:System leap changes from 3 to 0 after clock update.",
+      "Aug 14 2026 15:37:19+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/PEER_SELE(l)[4]:The peer selected by the system is 172.16.2.246.",
+      "Aug 14 2026 15:36:32+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/SOURCE_LOST(l)[5]:System synchronization source lost. (SourceAddress=172.16.2.245, Reason=Stratum increase detected)",
+      "Aug 14 2026 15:19:10+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/STRATUM_CHANGE(l)[6]:System stratum changes from 5 to 4. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 15:07:13+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01ARP/4/ARP_DUPLICATE_IPADDR(l)[7]:Received an ARP packet with a duplicate IP address from the interface. (IpAddress=172.16.102.245, InterfaceName=Vlanif10, MacAddress=741f-4ad6-86c0)"
+    ],
+    "recent_log_events": [
+      "Aug 14 2026 16:08:18+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFPDT/4/IF_STATE(l)[0]:Interface GigabitEthernet0/0/33 has turned into DOWN state.",
+      "Aug 14 2026 16:08:18+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFADP/4/PORTDOWNINFO(l)[1]:Interface GigabitEthernet0/0/33 has turned into DOWN state. (Information=Physical state: DOWN, Negotiation: ENABLE, Negotiation complete: No, Local full-duplex(10M: Yes, 100M: Yes, 1000M: Yes, 2.5G: No, 10G: No), Local half-duplex(10M: Yes, 100M: Yes, 1000M: No, 2.5G: No, 10G: No), Remote full-duplex(10M: No, 100M: No, 1000M: No, 2.5G: No, 10G: No), Remote half-duplex(10M: No, 100M: No, 1000M: No, 2.5G: No, 10G: No))",
+      "Aug 14 2026 15:37:19+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/STRATUM_CHANGE(l)[2]:System stratum changes from 16 to 4. (SourceAddress=172.16.2.246)",
+      "Aug 14 2026 15:37:19+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/LEAP_CHANGE(l)[3]:System leap changes from 3 to 0 after clock update.",
+      "Aug 14 2026 15:37:19+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/PEER_SELE(l)[4]:The peer selected by the system is 172.16.2.246.",
+      "Aug 14 2026 15:36:32+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/SOURCE_LOST(l)[5]:System synchronization source lost. (SourceAddress=172.16.2.245, Reason=Stratum increase detected)",
+      "Aug 14 2026 15:19:10+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/STRATUM_CHANGE(l)[6]:System stratum changes from 5 to 4. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 15:07:13+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01ARP/4/ARP_DUPLICATE_IPADDR(l)[7]:Received an ARP packet with a duplicate IP address from the interface. (IpAddress=172.16.102.245, InterfaceName=Vlanif10, MacAddress=741f-4ad6-86c0)",
+      "Aug 14 2026 15:05:13+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/STRATUM_CHANGE(l)[8]:System stratum changes from 16 to 5. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 15:05:13+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/LEAP_CHANGE(l)[9]:System leap changes from 3 to 0 after clock update.",
+      "Aug 14 2026 15:05:13+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/PEER_SELE(l)[10]:The peer selected by the system is 172.16.2.245.",
+      "Aug 14 2026 15:04:10+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/SOURCE_LOST(l)[11]:System synchronization source lost. (SourceAddress=172.16.2.245, Reason=Stratum increase detected)",
+      "Aug 14 2026 14:27:48+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/PEER_SELE(l)[12]:The peer selected by the system is 172.16.2.245.",
+      "Aug 14 2026 14:08:32+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFPDT/4/IF_STATE(l)[13]:Interface GigabitEthernet0/0/33 has turned into UP state.",
+      "Aug 14 2026 14:08:26+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFPDT/4/IF_STATE(l)[14]:Interface GigabitEthernet0/0/33 has turned into DOWN state.",
+      "Aug 14 2026 14:08:26+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFADP/4/PORTDOWNINFO(l)[15]:Interface GigabitEthernet0/0/33 has turned into DOWN state. (Information=Physical state: DOWN, Negotiation: ENABLE, Negotiation complete: No, Local full-duplex(10M: Yes, 100M: Yes, 1000M: Yes, 2.5G: No, 10G: No), Local half-duplex(10M: Yes, 100M: Yes, 1000M: No, 2.5G: No, 10G: No), Remote full-duplex(10M: No, 100M: No, 1000M: No, 2.5G: No, 10G: No), Remote half-duplex(10M: No, 100M: No, 1000M: No, 2.5G: No, 10G: No))",
+      "Aug 14 2026 14:08:17+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFPDT/4/IF_STATE(l)[16]:Interface GigabitEthernet0/0/33 has turned into UP state.",
+      "Aug 14 2026 14:04:20+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/STRATUM_CHANGE(l)[17]:System stratum changes from 5 to 4. (SourceAddress=172.16.2.246)",
+      "Aug 14 2026 14:04:20+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/PEER_SELE(l)[18]:The peer selected by the system is 172.16.2.246.",
+      "Aug 14 2026 13:54:29+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/STRATUM_CHANGE(l)[19]:System stratum changes from 16 to 5. (SourceAddress=172.16.2.245)",
+      "Aug 14 2026 13:54:29+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/LEAP_CHANGE(l)[20]:System leap changes from 3 to 0 after clock update.",
+      "Aug 14 2026 13:54:29+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/PEER_SELE(l)[21]:The peer selected by the system is 172.16.2.245.",
+      "Aug 14 2026 13:53:25+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/SOURCE_LOST(l)[22]:System synchronization source lost. (SourceAddress=172.16.2.245, Reason=Stratum increase detected)",
+      "Aug 14 2026 13:36:15+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/PEER_SELE(l)[23]:The peer selected by the system is 172.16.2.245.",
+      "Aug 14 2026 13:29:39+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/STRATUM_CHANGE(l)[24]:System stratum changes from 5 to 4. (SourceAddress=172.16.2.246)",
+      "Aug 14 2026 13:29:39+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/PEER_SELE(l)[25]:The peer selected by the system is 172.16.2.246.",
+      "Aug 14 2026 13:23:30+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFPDT/4/IF_STATE(l)[26]:Interface GigabitEthernet0/0/23 has turned into UP state.",
+      "Aug 14 2026 13:23:25+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFPDT/4/IF_STATE(l)[27]:Interface GigabitEthernet0/0/23 has turned into DOWN state.",
+      "Aug 14 2026 13:23:25+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFADP/4/PORTDOWNINFO(l)[28]:Interface GigabitEthernet0/0/23 has turned into DOWN state. (Information=Physical state: DOWN, Negotiation: ENABLE, Negotiation complete: No, Local full-duplex(10M: Yes, 100M: Yes, 1000M: Yes, 2.5G: No, 10G: No), Local half-duplex(10M: Yes, 100M: Yes, 1000M: No, 2.5G: No, 10G: No), Remote full-duplex(10M: No, 100M: No, 1000M: No, 2.5G: No, 10G: No), Remote half-duplex(10M: No, 100M: No, 1000M: No, 2.5G: No, 10G: No))",
+      "Aug 14 2026 13:21:12+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/PEER_SELE(l)[29]:The peer selected by the system is 172.16.2.245.",
+      "Aug 14 2026 13:20:58+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/STRATUM_CHANGE(l)[30]:System stratum changes from 16 to 5. (SourceAddress=172.16.2.246)",
+      "Aug 14 2026 13:20:58+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/LEAP_CHANGE(l)[31]:System leap changes from 3 to 0 after clock update.",
+      "Aug 14 2026 13:20:58+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/PEER_SELE(l)[32]:The peer selected by the system is 172.16.2.246.",
+      "Aug 14 2026 13:20:09+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/SOURCE_LOST(l)[33]:System synchronization source lost. (SourceAddress=172.16.2.245, Reason=Stratum increase detected)",
+      "Aug 14 2026 13:03:35+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFPDT/4/IF_STATE(l)[34]:Interface GigabitEthernet0/0/29 has turned into UP state.",
+      "Aug 14 2026 13:03:30+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFPDT/4/IF_STATE(l)[35]:Interface GigabitEthernet0/0/29 has turned into DOWN state.",
+      "Aug 14 2026 13:03:30+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFADP/4/PORTDOWNINFO(l)[36]:Interface GigabitEthernet0/0/29 has turned into DOWN state. (Information=Physical state: DOWN, Negotiation: ENABLE, Negotiation complete: No, Local full-duplex(10M: Yes, 100M: Yes, 1000M: Yes, 2.5G: No, 10G: No), Local half-duplex(10M: Yes, 100M: Yes, 1000M: No, 2.5G: No, 10G: No), Remote full-duplex(10M: No, 100M: No, 1000M: No, 2.5G: No, 10G: No), Remote half-duplex(10M: No, 100M: No, 1000M: No, 2.5G: No, 10G: No))",
+      "Aug 14 2026 13:01:52+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/PEER_SELE(l)[37]:The peer selected by the system is 172.16.2.245.",
+      "Aug 14 2026 12:46:37+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/STRATUM_CHANGE(l)[38]:System stratum changes from 16 to 4. (SourceAddress=172.16.2.246)",
+      "Aug 14 2026 12:46:37+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/LEAP_CHANGE(l)[39]:System leap changes from 3 to 0 after clock update.",
+      "Aug 14 2026 12:46:37+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/PEER_SELE(l)[40]:The peer selected by the system is 172.16.2.246.",
+      "Aug 14 2026 12:45:44+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01NTP/4/SOURCE_LOST(l)[41]:System synchronization source lost. (SourceAddress=172.16.2.245, Reason=Stratum increase detected)",
+      "Aug 14 2026 12:23:43+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFPDT/4/IF_STATE(l)[42]:Interface GigabitEthernet0/0/29 has turned into UP state.",
+      "Aug 14 2026 12:23:38+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFPDT/4/IF_STATE(l)[43]:Interface GigabitEthernet0/0/29 has turned into DOWN state.",
+      "Aug 14 2026 12:23:38+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFADP/4/PORTDOWNINFO(l)[44]:Interface GigabitEthernet0/0/29 has turned into DOWN state. (Information=Physical state: DOWN, Negotiation: ENABLE, Negotiation complete: No, Local full-duplex(10M: Yes, 100M: Yes, 1000M: Yes, 2.5G: No, 10G: No), Local half-duplex(10M: Yes, 100M: Yes, 1000M: No, 2.5G: No, 10G: No), Remote full-duplex(10M: No, 100M: No, 1000M: No, 2.5G: No, 10G: No), Remote half-duplex(10M: No, 100M: No, 1000M: No, 2.5G: No, 10G: No))",
+      "Aug 14 2026 12:16:48+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFPDT/4/IF_STATE(l)[45]:Interface GigabitEthernet0/0/29 has turned into UP state.",
+      "Aug 14 2026 12:16:43+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFPDT/4/IF_STATE(l)[46]:Interface GigabitEthernet0/0/29 has turned into DOWN state.",
+      "Aug 14 2026 12:16:43+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFADP/4/PORTDOWNINFO(l)[47]:Interface GigabitEthernet0/0/29 has turned into DOWN state. (Information=Physical state: DOWN, Negotiation: ENABLE, Negotiation complete: No, Local full-duplex(10M: Yes, 100M: Yes, 1000M: Yes, 2.5G: No, 10G: No), Local half-duplex(10M: Yes, 100M: Yes, 1000M: No, 2.5G: No, 10G: No), Remote full-duplex(10M: No, 100M: No, 1000M: No, 2.5G: No, 10G: No), Remote half-duplex(10M: No, 100M: No, 1000M: No, 2.5G: No, 10G: No))",
+      "Aug 14 2026 12:12:51+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFPDT/4/IF_STATE(l)[48]:Interface GigabitEthernet0/0/29 has turned into UP state.",
+      "Aug 14 2026 12:12:46+08:00 JYFWZX-9F-Access-S5720-52X-2 %%01IFPDT/4/IF_STATE(l)[49]:Interface GigabitEthernet0/0/29 has turned into DOWN state."
+    ],
+    "time_filter": "parsed",
+    "inputs": {
+      "alarms": [
+        "alarm_active"
+      ],
+      "traps": [
+        "trapbuffer"
+      ],
+      "logs": [
+        "logbuffer"
+      ]
+    }
+  },
+  "clock": {
+    "device_time": "2026-08-14 16:17:20+08:00",
+    "timezone": "UTC+08:00",
+    "ntp_synchronized": true,
+    "ntp_detail": "synchronized; stratum=4; ref=172.16.2.246",
+    "inputs": {
+      "ntp": [
+        "ntp",
+        "ntp_service"
+      ]
+    }
+  }
+}

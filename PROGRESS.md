@@ -8,6 +8,35 @@
 
 ## 1. Current Status & Active Issues
 
+- **LAN-154 (PR #100)**: Collect passes the planned command table into
+  `plugin.parse(..., commands=...)`. `VendorPlugin.parse` takes keyword-only
+  `commands: Sequence[CollectCommand] | None = None`. That argument is the
+  table planned for this run, not the execution result. Huawei, DPtech, and
+  H3C basic ignore it. H3C standard takes each `plumbed_sections()` section,
+  keeps the planned rows for that section in table order, checks the map with
+  `h3c_supplied_alarm_names`, and passes the tuple to `parse_h3c_standard`.
+  `commands is None` falls back to `H3C_ALARM_CANDIDATES`. A table that is
+  not `None` and has no `alarms` rows is an empty chain and stays
+  unevaluated: it does not fall back to the candidate names (fail-closed).
+  The chain is not filtered by `result.ok`, raw keys, or meta.
+  `plumbed_rename_sections(vendor, declared)` checks that the plugin map is a
+  dict of non-empty string keys and does not look up a plugin.
+  `apply_series_commands(..., rename_sections=...)` defaults to an empty set,
+  which accepts no renames. `get_standard_commands` passes
+  `plumbed_rename_sections(vendor, plugin.plumbed_sections())`.
+  `section_command_names`, `_vendor_standard_commands`, and `_rename_plumbed`
+  are deleted, so `capabilities.py` no longer imports `aion.vendors`. The
+  `capabilities → vendors` allowlist exception is removed. The root package
+  `aion` must not import any `aion.*`. `{aion.profiles, aion.vendors}` stays
+  because the basic and standard facades stay. Parser signatures, regexes,
+  Huawei and DPtech parse logic, `SeriesProfile`, the USG9560 registration,
+  meta/data/analysis fields, the basic command table, and P0–P3 are unchanged.
+  No new dependency. No device SSH, no `--all`, and no write to production
+  `raw/` `data/` `reports/` `backups/` `logs/` or SQLite. Does not close
+  LAN-121. `pytest tests`: 701 passed, 51 subtests. `pyright src tests`:
+  0 errors. Pitfall: a planned table with no `alarms` rows must still reach
+  `load_day` as one `command_failed` 未评估 hint; the LAN-154 empty-chain
+  test asserts this end to end.
 - **LAN-153 (PR #99)**: Zero-behavior import guard (GitHub
   issue #97). `tests/test_import_boundaries.py` scans every `import` under
   `src/aion/**/*.py` with stdlib `ast`, including function bodies and
@@ -23,8 +52,8 @@
   that import the target must equal the listed set. A missing name fails as
   a stale exception. Any other function, and any module-level import, fails
   as `unlisted site <source> -> <target>: <function or <module>>:<line>`:
-  - `aion.profiles.capabilities` → `aion.vendors` (temporary; delete when
-    LAN-154 (PR2) merges; `_rename_plumbed` and `_vendor_standard_commands`).
+  - `aion.profiles.capabilities` → `aion.vendors` (removed by LAN-154;
+    `_rename_plumbed` and `_vendor_standard_commands`).
   - `aion.profiles.basic` → `aion.vendors` (long-term registry facade since
     R1; `get_basic_commands`, `supports_basic_profile`).
   - `aion.profiles.standard` → `aion.vendors` (long-term, same reason;

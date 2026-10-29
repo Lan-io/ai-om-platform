@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 from aion.parsers.dptech_basic import parse_dptech_basic
@@ -55,10 +56,13 @@ class DPtechPlugin:
         raw_outputs: dict[str, str],
         model: str | None = None,
         software: str | None = None,
+        *,
+        commands: Sequence[CollectCommand] | None = None,
     ) -> dict[str, Any]:
         # No DPtech series chain is registered. The arguments are accepted so
-        # collect can pass the inventory model and recorded software to every plugin.
-        _ = model, software
+        # collect can pass the inventory model, recorded software, and planned
+        # command table to every plugin. This plugin does not read them.
+        _ = model, software, commands
         if profile == "basic":
             return parse_dptech_basic(raw_outputs)
         if profile == "standard":

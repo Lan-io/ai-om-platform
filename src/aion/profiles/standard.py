@@ -212,7 +212,10 @@ def get_standard_commands(
     does not contain the verified token, keep the generic table.
     Dispatch is the vendor plugin registry (R1), not if/elif on vendor.
     """
-    from aion.profiles.capabilities import apply_series_commands
+    from aion.profiles.capabilities import (
+        apply_series_commands,
+        plumbed_rename_sections,
+    )
     from aion.vendors import get_plugin, standard_not_implemented_message
 
     plugin = get_plugin(vendor)
@@ -225,6 +228,7 @@ def get_standard_commands(
         plugin.commands("standard", device_type),
         model,
         software=software,
+        rename_sections=plumbed_rename_sections(vendor, plugin.plumbed_sections()),
     )
 
 

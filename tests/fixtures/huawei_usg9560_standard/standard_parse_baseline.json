@@ -1,0 +1,601 @@
+{
+  "stack": {
+    "stack_type": null,
+    "members": [],
+    "raw_source": null
+  },
+  "environment": {
+    "power": {
+      "present": 2,
+      "supplying": 0,
+      "count": 2,
+      "items": [
+        {
+          "chassis": null,
+          "id": "16",
+          "online": "Yes",
+          "mode": "DC",
+          "state": "Normal",
+          "role": null,
+          "composite": "Abnormal(0)/Normal(2)"
+        },
+        {
+          "chassis": null,
+          "id": "17",
+          "online": "Yes",
+          "mode": "DC",
+          "state": "Normal",
+          "role": null,
+          "composite": "Abnormal(0)/Normal(2)"
+        }
+      ],
+      "source": "power"
+    },
+    "fans": {
+      "present": 2,
+      "count": 2,
+      "items": [
+        {
+          "chassis": 18,
+          "id": "1",
+          "online": "Yes",
+          "speed": "50%",
+          "mode": "AUTO",
+          "state": null
+        },
+        {
+          "chassis": 19,
+          "id": "1",
+          "online": "Yes",
+          "speed": "50%",
+          "mode": "AUTO",
+          "state": null
+        }
+      ],
+      "source": "fan"
+    },
+    "temperature": {
+      "source": "temperature",
+      "count": 61,
+      "abnormal": 0,
+      "max_c": 61,
+      "items": [
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "LPUF240A:0/72/0",
+          "status": "NORMAL",
+          "current_c": 36,
+          "upper_c": 90
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "LPUF240A:0/73/0",
+          "status": "NORMAL",
+          "current_c": 41,
+          "upper_c": 100
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "LPUF240A:0/74/0",
+          "status": "NORMAL",
+          "current_c": 42,
+          "upper_c": 95
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "LPUF240A:0/75/0",
+          "status": "NORMAL",
+          "current_c": 42,
+          "upper_c": 100
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "LPUF240A:0/79/0",
+          "status": "NORMAL",
+          "current_c": 41,
+          "upper_c": 100
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "LPUF240A:7/175/0",
+          "status": "NORMAL",
+          "current_c": 47,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "LPUF240A:7/175/1",
+          "status": "NORMAL",
+          "current_c": 47,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "LPUF240A:7/175/2",
+          "status": "NORMAL",
+          "current_c": 55,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "LPUF240A:7/175/3",
+          "status": "NORMAL",
+          "current_c": 51,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "LPUF240A:0/76/0",
+          "status": "NORMAL",
+          "current_c": 45,
+          "upper_c": 98
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "E3MB:3/73/0",
+          "status": "NORMAL",
+          "current_c": 36,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "E3MB:3/74/0",
+          "status": "NORMAL",
+          "current_c": 31,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "E3MB:7/176/0",
+          "status": "NORMAL",
+          "current_c": 46,
+          "upper_c": 115
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "E3MB:5/73/0",
+          "status": "NORMAL",
+          "current_c": 40,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "E3MB:5/74/0",
+          "status": "NORMAL",
+          "current_c": 38,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 1,
+          "sensor": "E3MB:7/177/0",
+          "status": "NORMAL",
+          "current_c": 52,
+          "upper_c": 115
+        },
+        {
+          "chassis": null,
+          "slot": 4,
+          "sensor": "LPUF240A:0/72/0",
+          "status": "NORMAL",
+          "current_c": 37,
+          "upper_c": 90
+        },
+        {
+          "chassis": null,
+          "slot": 4,
+          "sensor": "LPUF240A:0/73/0",
+          "status": "NORMAL",
+          "current_c": 38,
+          "upper_c": 100
+        },
+        {
+          "chassis": null,
+          "slot": 4,
+          "sensor": "LPUF240A:0/74/0",
+          "status": "NORMAL",
+          "current_c": 40,
+          "upper_c": 95
+        },
+        {
+          "chassis": null,
+          "slot": 4,
+          "sensor": "LPUF240A:0/75/0",
+          "status": "NORMAL",
+          "current_c": 38,
+          "upper_c": 100
+        },
+        {
+          "chassis": null,
+          "slot": 4,
+          "sensor": "LPUF240A:0/79/0",
+          "status": "NORMAL",
+          "current_c": 38,
+          "upper_c": 100
+        },
+        {
+          "chassis": null,
+          "slot": 4,
+          "sensor": "LPUF240A:7/175/0",
+          "status": "NORMAL",
+          "current_c": 47,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 4,
+          "sensor": "LPUF240A:7/175/1",
+          "status": "NORMAL",
+          "current_c": 47,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 4,
+          "sensor": "LPUF240A:7/175/2",
+          "status": "NORMAL",
+          "current_c": 52,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 4,
+          "sensor": "LPUF240A:7/175/3",
+          "status": "NORMAL",
+          "current_c": 48,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 4,
+          "sensor": "LPUF240A:0/76/0",
+          "status": "NORMAL",
+          "current_c": 42,
+          "upper_c": 98
+        },
+        {
+          "chassis": null,
+          "slot": 4,
+          "sensor": "LBXFB:7/176/0",
+          "status": "NORMAL",
+          "current_c": 54,
+          "upper_c": 110
+        },
+        {
+          "chassis": null,
+          "slot": 4,
+          "sensor": "LBXFB:3/73/0",
+          "status": "NORMAL",
+          "current_c": 29,
+          "upper_c": 65
+        },
+        {
+          "chassis": null,
+          "slot": 4,
+          "sensor": "LBXFB:3/74/0",
+          "status": "NORMAL",
+          "current_c": 32,
+          "upper_c": 90
+        },
+        {
+          "chassis": null,
+          "slot": 4,
+          "sensor": "LBXFB:7/177/0",
+          "status": "NORMAL",
+          "current_c": 56,
+          "upper_c": 110
+        },
+        {
+          "chassis": null,
+          "slot": 4,
+          "sensor": "LBXFB:5/73/0",
+          "status": "NORMAL",
+          "current_c": 26,
+          "upper_c": 65
+        },
+        {
+          "chassis": null,
+          "slot": 4,
+          "sensor": "LBXFB:5/74/0",
+          "status": "NORMAL",
+          "current_c": 33,
+          "upper_c": 90
+        },
+        {
+          "chassis": null,
+          "slot": 5,
+          "sensor": "SPUD:0/73/0",
+          "status": "NORMAL",
+          "current_c": 26,
+          "upper_c": 85
+        },
+        {
+          "chassis": null,
+          "slot": 5,
+          "sensor": "SPUD:0/74/0",
+          "status": "NORMAL",
+          "current_c": 40,
+          "upper_c": 86
+        },
+        {
+          "chassis": null,
+          "slot": 5,
+          "sensor": "SPUD:0/75/0",
+          "status": "NORMAL",
+          "current_c": 30,
+          "upper_c": 85
+        },
+        {
+          "chassis": null,
+          "slot": 5,
+          "sensor": "SPUD:0/76/1",
+          "status": "NORMAL",
+          "current_c": 36,
+          "upper_c": 100
+        },
+        {
+          "chassis": null,
+          "slot": 5,
+          "sensor": "SPCC:7/175/3",
+          "status": "NORMAL",
+          "current_c": 61,
+          "upper_c": 102
+        },
+        {
+          "chassis": null,
+          "slot": 5,
+          "sensor": "SPCC:4/73/0",
+          "status": "NORMAL",
+          "current_c": 37,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 5,
+          "sensor": "SPCC:4/74/0",
+          "status": "NORMAL",
+          "current_c": 34,
+          "upper_c": 110
+        },
+        {
+          "chassis": null,
+          "slot": 9,
+          "sensor": "RPUA:0/78/0",
+          "status": "NORMAL",
+          "current_c": 22,
+          "upper_c": 55
+        },
+        {
+          "chassis": null,
+          "slot": 9,
+          "sensor": "RPUA:0/76/0",
+          "status": "NORMAL",
+          "current_c": 28,
+          "upper_c": 90
+        },
+        {
+          "chassis": null,
+          "slot": 9,
+          "sensor": "RPUA:0/76/1",
+          "status": "NORMAL",
+          "current_c": 42,
+          "upper_c": 102
+        },
+        {
+          "chassis": null,
+          "slot": 9,
+          "sensor": "FRA200A:0/72/0",
+          "status": "NORMAL",
+          "current_c": 33,
+          "upper_c": 96
+        },
+        {
+          "chassis": null,
+          "slot": 9,
+          "sensor": "FRA200A:0/73/0",
+          "status": "NORMAL",
+          "current_c": 32,
+          "upper_c": 96
+        },
+        {
+          "chassis": null,
+          "slot": 9,
+          "sensor": "FRA200A:0/74/0",
+          "status": "NORMAL",
+          "current_c": 34,
+          "upper_c": 74
+        },
+        {
+          "chassis": null,
+          "slot": 9,
+          "sensor": "FRA200A:7/175/0",
+          "status": "NORMAL",
+          "current_c": 37,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 9,
+          "sensor": "FRA200A:7/175/1",
+          "status": "NORMAL",
+          "current_c": 32,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 10,
+          "sensor": "RPUA:0/78/0",
+          "status": "NORMAL",
+          "current_c": 22,
+          "upper_c": 55
+        },
+        {
+          "chassis": null,
+          "slot": 10,
+          "sensor": "RPUA:0/76/0",
+          "status": "NORMAL",
+          "current_c": 27,
+          "upper_c": 90
+        },
+        {
+          "chassis": null,
+          "slot": 10,
+          "sensor": "RPUA:0/76/1",
+          "status": "NORMAL",
+          "current_c": 43,
+          "upper_c": 102
+        },
+        {
+          "chassis": null,
+          "slot": 10,
+          "sensor": "FRA200A:0/72/0",
+          "status": "NORMAL",
+          "current_c": 34,
+          "upper_c": 96
+        },
+        {
+          "chassis": null,
+          "slot": 10,
+          "sensor": "FRA200A:0/73/0",
+          "status": "NORMAL",
+          "current_c": 33,
+          "upper_c": 96
+        },
+        {
+          "chassis": null,
+          "slot": 10,
+          "sensor": "FRA200A:0/74/0",
+          "status": "NORMAL",
+          "current_c": 35,
+          "upper_c": 74
+        },
+        {
+          "chassis": null,
+          "slot": 10,
+          "sensor": "FRA200A:7/175/0",
+          "status": "NORMAL",
+          "current_c": 38,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 10,
+          "sensor": "FRA200A:7/175/1",
+          "status": "NORMAL",
+          "current_c": 33,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 11,
+          "sensor": "SFU200C:0/72/0",
+          "status": "NORMAL",
+          "current_c": 28,
+          "upper_c": 96
+        },
+        {
+          "chassis": null,
+          "slot": 11,
+          "sensor": "SFU200C:0/73/0",
+          "status": "NORMAL",
+          "current_c": 28,
+          "upper_c": 74
+        },
+        {
+          "chassis": null,
+          "slot": 11,
+          "sensor": "SFU200C:7/175/0",
+          "status": "NORMAL",
+          "current_c": 36,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 11,
+          "sensor": "SFU200C:7/175/1",
+          "status": "NORMAL",
+          "current_c": 34,
+          "upper_c": 105
+        },
+        {
+          "chassis": null,
+          "slot": 18,
+          "sensor": "FAN:1/0/0",
+          "status": "NORMAL",
+          "current_c": 29,
+          "upper_c": 95
+        },
+        {
+          "chassis": null,
+          "slot": 19,
+          "sensor": "FAN:1/0/0",
+          "status": "NORMAL",
+          "current_c": 28,
+          "upper_c": 95
+        }
+      ]
+    },
+    "inputs": {
+      "power": [
+        "power"
+      ],
+      "fans": [
+        "fan"
+      ],
+      "temperature": [
+        "temperature",
+        "health"
+      ]
+    }
+  },
+  "alarms": {
+    "active_count": 0,
+    "max_severity": null,
+    "active_sample": [],
+    "trap_count": 0,
+    "log_count": 0,
+    "recent_log_count": 0,
+    "recent_log_last_24h_count": 0,
+    "recent_log_sample": [],
+    "recent_log_events": [],
+    "time_filter": "none",
+    "inputs": {
+      "alarms": [
+        "alarm_active"
+      ],
+      "traps": [
+        "trapbuffer"
+      ],
+      "logs": [
+        "logbuffer"
+      ]
+    }
+  },
+  "clock": {
+    "device_time": null,
+    "timezone": null,
+    "ntp_synchronized": null,
+    "ntp_detail": null,
+    "inputs": {
+      "ntp": [
+        "ntp",
+        "ntp_service"
+      ]
+    }
+  }
+}

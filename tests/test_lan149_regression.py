@@ -45,7 +45,6 @@ from aion.profiles.basic import get_basic_commands  # noqa: E402
 from aion.profiles.capabilities import (  # noqa: E402
     SeriesCommand,
     SeriesProfile,
-    section_command_names,
     series_profiles,
 )
 from aion.profiles.standard import get_standard_commands  # noqa: E402
@@ -130,20 +129,26 @@ def _extra_series(*extra: SeriesProfile) -> Iterator[None]:
         yield
 
 
+def _planned_alarm_names(commands: list[Any]) -> tuple[str, ...]:
+    """Alarm-section names in planned-table order.
+
+    The chain is not filtered by raw output or by command success.
+    """
+    return tuple(command.name for command in commands if command.section == "alarms")
+
+
 def _h3c(
     outputs: dict[str, str],
     model: str | None = _LAB_MODEL,
     software: str | None = "fixture",
 ) -> dict[str, Any]:
     with _lab_alarm_series():
-        names = section_command_names(
-            "H3C",
-            "alarms",
-            H3C_ALARM_CANDIDATES,
-            model,
-            software=software,
+        table = get_standard_commands("H3C", model=model, software=software)
+        return parse_h3c_standard(
+            outputs,
+            now=_NOW,
+            alarm_names=_planned_alarm_names(table),
         )
-        return parse_h3c_standard(outputs, now=_NOW, alarm_names=names)
 
 
 def _alarms(outputs: dict[str, str], model: str | None = _LAB_MODEL) -> dict[str, Any]:
@@ -273,10 +278,15 @@ class TestSeriesCommandSelection(unittest.TestCase):
             "display temperature",
         )
         # The logical name stays ``temperature``; only the CLI string changes,
-        # so the parser keeps declaring the same input.
+        # so the parser keeps declaring the same input. ``health`` shares the
+        # temperature section and is not this row.
         self.assertEqual(
-            section_command_names(
-                "Huawei", "temperature", ("temperature",), "USG9560", software=verified
+            tuple(
+                command.name
+                for command in get_standard_commands(
+                    "Huawei", "firewall", model="USG9560", software=verified
+                )
+                if command.name == "temperature"
             ),
             ("temperature",),
         )
@@ -349,22 +359,32 @@ class TestSeriesCommandSelection(unittest.TestCase):
             return (*original(), replace, append)
 
         with patch("aion.profiles.capabilities.series_profiles", _profiles):
-            table = {
-                c.name: c.command
-                for c in get_standard_commands("H3C", model=_LAB_MODEL, software="fixture")
-            }
-            names = section_command_names(
-                "H3C", "alarms", ("alarm",), _LAB_MODEL, software="fixture"
+            selected = get_standard_commands(
+                "H3C", model=_LAB_MODEL, software="fixture"
             )
-            without_software = section_command_names("H3C", "alarms", ("alarm",), _LAB_MODEL)
-            unregistered = section_command_names("H3C", "alarms", ("alarm",), "S9999-NEW")
+            table = {c.name: c.command for c in selected}
+            names = _planned_alarm_names(selected)
+            without_software = _planned_alarm_names(
+                get_standard_commands("H3C", model=_LAB_MODEL)
+            )
+            unregistered = _planned_alarm_names(
+                get_standard_commands("H3C", model="S9999-NEW")
+            )
         self.assertNotIn("alarm", table)
         self.assertEqual(table["alarm_now"], "display alarm now")
         self.assertEqual(table["alarm_extra"], "display alarm extra")
         self.assertEqual(names, ("alarm_now", "alarm_extra"))
         self.assertEqual(without_software, ("alarm",))
         self.assertEqual(unregistered, ("alarm",))
-        self.assertEqual(section_command_names("H3C", "alarms", (), _LAB_MODEL), ())
+        # An empty declared alarm chain stays empty. The planned table with
+        # its alarms rows removed is that chain.
+        bare = get_standard_commands("H3C", model=_LAB_MODEL)
+        self.assertEqual(
+            _planned_alarm_names(
+                [command for command in bare if command.section != "alarms"]
+            ),
+            (),
+        )
 
     def test_blank_verified_software_never_selects(self) -> None:
         blank = SeriesProfile(
@@ -424,12 +444,8 @@ class TestSeriesCommandSelection(unittest.TestCase):
                 (c.name, c.command)
                 for c in get_standard_commands("H3C", model=_LAB_MODEL, software="fixture")
             ]
-            names = section_command_names(
-                "H3C",
-                "alarms",
-                H3C_ALARM_CANDIDATES,
-                _LAB_MODEL,
-                software="fixture",
+            names = _planned_alarm_names(
+                get_standard_commands("H3C", model=_LAB_MODEL, software="fixture")
             )
         self.assertEqual(edited, plain)
         self.assertEqual(names, H3C_ALARM_CANDIDATES)
@@ -456,13 +472,7 @@ class TestSeriesCommandSelection(unittest.TestCase):
         )
         with _extra_series(h3c_bad):
             selected = get_standard_commands("H3C", model=_LAB_MODEL, software="fixture")
-            alarm_names = section_command_names(
-                "H3C",
-                "alarms",
-                H3C_ALARM_CANDIDATES,
-                _LAB_MODEL,
-                software="fixture",
-            )
+            alarm_names = _planned_alarm_names(selected)
         collected = {c.name: c.command for c in selected}
         self.assertEqual(collected["logbuffer"], "display logbuffer size 50")
         self.assertEqual(collected["alarm"], "display alarm")
@@ -554,13 +564,7 @@ class TestSeriesCommandSelection(unittest.TestCase):
         plain = get_standard_commands("H3C", model=_LAB_MODEL, software="fixture")
         with _extra_series(bad):
             edited = get_standard_commands("H3C", model=_LAB_MODEL, software="fixture")
-            names = section_command_names(
-                "H3C",
-                "alarms",
-                H3C_ALARM_CANDIDATES,
-                _LAB_MODEL,
-                software="fixture",
-            )
+            names = _planned_alarm_names(edited)
         self.assertEqual(
             [(c.name, c.command, c.section) for c in edited],
             [(c.name, c.command, c.section) for c in plain],
@@ -603,13 +607,7 @@ class TestSeriesCommandSelection(unittest.TestCase):
         )
         with _extra_series(logs_append, alarm_rename):
             edited = get_standard_commands("H3C", model=_LAB_MODEL, software="fixture")
-            names = section_command_names(
-                "H3C",
-                "alarms",
-                H3C_ALARM_CANDIDATES,
-                _LAB_MODEL,
-                software="fixture",
-            )
+            names = _planned_alarm_names(edited)
         collected = {c.name: c.command for c in edited}
         self.assertEqual(collected["alarm"], "display alarm")
         self.assertEqual(collected["logfile"], "display logfile")
@@ -694,21 +692,40 @@ class TestSeriesCommandSelection(unittest.TestCase):
         before the command table changes. ``capabilities`` does not keep a
         second copy of that set.
         """
+        import ast
+
         import aion.profiles.capabilities as capabilities
 
         self.assertFalse(hasattr(capabilities, "RENAME_PLUMBED_SECTIONS"))
+        self.assertFalse(hasattr(capabilities, "section_command_names"))
         plugin = H3CPlugin()
         self.assertEqual(plugin.plumbed_sections(), h3c_plumbed_inputs())
         self.assertEqual(set(h3c_plumbed_inputs()), {"alarms"})
         src = _ROOT / "src"
-        callers: list[str] = []
+        capabilities_tree = ast.parse(
+            (src / "aion" / "profiles" / "capabilities.py").read_text(encoding="utf-8")
+        )
+        defined = {
+            node.name
+            for node in capabilities_tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+        self.assertNotIn("section_command_names", defined)
+        self.assertNotIn("_rename_plumbed", defined)
+        self.assertNotIn("_vendor_standard_commands", defined)
+        owners: list[str] = []
         for path in sorted(src.rglob("*.py")):
-            if path.name == "capabilities.py":
-                continue
-            text = path.read_text(encoding="utf-8")
-            if "section_command_names(" in text:
-                callers.append(path.relative_to(src).as_posix())
-        self.assertEqual(callers, ["aion/vendors/h3c.py"])
+            module = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(module):
+                if not isinstance(node, ast.FunctionDef):
+                    continue
+                for child in ast.walk(node):
+                    if not isinstance(child, ast.Return) or not isinstance(child.value, ast.Dict):
+                        continue
+                    for value in child.value.values:
+                        if isinstance(value, ast.Name) and value.id == "H3C_ALARM_CANDIDATES":
+                            owners.append(f"{path.relative_to(src).as_posix()}:{node.name}")
+        self.assertEqual(owners, ["aion/parsers/h3c_standard.py:h3c_plumbed_inputs"])
         with self.assertRaises(ValueError) as caught:
             h3c_supplied_alarm_names({"logs": ("logbuffer",)})
         self.assertIn("logs", str(caught.exception))
@@ -1158,11 +1175,15 @@ class TestH3cAlarmChain(unittest.TestCase):
         outputs = {"alarm": _REJECT, _FALLBACK: _ALARM_TABLE}
         with _lab_alarm_series():
             direct = parse_h3c_standard(outputs, now=_NOW)["alarms"]
+            table = get_standard_commands(
+                "H3C", model=_LAB_MODEL, software="fixture"
+            )
             via_vendor = H3CPlugin().parse(
                 "standard",
                 outputs,
                 model=_LAB_MODEL,
                 software="fixture",
+                commands=table,
             )["alarms"]
         self.assertEqual(direct["inputs"]["alarms"], ["alarm"])
         self.assertEqual(direct["active_count"], 0)
