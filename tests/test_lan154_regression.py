@@ -48,7 +48,9 @@ _EI_MODEL = "S5120-28C-EI"
 class _FrozenDateTime(_REAL_DATETIME):
     @classmethod
     def now(cls, tz: timezone | None = None) -> datetime:
-        clock = cls(2026, 10, 27, 12, 0, tzinfo=timezone(timedelta(hours=8)))
+        # Same instant as ``_FIXED``, built as this class so ``astimezone``
+        # below still applies to the returned value.
+        clock = cls.combine(_FIXED.date(), _FIXED.timetz())
         if tz is None:
             return clock
         return _REAL_DATETIME.astimezone(clock, tz)

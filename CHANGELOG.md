@@ -7,6 +7,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-154 follow-up: Tighten review-flagged tests (2026-10-29)
+- **Scope**: tests only, from the last Droid review of PR #100. The
+  empty-chain check in `test_parser_names_follow_the_collect_edit` removed
+  the `alarms` rows and then asserted that no `alarms` rows were left, so it
+  could not fail. It now passes that table through `H3CPlugin.parse` and
+  asserts `inputs.alarms == []` and `alarm_outcome == "unevaluated"`.
+  `import ast` moves to the top of `tests/test_lan149_regression.py`.
+  `_FrozenDateTime.now` in `tests/test_lan154_regression.py` builds its
+  instant from `_FIXED` instead of repeating the literal.
+- **Unchanged**: all source under `src/`, fixtures, baselines, and expected
+  values. LAN-154 merged on main as `ecf063f` (PR #100).
+- **Tests**: `pytest tests`: 701 passed, 51 subtests. `pyright src tests`:
+  0 errors.
+
 ### LAN-154: Pass the planned command table into plugin.parse (2026-10-27)
 - **Scope** (PR #100): `collect._parse_outputs` and `_collect_profile` pass the planned
   `commands` into `plugin.parse`. `VendorPlugin.parse` gains keyword-only

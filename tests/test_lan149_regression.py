@@ -13,6 +13,7 @@ a device-id branch.
 
 from __future__ import annotations
 
+import ast
 import json
 import sys
 import tempfile
@@ -377,14 +378,18 @@ class TestSeriesCommandSelection(unittest.TestCase):
         self.assertEqual(without_software, ("alarm",))
         self.assertEqual(unregistered, ("alarm",))
         # An empty declared alarm chain stays empty. The planned table with
-        # its alarms rows removed is that chain.
-        bare = get_standard_commands("H3C", model=_LAB_MODEL)
-        self.assertEqual(
-            _planned_alarm_names(
-                [command for command in bare if command.section != "alarms"]
-            ),
-            (),
-        )
+        # its alarms rows removed is that chain, and the plugin must pass it
+        # to the parser as empty instead of restoring the candidate names.
+        bare = [
+            command
+            for command in get_standard_commands("H3C", model=_LAB_MODEL)
+            if command.section != "alarms"
+        ]
+        empty = H3CPlugin().parse(
+            "standard", {}, model=_LAB_MODEL, commands=bare
+        )["alarms"]
+        self.assertEqual(empty["inputs"]["alarms"], [])
+        self.assertEqual(empty["alarm_outcome"], "unevaluated")
 
     def test_blank_verified_software_never_selects(self) -> None:
         blank = SeriesProfile(
@@ -692,8 +697,6 @@ class TestSeriesCommandSelection(unittest.TestCase):
         before the command table changes. ``capabilities`` does not keep a
         second copy of that set.
         """
-        import ast
-
         import aion.profiles.capabilities as capabilities
 
         self.assertFalse(hasattr(capabilities, "RENAME_PLUMBED_SECTIONS"))
