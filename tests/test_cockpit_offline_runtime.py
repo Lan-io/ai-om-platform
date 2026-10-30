@@ -74,7 +74,7 @@ class TestFrontendDistCommitted(unittest.TestCase):
         index = _ROOT / "frontend" / "dist" / "index.html"
         self.assertTrue(index.is_file())
         html = index.read_text(encoding="utf-8")
-        self.assertIn("AI-OM", html)
+        self.assertIn("AION", html)
 
     def test_gitignore_tracks_frontend_dist_not_node_modules(self) -> None:
         gitignore = (_ROOT / ".gitignore").read_text(encoding="utf-8")

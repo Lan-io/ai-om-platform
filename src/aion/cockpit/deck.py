@@ -1,8 +1,8 @@
-"""Cockpit v2 read model (LAN-155): full-fidelity, read-only views of on-disk data.
+"""Cockpit read model (LAN-155): full-fidelity, read-only views of on-disk data.
 
 Consumer side only. Reads data/<day>/<device>/*.json, data/<day>/summary_*.json,
 reports/<day>/analysis.json and the inventory. Display status and risk level come
-from ``read_model.assemble_day`` so v1 and v2 never disagree.
+from ``read_model.assemble_day`` (the same rules the sqlite index records).
 
 Never returns raw/ text, config backup bodies, SSH credential fields, or local
 absolute paths. Does not collect, does not call a model, does not write files.

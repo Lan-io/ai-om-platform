@@ -26,22 +26,12 @@ from aion.cockpit.deck import (
     list_available_days,
 )
 from aion.cockpit.index import parse_iso_date
-from aion.cockpit.read_model import (
-    assemble_device,
-    assemble_device_history,
-    assemble_history,
-    assemble_overview,
-    assemble_day,
-    clamp_history_days,
-)
+from aion.cockpit.read_model import clamp_history_days
 from aion.paths import daily_inspection_html_file, registration_xlsx_file, reports_day_dir
 
 BIND_HOST = "127.0.0.1"
 DEFAULT_PORT = 8766
-_DEVICE_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
-_DEVICE_PATH_RE = re.compile(r"^/api/device/([A-Za-z0-9_-]+)(/history)?$")
-_V2_DEVICE_PATH_RE = re.compile(r"^/api/v2/device/([A-Za-z0-9_-]+)(/trend)?$")
-V2_PREFIX = "/v2"
+_DEVICE_PATH_RE = re.compile(r"^/api/device/([A-Za-z0-9_-]+)(/trend)?$")
 _EXPORT_TYPES = {
     "daily_inspection.html": ("text/html; charset=utf-8", daily_inspection_html_file),
     "registration.xlsx": (
@@ -57,7 +47,6 @@ _SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'self'",
 }
 FRONTEND_DIST_REL = Path("frontend") / "dist"
-FRONTEND_V2_DIST_REL = Path("frontend-v2") / "dist"
 _FORBIDDEN_STATIC_ROOTS = frozenset(
     {"raw", "data", "backups", "reports", "logs", "temp"}
 )
@@ -148,27 +137,16 @@ def resolve_export_file(root: Path, day: date, name: str) -> Path | None:
     return target
 
 
-def frontend_dist(root: Path, dist_rel: Path = FRONTEND_DIST_REL) -> Path:
-    return (root / dist_rel).resolve()
+def frontend_dist(root: Path) -> Path:
+    return (root / FRONTEND_DIST_REL).resolve()
 
 
-def _frontend_missing(dist_rel: Path = FRONTEND_DIST_REL) -> ApiResponse:
-    if dist_rel != FRONTEND_DIST_REL:
-        return _json_body(
-            {
-                "error": "frontend_missing",
-                "message": (
-                    f"{dist_rel.as_posix()} 不存在。驾驶舱 v2 页面随仓库提交；"
-                    "请 git pull。采集机不要安装 Node，不要跑 npm。"
-                ),
-                "api": "/api/v2/days",
-            }
-        )
+def _frontend_missing() -> ApiResponse:
     return _json_body(
         {
             "error": "frontend_missing",
             "message": (
-                "frontend/dist 不存在。工作台页面随仓库提交；"
+                "frontend/dist 不存在。驾驶舱页面随仓库提交；"
                 "请 git pull 检出含 frontend/dist 的提交。"
                 "采集机不要安装 Node，不要跑 npm。"
                 "JSON API 仍可用。"
@@ -178,7 +156,7 @@ def _frontend_missing(dist_rel: Path = FRONTEND_DIST_REL) -> ApiResponse:
                 "开发机改页面源码后：cd frontend && npm ci && npm run build，"
                 "并把 frontend/dist 一并提交。"
             ),
-            "api": "/api/overview",
+            "api": "/api/days",
         }
     )
 
@@ -211,9 +189,7 @@ def _file_response(path: Path) -> ApiResponse:
     return ApiResponse(status=200, body=body, content_type=_content_type_for(path))
 
 
-def serve_frontend(
-    root: Path, path: str, *, dist_rel: Path = FRONTEND_DIST_REL
-) -> ApiResponse:
+def serve_frontend(root: Path, path: str) -> ApiResponse:
     """Serve a frontend dist. Missing dist is a structured 200, never 500.
 
     URL prefixes raw/ data/ backups/ reports/ logs/ temp/ are never hosted.
@@ -222,16 +198,16 @@ def serve_frontend(
     if parts and parts[0] in _FORBIDDEN_STATIC_ROOTS:
         return _error(404, "not_found", "path not found", path=path)
 
-    dist = frontend_dist(root, dist_rel)
+    dist = frontend_dist(root)
     if not dist.is_dir():
-        return _frontend_missing(dist_rel)
+        return _frontend_missing()
 
     rel = "/".join(parts)
     if rel == "":
         index = dist / "index.html"
         if index.is_file():
             return _file_response(index)
-        return _frontend_missing(dist_rel)
+        return _frontend_missing()
 
     candidate = (dist / rel).resolve()
     try:
@@ -249,10 +225,10 @@ def serve_frontend(
     index = dist / "index.html"
     if index.is_file():
         return _file_response(index)
-    return _frontend_missing(dist_rel)
+    return _frontend_missing()
 
 
-def _dispatch_v2(
+def _dispatch_api(
     root: Path,
     path: str,
     query: dict[str, list[str]],
@@ -260,24 +236,24 @@ def _dispatch_v2(
     today: date,
     program_root: Path,
 ) -> ApiResponse:
-    """Cockpit v2 JSON (LAN-155). GET only; same date/days validation as v1."""
-    if path == "/api/v2/days":
+    """Cockpit JSON (LAN-155). GET only; date / days validated before any read."""
+    if path == "/api/days":
         return _json_body(list_available_days(root))
 
     day = _parse_date(_first(query, "date"), today=today)
     if isinstance(day, ApiResponse):
         return day
 
-    if path == "/api/v2/fleet":
+    if path == "/api/fleet":
         return _json_body(assemble_fleet(root, day, program_root=program_root))
 
-    if path == "/api/v2/timeline":
+    if path == "/api/timeline":
         days = _parse_days(_first(query, "days"))
         if isinstance(days, ApiResponse):
             return days
         return _json_body(assemble_timeline(root, day, days, program_root=program_root))
 
-    match = _V2_DEVICE_PATH_RE.fullmatch(path)
+    match = _DEVICE_PATH_RE.fullmatch(path)
     if match:
         device_id = match.group(1)
         if match.group(2):
@@ -331,80 +307,8 @@ def dispatch(
 
     query = parse_qs(parsed.query, keep_blank_values=True)
 
-    if path.startswith("/api/v2/"):
-        return _dispatch_v2(
-            root, path, query, today=today, program_root=program_root
-        )
-
-    if path == V2_PREFIX or path.startswith(V2_PREFIX + "/"):
-        return serve_frontend(
-            program_root, path[len(V2_PREFIX) :], dist_rel=FRONTEND_V2_DIST_REL
-        )
-
-    if path == "/api/overview":
-        day = _parse_date(_first(query, "date"), today=today)
-        if isinstance(day, ApiResponse):
-            return day
-        return _json_body(assemble_overview(root, day, program_root=program_root))
-
-    if path == "/api/day":
-        day = _parse_date(_first(query, "date"), today=today)
-        if isinstance(day, ApiResponse):
-            return day
-        return _json_body(
-            assemble_day(
-                root, day, program_root=program_root, load_details=False
-            ).to_dict()
-        )
-
-    if path == "/api/history":
-        day = _parse_date(_first(query, "date"), today=today)
-        if isinstance(day, ApiResponse):
-            return day
-        days = _parse_days(_first(query, "days"))
-        if isinstance(days, ApiResponse):
-            return days
-        return _json_body(assemble_history(root, day, days, program_root=program_root))
-
-    device_match = _DEVICE_PATH_RE.fullmatch(path)
-    if device_match:
-        device_id = device_match.group(1)
-        if not _DEVICE_ID_RE.fullmatch(device_id):
-            return _error(404, "not_found", "path not found", path=path)
-        day = _parse_date(_first(query, "date"), today=today)
-        if isinstance(day, ApiResponse):
-            return day
-        if device_match.group(2):
-            days = _parse_days(_first(query, "days"))
-            if isinstance(days, ApiResponse):
-                return days
-            payload = assemble_device_history(
-                root, device_id, day, days, program_root=program_root
-            )
-            if payload is None:
-                return _error(
-                    404,
-                    "unknown_device",
-                    "device is not in inventory or index",
-                    device_id=device_id,
-                    date=day.isoformat(),
-                )
-            return _json_body(payload)
-        item = assemble_device(
-            root, day, device_id, program_root=program_root, load_details=True
-        )
-        if item is None:
-            return _error(
-                404,
-                "unknown_device",
-                "device is not in inventory or that day's read model",
-                device_id=device_id,
-                date=day.isoformat(),
-            )
-        return _json_body(item.to_dict())
-
     if path == "/api" or path.startswith("/api/"):
-        return _error(404, "not_found", "path not found", path=path)
+        return _dispatch_api(root, path, query, today=today, program_root=program_root)
 
     if path.startswith("/export/"):
         name = path[len("/export/") :]

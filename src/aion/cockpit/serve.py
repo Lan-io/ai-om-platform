@@ -83,9 +83,8 @@ def main(argv: list[str] | None = None) -> int:
     bind_host, bind_port = httpd.server_address[:2]
     dist = program_root / "frontend" / "dist"
     print(f"[ok] cockpit http://{bind_host}:{bind_port}")
-    print("[ok] GET /api/overview /api/day /api/device/{id} /api/history")
+    print("[ok] GET /api/days /api/fleet /api/timeline /api/device/{id}[/trend]")
     print("[ok] GET /export/daily_inspection.html /export/registration.xlsx")
-    print("[ok] GET /v2/  cockpit v2 (LAN-155); /api/v2/days /fleet /timeline /device/{id}[/trend]")
     if dist.is_dir():
         print(f"[ok] GET /  <- {dist}")
     else:

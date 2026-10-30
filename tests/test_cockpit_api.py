@@ -1,4 +1,4 @@
-"""LAN-48 cockpit read-model / API: temp-dir fixtures, no SSH, no --all collect."""
+"""Cockpit read model / API contract (LAN-48, routes per LAN-155): temp dirs, no SSH, no collect."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ if str(_SRC) not in sys.path:
 from aion.cockpit.api import BIND_HOST, dispatch, serve  # noqa: E402
 from aion.cockpit.cli import main as rebuild_main  # noqa: E402
 from aion.cockpit.index import SCHEMA_VERSION, rebuild_index  # noqa: E402
-from aion.cockpit.read_model import assemble_day, assemble_overview  # noqa: E402
+from aion.cockpit.read_model import assemble_day  # noqa: E402
 from aion.cockpit.serve import main as serve_main  # noqa: E402
 from aion.paths import cockpit_index_file  # noqa: E402
 
@@ -201,6 +201,10 @@ def _by_id(devices: list[dict]) -> dict[str, dict]:
     return {row["device_id"]: row for row in devices}
 
 
+def _day_counts(root: Path, day: date) -> dict:
+    return assemble_day(root, day).to_dict(include_devices=False)
+
+
 class TestCockpitReadModel(unittest.TestCase):
     def test_schema_version_unchanged(self) -> None:
         self.assertEqual(SCHEMA_VERSION, "2")
@@ -241,7 +245,7 @@ class TestCockpitReadModel(unittest.TestCase):
                 },
             )
             rebuild_index(root, day=date(2026, 9, 1))
-            overview = assemble_overview(root, date(2026, 9, 1))
+            overview = _day_counts(root, date(2026, 9, 1))
             self.assertIsNone(overview["counts"]["high_risk"])
             self.assertIsNone(overview["counts"]["info"])
             self.assertIsNone(overview["counts"]["risk_total"])
@@ -258,7 +262,7 @@ class TestCockpitReadModel(unittest.TestCase):
             root = Path(tmp)
             _write_json(root / "docs" / "device-inventory.json", _inventory())
             rebuild_index(root, day=date(2026, 1, 1))
-            overview = assemble_overview(root, date(2026, 1, 1))
+            overview = _day_counts(root, date(2026, 1, 1))
             self.assertEqual(overview["day_status"], "no_data")
             self.assertIsNone(overview["counts"]["attempted"])
             self.assertIsNone(overview["counts"]["high_risk"])
@@ -272,39 +276,36 @@ class TestCockpitAPIDispatch(unittest.TestCase):
             root = Path(tmp)
             _normal_day(root)
             self.assertEqual(rebuild_main(["--date", "2026-09-15", "--root", str(root)]), 0)
-            overview = _json_of(
-                dispatch(root, "GET", "/api/overview?date=2026-09-15")
-            )
-            self.assertEqual(overview["date"], "2026-09-15")
-            self.assertIn("attention", overview)
-            self.assertEqual(overview["counts"]["high_risk"], 2)
-            self.assertEqual(overview["counts"]["info"], 1)
-            self.assertEqual(overview["counts"]["risk_total"], 3)
-            self.assertTrue(overview["exports"]["daily_inspection_html"])
-            day_body = _json_of(dispatch(root, "GET", "/api/day?date=2026-09-15"))
-            devices = _by_id(day_body["devices"])
-            self.assertEqual(devices["dev-fail"]["status"], "collect_failed")
-            self.assertNotIn("analysis.json", json.dumps(day_body))
+            fleet = _json_of(dispatch(root, "GET", "/api/fleet?date=2026-09-15"))
+            self.assertEqual(fleet["date"], "2026-09-15")
+            counts = fleet["day"]["counts"]
+            self.assertEqual(counts["high_risk"], 2)
+            self.assertEqual(counts["info"], 1)
+            self.assertEqual(counts["risk_total"], 3)
+            self.assertTrue(fleet["day"]["exports"]["daily_inspection_html"])
+            cards = _by_id(fleet["devices"])
+            self.assertEqual(cards["dev-fail"]["status"], "collect_failed")
+            self.assertNotIn("analysis.json", json.dumps(fleet["day"]))
             device = _json_of(
                 dispatch(root, "GET", "/api/device/dev-p3?date=2026-09-15")
             )
-            self.assertEqual(device["status"], "info")
-            self.assertEqual(device["risks"][0]["trend_status"], "new")
-            self.assertNotIn("deduction", device["risks"][0])
-            history = _json_of(
+            self.assertEqual(device["day_item"]["status"], "info")
+            self.assertEqual(device["day_item"]["risks"][0]["trend_status"], "new")
+            self.assertNotIn("deduction", device["day_item"]["risks"][0])
+            trend = _json_of(
                 dispatch(
                     root,
                     "GET",
-                    "/api/device/dev-ok/history?date=2026-09-15&days=3",
+                    "/api/device/dev-ok/trend?date=2026-09-15&days=3",
                 )
             )
-            self.assertEqual(len(history["history"]), 3)
-            self.assertEqual(history["history"][-1]["status"], "healthy")
-            self.assertEqual(history["history"][0]["status"], "no_data")
-            matrix = _json_of(
-                dispatch(root, "GET", "/api/history?date=2026-09-15&days=2")
+            self.assertEqual(len(trend["points"]), 3)
+            self.assertEqual(trend["points"][-1]["status"], "healthy")
+            self.assertEqual(trend["points"][0]["status"], "no_data")
+            timeline = _json_of(
+                dispatch(root, "GET", "/api/timeline?date=2026-09-15&days=2")
             )
-            self.assertEqual(matrix["days"], ["2026-09-14", "2026-09-15"])
+            self.assertEqual(timeline["matrix"]["days"], ["2026-09-14", "2026-09-15"])
             html = dispatch(
                 root, "GET", "/export/daily_inspection.html?date=2026-09-15"
             )
@@ -320,9 +321,9 @@ class TestCockpitAPIDispatch(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _write_json(root / "docs" / "device-inventory.json", _inventory())
-            response = dispatch(root, "GET", "/api/overview?date=2026-02-02")
+            response = dispatch(root, "GET", "/api/fleet?date=2026-02-02")
             self.assertEqual(response.status, 200)
-            body = _json_of(response)
+            body = _json_of(response)["day"]
             self.assertEqual(body["day_status"], "no_data")
             self.assertIsNone(body["counts"]["high_risk"])
             self.assertFalse(cockpit_index_file(root).exists())
@@ -353,7 +354,7 @@ class TestCockpitAPIDispatch(unittest.TestCase):
 
     def test_invalid_date_is_400(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            response = dispatch(Path(tmp), "GET", "/api/day?date=2026/09/15")
+            response = dispatch(Path(tmp), "GET", "/api/fleet?date=2026/09/15")
             self.assertEqual(response.status, 400)
             self.assertEqual(_json_of(response)["error"], "invalid_date")
 
@@ -377,7 +378,7 @@ class TestCockpitAPIDispatch(unittest.TestCase):
                 thread = threading.Thread(target=httpd.serve_forever, daemon=True)
                 thread.start()
                 with urllib.request.urlopen(
-                    f"http://127.0.0.1:{port}/api/overview?date=2026-09-15",
+                    f"http://127.0.0.1:{port}/api/fleet?date=2026-09-15",
                     timeout=5,
                 ) as resp:
                     payload = json.loads(resp.read().decode("utf-8"))
@@ -395,7 +396,7 @@ class TestCockpitAPIDispatch(unittest.TestCase):
                 httpd.server_close()
 
     def test_malformed_analysis_api_not_healthy(self) -> None:
-        """When analysis.json is malformed, overview and /api/day must never report healthy."""
+        """When analysis.json is malformed, /api/fleet must never report healthy."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             day_str = "2026-09-15"
@@ -428,28 +429,17 @@ class TestCockpitAPIDispatch(unittest.TestCase):
             )
             rebuild_index(root, day=day)
 
-            # Test /api/overview
-            resp_overview = dispatch(root, "GET", f"/api/overview?date={day_str}")
-            self.assertEqual(resp_overview.status, 200)
-            data_overview = _json_of(resp_overview)
-            self.assertFalse(data_overview["has_analysis"])
-            self.assertIsNone(data_overview["counts"]["high_risk"])
-            self.assertIsNone(data_overview["counts"]["info"])
-            self.assertIsNone(data_overview["counts"]["risk_total"])
-            self.assertNotEqual(data_overview["day_status"], "healthy")
-            self.assertEqual(data_overview["day_status"], "not_run")
-
-            # Test /api/day
-            resp_day = dispatch(root, "GET", f"/api/day?date={day_str}")
-            self.assertEqual(resp_day.status, 200)
-            data_day = _json_of(resp_day)
+            response = dispatch(root, "GET", f"/api/fleet?date={day_str}")
+            self.assertEqual(response.status, 200)
+            fleet = _json_of(response)
+            data_day = fleet["day"]
             self.assertFalse(data_day["has_analysis"])
             self.assertIsNone(data_day["counts"]["high_risk"])
             self.assertIsNone(data_day["counts"]["info"])
             self.assertIsNone(data_day["counts"]["risk_total"])
             self.assertNotEqual(data_day["day_status"], "healthy")
             self.assertEqual(data_day["day_status"], "not_run")
-            dev_map = {d["device_id"]: d for d in data_day["devices"]}
+            dev_map = _by_id(fleet["devices"])
             self.assertIn("dev-ok", dev_map)
             self.assertNotEqual(dev_map["dev-ok"]["status"], "healthy")
             self.assertEqual(dev_map["dev-ok"]["status"], "not_run")

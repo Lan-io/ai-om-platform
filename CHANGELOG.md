@@ -7,21 +7,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-### LAN-155: Cockpit v2 — independent multi-page cockpit (2026-10-30)
-- **Added**: `frontend-v2/` (React + Vite, hand-drawn SVG charts, offline Geist fonts,
-  light/dark themes), served at `/v2/` with SPA fallback; `frontend-v2/dist` committed.
-  Pages: entry gate `/v2/` (no fleet data) → home `/v2/home` → overview, fleet, risk
-  ledger, timeline, operations, device dossier.
-- **Added**: `src/aion/cockpit/deck.py` + read-only `GET /api/v2/days|fleet|timeline`,
-  `/api/v2/device/{id}[/trend]`. Consumes every analysis.json section, all per-device
-  JSON (identity, clock, resources/slots, stack, environment, interfaces, alarms/logs,
-  config_backup, meta_basic/standard) and summary_basic/standard; status and risk level
-  reuse `read_model.assemble_day`.
-- **Boundary**: v1 `/` and `/api/*` unchanged. No raw/ text, cfg bodies, SSH credential
-  fields or local paths returned. No collect, no model, no new Python dependency.
-- **Docs**: `conventions.md` (v2 reads per-device JSON, unlike v1), `ops-windows-cockpit.md`.
-- **Verified**: `tests/test_cockpit_v2.py` (21); full pytest 722 passed, pyright 0 errors;
-  API sweep over all 79 archived days × 22 devices with live data; browser pass, no JS errors.
+### LAN-155: Cockpit rebuilt and promoted to `/` (2026-10-30)
+- **Added**: new `frontend/` (React + Vite, hand-drawn SVG charts, offline Geist fonts, light/dark),
+  dist committed. Pages: entry gate `/` (no fleet data) → home `/home` → overview, fleet, risk
+  ledger, timeline, operations, device dossier. Factory-style buttons (invert + sliding hatch).
+- **Added**: `src/aion/cockpit/deck.py`; read-only `GET /api/days|fleet|timeline`,
+  `/api/device/{id}[/trend]`. Consumes every analysis.json section, all per-device JSON and
+  summary_basic/standard; status and risk level reuse `read_model.assemble_day`.
+- **Removed**: old workbench UI, `/api/overview|day|history`, `/api/device/{id}/history`,
+  `read_model.assemble_overview|assemble_device|assemble_device_history`, its UI-source tests
+  (behavior, dashboard, day, density, device, polish) and `.agents/skills/verify-cockpit`.
+- **Kept**: sqlite index, rebuild CLI, daily batch, `/export/*`, 127.0.0.1-only bind, CSP.
+  Read-model contracts ported to the new routes (`test_cockpit_api|quality|deck`, LAN-123).
+- **Boundary**: no raw/ text, cfg bodies, SSH credential fields or local paths returned.
+- **Verified**: full pytest + pyright 0 errors; browser pass over every route, no JS errors.
 
 ### Docs: Refresh and restructure droid-wiki (2026-10-29, no Linear ticket)
 - **Changed**: `droid-wiki/` re-synced to main `b9a8584` (was `d007dd5`). Vendor
