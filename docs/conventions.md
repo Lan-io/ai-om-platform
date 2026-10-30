@@ -206,6 +206,13 @@ python scripts/serve_cockpit_api.py --port 8766
   `reports/`。退出码：`0` 进程结束 / `2` 参数错误。无 `run_cockpit.py` / 无 8765。采集机启动 = 拉代码 + `.venv` +
   `run_cockpit_api.ps1`，见 `docs/ops-windows-cockpit.md`。换机见 `docs/ops-windows-migrate.md`。离线许可见上文「离线许可」；默认不强制，失败则不听端口。
   工作台行为由 `tests/test_cockpit_behavior.py` 锁住（LAN-69；无 Playwright）。
+- 驾驶舱 v2（LAN-155，验收中，与上条并存）：同一进程额外提供 `GET /v2/`（`frontend-v2/dist`）与只读 JSON
+  `GET /api/v2/days|fleet|timeline`、`GET /api/v2/device/{id}`、`GET /api/v2/device/{id}/trend`
+  （`src/aion/cockpit/deck.py`）。
+  **与 v1 的差异**：v2 为了消费全部采集结果，读取 `data/YYYY-MM-DD/<id>/*.json` 结构化文件与 `summary_*.json`；
+  仍不读 `raw/`、不读 `backups/*.cfg` 正文，不返回 SSH 凭据字段（`username` / `auth_method` / `ssh_key` / `ssh_port`）
+  与本机绝对路径（`*_path` / `*_dir`）。显示状态与风险级别复用 `read_model.assemble_day`，不另算。
+  行为由 `tests/test_cockpit_v2.py` 锁住。v1 的 `/`、`/api/*` 不变。
 
 ### 驾驶舱前端（LAN-49 / LAN-79）
 
@@ -219,6 +226,9 @@ cd frontend
 npm ci
 npm run build
 ```
+
+驾驶舱 v2 源码在 `frontend-v2/`（React + Vite，自绘 SVG 图表，字体随包离线），`frontend-v2/dist/` 同样随仓库提交；
+改源码后在 `frontend-v2` 目录执行同样的 `npm ci` / `npm run build`。
 
 根目录 `.gitignore` 用 `/dist/` 只忽略仓库根 Python 打包产物，不误伤 `frontend/dist`。`node_modules/` 仍不入库。本机之后只跑 Python：
 

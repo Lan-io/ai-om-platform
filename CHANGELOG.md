@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-155: Cockpit v2 — independent multi-page cockpit (2026-10-30)
+- **Added**: `frontend-v2/` (React + Vite, hand-drawn SVG charts, offline Geist fonts,
+  light/dark themes), served at `/v2/` with SPA fallback; `frontend-v2/dist` committed.
+  Pages: landing → overview, fleet, risk ledger, timeline, operations, device dossier.
+- **Added**: `src/aion/cockpit/deck.py` + read-only `GET /api/v2/days|fleet|timeline`,
+  `/api/v2/device/{id}[/trend]`. Consumes every analysis.json section, all per-device
+  JSON (identity, clock, resources/slots, stack, environment, interfaces, alarms/logs,
+  config_backup, meta_basic/standard) and summary_basic/standard; status and risk level
+  reuse `read_model.assemble_day`.
+- **Boundary**: v1 `/` and `/api/*` unchanged. No raw/ text, cfg bodies, SSH credential
+  fields or local paths returned. No collect, no model, no new Python dependency.
+- **Docs**: `conventions.md` (v2 reads per-device JSON, unlike v1), `ops-windows-cockpit.md`.
+- **Verified**: `tests/test_cockpit_v2.py` (21); full pytest 722 passed, pyright 0 errors;
+  API sweep over all 79 archived days × 22 devices with live data; browser pass, no JS errors.
+
 ### Docs: Refresh and restructure droid-wiki (2026-10-29, no Linear ticket)
 - **Changed**: `droid-wiki/` re-synced to main `b9a8584` (was `d007dd5`). Vendor
   registry, collection, parser and day-loading pages now describe series command

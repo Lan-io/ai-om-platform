@@ -17,6 +17,14 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
+from aion.cockpit.deck import (
+    DEVICE_TREND_DEFAULT_DAYS,
+    assemble_device_dossier,
+    assemble_device_trend,
+    assemble_fleet,
+    assemble_timeline,
+    list_available_days,
+)
 from aion.cockpit.index import parse_iso_date
 from aion.cockpit.read_model import (
     assemble_device,
@@ -32,6 +40,8 @@ BIND_HOST = "127.0.0.1"
 DEFAULT_PORT = 8766
 _DEVICE_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 _DEVICE_PATH_RE = re.compile(r"^/api/device/([A-Za-z0-9_-]+)(/history)?$")
+_V2_DEVICE_PATH_RE = re.compile(r"^/api/v2/device/([A-Za-z0-9_-]+)(/trend)?$")
+V2_PREFIX = "/v2"
 _EXPORT_TYPES = {
     "daily_inspection.html": ("text/html; charset=utf-8", daily_inspection_html_file),
     "registration.xlsx": (
@@ -47,6 +57,7 @@ _SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'self'",
 }
 FRONTEND_DIST_REL = Path("frontend") / "dist"
+FRONTEND_V2_DIST_REL = Path("frontend-v2") / "dist"
 _FORBIDDEN_STATIC_ROOTS = frozenset(
     {"raw", "data", "backups", "reports", "logs", "temp"}
 )
@@ -137,11 +148,22 @@ def resolve_export_file(root: Path, day: date, name: str) -> Path | None:
     return target
 
 
-def frontend_dist(root: Path) -> Path:
-    return (root / FRONTEND_DIST_REL).resolve()
+def frontend_dist(root: Path, dist_rel: Path = FRONTEND_DIST_REL) -> Path:
+    return (root / dist_rel).resolve()
 
 
-def _frontend_missing() -> ApiResponse:
+def _frontend_missing(dist_rel: Path = FRONTEND_DIST_REL) -> ApiResponse:
+    if dist_rel != FRONTEND_DIST_REL:
+        return _json_body(
+            {
+                "error": "frontend_missing",
+                "message": (
+                    f"{dist_rel.as_posix()} 不存在。驾驶舱 v2 页面随仓库提交；"
+                    "请 git pull。采集机不要安装 Node，不要跑 npm。"
+                ),
+                "api": "/api/v2/days",
+            }
+        )
     return _json_body(
         {
             "error": "frontend_missing",
@@ -189,8 +211,10 @@ def _file_response(path: Path) -> ApiResponse:
     return ApiResponse(status=200, body=body, content_type=_content_type_for(path))
 
 
-def serve_frontend(root: Path, path: str) -> ApiResponse:
-    """Serve frontend/dist. Missing dist is a structured 200, never 500.
+def serve_frontend(
+    root: Path, path: str, *, dist_rel: Path = FRONTEND_DIST_REL
+) -> ApiResponse:
+    """Serve a frontend dist. Missing dist is a structured 200, never 500.
 
     URL prefixes raw/ data/ backups/ reports/ logs/ temp/ are never hosted.
     """
@@ -198,16 +222,16 @@ def serve_frontend(root: Path, path: str) -> ApiResponse:
     if parts and parts[0] in _FORBIDDEN_STATIC_ROOTS:
         return _error(404, "not_found", "path not found", path=path)
 
-    dist = frontend_dist(root)
+    dist = frontend_dist(root, dist_rel)
     if not dist.is_dir():
-        return _frontend_missing()
+        return _frontend_missing(dist_rel)
 
     rel = "/".join(parts)
     if rel == "":
         index = dist / "index.html"
         if index.is_file():
             return _file_response(index)
-        return _frontend_missing()
+        return _frontend_missing(dist_rel)
 
     candidate = (dist / rel).resolve()
     try:
@@ -225,7 +249,67 @@ def serve_frontend(root: Path, path: str) -> ApiResponse:
     index = dist / "index.html"
     if index.is_file():
         return _file_response(index)
-    return _frontend_missing()
+    return _frontend_missing(dist_rel)
+
+
+def _dispatch_v2(
+    root: Path,
+    path: str,
+    query: dict[str, list[str]],
+    *,
+    today: date,
+    program_root: Path,
+) -> ApiResponse:
+    """Cockpit v2 JSON (LAN-155). GET only; same date/days validation as v1."""
+    if path == "/api/v2/days":
+        return _json_body(list_available_days(root))
+
+    day = _parse_date(_first(query, "date"), today=today)
+    if isinstance(day, ApiResponse):
+        return day
+
+    if path == "/api/v2/fleet":
+        return _json_body(assemble_fleet(root, day, program_root=program_root))
+
+    if path == "/api/v2/timeline":
+        days = _parse_days(_first(query, "days"))
+        if isinstance(days, ApiResponse):
+            return days
+        return _json_body(assemble_timeline(root, day, days, program_root=program_root))
+
+    match = _V2_DEVICE_PATH_RE.fullmatch(path)
+    if match:
+        device_id = match.group(1)
+        if match.group(2):
+            raw_days = _first(query, "days")
+            days = _parse_days(raw_days) if raw_days else DEVICE_TREND_DEFAULT_DAYS
+            if isinstance(days, ApiResponse):
+                return days
+            trend = assemble_device_trend(
+                root, device_id, day, days, program_root=program_root
+            )
+            if trend is None:
+                return _error(
+                    404,
+                    "unknown_device",
+                    "device is not in inventory or data",
+                    device_id=device_id,
+                )
+            return _json_body(trend)
+        dossier = assemble_device_dossier(
+            root, day, device_id, program_root=program_root
+        )
+        if dossier is None:
+            return _error(
+                404,
+                "unknown_device",
+                "device is not in inventory or that day's read model",
+                device_id=device_id,
+                date=day.isoformat(),
+            )
+        return _json_body(dossier)
+
+    return _error(404, "not_found", "path not found", path=path)
 
 
 def dispatch(
@@ -246,6 +330,16 @@ def dispatch(
         return _error(405, "method_not_allowed", "only GET is supported")
 
     query = parse_qs(parsed.query, keep_blank_values=True)
+
+    if path.startswith("/api/v2/"):
+        return _dispatch_v2(
+            root, path, query, today=today, program_root=program_root
+        )
+
+    if path == V2_PREFIX or path.startswith(V2_PREFIX + "/"):
+        return serve_frontend(
+            program_root, path[len(V2_PREFIX) :], dist_rel=FRONTEND_V2_DIST_REL
+        )
 
     if path == "/api/overview":
         day = _parse_date(_first(query, "date"), today=today)

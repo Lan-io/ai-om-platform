@@ -20,6 +20,10 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
     `plugin.parse(..., commands=...)`; `section_command_names` and the
     `capabilities → vendors` edge are gone.
   - Next step: not yet defined in this repo; check Linear before starting.
+- **LAN-155** (In Progress): cockpit v2 — independent industrial-style multi-page cockpit at
+  `/v2/` (`frontend-v2/`, `/api/v2/*`, `cockpit/deck.py`). v1 `/` untouched. Reads per-device
+  `data/<day>/<id>/*.json` (structured only; no raw/, no cfg bodies). Next: owner acceptance,
+  then a separate ticket decides whether v2 replaces v1.
 - **LAN-110** (Todo): residual Basic/Standard window-overlap risk — shared lock and
   recovery coordinator deployment. See §3.
 
