@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { Loader } from "./components/ui";
 import { DeckProvider } from "./state";
+import Gate from "./pages/Gate";
 import Landing from "./pages/Landing";
 
 const Overview = lazy(() => import("./pages/Overview"));
@@ -15,7 +16,7 @@ function NotFound() {
   return (
     <div className="loader">
       <span className="label">404 · ROUTE NOT FOUND</span>
-      <Link to="/" className="btn">
+      <Link to="/home" className="btn">
         返回首页
       </Link>
     </div>
@@ -28,7 +29,8 @@ export default function App() {
       <DeckProvider>
         <Suspense fallback={<Loader text="加载模块" />}>
           <Routes>
-            <Route path="/" element={<Landing />} />
+            <Route path="/" element={<Gate />} />
+            <Route path="/home" element={<Landing />} />
             <Route path="/deck" element={<Overview />} />
             <Route path="/deck/fleet" element={<Fleet />} />
             <Route path="/deck/risks" element={<Risks />} />

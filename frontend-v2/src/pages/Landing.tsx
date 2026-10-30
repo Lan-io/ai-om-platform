@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, useResource } from "../api/client";
 import type { FleetPayload } from "../api/types";
 import { Rack, groupByRole } from "../components/Fleetviz";
@@ -12,7 +12,16 @@ export default function Landing() {
   const { date, latest, link, theme, toggleTheme, days } = useDeck();
   const fleet = useResource<FleetPayload>(latest || date ? api.fleet(latest ?? date) : null);
   const navigate = useNavigate();
+  const location = useLocation();
+  const [arriving, setArriving] = useState(() => Boolean((location.state as { fromGate?: boolean } | null)?.fromGate));
   const [now, setNow] = useState(() => new Date());
+
+  // The gate's shutter lifts away; a timer guarantees it never stays over the page.
+  useEffect(() => {
+    if (!arriving) return;
+    const t = window.setTimeout(() => setArriving(false), 900);
+    return () => window.clearTimeout(t);
+  }, [arriving]);
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 1000);
@@ -43,12 +52,13 @@ export default function Landing() {
   return (
     <div className="landing">
       <div className="landing-grid" aria-hidden />
+      {arriving && <div className="arrive-shutter" aria-hidden onAnimationEnd={() => setArriving(false)} />}
       <header className="l-top">
-        <div className="row" style={{ gap: 12 }}>
+        <Link to="/" className="row l-brand" style={{ gap: 12 }} title="返回入口">
           <BrandMark />
           <span className="brand-word">AION</span>
           <span className="label">AI-OM PLATFORM</span>
-        </div>
+        </Link>
         <div className="row l-sys">
           <span className="led blink" data-s={a ? "healthy" : "not_run"} />
           <span className="label">{a ? "SYSTEM · NOMINAL · READ-ONLY" : "WAITING FOR INDEX"}</span>

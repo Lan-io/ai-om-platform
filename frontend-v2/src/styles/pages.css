@@ -1500,3 +1500,8 @@
 .term > div:last-child {
   border-bottom: 0;
 }
+
+.l-brand {
+  color: inherit;
+  text-decoration: none;
+}

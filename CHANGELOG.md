@@ -10,7 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### LAN-155: Cockpit v2 — independent multi-page cockpit (2026-10-30)
 - **Added**: `frontend-v2/` (React + Vite, hand-drawn SVG charts, offline Geist fonts,
   light/dark themes), served at `/v2/` with SPA fallback; `frontend-v2/dist` committed.
-  Pages: landing → overview, fleet, risk ledger, timeline, operations, device dossier.
+  Pages: entry gate `/v2/` (no fleet data) → home `/v2/home` → overview, fleet, risk
+  ledger, timeline, operations, device dossier.
 - **Added**: `src/aion/cockpit/deck.py` + read-only `GET /api/v2/days|fleet|timeline`,
   `/api/v2/device/{id}[/trend]`. Consumes every analysis.json section, all per-device
   JSON (identity, clock, resources/slots, stack, environment, interfaces, alarms/logs,

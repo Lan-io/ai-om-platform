@@ -58,7 +58,7 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
   return (
     <div className="shell">
       <aside className="rail">
-        <Link to="/" className="rail-brand" title="返回首页">
+        <Link to={link("/home")} className="rail-brand" title="返回首页">
           <BrandMark />
           <span className="brand-word">AION</span>
           <span className="brand-ver">V2</span>
@@ -97,7 +97,7 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
       <div className="main">
         <header className="topbar">
           <nav className="crumbs grow">
-            <Link to="/">AION</Link>
+            <Link to={link("/home")}>AION</Link>
             {crumbs.map((c, i) => (
               <span key={i} className="row" style={{ gap: 8 }}>
                 <span className="sep">/</span>

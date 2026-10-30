@@ -456,6 +456,7 @@ class TestV2StaticHost(unittest.TestCase):
         _write(dist / "assets" / "app.js", "console.log(1)")
         _write(self.root / "frontend" / "dist" / "index.html", "<html>v1</html>")
         self.assertEqual(dispatch(self.root, "GET", "/v2/").body, b"<html>v2</html>")
+        self.assertEqual(dispatch(self.root, "GET", "/v2/home").body, b"<html>v2</html>")
         self.assertEqual(dispatch(self.root, "GET", "/v2/deck/device/dev-01").body, b"<html>v2</html>")
         js = dispatch(self.root, "GET", "/v2/assets/app.js")
         self.assertIn("javascript", js.content_type)
