@@ -19,11 +19,23 @@ export interface DayRow {
   has_analysis: boolean;
   has_daily_inspection_html: boolean;
   has_registration_xlsx: boolean;
+  /** Exports the field had for this day but a demo deployment does not publish. */
+  withheld_exports?: string[];
+}
+
+export interface Dataset {
+  mode: "local" | "demo";
+  sanitized: boolean;
+  generated_at?: string | null;
+  first_day?: string | null;
+  last_day?: string | null;
+  device_count?: number | null;
 }
 
 export interface DaysPayload {
   days: DayRow[];
   latest: string | null;
+  dataset?: Dataset;
 }
 
 export interface RiskRow {

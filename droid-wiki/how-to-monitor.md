@@ -51,11 +51,11 @@ A healthy log has a `[time] start python=… cwd=…` line, unbuffered Python ou
 
 ## The report as the network signal
 
-The daily report is the closest thing to network monitoring: health score, risk rows (P0–P3, each naming host and management IP), and `consecutive_days` for repeat problems. Watch the trend in the cockpit's 14-day matrix: a sudden score drop, a new P0, or a rising `consecutive_days` is the signal to act on. Rules: [Risk detection](features/risk-detection.md).
+The daily report is the closest thing to network monitoring: health score, risk rows (P0–P3, each naming host and management IP), and `consecutive_days` for repeat problems. Watch the trend in the cockpit timeline (status matrix and health series): a sudden score drop, a new P0, or a rising `consecutive_days` is the signal to act on. Rules: [Risk detection](features/risk-detection.md).
 
 ## Periodic validation
 
-`.agents/skills/verify-cockpit/SKILL.md` is a read-only acceptance check of the live cockpit (six items, via HTTP and a CDP browser, no Playwright, no device access). When the page, API or index disagrees with the files on disk, the item fails; the current page is never treated as the standard. Run it after cockpit changes or when a rendered day looks wrong.
+The live cockpit is checked by hand: open `http://127.0.0.1:8766/`, compare the selected day with `reports/<date>/analysis.json`, and call `GET /api/days` and `GET /api/fleet?date=...` directly. When the page, API or index disagrees with the files on disk, the files win; the current page is never treated as the standard. (The `verify-cockpit` skill covered the first workbench and was removed in LAN-155.)
 
 ## Not provided
 

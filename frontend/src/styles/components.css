@@ -3,13 +3,13 @@
 .shell {
   display: grid;
   grid-template-columns: var(--rail-w) minmax(0, 1fr);
-  min-height: 100vh;
+  min-height: var(--vh, 100vh);
 }
 
 .rail {
   position: sticky;
   top: 0;
-  height: 100vh;
+  height: var(--vh, 100vh);
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--line);

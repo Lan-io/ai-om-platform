@@ -20,10 +20,11 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
     `plugin.parse(..., commands=...)`; `section_command_names` and the
     `capabilities → vendors` edge are gone.
   - Next step: not yet defined in this repo; check Linear before starting.
-- **LAN-155** (In Review, PR #105): cockpit rebuilt and promoted — `frontend/` + `/api/days|fleet|
-  timeline|device/{id}[/trend]` (`cockpit/deck.py`) at `/`; old workbench, its routes/tests and the
-  `verify-cockpit` skill removed. Reads per-device `data/<day>/<id>/*.json` (no raw/, no cfg bodies);
-  sqlite index unchanged. Next: merge, `git pull` on the collector.
+- **LAN-155** (In Review, PR #105): cockpit rebuilt and promoted to `/` (`frontend/`, `/api/days|fleet|
+  timeline|device/{id}[/trend]`, `cockpit/deck.py`); old workbench and `verify-cockpit` removed. Final
+  polish: daily brief, responsive (phone shell, 2K/4K zoom), sanitized demo datasets
+  (`scripts/build_demo_dataset.py`, `docs/ops-cloud-demo.md`). Index schema and daily chain unchanged.
+  Next: owner review, merge, `git pull` on the collector; cloud demo deploy is a separate step.
 - **LAN-110** (Todo): residual Basic/Standard window-overlap risk — shared lock and
   recovery coordinator deployment. See §3.
 
@@ -70,6 +71,8 @@ These hold until an explicit owner decision changes them.
   rebuilt with `generate_daily_report.py` from data already on disk.
 - Pending owner decision: report-only regeneration for 2026-10-08 (no re-collection).
 - LAN-132 reader tests are synthetic; they do not prove the live dev-05 pager miss is gone.
+- Cloud demo publishes only `build_demo_dataset.py` output (leak scan clean); never the repo inventory,
+  `config/`, SSH keys or raw data. The server still binds 127.0.0.1 behind a reverse proxy.
 
 ## 4. Pitfalls (keep short; one line each)
 
@@ -112,3 +115,5 @@ More background: `droid-wiki/background/pitfalls.md`.
   (those releases reject `display alarm`; no valid fallback).
 - Cockpit acceptance skill: `verify-cockpit` (LAN-67 contract) was removed with the old
   workbench in LAN-155; open a ticket if a skill for the new pages is wanted.
+- Demo: `registration.xlsx` is withheld (binary, not sanitized); a sanitized workbook needs openpyxl
+  rewriting and its own ticket. Tile board on very wide screens still groups by role row.

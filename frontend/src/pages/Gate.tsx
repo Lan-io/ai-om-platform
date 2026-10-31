@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BrandMark } from "../components/ui";
+import { BrandMark, DatasetBadge } from "../components/ui";
 import { useDeck } from "../state";
 
 const LEAVE_MS = 520;
@@ -12,7 +12,7 @@ const LEAVE_MS = 520;
  */
 export default function Gate() {
   const navigate = useNavigate();
-  const { theme, toggleTheme } = useDeck();
+  const { theme, toggleTheme, dataset } = useDeck();
   const [leaving, setLeaving] = useState(false);
 
   const enter = useCallback(() => {
@@ -51,7 +51,7 @@ export default function Gate() {
           <span className="brand-word">AION</span>
         </div>
         <div className="gate-top-r">
-          <span className="gate-tag mono">READ-ONLY</span>
+          {dataset.mode === "demo" ? <DatasetBadge /> : <span className="gate-tag mono">READ-ONLY</span>}
           <button className="gate-theme" onClick={toggleTheme} title="切换主题" aria-label="切换主题">
             {theme === "light" ? "◐" : "◑"}
           </button>

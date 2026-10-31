@@ -19,7 +19,14 @@ export default function Fleet() {
   const [vendor, setVendor] = useState("all");
   const [role, setRole] = useState("all");
   const [status, setStatus] = useState("all");
-  const [view, setView] = useState<View>("table");
+  // Phones open on the tile board; a wide table is the desktop default.
+  const [view, setView] = useState<View>(() => {
+    try {
+      return window.matchMedia("(max-width: 900px)").matches ? "tiles" : "table";
+    } catch {
+      return "table";
+    }
+  });
 
   const devices = fleet.data?.devices ?? [];
   const vendors = useMemo(() => [...new Set(devices.map((d) => d.vendor ?? "—"))].sort(), [devices]);

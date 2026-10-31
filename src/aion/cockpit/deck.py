@@ -26,6 +26,8 @@ from aion.inventory import InventoryError, load_inventory
 from aion.paths import (
     daily_analysis_file,
     daily_inspection_html_file,
+    is_demo_root,
+    read_demo_manifest,
     data_day_dir,
     data_device_dir,
     registration_xlsx_file,
@@ -216,7 +218,8 @@ def load_inventory_full(
     root: Path, program_root: Path | None = None
 ) -> list[dict[str, Any]]:
     path = root / "docs" / "device-inventory.json"
-    if not path.is_file() and program_root is not None:
+    # A sanitized demo root never falls back to the program root's real inventory.
+    if not path.is_file() and program_root is not None and not is_demo_root(root):
         alt = Path(program_root) / "docs" / "device-inventory.json"
         if alt.is_file():
             path = alt
@@ -247,6 +250,9 @@ def list_available_days(root: Path) -> dict[str, Any]:
     """Every date that has data/ or reports/, newest first. Cheap: no JSON parse."""
     data_days = _date_dirs(root / "data")
     report_days = _date_dirs(root / "reports")
+    manifest = read_demo_manifest(root) or {}
+    raw_withheld = manifest.get("withheld_exports")
+    withheld_map: dict[str, Any] = raw_withheld if isinstance(raw_withheld, dict) else {}
     rows: list[dict[str, Any]] = []
     for key in sorted(data_days | report_days, reverse=True):
         try:
@@ -272,12 +278,32 @@ def list_available_days(root: Path) -> dict[str, Any]:
                 "has_analysis": daily_analysis_file(day, root).is_file(),
                 "has_daily_inspection_html": daily_inspection_html_file(day, root).is_file(),
                 "has_registration_xlsx": registration_xlsx_file(day, root).is_file(),
+                "withheld_exports": sorted(
+                    name
+                    for name, listed in withheld_map.items()
+                    if isinstance(listed, list) and key in listed
+                ),
             }
         )
     latest = next((row["date"] for row in rows if row["has_analysis"]), None)
     if latest is None:
         latest = next((row["date"] for row in rows if row["data_present"]), None)
-    return {"days": rows, "latest": latest}
+    return {"days": rows, "latest": latest, "dataset": dataset_info(root)}
+
+
+def dataset_info(root: Path) -> dict[str, Any]:
+    """Where the data comes from: the local collector, or a sanitized demo root."""
+    manifest = read_demo_manifest(root)
+    if manifest is None:
+        return {"mode": "local", "sanitized": False}
+    return {
+        "mode": "demo",
+        "sanitized": bool(manifest.get("sanitized", True)),
+        "generated_at": manifest.get("generated_at"),
+        "first_day": manifest.get("first_day"),
+        "last_day": manifest.get("last_day"),
+        "device_count": manifest.get("device_count"),
+    }
 
 
 # --------------------------------------------------------------- device files

@@ -131,7 +131,7 @@ function RiskLedger({ rows, maxAge, link }: { rows: RiskRow[]; maxAge: number; l
   if (!rows.length) return <Empty title="NO RISK" hint="当前筛选无风险条目" />;
   return (
     <div className="tbl-wrap">
-      <table className="tbl wraptext">
+      <table className="tbl wraptext ledger">
         <thead>
           <tr>
             <th style={{ width: 54 }}>级别</th>

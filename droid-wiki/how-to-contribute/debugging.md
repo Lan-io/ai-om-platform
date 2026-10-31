@@ -79,7 +79,7 @@ Full detail: [SSH session](../systems/ssh-session.md).
 - **Blank page and a `frontend_missing` response.** `frontend/dist` is absent. Run `git pull` (dist is committed).
   Do not install Node on the collection machine. The API does not return 500 for this.
 - **A day with no data.** Counts come back null. It is not a 500.
-- **Acceptance check.** The skill in `.agents/skills/verify-cockpit/` runs the six-point cockpit acceptance check against
+- **Acceptance check.** The `verify-cockpit` skill (first workbench, LAN-67) was removed in LAN-155. Check the cockpit at
   `127.0.0.1:8766`, read-only, with a browser or CDP and HTTP. If it disagrees with the real source files, mark FAIL. Do
   not rewrite the standard to match a bad state.
 

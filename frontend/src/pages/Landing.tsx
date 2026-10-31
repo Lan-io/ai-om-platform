@@ -3,13 +3,15 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, useResource } from "../api/client";
 import type { FleetPayload } from "../api/types";
 import { Rack, groupByRole } from "../components/Fleetviz";
-import { BrandMark } from "../components/ui";
-import { duration, num, timeOf, weekday } from "../lib/format";
+import { BrandMark, CountUp, DatasetBadge } from "../components/ui";
+import { fleetTotals } from "../lib/fleet";
+import { bytes, duration, num, timeOf, weekday } from "../lib/format";
 import { DAY_RISK_LABEL, dayRiskTone } from "../lib/status";
 import { useDeck } from "../state";
 
 export default function Landing() {
-  const { date, latest, link, theme, toggleTheme, days } = useDeck();
+  const { date, latest, link, theme, toggleTheme, days, dataset } = useDeck();
+  const demo = dataset.mode === "demo";
   const fleet = useResource<FleetPayload>(latest || date ? api.fleet(latest ?? date) : null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -49,6 +51,8 @@ export default function Landing() {
   const shown = latest ?? date;
   const runs = data?.runs;
   const dayRow = days.find((d) => d.date === shown);
+  const regWithheld = dayRow?.withheld_exports?.includes("registration.xlsx") ?? false;
+  const totals = useMemo(() => (data ? fleetTotals(data) : null), [data]);
 
   return (
     <div className="landing">
@@ -60,13 +64,19 @@ export default function Landing() {
           <span className="brand-word">AION</span>
           <span className="label">AI-OM PLATFORM</span>
         </Link>
-        <div className="row l-sys">
-          <span className="led blink" data-s={a ? "healthy" : "not_run"} />
-          <span className="label">{a ? "SYSTEM · NOMINAL · READ-ONLY" : "WAITING FOR INDEX"}</span>
-        </div>
+        {demo ? (
+          <div className="row l-sys l-sys-demo">
+            <DatasetBadge />
+          </div>
+        ) : (
+          <div className="row l-sys">
+            <span className="led blink" data-s={a ? "healthy" : "not_run"} />
+            <span className="label">{a ? "SYSTEM · NOMINAL · READ-ONLY" : "WAITING FOR INDEX"}</span>
+          </div>
+        )}
         <div className="row" style={{ gap: 14 }}>
-          <span className="label">LOCAL</span>
-          <span className="num">{now.toLocaleTimeString("zh-CN", { hour12: false })}</span>
+          <span className="label l-local">LOCAL</span>
+          <span className="num l-local">{now.toLocaleTimeString("zh-CN", { hour12: false })}</span>
           <button className="btn icon" onClick={toggleTheme} title="切换主题">
             {theme === "light" ? "◐" : "◑"}
           </button>
@@ -87,7 +97,14 @@ export default function Landing() {
             </span>
             <span className="l-title-sub">从全网健康分，到每一个端口。</span>
           </h1>
-          <p className="l-en mono">MULTI-VENDOR&nbsp;&nbsp;/&nbsp;&nbsp;READ-ONLY&nbsp;&nbsp;/&nbsp;&nbsp;OFFLINE&nbsp;&nbsp;/&nbsp;&nbsp;NO MODEL AT RUNTIME</p>
+          <p className="l-en mono">
+            {["MULTI-VENDOR", "READ-ONLY", "OFFLINE", "NO MODEL AT RUNTIME"].map((t, i, all) => (
+              <span key={t}>
+                {t}
+                {i < all.length - 1 && <i aria-hidden>/</i>}
+              </span>
+            ))}
+          </p>
           <p className="l-desc">
             每天 02:30 基础巡检、03:30 标准巡检落盘的结构化数据、日报与配置备份，汇成一张可追溯的作战图；
             下钻到单台设备的电源、风扇、温度、接口与日志。
@@ -110,14 +127,14 @@ export default function Landing() {
             <PipeStep at="02:30" k="BASIC" name="基础巡检" done={Boolean(runs?.basic)} actual={runs?.basic ? timeOf(runs.basic.started_at) : undefined} />
             <PipeStep at="03:30" k="STANDARD" name="标准巡检" done={Boolean(runs?.standard)} actual={runs?.standard ? timeOf(runs.standard.started_at) : undefined} />
             <PipeStep at="04:00" k="REPORT" name="日报" done={Boolean(a)} actual={a ? timeOf(a.generated_at) : undefined} />
-            <PipeStep at="04:15" k="REGISTRY" name="登记表 · 索引" done={Boolean(dayRow?.has_registration_xlsx)} />
+            <PipeStep at="04:15" k="REGISTRY" name="登记表 · 索引" done={Boolean(dayRow?.has_registration_xlsx) || regWithheld} note={regWithheld ? "演示不发布" : undefined} />
           </ol>
 
           <div className="l-readouts">
-            <Readout idx="01" label="健康分 HEALTH" value={a?.health_score ?? "—"} unit="/100" tone={tone} />
+            <Readout idx="01" label="健康分 HEALTH" value={<CountUp value={a?.health_score} />} unit="/100" tone={tone} />
             <Readout idx="02" label="风险等级 LEVEL" value={a?.risk_level ?? "—"} unit={a?.risk_level ? DAY_RISK_LABEL[a.risk_level] ?? "" : ""} tone={tone} />
-            <Readout idx="03" label="巡检设备 INSPECTED" value={a?.inspected_count ?? data?.day.counts.inspected ?? "—"} unit={`/${a?.inventory_total ?? cards.length}`} />
-            <Readout idx="04" label="风险条目 RISKS" value={a?.risks?.length ?? "—"} unit={`· ${a?.counts?.risk_devices ?? "—"} 台`} tone={a?.risks?.length ? "high" : undefined} />
+            <Readout idx="03" label="巡检设备 INSPECTED" value={<CountUp value={a?.inspected_count ?? data?.day.counts.inspected} />} unit={`/${a?.inventory_total ?? cards.length}`} />
+            <Readout idx="04" label="风险条目 RISKS" value={<CountUp value={a?.risks?.length} />} unit={`· ${a?.counts?.risk_devices ?? "—"} 台`} tone={a?.risks?.length ? "high" : undefined} />
           </div>
         </section>
 
@@ -138,6 +155,61 @@ export default function Landing() {
           )}
         </section>
       </main>
+
+      <section className="l-how" aria-label="平台如何工作">
+        <div className="l-how-hd">
+          <span className="mono l-how-idx">[ HOW IT WORKS ]</span>
+          <h2>每天一次，从设备到结论</h2>
+          <p>
+            采集机在凌晨用只读账号登录每台设备，执行固定的查看命令；原始输出被解析成结构化记录，再由规则引擎打分、定级、给出处置建议。
+            全程不改设备配置，也不调用模型。下面是 {shown} 这一天的实际数字。
+          </p>
+        </div>
+        <ol className="l-how-flow">
+          <HowStep
+            idx="01"
+            en="COLLECT"
+            title="只读采集"
+            value={totals?.cmdTotal}
+            unit="条命令"
+            lines={[
+              `${totals?.devices ?? "—"} 台设备 · ${vendors.length} 家厂商`,
+              `原始输出 ${totals ? bytes(totals.rawBytes) : "—"} · SSH 只读账号`,
+            ]}
+          />
+          <HowStep
+            idx="02"
+            en="PARSE"
+            title="结构化解析"
+            value={totals?.ifTotal}
+            unit="个接口"
+            lines={[
+              `${totals?.sensors ?? "—"} 个温度传感器 · ${totals?.psuCount ?? "—"} 个电源 · ${totals?.fanCount ?? "—"} 个风扇`,
+              `${a?.counts?.parse_warning_devices ?? 0} 台设备有解析待确认项`,
+            ]}
+          />
+          <HowStep
+            idx="03"
+            en="ANALYZE"
+            title="规则研判"
+            value={a?.risks?.length}
+            unit="条风险"
+            tone={a?.risks?.length ? "warn" : undefined}
+            lines={[
+              a ? `健康分 ${a.health_score ?? "—"} · 等级 ${DAY_RISK_LABEL[a.risk_level ?? ""] ?? a.risk_level ?? "—"}` : "该日尚无日报",
+              `${a?.recommendations?.length ?? 0} 条处置建议 · 不调用模型`,
+            ]}
+          />
+          <HowStep
+            idx="04"
+            en="PRESENT"
+            title="呈现与追溯"
+            value={dayCount}
+            unit="天可回溯"
+            lines={["日报 · 登记表 · 驾驶舱", "历史任意一天可下钻到单台设备"]}
+          />
+        </ol>
+      </section>
 
       <footer className="l-spec">
         <SpecCell k="BASIC 窗口" v={runs?.basic ? `${timeOf(runs.basic.started_at)} → ${timeOf(runs.basic.finished_at)}` : "—"} s={runs?.basic ? `${runs.basic.succeeded_count}/${runs.basic.eligible_count} 成功 · ${duration(runs.basic.duration_s)}` : "未运行"} />
@@ -165,7 +237,44 @@ function Readout({ idx, label, value, unit, tone }: { idx: string; label: string
   );
 }
 
-function PipeStep({ at, k, name, done, actual }: { at: string; k: string; name: string; done: boolean; actual?: string }) {
+function HowStep({
+  idx,
+  en,
+  title,
+  value,
+  unit,
+  lines,
+  tone,
+}: {
+  idx: string;
+  en: string;
+  title: string;
+  value: number | null | undefined;
+  unit: string;
+  lines: string[];
+  tone?: "warn";
+}) {
+  return (
+    <li className="how-step" data-tone={tone}>
+      <div className="how-top">
+        <span className="mono how-idx">{idx}</span>
+        <span className="mono how-en">{en}</span>
+      </div>
+      <h3>{title}</h3>
+      <div className="how-v">
+        <b className="num">
+          <CountUp value={value} />
+        </b>
+        <span>{unit}</span>
+      </div>
+      {lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </li>
+  );
+}
+
+function PipeStep({ at, k, name, done, actual, note }: { at: string; k: string; name: string; done: boolean; actual?: string; note?: string }) {
   return (
     <li className="pipe-step" data-done={done || undefined}>
       <span className="pipe-node" aria-hidden />
@@ -173,6 +282,7 @@ function PipeStep({ at, k, name, done, actual }: { at: string; k: string; name: 
       <span className="pipe-name">{name}</span>
       <span className="mono pipe-k">
         {k} · {done ? "DONE" : "PENDING"}
+        {note && <span className="pipe-note"> · {note}</span>}
       </span>
     </li>
   );

@@ -85,30 +85,46 @@ function Body({
         )}
       </PageHead>
 
-      <div className="grid g-12">
-        <Panel idx="A1" title="健康分" meta={<span>HEALTH SCORE</span>} className="span-4">
-          <div className="col" style={{ alignItems: "center", gap: 6 }}>
-            <Gauge value={a?.health_score} label="FLEET HEALTH / 100" tone={toneVar} sub={a?.risk_level ? `LEVEL · ${a.risk_level}` : undefined} />
-            <div className="gauge-foot">
-              <div>
-                <span className="label">较前日</span>
-                <b className="num" style={{ color: healthDelta === null ? undefined : healthDelta < 0 ? "var(--st-critical)" : "var(--st-healthy)" }}>
-                  {healthDelta === null ? "—" : signed(healthDelta, 0)}
-                </b>
-              </div>
-              <div>
-                <span className="label">扣分合计</span>
-                <b className="num">{a ? `−${deductions}` : "—"}</b>
-              </div>
-              <div>
-                <span className="label">风险条目</span>
-                <b className="num">{a?.risks?.length ?? "—"}</b>
-              </div>
+      <section className="brief" aria-label="今日结论">
+        <div className="brief-copy">
+          <div className="brief-kicker mono">
+            <span className="brief-dot" aria-hidden />
+            DAILY BRIEF · {date} {weekday(date)}
+          </div>
+          <Brief fleet={fleet} healthDelta={healthDelta} />
+          <div className="brief-cta">
+            <Link className="btn ink" to={link("/deck/risks")}>
+              查看风险台账 →
+            </Link>
+            <a className="btn" href="#fleet-board">
+              设备矩阵 ↓
+            </a>
+            <span className="brief-src mono">规则引擎 · 不调用模型 · 只读</span>
+          </div>
+        </div>
+        <div className="brief-gauge">
+          <Gauge value={a?.health_score} label="FLEET HEALTH / 100" tone={toneVar} sub={a?.risk_level ? `LEVEL · ${a.risk_level}` : undefined} />
+          <div className="gauge-foot">
+            <div>
+              <span className="label">较前日</span>
+              <b className="num" style={{ color: healthDelta === null ? undefined : healthDelta < 0 ? "var(--st-critical)" : "var(--st-healthy)" }}>
+                {healthDelta === null ? "—" : signed(healthDelta, 0)}
+              </b>
+            </div>
+            <div>
+              <span className="label">扣分合计</span>
+              <b className="num">{a ? `−${deductions}` : "—"}</b>
+            </div>
+            <div>
+              <span className="label">风险条目</span>
+              <b className="num">{a?.risks?.length ?? "—"}</b>
             </div>
           </div>
-        </Panel>
+        </div>
+      </section>
 
-        <div className="span-8 col" style={{ gap: 14 }}>
+      <div className="grid g-12">
+        <div className="span-12 col" style={{ gap: 14 }}>
           <div className="kpis">
             <Kpi label="资产 INVENTORY" value={fleet.day.counts.inventory_total ?? "—"} sub={`${t.vendors.map(([v, n]) => `${v} ${n}`).join(" · ")}`} to={link("/deck/fleet")} />
             <Kpi label="已巡检 INSPECTED" value={fleet.day.counts.inspected ?? "—"} unit={`/${fleet.day.counts.inventory_total ?? "—"}`} sub={`尝试 ${fleet.day.counts.attempted ?? "—"} 台`} />
@@ -141,6 +157,7 @@ function Body({
         </div>
       </div>
 
+      <span id="fleet-board" className="anchor" aria-hidden />
       <SecHead idx="01" title="设备矩阵" en="FLEET BOARD">
         <div className="legend">
           {STATUS_ORDER.filter((s) => t.statusCounts[s]).map((s) => (
@@ -295,6 +312,87 @@ function Body({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Plain-language summary of the day, built only from fields already on the page:
+ * collection counts, analysis risks by severity, the day-over-day trend and the
+ * health score. No inference beyond those numbers.
+ */
+function Brief({ fleet, healthDelta }: { fleet: FleetPayload; healthDelta: number | null }) {
+  const a = fleet.analysis;
+  const counts = fleet.day.counts;
+  const total = counts.inventory_total ?? fleet.devices.length;
+  const inspected = counts.inspected ?? 0;
+  const failed = a?.counts?.fail_devices ?? counts.failed ?? 0;
+  const notRun = counts.not_run ?? 0;
+  const sev: Record<string, number> = {};
+  (a?.charts?.severity ?? []).forEach((s) => (sev[s.key] = s.value ?? 0));
+  const levels = (["P0", "P1", "P2", "P3"] as const).filter((k) => (sev[k] ?? 0) > 0);
+  const levelName: Record<string, string> = { P0: "严重", P1: "高", P2: "中", P3: "提示" };
+  const riskTotal = a?.risks?.length ?? 0;
+  const riskDevices = a?.counts?.risk_devices ?? 0;
+  const urgent = (sev.P0 ?? 0) + (sev.P1 ?? 0);
+  const trend = a?.trend?.available ? a.trend.counts : undefined;
+
+  return (
+    <div className="brief-lede">
+      <p>
+        今日巡检 <em>{inspected}</em>
+        <small>/{total}</small> 台设备
+        {failed > 0 ? (
+          <>
+            ，<em className="bad">{failed}</em> 台采集失败
+          </>
+        ) : inspected >= total && total > 0 ? (
+          "，全部完成采集"
+        ) : null}
+        {notRun > 0 && (
+          <>
+            ，<em>{notRun}</em> 台未运行
+          </>
+        )}
+        。
+      </p>
+      {!a ? (
+        <p className="muted">该日尚无日报，以下只展示采集落盘数据，不做风险研判。</p>
+      ) : riskTotal === 0 ? (
+        <p>规则研判未发现风险。</p>
+      ) : (
+        <p>
+          规则研判发现 <em className={urgent ? "bad" : "warn"}>{riskTotal}</em> 条风险，涉及 <em>{riskDevices}</em> 台设备
+          {urgent > 0 && (
+            <>
+              ，其中 <em className="bad">{urgent}</em> 条需优先处理
+            </>
+          )}
+          。
+          <span className="brief-levels">
+            {levels.map((k) => (
+              <span key={k} className="brief-level" data-s={k}>
+                <i aria-hidden />
+                {k} {levelName[k]} <b className="num">{sev[k]}</b>
+              </span>
+            ))}
+          </span>
+        </p>
+      )}
+      {a && (
+        <p className="brief-tail">
+          {trend ? (
+            <>
+              较前一日新增 <em>{trend.new ?? 0}</em> 条、消失 <em className="good">{trend.resolved ?? 0}</em> 条；
+            </>
+          ) : (
+            "缺少前一日日报，无法对比；"
+          )}
+          健康分 <em>{a.health_score ?? "—"}</em>
+          {healthDelta !== null && <small>（{signed(healthDelta, 0)}）</small>}，风险等级
+          {DAY_RISK_LABEL[a.risk_level ?? ""] ?? a.risk_level ?? "—"}。
+        </p>
+      )}
     </div>
   );
 }

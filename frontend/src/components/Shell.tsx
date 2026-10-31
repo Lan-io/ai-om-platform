@@ -5,15 +5,57 @@ import type { FleetPayload } from "../api/types";
 import { devNo, weekday } from "../lib/format";
 import { STATUS_LABEL, asStatus } from "../lib/status";
 import { useDeck } from "../state";
-import { BrandMark } from "./ui";
+import { BrandMark, DatasetBadge } from "./ui";
 
 export const MODULES = [
-  { idx: "00", path: "/deck", name: "总览", en: "OVERVIEW", end: true },
-  { idx: "01", path: "/deck/fleet", name: "设备群", en: "FLEET" },
-  { idx: "02", path: "/deck/risks", name: "风险台账", en: "RISK LEDGER" },
-  { idx: "03", path: "/deck/timeline", name: "历史时间线", en: "TIMELINE" },
-  { idx: "04", path: "/deck/ops", name: "采集作业", en: "OPERATIONS" },
+  { idx: "00", path: "/deck", name: "总览", short: "总览", en: "OVERVIEW", end: true },
+  { idx: "01", path: "/deck/fleet", name: "设备群", short: "设备", en: "FLEET" },
+  { idx: "02", path: "/deck/risks", name: "风险台账", short: "风险", en: "RISK LEDGER" },
+  { idx: "03", path: "/deck/timeline", name: "历史时间线", short: "历史", en: "TIMELINE" },
+  { idx: "04", path: "/deck/ops", name: "采集作业", short: "作业", en: "OPERATIONS" },
 ];
+
+/** Tab glyphs for the phone bar: drawn on a 20px grid, stroke follows currentColor. */
+function TabGlyph({ i }: { i: number }) {
+  const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.5 } as const;
+  return (
+    <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden>
+      {i === 0 && (
+        <g {...common}>
+          <rect x="3" y="3" width="6" height="6" />
+          <rect x="11" y="3" width="6" height="6" />
+          <rect x="3" y="11" width="6" height="6" />
+          <rect x="11" y="11" width="6" height="6" fill="currentColor" />
+        </g>
+      )}
+      {i === 1 && (
+        <g {...common}>
+          <rect x="3" y="3" width="14" height="4" />
+          <rect x="3" y="8" width="14" height="4" />
+          <rect x="3" y="13" width="14" height="4" />
+        </g>
+      )}
+      {i === 2 && (
+        <g {...common}>
+          <path d="M10 3 L18 17 H2 Z" />
+          <path d="M10 8v4.5M10 14.5v.5" />
+        </g>
+      )}
+      {i === 3 && (
+        <g {...common}>
+          <path d="M2 14 L6 9 L9 11 L13 5 L18 8" />
+          <path d="M2 17.5h16" />
+        </g>
+      )}
+      {i === 4 && (
+        <g {...common}>
+          <circle cx="10" cy="10" r="7" />
+          <path d="M10 5.5V10l3 2" />
+        </g>
+      )}
+    </svg>
+  );
+}
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());
@@ -26,7 +68,17 @@ function useClock() {
 
 export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { label: string; to?: string }[] }) {
   const deck = useDeck();
-  const { link, date, theme, toggleTheme, setPaletteOpen, dayRow } = deck;
+  const { link, date, theme, toggleTheme, setPaletteOpen, dayRow, dataset } = deck;
+  const [sheet, setSheet] = useState(false);
+  const location = useLocation();
+  useEffect(() => setSheet(false), [location.pathname, location.search]);
+  const demo = dataset.mode === "demo";
+  const xlsxWithheld = dayRow?.withheld_exports?.includes("registration.xlsx") ?? false;
+  // The device dossier lives under the fleet module.
+  const current = location.pathname.startsWith("/deck/device/")
+    ? MODULES[1]
+    : MODULES.find((m) => (m.end ? location.pathname === m.path : location.pathname.startsWith(m.path))) ?? MODULES[0];
+  const pageTitle = crumbs.length ? crumbs[crumbs.length - 1].label : current.name;
   const navigate = useNavigate();
   const now = useClock();
   const dataDays = useMemo(() => deck.days.filter((d) => d.data_present || d.has_analysis), [deck.days]);
@@ -87,8 +139,9 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
           </div>
         </div>
         <div className="rail-foot">
+          {demo && <DatasetBadge block />}
           <div className="kv"><span>MODE</span><b>READ-ONLY</b></div>
-          <div className="kv"><span>BIND</span><b>127.0.0.1</b></div>
+          <div className="kv"><span>DATA</span><b>{demo ? "SANITIZED" : "LOCAL"}</b></div>
           <div className="kv"><span>MODEL</span><b>NONE</b></div>
           <div className="kv"><span>LOCAL</span><b className="num">{clock}</b></div>
         </div>
@@ -139,16 +192,109 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
           <a className="btn" href={api.export("daily_inspection.html", date)} aria-disabled={!dayRow?.has_daily_inspection_html} style={dayRow?.has_daily_inspection_html ? undefined : { opacity: 0.4, pointerEvents: "none" }}>
             日报 ↓
           </a>
-          <a className="btn" href={api.export("registration.xlsx", date)} style={dayRow?.has_registration_xlsx ? undefined : { opacity: 0.4, pointerEvents: "none" }}>
+          <a
+            className="btn"
+            href={api.export("registration.xlsx", date)}
+            title={xlsxWithheld ? "演示环境不发布登记表（二进制文件未脱敏）" : undefined}
+            style={dayRow?.has_registration_xlsx ? undefined : { opacity: 0.4, pointerEvents: "none" }}
+          >
             登记表 ↓
           </a>
           <button className="btn icon" onClick={toggleTheme} title={theme === "light" ? "切换到石墨（暗色）" : "切换到纸面（亮色）"}>
             {theme === "light" ? "◐" : "◑"}
           </button>
         </header>
+        <header className="mtop">
+          <Link to={link("/home")} className="mtop-brand" aria-label="返回首页">
+            <BrandMark />
+          </Link>
+          <div className="mtop-title">
+            <span className="mono mtop-code">
+              {current.idx} / {current.en}
+            </span>
+            <b className="ellipsis">{pageTitle}</b>
+          </div>
+          <button className="btn icon" onClick={() => setPaletteOpen(true)} aria-label="查找设备">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden>
+              <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+              <path d="M13 13l4.5 4.5" stroke="currentColor" strokeWidth="1.6" />
+            </svg>
+          </button>
+          <button className="btn icon" onClick={() => setSheet(true)} aria-label="更多" aria-expanded={sheet}>
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden>
+              <path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" strokeWidth="1.6" />
+            </svg>
+          </button>
+        </header>
+        <div className="mdate">
+          <button className="btn icon" disabled={!older} onClick={() => older && deck.setDate(older.date)} aria-label="前一日">
+            ‹
+          </button>
+          <label className="mdate-sel">
+            <span className="label">DATE</span>
+            <select value={date} onChange={(e) => deck.setDate(e.target.value)} aria-label="巡检日期">
+              {!dataDays.some((d) => d.date === date) && <option value={date}>{date}</option>}
+              {dataDays.map((d) => (
+                <option key={d.date} value={d.date}>
+                  {d.date} {weekday(d.date)} {d.has_analysis ? "" : "· 无日报"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="btn icon" disabled={!newer} onClick={() => newer && deck.setDate(newer.date)} aria-label="后一日">
+            ›
+          </button>
+        </div>
         <div className="ruler" />
+        {demo && (
+          <div className="demo-strip">
+            <DatasetBadge />
+            <span className="demo-strip-note">
+              现场真实巡检结果；主机名、站点、IP、MAC、序列号与账号已替换。本环境不连接设备、不执行采集。
+            </span>
+          </div>
+        )}
         {children}
       </div>
+      <nav className="mtabs" aria-label="模块">
+        {MODULES.map((m, i) => (
+          <NavLink key={m.path} to={link(m.path)} end={m.end} className={({ isActive }) => `mtab ${isActive ? "active" : ""}`}>
+            <TabGlyph i={i} />
+            <span>{m.short}</span>
+          </NavLink>
+        ))}
+      </nav>
+      {sheet && (
+        <div className="msheet-veil" onClick={() => setSheet(false)}>
+          <div className="msheet" role="dialog" aria-label="更多" onClick={(e) => e.stopPropagation()}>
+            <div className="msheet-grip" aria-hidden />
+            <div className="label msheet-hd">
+              <span>更多 · MORE</span>
+              <span className="mono">{date}</span>
+            </div>
+            <Link className="btn" to={link("/home")}>
+              返回首页
+            </Link>
+            {date !== deck.latest && deck.latest && (
+              <button className="btn" onClick={() => deck.setDate(deck.latest!)}>
+                跳到最新巡检日 · {deck.latest}
+              </button>
+            )}
+            <a className="btn" href={api.export("daily_inspection.html", date)} data-off={dayRow?.has_daily_inspection_html ? undefined : ""}>
+              下载日报 HTML
+            </a>
+            <a className="btn" href={api.export("registration.xlsx", date)} data-off={dayRow?.has_registration_xlsx ? undefined : ""}>
+              {xlsxWithheld ? "登记表 · 演示环境不发布" : "下载登记表 xlsx"}
+            </a>
+            <button className="btn" onClick={toggleTheme}>
+              {theme === "light" ? "切换到石墨（暗色）" : "切换到纸面（亮色）"}
+            </button>
+            <button className="btn ink" onClick={() => setSheet(false)}>
+              关闭
+            </button>
+          </div>
+        </div>
+      )}
       <Palette />
     </div>
   );

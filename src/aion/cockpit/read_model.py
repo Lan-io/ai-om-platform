@@ -30,6 +30,7 @@ from aion.cockpit.queries import (
 from aion.inventory import InventoryError, load_inventory
 from aion.paths import (
     cockpit_index_file,
+    is_demo_root,
     daily_analysis_file,
     daily_inspection_html_file,
     data_day_dir,
@@ -122,7 +123,8 @@ def load_inventory_meta(
     root: Path, program_root: Path | None = None
 ) -> list[dict[str, Any]]:
     path = root / "docs" / "device-inventory.json"
-    if not path.is_file() and program_root is not None:
+    # A sanitized demo root never falls back to the program root's real inventory.
+    if not path.is_file() and program_root is not None and not is_demo_root(root):
         alt = Path(program_root) / "docs" / "device-inventory.json"
         if alt.is_file():
             path = alt

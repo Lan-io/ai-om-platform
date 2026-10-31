@@ -201,13 +201,20 @@ python scripts/serve_cockpit_api.py --port 8766
   （`src/aion/cockpit/deck.py`）；导出仅已有 `GET /export/daily_inspection.html` 与 `GET
   /export/registration.xlsx`。为了消费全部采集结果，驾驶舱读取 `data/YYYY-MM-DD/<id>/*.json` 结构化文件与
   `summary_*.json`，但不返回 SSH 凭据字段（`username` / `auth_method` / `ssh_key` / `ssh_port`）与本机绝对路径
-  （`*_path` / `*_dir`）。显示状态与风险级别复用 `read_model.assemble_day`，不另算。`DeviceDay` 含设备级 `clock_unreliable` / `device_recorded_time`（只读转义当日
+  （`*_path` / `*_dir`）。显示状态与风险级别复用 `read_model.assemble_day`，不另算。`DeviceDay` 含设备级
+  `clock_unreliable` / `device_recorded_time`（只读转义当日
   `analysis.json` 的 `inspected[]` / 风险行；缺则省略）。`counts.attempted` ≠ `inspected` ≠ `failed` ≠
   `not_run`；缺日 counts 为 null，不填 0。缺日 / 空库返回结构化 JSON，不 500。异常缺 `frontend/dist` 时 API 仍可用，`GET /` 返回
   `frontend_missing`（提示 `git pull`，不写采集机 `npm install`；不 500）。静态路径不托管 `raw/` `data/` `backups/`
   `reports/`。退出码：`0` 进程结束 / `2` 参数错误。无 `run_cockpit.py` / 无 8765。采集机启动 = 拉代码 + `.venv` +
   `run_cockpit_api.ps1`，见 `docs/ops-windows-cockpit.md`。换机见 `docs/ops-windows-migrate.md`。离线许可见上文「离线许可」；默认不强制，失败则不听端口。
   行为由 `tests/test_cockpit_api.py`、`tests/test_cockpit_deck.py`、`tests/test_cockpit_quality.py` 锁住（无 Playwright）。
+  `GET /api/days` 另返回 `dataset`（`local` / `demo`）；数据根有 `DEMO_MANIFEST.json` 时为演示根，读清单不回退到程序根。
+- 脱敏演示数据（LAN-155）：`python scripts/build_demo_dataset.py --out DIR [--source ROOT] [--days N | --all-days]`
+  （`src/aion/demo/sanitize.py`）。只读数据根的 `data/` `reports/analysis.json` `reports/daily_inspection.html` 与清单，
+  不读 `raw/` `backups/` `config/` 与私钥，不改源数据；替换主机名、站点、IP、MAC、序列号、账号、路径；`registration.xlsx`
+  不发布。写完重建演示根的索引并做泄漏扫描，干净才写 `DEMO_MANIFEST.json`。退出码：`0` 通过 / `2` 参数或路径不安全 /
+  `3` 有残留（输出清空）。云端部署见 `docs/ops-cloud-demo.md`；行为由 `tests/test_demo_sanitize.py` 锁住。
 
 ### 驾驶舱前端（LAN-49 / LAN-79）
 
@@ -223,6 +230,8 @@ npm run build
 ```
 
 源码为 React + Vite（LAN-155 重构），自绘 SVG 图表，字体随包离线；运行时只有 stdlib HTTP 托管 dist。
+响应式规则集中在 `frontend/src/styles/responsive.css`（内容限宽、2K/4K 等比放大、≤ 900 px 手机布局）。
+提交的 dist 以 `/` 为根；云端挂子路径时用 `AION_BASE=/aion/ npm run build` 另行构建，不提交该产物。
 
 根目录 `.gitignore` 用 `/dist/` 只忽略仓库根 Python 打包产物，不误伤 `frontend/dist`。`node_modules/` 仍不入库。本机之后只跑 Python：
 

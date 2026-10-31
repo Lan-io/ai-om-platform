@@ -1,13 +1,14 @@
 import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api, useResource } from "./api/client";
-import type { DayRow, DaysPayload } from "./api/types";
+import type { Dataset, DayRow, DaysPayload } from "./api/types";
 
 export type Theme = "light" | "dark";
 
 interface Deck {
   date: string;
   latest: string | null;
+  dataset: Dataset;
   days: DayRow[];
   daysLoading: boolean;
   dayRow: DayRow | undefined;
@@ -69,6 +70,7 @@ export function DeckProvider({ children }: { children: ReactNode }) {
     () => ({
       date,
       latest,
+      dataset: days.data?.dataset ?? { mode: "local", sanitized: false },
       days: days.data?.days ?? [],
       daysLoading: days.loading,
       dayRow: days.data?.days.find((d) => d.date === date),

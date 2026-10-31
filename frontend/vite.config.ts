@@ -4,7 +4,9 @@ import react from "@vitejs/plugin-react";
 // Served by serve_cockpit_api.py at / (LAN-155). dist/ is committed; the collector never runs Node.
 export default defineConfig({
   plugins: [react()],
-  base: "/",
+  // Collector and default demo: "/". For a sub-path behind a reverse proxy build with
+  // AION_BASE=/aion/ (see docs/ops-cloud-demo.md); the committed dist stays at "/".
+  base: process.env.AION_BASE || "/",
   build: {
     outDir: "dist",
     emptyOutDir: true,

@@ -59,7 +59,7 @@ flowchart TB
     REG["Register generator<br/>generate_registration.py"]:::proc
     IDXB["Index builder<br/>rebuild_cockpit_index.py"]:::proc
     SRV["Cockpit server<br/>serve_cockpit_api.py<br/>stdlib HTTP, 127.0.0.1:8766"]:::proc
-    SPA["Cockpit SPA<br/>frontend/dist: React + ECharts"]:::ui
+    SPA["Cockpit SPA<br/>frontend/dist: React + SVG charts"]:::ui
 
     CFG[("Program config<br/>device-inventory.json, settings.yaml,<br/>license.json, ~/.ssh")]:::store
     FS[("File truth, per day<br/>raw/ data/ backups/ reports/ logs/")]:::store
@@ -315,7 +315,7 @@ Most rules that shape the code are enforced by a test, so a change that breaks o
 | Collection only for local today | Date guard first in `cli.main` | `tests/test_lan127_regression.py` |
 | Host keys are verified, never skipped | `verify_host_key` before auth; no setting to disable it | `tests/test_ssh_client.py` |
 | Writes are atomic; failures leave a fail meta | `aion.storage`, `_collect_failure_result` | `tests/test_p3t9_correctness.py` |
-| Missing data never reads as healthy | Null counts, `not_run`, `no_data` | `tests/test_cockpit_behavior.py`, `tests/test_lan125_regression.py` |
+| Missing data never reads as healthy | Null counts, `not_run`, `no_data` | `tests/test_cockpit_api.py`, `tests/test_cockpit_quality.py`, `tests/test_lan125_regression.py` |
 | The index is a cache | `is_valid_analysis` gate, filesystem fallback, delete only on confirmed corruption | `tests/test_cockpit_index.py`, `tests/test_lan123_regression.py` |
 | Cockpit is offline, loopback-only, GET-only | `BIND_HOST` constant, no `--host`, committed dist | `tests/test_cockpit_frontend.py`, `tests/test_cockpit_offline_runtime.py` |
 | One daily stage at a time | Kernel exclusive file lock | `tests/test_lan130_recovery.py` |

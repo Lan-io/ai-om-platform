@@ -54,7 +54,7 @@ Some tests guard structure rather than behaviour; the full list is on [Architect
 
 ## Frontend
 
-No browser tests and no Playwright (banned). `test_cockpit_frontend.py` and `test_cockpit_behavior.py` assert on the API, the static host, the committed `dist`, and frontend source. Real-browser acceptance is the manual `verify-cockpit` skill.
+No browser tests and no Playwright (banned). `test_cockpit_frontend.py`, `test_cockpit_deck.py`, `test_cockpit_api.py` and `test_cockpit_quality.py` assert on the API, the read-model contracts, the static host and the committed `dist`. Real-browser acceptance is manual (the old `verify-cockpit` skill was removed with the first workbench in LAN-155).
 
 ## Integrity rules
 

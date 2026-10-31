@@ -58,14 +58,19 @@ export function useResource<T>(url: string | null): Resource<T> {
   return state;
 }
 
+// Deploy prefix. "/" on the collector; a sub-path build (AION_BASE=/aion/) puts the
+// app, its API calls and exports under that path behind a reverse proxy.
+export const BASE = import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+export const ROUTER_BASENAME = BASE === "/" ? undefined : BASE.replace(/\/$/, "");
+
 export const api = {
-  days: () => "/api/days",
-  fleet: (date: string) => `/api/fleet?date=${encodeURIComponent(date)}`,
+  days: () => `${BASE}api/days`,
+  fleet: (date: string) => `${BASE}api/fleet?date=${encodeURIComponent(date)}`,
   timeline: (date: string, days: number) =>
-    `/api/timeline?date=${encodeURIComponent(date)}&days=${days}`,
+    `${BASE}api/timeline?date=${encodeURIComponent(date)}&days=${days}`,
   device: (id: string, date: string) =>
-    `/api/device/${encodeURIComponent(id)}?date=${encodeURIComponent(date)}`,
+    `${BASE}api/device/${encodeURIComponent(id)}?date=${encodeURIComponent(date)}`,
   deviceTrend: (id: string, date: string, days: number) =>
-    `/api/device/${encodeURIComponent(id)}/trend?date=${encodeURIComponent(date)}&days=${days}`,
-  export: (name: string, date: string) => `/export/${name}?date=${encodeURIComponent(date)}`,
+    `${BASE}api/device/${encodeURIComponent(id)}/trend?date=${encodeURIComponent(date)}&days=${days}`,
+  export: (name: string, date: string) => `${BASE}export/${name}?date=${encodeURIComponent(date)}`,
 };

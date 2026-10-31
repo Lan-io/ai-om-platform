@@ -1,6 +1,7 @@
 import { Suspense, lazy } from "react";
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { Loader } from "./components/ui";
+import { ROUTER_BASENAME } from "./api/client";
 import { DeckProvider } from "./state";
 import Gate from "./pages/Gate";
 import Landing from "./pages/Landing";
@@ -25,7 +26,7 @@ function NotFound() {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={ROUTER_BASENAME}>
       <DeckProvider>
         <Suspense fallback={<Loader text="加载模块" />}>
           <Routes>

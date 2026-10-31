@@ -1,7 +1,8 @@
-import { ReactNode, useMemo, useState } from "react";
+import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { DisplayStatus } from "../api/types";
 import { STATUS_LABEL, STATUS_SHORT, asStatus } from "../lib/status";
+import { useDeck } from "../state";
 
 export function PageHead({
   code,
@@ -293,6 +294,55 @@ export function DataTable<T>({
       </table>
     </div>
   );
+}
+
+/** Says plainly that the page shows a sanitized demo dataset, never live data. */
+export function DatasetBadge({ block, compact }: { block?: boolean; compact?: boolean }) {
+  const { dataset } = useDeck();
+  if (dataset.mode !== "demo") return null;
+  return (
+    <span className={`ds-badge${block ? " block" : ""}`} title="现场数据经脱敏处理；本环境不连接设备、不执行采集">
+      <i aria-hidden />
+      <b>DEMO</b>
+      {!compact && <span>脱敏现场数据{dataset.last_day ? ` · 截至 ${dataset.last_day}` : ""}</span>}
+    </span>
+  );
+}
+
+/** Counts up once on first paint; respects reduced motion; non-numbers render as —. */
+export function CountUp({ value, digits = 0, ms = 900 }: { value: number | null | undefined; digits?: number; ms?: number }) {
+  const [shown, setShown] = useState<number | null>(() =>
+    typeof value === "number" ? (prefersReducedMotion() ? value : 0) : null,
+  );
+  useEffect(() => {
+    if (typeof value !== "number") {
+      setShown(null);
+      return;
+    }
+    if (prefersReducedMotion()) {
+      setShown(value);
+      return;
+    }
+    // Timer (not rAF) driven by elapsed time: a hidden or throttled tab still
+    // lands on the true value at its first late tick.
+    const start = performance.now();
+    const timer = window.setInterval(() => {
+      const k = Math.min(1, (performance.now() - start) / ms);
+      setShown(k >= 1 ? value : value * (1 - Math.pow(1 - k, 3)));
+      if (k >= 1) window.clearInterval(timer);
+    }, 33);
+    return () => window.clearInterval(timer);
+  }, [value, ms]);
+  if (shown === null) return <>—</>;
+  return <>{shown.toFixed(digits)}</>;
+}
+
+function prefersReducedMotion(): boolean {
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
 }
 
 export function BrandMark({ className = "brand-mark" }: { className?: string }) {

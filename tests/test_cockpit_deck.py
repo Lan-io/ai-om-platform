@@ -288,7 +288,10 @@ class TestDays(DeckTestCase):
 
     def test_empty_root(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(list_available_days(Path(tmp)), {"days": [], "latest": None})
+            self.assertEqual(
+                list_available_days(Path(tmp)),
+                {"days": [], "latest": None, "dataset": {"mode": "local", "sanitized": False}},
+            )
 
 
 class TestFleet(DeckTestCase):

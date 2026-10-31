@@ -113,7 +113,7 @@
 python scripts/rebuild_cockpit_index.py --all-days
 ```
 
-无参 rebuild **只写今天**。只跑无参、或只跑包装脚本，14 日矩阵会缺旧日。
+无参 rebuild **只写今天**。只跑无参、或只跑包装脚本，历史时间线矩阵会缺旧日。
 
 `data/cockpit.sqlite` 旧机那份不要拷、不要当真源。已拆时索引写在数据根 `data/cockpit.sqlite`。
 
@@ -142,7 +142,7 @@ http://127.0.0.1:8766/
 
 - 不改 Python、不装 Node；四个日批在，驾驶舱任务不在
 - 浏览器打开 `http://127.0.0.1:8766/` 能看到工作台（不是 `frontend_missing`）
-- 14 日矩阵能看到拷过来的旧日，不是只有今天
+- 历史时间线矩阵能看到拷过来的旧日，不是只有今天
 - 任务管理器没有 `node.exe`
 - 已拆时：新日检产物只出现在数据根；程序根不再长出新的 `raw/` `data/YYYY-MM-DD/` `reports/` `backups/`（测试夹具除外）
 
