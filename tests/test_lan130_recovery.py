@@ -912,6 +912,7 @@ class TestCoordinator(unittest.TestCase):
             cwd=str(_ROOT),
             capture_output=True,
             text=True,
+            errors="replace",
             check=False,
         )
         self.assertEqual(proc.returncode, 2)
@@ -920,6 +921,7 @@ class TestCoordinator(unittest.TestCase):
             cwd=str(_ROOT),
             capture_output=True,
             text=True,
+            errors="replace",
             check=False,
         )
         self.assertEqual(proc_days.returncode, 2)
@@ -1417,6 +1419,7 @@ class TestWrappers(unittest.TestCase):
                 env=env,
                 capture_output=True,
                 text=True,
+                errors="replace",
                 timeout=60,
                 check=False,
             )

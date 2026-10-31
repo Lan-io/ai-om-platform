@@ -44,4 +44,4 @@ jobs:
       - name: Unit tests
         run: ./.venv/Scripts/python.exe -m pytest tests
       - name: Type check
-        run: ./.venv/Scripts/python.exe -m pyright src tests
+        run: ./.venv/Scripts/python.exe -m pyright src scripts tests

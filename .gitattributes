@@ -1,0 +1,14 @@
+# Line endings: the index stores LF for every text file. The working-tree form
+# follows each machine's core.autocrlf (CRLF on the Windows collector), so the
+# fixtures and scripts tests read are unchanged. This file only makes sure a
+# CRLF file written by an editor or agent is normalized to LF on commit.
+* text=auto
+
+# Binary assets: never convert, never diff as text.
+*.pdf   binary
+*.woff2 binary
+*.xlsx  binary
+*.png   binary
+*.jpg   binary
+*.ico   binary
+*.sqlite binary

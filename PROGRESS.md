@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-29
+**Last Updated**: 2026-10-31
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archives** (not loaded by default; read only for a specific ticket's history):
 [Phase 0–5](docs/archive/progress-phase0-5.md) ·
@@ -20,11 +20,6 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
     `plugin.parse(..., commands=...)`; `section_command_names` and the
     `capabilities → vendors` edge are gone.
   - Next step: not yet defined in this repo; check Linear before starting.
-- **LAN-155** (In Review, PR #105): cockpit rebuilt and promoted to `/` (`frontend/`, `/api/days|fleet|
-  timeline|device/{id}[/trend]`, `cockpit/deck.py`); old workbench and `verify-cockpit` removed. Final
-  polish: daily brief, responsive (phone shell, 2K/4K zoom), sanitized demo datasets
-  (`scripts/build_demo_dataset.py`, `docs/ops-cloud-demo.md`). Index schema and daily chain unchanged.
-  Next: owner review, merge, `git pull` on the collector; cloud demo deploy is a separate step.
 - **LAN-110** (Todo): residual Basic/Standard window-overlap risk — shared lock and
   recovery coordinator deployment. See §3.
 
@@ -32,6 +27,8 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
+| chore | — | — | Dev env: `.gitattributes`, ASCII `.ps1` guard, pyright covers `scripts/`, encoding rules |
+| LAN-155 | `1392cbc` | #105 | Cockpit rebuilt at `/`; old workbench removed; sanitized demo datasets |
 | docs | — | — | `droid-wiki/` refreshed to main `b9a8584`; 59 → 49 pages, architecture redrawn |
 | LAN-154 | `ecf063f` (+`ce14222`) | #100, #101 | Planned command table into `plugin.parse`; reverse name derivation removed |
 | LAN-153 | `bbd52fb` | #99 | Import boundary test; `plumbed_sections` in `VendorPlugin` |
@@ -50,8 +47,6 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 | LAN-127 | `8d3f6b3` | #58 | Collection `--date` must equal local today |
 | LAN-125 | `8897656` | #55 | False-healthy / fail-open paths closed |
 | LAN-124 | `27c8f92` | #53 | Environment false-healthy fix |
-| LAN-123 | `e6ab7b8` | #51 | Cockpit SQLite concurrency, read-model memory |
-| LAN-121 | — | — | Closed in Linear 2026-10-20 as stale; operational rules kept in §3 |
 
 Keep at most ~20 rows. Move older rows to the archive.
 
@@ -99,6 +94,7 @@ These hold until an explicit owner decision changes them.
   comment starts a paid Droid run (`.github/workflows/droid.yml`).
 - `.factory/` must not be blanket-ignored; only local/generated subpaths are.
 - A `/wiki` regeneration may re-add ticket citations to `droid-wiki/`; re-curate after.
+- Task Scheduler runs wrappers with `powershell.exe` 5.1: a `.ps1` must be ASCII or UTF-8 with BOM.
 
 More background: `droid-wiki/background/pitfalls.md`.
 
