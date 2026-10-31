@@ -121,6 +121,7 @@ class CliTests(unittest.TestCase):
                 [sys.executable, str(_SCRIPT), "--width", "20", str(root)],
                 capture_output=True,
                 text=True,
+                errors="replace",
             )
             self.assertEqual(0, run.returncode)
 
@@ -129,6 +130,7 @@ class CliTests(unittest.TestCase):
                 [sys.executable, str(_SCRIPT), "--width", "20", str(root)],
                 capture_output=True,
                 text=True,
+                errors="replace",
             )
             self.assertEqual(1, run.returncode)
             self.assertIn("long.md", run.stderr)

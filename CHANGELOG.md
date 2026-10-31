@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Chore: Windows dev-environment hardening (2026-10-31, no Linear ticket)
+- **Added**: `.gitattributes` (`* text=auto`, binary assets). The index was already all LF;
+  `git add --renormalize .` changes nothing. Working-tree endings still follow `core.autocrlf`.
+- **Added**: `tests/test_ps1_encoding.py`: `scripts/*.ps1` must be ASCII or UTF-8 with BOM, because
+  Task Scheduler runs them with Windows PowerShell 5.1, which reads BOM-less UTF-8 as GBK.
+- **Fixed**: non-ASCII `→` / `—` removed from `_data_root.ps1` (comments) and `lint_markdown.ps1`
+  (an error string).
+- **Changed**: CI and `AGENTS.md` run `pyright src scripts tests`; `scripts/` was never type-checked in CI.
+- **Changed**: seven text-mode `subprocess.run` calls in tests add `errors="replace"`, so a GBK
+  child output fails the assertion instead of raising `UnicodeDecodeError`.
+- **Docs**: `docs/conventions.md` adds「文本 I/O 与 Windows 编码」; `AGENTS.md` Commands covers the venv-only
+  interpreter, pyright from a worktree, and `powershell.exe` for wrapper checks. PROGRESS: LAN-155 moved to done.
+- No `src/` change, no profile, threshold, schedule or device change.
+- **Verified**: pytest all passed (default and `PYTHONUTF8=1`), pyright `src scripts tests` 0 errors.
+
 ### LAN-155: Cockpit rebuilt, promoted to `/`, final polish and demo datasets (2026-10-31)
 - **Added**: new `frontend/` (React + Vite, SVG charts, offline Geist, light/dark), dist committed. Gate `/` →
   home `/home` → overview (daily brief), fleet, risk ledger, timeline, operations, device dossier.

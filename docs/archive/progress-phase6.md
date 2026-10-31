@@ -770,3 +770,10 @@ Earlier phases: [`progress-phase0-5.md`](progress-phase0-5.md).
    - F-9 cockpit shows P1 as 中风险 while the report says HIGH — copy/mapping review pending.
    - Ops: physically inspect the dev-14/dev-15 FAN1 fault found by this fix.
 4. **LAN-125 follow-ups (not in this fix)**: devices an interrupted batch never reached have no `meta_<profile>.json` and still get no row status (needs inventory-based eligibility in analysis); single-device rerun vs summary (audit B7); trend `resolved` when today's source failed (B6); `alarm_text` power/fan "failed" keywords (B5, P-level decision); S12700E fan fault semantics and Huawei `NotSupply` meaning (need live raw / ops decision). The 2026-10-11 replay is done and is not a merge.
+
+## 6. Done-index rows moved from PROGRESS.md (2026-10-31)
+
+| Ticket | Main commit | PR | Summary |
+| --- | --- | --- | --- |
+| LAN-123 | `e6ab7b8` | #51 | Cockpit SQLite concurrency, read-model memory |
+| LAN-121 | — | — | Closed in Linear 2026-10-20 as stale; operational rules kept in §3 |

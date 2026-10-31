@@ -334,6 +334,7 @@ class TestWrapperScriptsUseSharedResolver(unittest.TestCase):
             check=False,
             capture_output=True,
             text=True,
+            errors="replace",
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         printed = proc.stdout.strip()
@@ -352,6 +353,7 @@ class TestWrapperScriptsUseSharedResolver(unittest.TestCase):
                 check=False,
                 capture_output=True,
                 text=True,
+                errors="replace",
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(Path(proc.stdout.strip()).resolve(), Path(tmp).resolve())

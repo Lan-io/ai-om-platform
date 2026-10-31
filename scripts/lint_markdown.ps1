@@ -4,7 +4,7 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $py = Join-Path $root ".venv\Scripts\python.exe"
 if (-not (Test-Path $py)) {
-    Write-Error "Missing $py — pip install pymarkdownlnt"
+    Write-Error "Missing $py - pip install pymarkdownlnt"
 }
 $paths = @(
     "AGENTS.md", "CHANGELOG.md", "PROJECT.md", "PROGRESS.md", "docs"

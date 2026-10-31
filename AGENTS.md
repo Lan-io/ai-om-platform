@@ -87,7 +87,12 @@
 在仓库根目录、使用仓库 `.venv`（与 CI 一致，见 `.github/workflows/ci.yml`）：
 
 - 测试：`.venv/Scripts/python.exe -m pytest tests`（改单模块时可先跑对应测试文件）
-- 类型检查：`.venv/Scripts/python.exe -m pyright src tests`
+- 类型检查：`.venv/Scripts/python.exe -m pyright src scripts tests`
+- 只用 `.venv/Scripts/python.exe`，不用裸 `python` / `pip`（本机系统 Python 版本不是 3.11）。
+- 独立 worktree 没有 `.venv`：用主目录的解释器，pyright 加
+  `--pythonpath D:/ai-om-platform/.venv/Scripts/python.exe`；不要在 worktree 里另建 venv 或链接。
+- `scripts/*.ps1` 按任务计划程序的方式验证：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File ...`（5.1）。
+- 文本编码规则见 `docs/conventions.md`「文本 I/O 与 Windows 编码」。
 
 ## 文档同步与写入预算
 

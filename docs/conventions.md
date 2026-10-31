@@ -299,6 +299,16 @@ channel.send(to_send)
 channel.send(b" ")
 ```
 
+### 1b. 文本 I/O 与 Windows 编码
+
+采集机为中文 Windows（代码页 936），Python 默认文本编码是 GBK，任务计划程序也不设 `PYTHONUTF8`。
+
+- `open()` / `read_text()` / `write_text()` 读写文本必须显式 `encoding="utf-8"`（`src/`、`scripts/` 当前全部遵守）
+- `subprocess` 文本模式须带 `encoding=` 或 `errors="replace"`：`powershell.exe` 与 `cmd` 子进程输出是 GBK
+- `scripts/*.ps1` 只写 ASCII，或存为带 BOM 的 UTF-8：任务计划程序用 Windows PowerShell 5.1 执行，
+  它把无 BOM 的 UTF-8 按 GBK 读（`tests/test_ps1_encoding.py`）
+- 换行符由 `.gitattributes`（`* text=auto`）统一：索引一律 LF，工作区随本机 `core.autocrlf`
+
 ### 2. 访问第三方库内部属性（硬规则）
 
 Paramiko 等库的内部接口（以下划线开头）在源码中存在，但类型存根通常不导出。Pylance 会报
@@ -349,11 +359,11 @@ cast(Any, self.transport)._send_message(msg)
   仓库不再有共享 IDE 配置（`.vscode/`、`.devin/` 已于 2026-10-16 删除，
   见 CHANGELOG）。编辑器/类型检查统一用程序根 `.venv` 解释器，确保能解析已安装的 `paramiko`
 - Markdown：根目录 `.markdownlint.json`（正文 120 列；代码块/表格不计 MD013）。校验：
-  `powershell -File scripts/lint_markdown.ps1`。仓库技能（`.agents/skills/`，当前无）须 YAML frontmatter
+  `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/lint_markdown.ps1`。仓库技能（`.agents/skills/`，当前无）须 YAML frontmatter
 - 类型分析以仓库根 **`pyrightconfig.json`** 为准（`typeCheckingMode` / `extraPaths` 写在此文件；
   Pylance 与 pyright CLI 均读它，不要再造仓库级 IDE 配置重复这些开关）
 - 假阳性用局部 `cast` / `type: ignore`，不要全局关闭检查
-- CI 跑 `pytest tests` 与 `pyright src tests`（`.github/workflows/ci.yml`，LAN-150 起；LAN-151：依赖装入 `.venv` 对齐 `pyrightconfig.json`，版本固定为本地所用）；编辑器接入仍为建议，非阻断门禁
+- CI 跑 `pytest tests` 与 `pyright src scripts tests`（`.github/workflows/ci.yml`，LAN-150 起；LAN-151：依赖装入 `.venv` 对齐 `pyrightconfig.json`，版本固定为本地所用）；编辑器接入仍为建议，非阻断门禁
 
 ignore **职责**（2026-10-16 起 Factory 口径；`.cursorignore` / `.cursorindexingignore` 早在
 2026-10-10 已删除，表中不再出现）：
