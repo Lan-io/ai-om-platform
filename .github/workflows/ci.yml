@@ -40,8 +40,11 @@ jobs:
         run: |
           python -m venv .venv
           ./.venv/Scripts/python.exe -m pip install --upgrade pip
-          ./.venv/Scripts/python.exe -m pip install -r requirements.txt pytest==9.1.1 pyright==1.1.411
+          ./.venv/Scripts/python.exe -m pip install -r requirements.txt pytest==9.1.1 pyright==1.1.411 pymarkdownlnt==0.9.40
       - name: Unit tests
         run: ./.venv/Scripts/python.exe -m pytest tests
       - name: Type check
         run: ./.venv/Scripts/python.exe -m pyright src scripts tests
+      - name: Markdown lint
+        # Maintained docs only; .markdownlintignore lists what is skipped.
+        run: ./.venv/Scripts/python.exe scripts/lint_markdown.py
