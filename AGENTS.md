@@ -18,7 +18,8 @@
   - `src/aion/report/`：报告渲染
   - `src/aion/registration/`：设备登记表
   - `src/aion/cockpit/`：驾驶舱只读索引、Read Model 与查询
-  - `src/aion/demo/`：云端演示用的脱敏数据集生成（只读源数据，输出新数据根）
+  - `src/aion/demo/`：云端演示用的脱敏数据集生成（只读源数据，输出新数据根）与演示门禁服务
+  - `deploy/cloud-demo/`：云端演示的 nginx / systemd / fail2ban 模板（不含任何密钥或门禁码）
   - `scripts/`：CLI 入口、调度包装、独立工具
   - `tests/`：测试与设备输出 fixtures
 - **默认部署**：单台 Windows 一体（采集 + 文件真源 + 驾驶舱只读索引）。不以独立平台服务器或麒麟 VM 为现行方案。

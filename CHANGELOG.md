@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-156: Public cloud demo with access gate (2026-11-01)
+
+- **Added**: `aion.demo.gate` + `scripts/demo_gate.py`: stdlib gate on `127.0.0.1:8767`, nginx `auth_request`
+  target. PBKDF2-hashed code (never in the repo); 2 wrong codes per address lock it until `unlock`; 10 wrong
+  codes per hour site-wide pause new logins for 1 h (open sessions keep working); 8 h HMAC session cookie
+  (HttpOnly / Secure / SameSite=Strict). CLI: `serve`, `set-code`, `revoke`, `unlock`, `status`.
+- **Added**: `deploy/cloud-demo/`: nginx (gate on every path, GET only, login rate limit, CSP and other
+  security headers), hardened systemd units (no write paths, localhost-only network), fail2ban jail
+  (80/443 only), certbot reload hook for Let's Encrypt IP certificates.
+- **Fixed**: demo sanitizer leaked login names in device log phrasing (`SSH user X (IP: ...)`,
+  `User X logged out`, `-User=X-IPAddr=`, `username ...: (X,`) and the report footer's organisation
+  name and phone. Both are now replaced and the leak scan refuses to publish if either survives.
+- Deployed to the cloud demo host; docs: `docs/ops-cloud-demo.md`. No cockpit API, collection, profile
+  or threshold change. **Verified**: pytest, pyright, markdown lint clean; live gate lock/unlock checked.
+
 ### Chore: Markdown lint baseline and CI gate (2026-10-31, no Linear ticket)
 
 - **Changed**: MD013 (line length) off in `.markdownlint.json` and `.pymarkdown.json`; it was 85% of

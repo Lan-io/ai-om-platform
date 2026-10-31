@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-10-31
+**Last Updated**: 2026-11-01
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archives** (not loaded by default; read only for a specific ticket's history):
 [Phase 0–5](docs/archive/progress-phase0-5.md) ·
@@ -20,6 +20,8 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
     `plugin.parse(..., commands=...)`; `section_command_names` and the
     `capabilities → vendors` edge are gone.
   - Next step: not yet defined in this repo; check Linear before starting.
+- **LAN-156** (In Review): public cloud demo behind an access-code gate; sanitizer
+  log-account / owner-footer gaps fixed. Live on the demo host; PR pending merge.
 - **LAN-110** (Todo): residual Basic/Standard window-overlap risk — shared lock and
   recovery coordinator deployment. See §3.
 
@@ -69,6 +71,7 @@ These hold until an explicit owner decision changes them.
 - LAN-132 reader tests are synthetic; they do not prove the live dev-05 pager miss is gone.
 - Cloud demo publishes only `build_demo_dataset.py` output (leak scan clean); never the repo inventory,
   `config/`, SSH keys or raw data. The server still binds 127.0.0.1 behind a reverse proxy.
+- Cloud demo stays behind the LAN-156 gate; never expose `:8766` / `:8767` directly or put the code in a file.
 
 ## 4. Pitfalls (keep short; one line each)
 
@@ -96,6 +99,7 @@ These hold until an explicit owner decision changes them.
 - `.factory/` must not be blanket-ignored; only local/generated subpaths are.
 - A `/wiki` regeneration may re-add ticket citations to `droid-wiki/`; re-curate after.
 - Task Scheduler runs wrappers with `powershell.exe` 5.1: a `.ps1` must be ASCII or UTF-8 with BOM.
+- Demo sanitizer must cover free-text identifiers too (log login names, report footer); spot-check output.
 
 More background: `droid-wiki/background/pitfalls.md`.
 

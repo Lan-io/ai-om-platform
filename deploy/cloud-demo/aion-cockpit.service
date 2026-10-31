@@ -12,6 +12,7 @@ WorkingDirectory=/opt/aion/app
 Environment=AION_DATA_ROOT=/srv/aion-demo/current
 Environment=PYTHONUTF8=1
 Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
 ExecStart=/opt/aion/venv/bin/python scripts/serve_cockpit_api.py --port 8766
 Restart=on-failure
 RestartSec=3

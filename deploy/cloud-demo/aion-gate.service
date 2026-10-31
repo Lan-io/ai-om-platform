@@ -11,6 +11,7 @@ Group=aion-gate
 WorkingDirectory=/opt/aion/app
 Environment=PYTHONUTF8=1
 Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
 ExecStart=/opt/aion/venv/bin/python scripts/demo_gate.py --config /etc/aion-gate/gate.json --state /var/lib/aion-gate/state.json serve --port 8767
 Restart=on-failure
 RestartSec=3
