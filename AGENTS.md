@@ -18,10 +18,12 @@
   - `src/aion/report/`：报告渲染
   - `src/aion/registration/`：设备登记表
   - `src/aion/cockpit/`：驾驶舱只读索引、Read Model 与查询
+  - `src/aion/demo/`：云端演示用的脱敏数据集生成（只读源数据，输出新数据根）
   - `scripts/`：CLI 入口、调度包装、独立工具
   - `tests/`：测试与设备输出 fixtures
 - **默认部署**：单台 Windows 一体（采集 + 文件真源 + 驾驶舱只读索引）。不以独立平台服务器或麒麟 VM 为现行方案。
   本机驾驶舱 Web 为离线只读工作台（Python stdlib HTTP + `frontend/dist`，无 Node / 无外网 / 无采集 / 无模型）。
+  云端只做脱敏演示（同一前端与服务，数据根换成 `build_demo_dataset.py` 的输出），不是生产部署。
 - **数据流**：本机采集 → 本地 `raw/` + `data/` → 日报 / 登记表 → 驾驶舱只读索引。无「向平台推送 API」。
 - **运行时原则**：日常定时巡检、日报、登记表由纯 Python 脚本执行（不调用模型）。模型仅用于开发、迭代脚本和复杂故障分析。
 - **离线与断网约束**：采集机不在办公网时不要采集。补采与异常恢复顺序以 `PROGRESS.md` 及对应日程说明为准。工作约定以本文件为准，不要再建已删除的规则目录。
@@ -40,6 +42,7 @@
 | 日报与风险规则 | `docs/reporting.md` |
 | 设备清单 | `docs/device-inventory.json` |
 | SSH 主机密钥 / legacy | `docs/ops-ssh-hostkeys.md` |
+| 驾驶舱本机启动 / 云端脱敏演示 | `docs/ops-windows-cockpit.md` / `docs/ops-cloud-demo.md` |
 | 当前活跃任务 | `PROGRESS.md` §1；票据状态以 Linear 为准 |
 
 不要把上述文档中的摘要扩展成新规则，也不要把命令表、进度、阈值数字复制进本文件。

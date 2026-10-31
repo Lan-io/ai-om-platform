@@ -7,6 +7,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-155: Cockpit rebuilt, promoted to `/`, final polish and demo datasets (2026-10-31)
+- **Added**: new `frontend/` (React + Vite, SVG charts, offline Geist, light/dark), dist committed. Gate `/` →
+  home `/home` → overview (daily brief), fleet, risk ledger, timeline, operations, device dossier.
+- **Added**: `cockpit/deck.py`; read-only `GET /api/days|fleet|timeline`, `/api/device/{id}[/trend]`; status and
+  risk level reuse `read_model.assemble_day`. `/api/days` reports `dataset` (`local` / `demo`).
+- **Added**: responsive system (content cap, 2K/4K zoom, ≤ 900 px phone shell with tab bar, risk cards);
+  deploy base `AION_BASE` for sub-path builds; Factory-style buttons; count-up readouts.
+- **Added**: `scripts/build_demo_dataset.py` / `aion.demo.sanitize`: sanitized demo data root (hostnames,
+  sites, IPs, MACs, serials, accounts, paths), index rebuilt, leak scan, `DEMO_MANIFEST.json`; demo roots
+  never fall back to the program inventory. `docs/ops-cloud-demo.md`.
+- **Removed**: old workbench UI, `/api/overview|day|history`, `/api/device/{id}/history`, v1-only read-model
+  functions and UI-source tests, `.agents/skills/verify-cockpit`.
+- **Kept**: sqlite index schema, rebuild CLI, daily chain, `/export/*`, 127.0.0.1 bind, CSP.
+- **Verified**: pytest 668 passed, pyright 0 errors, frontend build; browser pass at 1440, 2560, 3840,
+  390 (portrait / landscape), 820; sanitizer run on 30 live days, independent grep clean.
+
 ### Docs: Refresh and restructure droid-wiki (2026-10-29, no Linear ticket)
 - **Changed**: `droid-wiki/` re-synced to main `b9a8584` (was `d007dd5`). Vendor
   registry, collection, parser and day-loading pages now describe series command

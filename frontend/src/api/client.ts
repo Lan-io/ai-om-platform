@@ -1,42 +1,76 @@
+import { useEffect, useState } from "react";
+
 export class ApiError extends Error {
-  readonly status: number;
-  readonly code: string | null;
-
-  constructor(message: string, status: number, code: string | null = null) {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+  ) {
     super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.code = code;
   }
 }
 
-export async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(path);
-  if (!response.ok) {
-    let code: string | null = null;
-    try {
-      const body = (await response.json()) as { error?: unknown };
-      if (typeof body.error === "string") {
-        code = body.error;
-      }
-    } catch {
-      code = null;
+// Read-only API on 127.0.0.1; responses for a past date never change, so a session
+// cache keeps navigation instant. Today's data is refreshed by reload.
+const cache = new Map<string, Promise<unknown>>();
+
+export function fetchJson<T>(url: string): Promise<T> {
+  const hit = cache.get(url);
+  if (hit) return hit as Promise<T>;
+  const request = fetch(url, { headers: { Accept: "application/json" } }).then(async (res) => {
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+      cache.delete(url);
+      const code = body && typeof body.error === "string" ? body.error : "http_error";
+      const message = body && typeof body.message === "string" ? body.message : res.statusText;
+      throw new ApiError(res.status, code, message);
     }
-    throw new ApiError(`HTTP ${response.status}`, response.status, code);
-  }
-  return (await response.json()) as T;
+    return body as T;
+  });
+  request.catch(() => cache.delete(url));
+  cache.set(url, request);
+  return request;
 }
 
-export function apiQuery(date: string | null, extra?: Record<string, string>): string {
-  const params = new URLSearchParams();
-  if (date) {
-    params.set("date", date);
-  }
-  if (extra) {
-    for (const [key, value] of Object.entries(extra)) {
-      params.set(key, value);
-    }
-  }
-  const text = params.toString();
-  return text === "" ? "" : `?${text}`;
+export interface Resource<T> {
+  data: T | null;
+  error: ApiError | Error | null;
+  loading: boolean;
 }
+
+export function useResource<T>(url: string | null): Resource<T> {
+  const [state, setState] = useState<Resource<T>>({ data: null, error: null, loading: !!url });
+  useEffect(() => {
+    if (!url) {
+      setState({ data: null, error: null, loading: false });
+      return;
+    }
+    let alive = true;
+    setState((prev) => ({ data: prev.data, error: null, loading: true }));
+    fetchJson<T>(url).then(
+      (data) => alive && setState({ data, error: null, loading: false }),
+      (error: Error) => alive && setState({ data: null, error, loading: false }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [url]);
+  return state;
+}
+
+// Deploy prefix. "/" on the collector; a sub-path build (AION_BASE=/aion/) puts the
+// app, its API calls and exports under that path behind a reverse proxy.
+export const BASE = import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+export const ROUTER_BASENAME = BASE === "/" ? undefined : BASE.replace(/\/$/, "");
+
+export const api = {
+  days: () => `${BASE}api/days`,
+  fleet: (date: string) => `${BASE}api/fleet?date=${encodeURIComponent(date)}`,
+  timeline: (date: string, days: number) =>
+    `${BASE}api/timeline?date=${encodeURIComponent(date)}&days=${days}`,
+  device: (id: string, date: string) =>
+    `${BASE}api/device/${encodeURIComponent(id)}?date=${encodeURIComponent(date)}`,
+  deviceTrend: (id: string, date: string, days: number) =>
+    `${BASE}api/device/${encodeURIComponent(id)}/trend?date=${encodeURIComponent(date)}&days=${days}`,
+  export: (name: string, date: string) => `${BASE}export/${name}?date=${encodeURIComponent(date)}`,
+};

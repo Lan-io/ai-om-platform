@@ -30,6 +30,7 @@ from aion.cockpit.queries import (
 from aion.inventory import InventoryError, load_inventory
 from aion.paths import (
     cockpit_index_file,
+    is_demo_root,
     daily_analysis_file,
     daily_inspection_html_file,
     data_day_dir,
@@ -37,7 +38,6 @@ from aion.paths import (
     reports_day_dir,
 )
 
-_ATTENTION_STATUSES = frozenset({"critical", "warning", "collect_failed"})
 _HIGH_RISK = frozenset({"P0", "P1", "P2"})
 _SEV_RANK = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
 
@@ -123,7 +123,8 @@ def load_inventory_meta(
     root: Path, program_root: Path | None = None
 ) -> list[dict[str, Any]]:
     path = root / "docs" / "device-inventory.json"
-    if not path.is_file() and program_root is not None:
+    # A sanitized demo root never falls back to the program root's real inventory.
+    if not path.is_file() and program_root is not None and not is_demo_root(root):
         alt = Path(program_root) / "docs" / "device-inventory.json"
         if alt.is_file():
             path = alt
@@ -676,41 +677,6 @@ def assemble_day(
     )
 
 
-def assemble_overview(
-    root: Path, day: date, *, program_root: Path | None = None
-) -> dict[str, Any]:
-    summary = assemble_day(root, day, program_root=program_root, load_details=False)
-    payload = summary.to_dict(include_devices=False)
-    payload["attention"] = [
-        item.to_dict(compact=True)
-        for item in summary.devices
-        if item.status in _ATTENTION_STATUSES
-    ]
-    return payload
-
-
-def assemble_device(
-    root: Path,
-    day: date,
-    device_id: str,
-    *,
-    conn: sqlite3.Connection | None = None,
-    program_root: Path | None = None,
-    load_details: bool = True,
-) -> DeviceDay | None:
-    summary = assemble_day(
-        root,
-        day,
-        conn=conn,
-        program_root=program_root,
-        load_details=load_details,
-    )
-    for item in summary.devices:
-        if item.device_id == device_id:
-            return item
-    return None
-
-
 def _history_span(end: date, days: int) -> list[date]:
     n = max(1, days)
     start = end - timedelta(days=n - 1)
@@ -803,45 +769,3 @@ def assemble_history(
         "devices": devices,
     }
 
-
-def assemble_device_history(
-    root: Path,
-    device_id: str,
-    end: date,
-    days: int,
-    *,
-    program_root: Path | None = None,
-) -> dict[str, Any] | None:
-    inventory = load_inventory_meta(root, program_root=program_root)
-    known = any(row["id"] == device_id for row in inventory)
-    span = _history_span(end, clamp_history_days(days))
-    items: list[DeviceDay] = []
-    conn = open_index_readonly(cockpit_index_file(root))
-    try:
-        for day in span:
-            found = assemble_device(
-                root,
-                day,
-                device_id,
-                conn=conn,
-                program_root=program_root,
-                load_details=False,
-            )
-            if found is not None:
-                items.append(found)
-                known = True
-    finally:
-        if conn is not None:
-            conn.close()
-    if not known and not items:
-        return None
-    hostname = next((row.get("hostname") for row in inventory if row["id"] == device_id), None)
-    if hostname is None and items:
-        hostname = items[-1].hostname
-    return {
-        "device_id": device_id,
-        "hostname": hostname,
-        "end": end.isoformat(),
-        "days": [item.isoformat() for item in span],
-        "history": [item.to_dict() for item in items],
-    }

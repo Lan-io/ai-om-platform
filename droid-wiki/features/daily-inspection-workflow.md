@@ -45,7 +45,7 @@ Collection writes only the collector's local today. A `--date` that is not today
 
 - `reports/YYYY-MM-DD/daily_inspection.html` — formal report ([Report](../systems/report.md)).
 - `reports/YYYY-MM-DD/registration.xlsx` — asset register ([Registration](../systems/registration.md)).
-- The cockpit, for the same day plus a 14-day history.
+- The cockpit, for the same day plus a 14–90 day timeline.
 
 How failures show up:
 

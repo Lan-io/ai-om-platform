@@ -36,11 +36,10 @@ from aion.cockpit.queries import (  # noqa: E402
     load_devices,
     open_index_readonly,
 )
+from aion.cockpit.deck import assemble_device_trend  # noqa: E402
 from aion.cockpit.read_model import (  # noqa: E402
     assemble_day,
-    assemble_device,
     assemble_device_day,
-    assemble_device_history,
     assemble_history,
     load_analysis,
 )
@@ -217,7 +216,7 @@ class TestSchemaCompatibility(unittest.TestCase):
 
 
 class TestLazyLoadingAndRiskPreservation(unittest.TestCase):
-    """P1: /api/day must not eager-load analysis.json, while preserving full risks data contract."""
+    """P1: the fleet / day list path must not eager-load analysis.json, while preserving full risks data contract."""
 
     def test_assemble_day_default_does_not_read_analysis_json(self) -> None:
         """With v2 index present, assemble_day(load_details=False) must NOT call load_analysis."""
@@ -238,22 +237,23 @@ class TestLazyLoadingAndRiskPreservation(unittest.TestCase):
             assert summary.high_risk is not None
             self.assertGreaterEqual(summary.high_risk, 1)
 
-    def test_assemble_device_calls_load_analysis_when_load_details_true(self) -> None:
-        """assemble_device (detail view) loads analysis when load_details=True."""
+    def test_detail_day_calls_load_analysis_when_load_details_true(self) -> None:
+        """The detail path (assemble_day load_details=True) loads analysis once."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _normal_day(root, "2026-09-15")
             rebuild_index(root, day=date(2026, 9, 15))
 
             with patch("aion.cockpit.read_model.load_analysis", wraps=load_analysis) as mock_load:
-                dev = assemble_device(root, date(2026, 9, 15), "dev-ok", load_details=True)
+                summary = assemble_day(root, date(2026, 9, 15), load_details=True)
                 mock_load.assert_called_once()
+            dev = next((d for d in summary.devices if d.device_id == "dev-ok"), None)
             self.assertIsNotNone(dev)
             assert dev is not None
             self.assertEqual(dev.device_id, "dev-ok")
 
     def test_api_day_preserves_risks_data_from_index(self) -> None:
-        """Even without loading analysis.json, /api/day retains full risks for each device."""
+        """Even without loading analysis.json, the day list retains full risks for each device."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             day = "2026-09-15"
@@ -273,7 +273,7 @@ class TestLazyLoadingAndRiskPreservation(unittest.TestCase):
             _write_json(analysis_file, analysis_data)
             rebuild_index(root, day=date(2026, 9, 15))
 
-            # assemble_day with load_details=False (the /api/day code path)
+            # assemble_day with load_details=False (the /api/fleet code path)
             with patch("aion.cockpit.read_model.load_analysis") as mock_load:
                 summary = assemble_day(root, date(2026, 9, 15), load_details=False)
                 mock_load.assert_not_called()
@@ -397,8 +397,8 @@ class TestAnalysisSemanticsAndFallback(unittest.TestCase):
             db_path.unlink()
             self.assertFalse(db_path.exists())
 
-    def test_assemble_history_and_device_history_with_shared_connection(self) -> None:
-        """assemble_history and assemble_device_history successfully work and reuse connection across dates."""
+    def test_assemble_history_and_device_trend_with_shared_connection(self) -> None:
+        """assemble_history and the device trend work across dates on one shared connection."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _normal_day(root, "2026-09-15")
@@ -409,11 +409,11 @@ class TestAnalysisSemanticsAndFallback(unittest.TestCase):
             self.assertEqual(len(history["days"]), 3)
             self.assertGreater(len(history["devices"]), 0)
 
-            dev_hist = assemble_device_history(root, "dev-ok", date(2026, 9, 15), days=3)
+            dev_hist = assemble_device_trend(root, "dev-ok", date(2026, 9, 15), 3)
             self.assertIsNotNone(dev_hist)
             assert dev_hist is not None
             self.assertEqual(dev_hist["device_id"], "dev-ok")
-            self.assertEqual(len(dev_hist["history"]), 3)
+            self.assertEqual(len(dev_hist["points"]), 3)
 
 
     def test_transient_lock_does_not_trigger_destructive_recovery(self) -> None:

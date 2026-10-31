@@ -80,7 +80,7 @@ Only `GET` is supported. Static hosting refuses URL prefixes `raw`, `data`, `bac
 - New field in the per-device view: add it to `_INSPECTED_PROJECTION_KEYS` in `src/aion/cockpit/index.py`, to `_PASS_INSPECTED` or `_PASS_NTP` in `src/aion/cockpit/read_model.py`, and to `DeviceDay` in `src/aion/cockpit/models.py`.
 - New schema column: bump `SCHEMA_VERSION`, extend `_SCHEMA_SQL`, add it to the `ALTER TABLE` lists in `_ensure_schema`, and keep `load_devices` working for older versions.
 - New endpoint: add a branch in `dispatch` in `src/aion/cockpit/api.py` and a test in `tests/test_cockpit_api.py`.
-- Status rules: change `display_status` and `_STATUS_RANK` together, and update `tests/test_cockpit_behavior.py`.
+- Status rules: change `display_status` and `_STATUS_RANK` together, and update `tests/test_cockpit_api.py`.
 
 Do not add a write path, a collect call or a non-loopback bind. These are hard rules in `AGENTS.md`.
 
@@ -98,6 +98,6 @@ Do not add a write path, a collect call or a non-loopback bind. These are hard r
 | `src/aion/cockpit/serve.py` | Server CLI (`--port`, `--root`). |
 | `scripts/rebuild_cockpit_index.py` | Thin launcher for the rebuild CLI. |
 | `scripts/serve_cockpit_api.py` | Thin launcher for the server CLI. |
-| `tests/test_cockpit_index.py`, `tests/test_cockpit_api.py`, `tests/test_cockpit_behavior.py` | Contract tests. |
+| `tests/test_cockpit_index.py`, `tests/test_cockpit_api.py`, `tests/test_cockpit_deck.py`, `tests/test_cockpit_quality.py` | Contract tests. |
 
 Sub-pages: [SQLite index](sqlite-index.md), [Read model](read-model.md).

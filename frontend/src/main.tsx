@@ -1,17 +1,14 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
-import { registerCockpitTheme } from "./chart/theme";
-import "./styles/global.css";
+import App from "./App";
+import "./styles/tokens.css";
+import "./styles/base.css";
+import "./styles/components.css";
+import "./styles/pages.css";
+import "./styles/gate.css";
+import "./styles/responsive.css";
 
-registerCockpitTheme();
-
-const root = document.getElementById("root");
-if (root === null) {
-  throw new Error("root element missing");
-}
-
-createRoot(root).render(
+createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
   </StrictMode>,

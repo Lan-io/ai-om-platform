@@ -20,10 +20,12 @@
   - 数据分析引擎（`src/aion/analysis/`）根据 `data/` 产出当日分析报告（`analysis.json` 与 `daily_inspection.html`）；
   - 登记模块（`src/aion/registration/`）输出资产登记表（`registration.xlsx`）；
   - 驾驶舱索引（`data/cockpit.sqlite`）纯属**只读派生缓存**，由日批末尾自动根据当日文件重建，支持 `--all-days` 离线全量重建。
-- **本地驾驶舱（Cockpit V2）**：
-  - **产品定位**：离线、只读、桌面优先的数据工作台。涵盖态势概览、14 日趋势健康矩阵、当日明细筛选、单设备钻取及历史报告导出。不做实时入侵轮询（Zabbix），不含拓扑绘制。
-  - **技术边界**：开发态采用 React + TypeScript + Vite + ECharts 构建至 `frontend/dist`；生产运行时仅由 Python 标准库 HTTP 进程托管（`scripts/serve_cockpit_api.py`，默认绑定 `127.0.0.1:8766`）。
+- **本地驾驶舱（LAN-155 重构）**：
+  - **产品定位**：离线、只读、桌面优先的数据工作台。入口页 → 首页 → 总览 / 设备群 / 风险台账 / 历史时间线 / 采集作业，任一设备可下钻到设备档案，并导出当日日报与登记表。不做实时轮询（Zabbix），不含拓扑绘制。
+  - **技术边界**：开发态采用 React + TypeScript + Vite（图表自绘 SVG，字体随包离线）构建至 `frontend/dist`；生产运行时仅由 Python 标准库 HTTP 进程托管（`scripts/serve_cockpit_api.py`，默认绑定 `127.0.0.1:8766`）。
   - **生产零依赖**：采集机无需安装 Node.js、不访问公网、不触发实时采集、不调用大语言模型。
+  - **跨设备**：桌面、2K / 4K 与手机共用一套前端，按屏幕重新排布（手机独立导航）。
+  - **云端演示**：同一前端与服务读取脱敏数据根（`scripts/build_demo_dataset.py`），每页标明演示数据；不采集、不放凭据。见 `docs/ops-cloud-demo.md`。
 - **运行时原则**：日常巡检由纯 Python 确定性脚本执行，不依赖模型实时推理。模型仅用于代码研发、迭代及偶发疑难日志离线分析。
 
 ## 阶段演进

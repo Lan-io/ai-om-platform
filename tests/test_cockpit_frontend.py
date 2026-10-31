@@ -1,4 +1,4 @@
-"""LAN-49 frontend host: temp-dir fixtures, no SSH, no --all collect."""
+"""LAN-49 frontend host (cockpit per LAN-155): temp-dir fixtures, no SSH, no --all collect."""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ class TestFrontendMissingDist(unittest.TestCase):
             root = Path(tmp)
             _normal_day(root)
             self.assertEqual(rebuild_main(["--date", "2026-09-15", "--root", str(root)]), 0)
-            response = dispatch(root, "GET", "/api/overview?date=2026-09-15")
+            response = dispatch(root, "GET", "/api/fleet?date=2026-09-15")
             self.assertEqual(response.status, 200)
             body = _json_of(response)
             self.assertEqual(body["date"], "2026-09-15")
@@ -126,7 +126,7 @@ class TestFrontendHttpHeaders(unittest.TestCase):
                 thread = threading.Thread(target=httpd.serve_forever, daemon=True)
                 thread.start()
                 with urllib.request.urlopen(
-                    f"http://127.0.0.1:{port}/api/overview?date=2026-09-15",
+                    f"http://127.0.0.1:{port}/api/fleet?date=2026-09-15",
                     timeout=5,
                 ) as api:
                     self.assertEqual(api.status, 200)
@@ -165,7 +165,7 @@ class TestCommittedFrontendDist(unittest.TestCase):
         response = dispatch(_ROOT, "GET", "/")
         self.assertEqual(response.status, 200)
         self.assertIn("text/html", response.content_type)
-        self.assertIn(b"AI-OM", response.body)
+        self.assertIn(b"AION", response.body)
         self.assertNotIn(b"frontend_missing", response.body)
 
 

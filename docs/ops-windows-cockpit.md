@@ -79,7 +79,7 @@ python scripts/rebuild_cockpit_index.py
 python scripts/rebuild_cockpit_index.py --all-days
 ```
 
-否则 14 日矩阵会缺旧日。换机逐步说明见 `docs/ops-windows-migrate.md`。
+否则历史时间线的状态矩阵会缺旧日。换机逐步说明见 `docs/ops-windows-migrate.md`。
 
 `run_cockpit_api.ps1` 内部仍是无参 rebuild（只刷新今天）。换机首次应先 `--all-days` 再跑包装脚本；无参不会删掉已写入的旧日。
 
@@ -117,12 +117,21 @@ http://127.0.0.1:8766/
 
 不要打开 `0.0.0.0`、不要打开 8765、不要用局域网 IP 当入口。
 
+### 页面怎么走（LAN-155）
+
+- 打开后先看到入口页（不显示系统数据），按 **进入系统**（或 Enter）到首页 `/home`；首页按 **进入驾驶舱**（或
+  Enter）进入。模块：00 总览 / 01 设备群 / 02 风险台账 / 03 历史时间线 / 04 采集作业；任一设备可下钻到设备档案
+- 顶部日期选择器切换巡检日；`[` `]` 前后一日，`Ctrl+K` 查找设备，`0`–`4` 切换模块，右上角切换亮 / 暗主题
+- 旧版工作台（LAN-49 起的 `/day` 等页面）与 `/v2/` 预览地址已随 LAN-155 删除，只认 `http://127.0.0.1:8766/`
+- 手机、平板与 2K / 4K 显示器自动切换布局；本机只绑 `127.0.0.1`，手机访问只适用于云端演示
+- 云端脱敏演示（不在采集机上做）见 `docs/ops-cloud-demo.md`
+
 ## 怎样才算成功
 
 - 浏览器能打开 `http://127.0.0.1:8766/` 并看到工作台页面（不是 `frontend_missing`）
 - 任务管理器里**没有** `node.exe`（运行时不调 Node）
 - 本流程没有去登录交换机、没有改配置
-- 异常缺 `frontend/dist` 时首页说明「前端未构建」，`http://127.0.0.1:8766/api/overview` 仍能打开（不是 500）；这不是日常前提
+- 异常缺 `frontend/dist` 时首页说明「前端未构建」，`http://127.0.0.1:8766/api/days` 仍能打开（不是 500）；这不是日常前提
 
 ## 开发机改页面源码（不是采集机日常步骤）
 
@@ -149,7 +158,7 @@ npm run build
 | 浏览器打不开 8766 | 启动窗口是否还在；是否看错端口 | 看窗口里的 `[ok] cockpit http://127.0.0.1:8766`；只访问这个地址 |
 | 首页写「前端未构建」或 JSON 里有 `frontend_missing` | 本机检出没有 `frontend/dist`（过旧提交或未 pull） | `git pull` 检出含 dist 的提交；**不要**在采集机为启动去装 Node，不要 `npm install` |
 | 页面打开但写「该日无巡检数据」 | 当日还没有 `data/YYYY-MM-DD/`，或索引未重建 | 等 04:15 日批（登记表之后 rebuild）跑完；或手动 `python scripts/rebuild_cockpit_index.py` 后重新启动 |
-| 14 日矩阵缺旧日 | 无参 rebuild 只写今天；库里其实有多日 `data/` | 先 `python scripts/rebuild_cockpit_index.py --all-days`，再启动；换机见 `docs/ops-windows-migrate.md` |
+| 历史时间线矩阵缺旧日 | 无参 rebuild 只写今天；库里其实有多日 `data/` | 先 `python scripts/rebuild_cockpit_index.py --all-days`，再启动；换机见 `docs/ops-windows-migrate.md` |
 | 有人让绑 `0.0.0.0` 或加 `--host` | 参数被改了 | 停手。本服务只绑 `127.0.0.1`，没有 `--host` |
 | 有人让开 8765 / 跑 `run_cockpit.py` | 旧本机 Web（LAN-45/46） | 已撤回。现行入口是 `serve_cockpit_api.py` / 8766 |
 | 任务计划里多了驾驶舱任务 | 误把本脚本登记成日批 | 删掉该任务。本启动脚本不注册计划；索引进日批走 04:15 `run_registration_daily.ps1`（LAN-70） |

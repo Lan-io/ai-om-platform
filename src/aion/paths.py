@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from aion.config import resolve_data_root
 
@@ -88,6 +90,34 @@ def registration_xlsx_file(day: date | None = None, root: Path | None = None) ->
 def cockpit_index_file(root: Path | None = None) -> Path:
     """data/cockpit.sqlite — derived cockpit index, not a source of truth."""
     return _data_base(root) / "data" / "cockpit.sqlite"
+
+
+DEMO_MANIFEST = "DEMO_MANIFEST.json"
+
+
+def demo_manifest_file(root: Path) -> Path:
+    """<root>/DEMO_MANIFEST.json — marks a sanitized demo data root (LAN-155)."""
+    return root / DEMO_MANIFEST
+
+
+def is_demo_root(root: Path) -> bool:
+    return demo_manifest_file(root).exists()
+
+
+def read_demo_manifest(root: Path) -> dict[str, Any] | None:
+    """The demo manifest of a data root, or None for a normal data root.
+
+    A broken manifest still marks the root as a demo, so callers never fall back
+    to the program root's real inventory.
+    """
+    path = demo_manifest_file(root)
+    if not path.is_file():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"dataset": "demo", "sanitized": True, "manifest_error": True}
+    return payload if isinstance(payload, dict) else {"dataset": "demo", "sanitized": True}
 
 
 def command_to_filename(command: str) -> str:

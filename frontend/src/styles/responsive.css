@@ -1,0 +1,683 @@
+/* ================================================================
+   Responsive system (LAN-155 final polish)
+
+   - Content width is capped so wide screens do not stretch rows into lines.
+   - 2K / 4K at 100 % OS scaling get a proportional zoom so type stays legible.
+   - ≤ 900 px is a phone / small-tablet shell: compact header, date bar,
+     bottom tab bar and a "more" sheet. Pages re-flow; nothing is shrunk.
+   ================================================================ */
+
+:root {
+  --content-max: 1760px;
+  --z: 1;
+  --vh: 100vh;
+  --tabbar-h: 58px;
+}
+
+/* ---- wide screens: proportional zoom keeps density and type size sane.
+   Media queries see the real viewport; 100vh is divided back through --vh. */
+@media (min-width: 2200px) {
+  :root {
+    --z: 1.2;
+    --vh: calc(100vh / 1.2);
+    zoom: 1.2;
+  }
+}
+
+@media (min-width: 3000px) {
+  :root {
+    --z: 1.5;
+    --vh: calc(100vh / 1.5);
+    zoom: 1.5;
+  }
+}
+
+.page {
+  width: 100%;
+  max-width: var(--content-max);
+  margin-inline: auto;
+}
+
+.l-hero,
+.l-how,
+.l-spec {
+  width: 100%;
+  max-width: var(--content-max);
+  margin-inline: auto;
+}
+
+/* ---- dataset badge (demo deployments only) */
+.ds-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--signal);
+  color: var(--signal);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  background: var(--signal-soft);
+}
+
+.ds-badge i {
+  width: 6px;
+  height: 6px;
+  background: var(--signal);
+}
+
+.ds-badge b {
+  font-weight: 600;
+}
+
+.ds-badge span {
+  color: var(--ink-2);
+  letter-spacing: 0.04em;
+}
+
+.ds-badge.block {
+  display: flex;
+  margin-bottom: 8px;
+  white-space: normal;
+  height: auto;
+  padding: 5px 8px;
+}
+
+.demo-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 12px auto 0;
+  padding: 0 22px;
+  font-size: 12px;
+}
+
+.demo-strip-note {
+  color: var(--ink-3);
+}
+
+/* ---- phone shell pieces are hidden on desktop */
+.mtop,
+.mdate,
+.mtabs {
+  display: none;
+}
+
+/* =========================================================== ≤ 1280 */
+@media (max-width: 1280px) {
+  .topbar .crumbs {
+    min-width: 0;
+    overflow: hidden;
+  }
+}
+
+/* =========================================================== ≤ 900 phone */
+@media (max-width: 900px) {
+  :root {
+    --top-h: 52px;
+  }
+
+  body {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .shell {
+    display: block;
+  }
+
+  .rail,
+  .topbar {
+    display: none;
+  }
+
+  .main {
+    min-height: var(--vh, 100vh);
+    /* guard against stray horizontal overflow; clip keeps sticky children working */
+    overflow-x: clip;
+  }
+
+  .mtop {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 52px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    backdrop-filter: blur(10px);
+  }
+
+  .mtop-brand {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+  }
+
+  .mtop-title {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+
+  .mtop-code {
+    font-size: 9.5px;
+    letter-spacing: 0.12em;
+    color: var(--signal);
+  }
+
+  .mtop-title b {
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .mtop .btn.icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .mdate {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+  }
+
+  .mdate .btn.icon {
+    width: 36px;
+    height: 36px;
+    flex: none;
+  }
+
+  .mdate-sel {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--line-2);
+    background: var(--bg);
+  }
+
+  .mdate-sel select {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    appearance: none;
+  }
+
+  .mtabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid var(--line-2);
+    background: color-mix(in srgb, var(--panel) 94%, transparent);
+    backdrop-filter: blur(12px);
+  }
+
+  .mtab {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: var(--ink-3);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+
+  .mtab.active {
+    color: var(--ink);
+  }
+
+  .mtab.active::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: 30%;
+    right: 30%;
+    height: 2px;
+    background: var(--signal);
+  }
+
+  .msheet-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 220;
+    display: flex;
+    align-items: flex-end;
+    background: color-mix(in srgb, var(--ink) 28%, transparent);
+    animation: fade-in 0.18s ease-out both;
+  }
+
+  .msheet {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--ink);
+    background: var(--panel);
+    animation: sheet-up 0.24s var(--ease) both;
+  }
+
+  .msheet .btn {
+    height: 46px;
+    justify-content: center;
+    font-size: 14px;
+  }
+
+  .msheet .btn[data-off] {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+
+  .msheet-grip {
+    align-self: center;
+    width: 36px;
+    height: 3px;
+    background: var(--line-2);
+    margin-bottom: 4px;
+  }
+
+  .msheet-hd {
+    display: flex;
+    justify-content: space-between;
+    padding: 2px 0 4px;
+  }
+
+  .demo-strip {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 0 14px;
+    font-size: 11.5px;
+  }
+
+  /* ---- page frame */
+  .page {
+    padding: 16px 14px calc(var(--tabbar-h) + 28px + env(safe-area-inset-bottom, 0px));
+    gap: 14px;
+  }
+
+  .page-hd {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .page-hd h1 {
+    font-size: 26px;
+  }
+
+  .page-hd .sub {
+    font-size: 12px;
+  }
+
+  .page-hd .aside {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: flex-start;
+  }
+
+  .sec-hd {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .sec-hd .en {
+    display: none;
+  }
+
+  .sec-hd .legend {
+    order: 9;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .grid,
+  .g-2,
+  .g-3,
+  .g-4,
+  .g-12 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .grid > * {
+    grid-column: 1 / -1 !important;
+    min-width: 0;
+  }
+
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpi {
+    border-bottom: 1px solid var(--line);
+    padding: 12px 12px 10px;
+  }
+
+  .kpi:nth-child(2n) {
+    border-right: 0;
+  }
+
+  .kpi .v {
+    font-size: 26px;
+  }
+
+  .panel-hd .meta {
+    font-size: 10px;
+  }
+
+  .tbl-wrap {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+
+  .tbl td:first-child,
+  .tbl th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--panel);
+  }
+
+  .tbl th:first-child {
+    z-index: 2;
+  }
+
+  .palette-veil {
+    align-items: stretch;
+    padding: 0;
+  }
+
+  .palette {
+    width: 100vw;
+    max-height: none;
+    height: var(--vh, 100vh);
+    border: 0;
+  }
+
+  /* ---- fleet board / tiles */
+  .board-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  }
+
+  /* ---- device dossier */
+  .dev-hd {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .dev-name {
+    font-size: 22px;
+  }
+
+  .dev-toc {
+    position: sticky;
+    top: 52px;
+    z-index: 5;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -14px;
+    padding: 6px 14px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    scrollbar-width: none;
+  }
+
+  .dev-toc::-webkit-scrollbar {
+    display: none;
+  }
+
+  .dev-toc > * {
+    flex: none;
+  }
+
+  .dev-toc {
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dev-toc > .label {
+    display: none;
+  }
+
+  .dev-toc a {
+    align-items: center;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--line-2);
+    background: var(--panel);
+    white-space: nowrap;
+  }
+
+  .dev-toc-foot {
+    margin: 0 0 0 6px;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  /* ---- timeline matrix and ops gantt: name column narrows, grid scrolls */
+  .mx-row {
+    grid-template-columns: 120px repeat(var(--cols), minmax(var(--cell), 1fr));
+  }
+
+  .gantt-hd,
+  .gantt-row {
+    grid-template-columns: 112px 1fr 48px;
+  }
+
+  .run-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .runs-mini {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* ---- home */
+  .l-top {
+    padding: 0 14px;
+  }
+
+  .l-top {
+    grid-template-columns: auto 1fr auto;
+    gap: 10px;
+  }
+
+  .l-top .l-sys:not(.l-sys-demo),
+  .l-top .l-brand .label,
+  .l-top .l-local {
+    display: none;
+  }
+
+  .l-top .l-sys-demo {
+    justify-self: start;
+  }
+
+  .l-top .l-sys-demo .ds-badge span {
+    display: none;
+  }
+
+  .l-en i {
+    padding: 0 8px;
+  }
+
+  .l-hero {
+    padding: 28px 14px 24px;
+    gap: 28px;
+  }
+
+  .l-title {
+    padding-left: 16px;
+  }
+
+  .l-en {
+    line-height: 1.8;
+  }
+
+  .l-cta {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .l-enter {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .l-cta .btn {
+    justify-content: center;
+  }
+
+  .l-hint {
+    display: none;
+  }
+
+  .l-pipe {
+    margin: 0 0 28px;
+  }
+
+  .l-spec {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ru {
+    grid-template-columns: 10px 22px minmax(0, 1fr) 34px 6px;
+  }
+
+  .ru > :nth-child(1),
+  .ru > :nth-child(5),
+  .ru > :nth-child(6) {
+    display: none;
+  }
+}
+
+/* ---- risk ledger becomes a card list on phones */
+@media (max-width: 900px) {
+  .tbl.ledger,
+  .tbl.ledger tbody {
+    display: block;
+  }
+
+  .tbl.ledger thead {
+    display: none;
+  }
+
+  .tbl.ledger tr:not(.expand) {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "sev prob ded"
+      "sev dev dev"
+      "sev trend age";
+    gap: 6px 10px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .tbl.ledger tr:not(.expand) td {
+    height: auto;
+    padding: 0;
+    border: 0;
+    position: static;
+    background: none;
+    white-space: normal;
+  }
+
+  .tbl.ledger tr:not(.expand) td:nth-child(1) { grid-area: sev; }
+  .tbl.ledger tr:not(.expand) td:nth-child(2) { grid-area: prob; }
+  .tbl.ledger tr:not(.expand) td:nth-child(3) { grid-area: dev; }
+  .tbl.ledger tr:not(.expand) td:nth-child(4) { grid-area: trend; }
+  .tbl.ledger tr:not(.expand) td:nth-child(5) { grid-area: age; min-width: 120px; }
+  .tbl.ledger tr:not(.expand) td:nth-child(6) { grid-area: ded; }
+  .tbl.ledger tr:not(.expand) td:nth-child(7) { display: none; }
+
+  .tbl.ledger tr.expand {
+    display: block;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel-2);
+  }
+
+  .tbl.ledger tr.expand td {
+    display: block;
+    position: static;
+    background: none;
+    padding: 10px 14px 14px;
+  }
+
+  .tbl.ledger tr.expand td:first-child {
+    display: none;
+  }
+}
+
+/* ---- landscape phones: give the content its height back */
+@media (max-width: 900px) and (max-height: 500px) {
+  :root {
+    --tabbar-h: 46px;
+  }
+
+  .mtop {
+    position: static;
+  }
+
+  .mtab span {
+    display: none;
+  }
+
+  .demo-strip-note {
+    display: none;
+  }
+
+  .mdate {
+    padding: 6px 12px;
+  }
+
+  .dev-toc {
+    top: 0;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}

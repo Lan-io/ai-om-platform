@@ -9,6 +9,7 @@ from pathlib import Path
 from aion.config import PROJECT_ROOT, ConfigError, load_settings, resolve_data_root
 from aion.cockpit.api import BIND_HOST, DEFAULT_PORT, serve
 from aion.license import enforce_license
+from aion.paths import is_demo_root
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -83,7 +84,9 @@ def main(argv: list[str] | None = None) -> int:
     bind_host, bind_port = httpd.server_address[:2]
     dist = program_root / "frontend" / "dist"
     print(f"[ok] cockpit http://{bind_host}:{bind_port}")
-    print("[ok] GET /api/overview /api/day /api/device/{id} /api/history")
+    if is_demo_root(data_root):
+        print(f"[ok] demo data root (sanitized, DEMO_MANIFEST.json): {data_root}")
+    print("[ok] GET /api/days /api/fleet /api/timeline /api/device/{id}[/trend]")
     print("[ok] GET /export/daily_inspection.html /export/registration.xlsx")
     if dist.is_dir():
         print(f"[ok] GET /  <- {dist}")

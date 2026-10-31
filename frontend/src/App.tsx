@@ -1,36 +1,47 @@
-import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
-import { Shell } from "./components/Shell";
-import { CockpitProvider } from "./nav/cockpit";
-import { dashboardHref } from "./nav/date";
-import { DashboardPage } from "./pages/Dashboard";
-import { DayInspectionPage } from "./pages/DayInspection";
-import { DeviceDetailPage } from "./pages/DeviceDetail";
+import { Suspense, lazy } from "react";
+import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
+import { Loader } from "./components/ui";
+import { ROUTER_BASENAME } from "./api/client";
+import { DeckProvider } from "./state";
+import Gate from "./pages/Gate";
+import Landing from "./pages/Landing";
 
-function RedirectHome() {
-  const [params] = useSearchParams();
-  return <Navigate to={dashboardHref(params.get("date"))} replace />;
-}
+const Overview = lazy(() => import("./pages/Overview"));
+const Fleet = lazy(() => import("./pages/Fleet"));
+const Risks = lazy(() => import("./pages/Risks"));
+const Timeline = lazy(() => import("./pages/Timeline"));
+const Operations = lazy(() => import("./pages/Operations"));
+const Device = lazy(() => import("./pages/Device"));
 
-function AppRoutes() {
+function NotFound() {
   return (
-    <CockpitProvider>
-      <Routes>
-        <Route element={<Shell />}>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/day" element={<DayInspectionPage />} />
-          <Route path="/device" element={<DeviceDetailPage />} />
-          <Route path="/device/:deviceId" element={<DeviceDetailPage />} />
-          <Route path="*" element={<RedirectHome />} />
-        </Route>
-      </Routes>
-    </CockpitProvider>
+    <div className="loader">
+      <span className="label">404 · ROUTE NOT FOUND</span>
+      <Link to="/home" className="btn">
+        返回首页
+      </Link>
+    </div>
   );
 }
 
-export function App() {
+export default function App() {
   return (
-    <BrowserRouter>
-      <AppRoutes />
+    <BrowserRouter basename={ROUTER_BASENAME}>
+      <DeckProvider>
+        <Suspense fallback={<Loader text="加载模块" />}>
+          <Routes>
+            <Route path="/" element={<Gate />} />
+            <Route path="/home" element={<Landing />} />
+            <Route path="/deck" element={<Overview />} />
+            <Route path="/deck/fleet" element={<Fleet />} />
+            <Route path="/deck/risks" element={<Risks />} />
+            <Route path="/deck/timeline" element={<Timeline />} />
+            <Route path="/deck/ops" element={<Operations />} />
+            <Route path="/deck/device/:id" element={<Device />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
+      </DeckProvider>
     </BrowserRouter>
   );
 }

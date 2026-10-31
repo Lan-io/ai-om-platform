@@ -40,7 +40,7 @@ Started by hand, never scheduled (`docs/ops-windows-cockpit.md`):
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_cockpit_api.ps1
 ```
 
-The wrapper rebuilds today's index, then serves `http://127.0.0.1:8766/` until `Ctrl+C`; its log is `logs/cockpit-api-YYYY-MM-DD.log`. On a host that already holds several days, run `python scripts\rebuild_cockpit_index.py --all-days` once first, or the 14-day matrix shows only today.
+The wrapper rebuilds today's index, then serves `http://127.0.0.1:8766/` until `Ctrl+C`; its log is `logs/cockpit-api-YYYY-MM-DD.log`. On a host that already holds several days, run `python scripts\rebuild_cockpit_index.py --all-days` once first, or the timeline matrix shows only today.
 
 ## Separate program and data roots (optional)
 

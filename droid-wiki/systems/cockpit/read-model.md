@@ -49,13 +49,13 @@ Risk level for a device comes from the index row first, then the inspected row's
 
 ### Lazy loading
 
-Defaults are `load_details=False` for `assemble_day`, `assemble_overview` and the history functions. The single-device endpoint passes `load_details=True`. History calls share one read-only connection across the whole span and pass the inventory in once.
+Defaults are `load_details=False` for `assemble_day` and `assemble_history`. The device dossier (`deck.assemble_device_dossier`) passes `load_details=True`. History calls share one read-only connection across the whole span and pass the inventory in once.
 
 ### History
 
 `clamp_history_days` returns 14 for missing input, and clamps to the range 1 to 90. `assemble_history` returns `end`, `days`, and one row per device with a `cells` list (`date`, `status`, `parse_warning`). Inventory devices come first, in order, then unknown extras sorted by id. A device absent from a day gets `not_run`, or the day status if the whole day has no data.
 
-`assemble_device_history` returns `None` only when the device is neither in inventory nor found on any day in the span. The API turns that into a 404 `unknown_device`.
+`deck.assemble_device_trend` returns `None` only when the device is neither in inventory nor found on any day in the span. The API turns that into a 404 `unknown_device`.
 
 ### HTTP surface
 
@@ -70,7 +70,7 @@ Routes, parameter rules, error codes, static hosting, exports, response headers 
 
 ## Entry points for modification
 
-- Change status precedence: `display_status` and `_STATUS_RANK`. Both are covered by `tests/test_cockpit_behavior.py`.
+- Change status precedence: `display_status` and `_STATUS_RANK`. Both are covered by `tests/test_cockpit_api.py`.
 - Change history limits: `_HISTORY_DEFAULT_DAYS` and `_HISTORY_MAX_DAYS` in `src/aion/cockpit/read_model.py`.
 - Add a field to JSON output: `to_dict` or `to_cell` in `src/aion/cockpit/models.py`, plus the `_PASS_*` tuples if it passes through from `inspected[]`.
 - Add a route: new branch in `dispatch`, before the catch-all `/api/` 404.
@@ -80,10 +80,11 @@ Routes, parameter rules, error codes, static hosting, exports, response headers 
 
 | File | Role |
 | --- | --- |
-| `src/aion/cockpit/read_model.py` | `assemble_day`, `assemble_overview`, `assemble_device`, `assemble_history`, `assemble_device_history`, `display_status`. |
+| `src/aion/cockpit/read_model.py` | `assemble_day`, `assemble_history`, `display_status`, `load_inventory_meta`. |
+| `src/aion/cockpit/deck.py` | Fleet, timeline, device dossier and trend payloads built on `assemble_day`. |
 | `src/aion/cockpit/models.py` | `DeviceDay`, `DaySummary`, `RiskEvent`, status ranking. |
 | `src/aion/cockpit/queries.py` | `open_index_readonly`, `load_day`, `load_devices`, `get_schema_version`. |
 | `src/aion/cockpit/api.py` | `dispatch`, exports, static hosting, `serve`. |
 | `src/aion/cockpit/serve.py` | Server CLI. |
 | `scripts/serve_cockpit_api.py` | Launcher. |
-| `tests/test_cockpit_api.py`, `tests/test_cockpit_behavior.py` | Contract tests. |
+| `tests/test_cockpit_api.py`, `tests/test_cockpit_deck.py`, `tests/test_cockpit_quality.py` | Contract tests. |
