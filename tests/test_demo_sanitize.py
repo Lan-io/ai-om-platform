@@ -43,6 +43,14 @@ SECRETS = (
     "opsadmin",
     "To-Finance-Floor3",
     "D:\\field\\raw",
+    # LAN-156: login names that only appear in device log phrasing
+    "zhangsan01",
+    "lisi.ops",
+    "wangwu",
+    "zhaoliu",
+    "SSH user 11295",
+    "某市示例单位",
+    "13900001111",
 )
 
 
@@ -126,6 +134,13 @@ def _field_root(root: Path) -> None:
                 "mac 00e0-fc12-3456 peer 00:1b:21:aa:bb:cc via fe80::1:2 dns 2001:4860:4860::8888 "
                 "mask 255.255.255.0 wildcard 0.0.0.255 nmclaw sn: DPSN99887766 site HQBLDG.",
                 "Oct 29 2026 13:25:42+08:00 neighbor BR-2F-Access-S5120-1 (172.16.255.6) up.",
+                "SSHS/6/SSHS_CONNECT: SSH user zhangsan01 (IP: 10.77.1.21) connected.",
+                "SSHS/6/SSHS_LOG: User lisi.ops logged out from 10.77.1.21.",
+                "SHELL/4/SHELL_CMD_MATCHFAIL: -User=wangwu-IPAddr=10.77.1.21; Command display acl",
+                "SSHS/6/SSHS_DISCONNECT: SSH user 11295 (IP: 10.77.1.21) disconnected.",
+                "sshd: Change of username or service not allowed: (zhaoliu,ssh-connection)",
+                "XMLCFG/6/WEB_AGENT_TIMEOUT: user zhangsan01 from 10.77.1.21, session timed out.",
+                "IFNET: GE1/0/1 input 11295 packets; the user chose Y.",
             ],
         },
     )
@@ -174,7 +189,11 @@ def _field_root(root: Path) -> None:
             "recommendations": ["BR-2F-Access-S5120-1（172.16.255.6）：检查 CPU。"],
         },
     )
-    _write(rep / "daily_inspection.html", "<html><body>HQ-9F-Core-S12700E-stack 172.16.102.8 nmclaw</body></html>")
+    _write(
+        rep / "daily_inspection.html",
+        "<html><body>HQ-9F-Core-S12700E-stack 172.16.102.8 nmclaw last login zhangsan01"
+        "<footer>© 某市示例单位信息中心　网络运维团队　联系电话：13900001111\n</footer></body></html>",
+    )
     _write(rep / "registration.xlsx", "binary-not-published")
     _write(root / "raw" / DAY / "dev-01" / "display_version.txt", "RAW SECRET BODY")
     _write(root / "backups" / DAY / "dev-01.cfg", "CFG SECRET BODY")
@@ -226,6 +245,44 @@ class TestBuildDemoDataset(unittest.TestCase):
         self.assertEqual(analysis["health_score"], 88)
         self.assertEqual(analysis["risks"][0]["code"], "cpu_high")
         self.assertEqual(analysis["risks"][0]["problem"], "CPU 偏高")
+
+    def test_log_accounts_masked_and_measurements_kept(self) -> None:
+        self._build()
+        alarms = json.loads((self.out / "data" / DAY / "dev-01" / "alarms.json").read_text(encoding="utf-8"))
+        logs = alarms["recent_log_sample"]
+        self.assertIn("SSH user operator (IP: 198.19.", logs[2])
+        self.assertIn("User operator logged out", logs[3])
+        self.assertIn("-User=operator-IPAddr=", logs[4])
+        self.assertIn("SSH user operator (IP:", logs[5])
+        self.assertIn("(operator,ssh-connection)", logs[6])
+        self.assertIn("input 11295 packets; the user chose Y.", logs[8])
+        html = (self.out / "reports" / DAY / "daily_inspection.html").read_text(encoding="utf-8")
+        self.assertIn("last login operator", html)
+        # The footer line ends in a newline (CRLF on Windows), which must not leak into the match.
+        self.assertIn("<footer>© AION 演示环境 · 脱敏数据\n</footer>", html)
+
+    def test_scan_flags_account_left_in_log_phrasing(self) -> None:
+        # Learning and masking disabled: the leak scan alone must still refuse to publish.
+        demo = Path(self._tmp.name) / "demo4"
+        with patch("aion.demo.sanitize._mask_account", lambda m: m.group(0)):
+            with patch("aion.demo.sanitize._learn_accounts", lambda text, plan: None):
+                report = build_demo_dataset(self.src, demo, days=None, salt=SALT)
+        self.assertTrue(any(leak.endswith("account-in-log") for leak in report.leaks), report.leaks)
+        self.assertFalse((demo / DEMO_MANIFEST).exists())
+
+    def test_scan_flags_owner_notice_and_phone(self) -> None:
+        demo = Path(self._tmp.name) / "demo5"
+        with patch("aion.demo.sanitize.sanitize_text", lambda text, plan: text):
+            report = build_demo_dataset(self.src, demo, days=None, salt=SALT)
+        html_leaks = [leak for leak in report.leaks if leak.startswith(f"reports/{DAY}/daily_inspection.html")]
+        self.assertIn(f"reports/{DAY}/daily_inspection.html: owner-notice", html_leaks)
+        self.assertIn(f"reports/{DAY}/daily_inspection.html: phone", html_leaks)
+        self.assertFalse((demo / DEMO_MANIFEST).exists())
+
+    def test_phone_masked_only_in_context(self) -> None:
+        plan = build_plan([], SALT)
+        out = sanitize_text("联系电话：13900001111 Tel: +86 532-8888-6666 rx 13900001111 bytes", plan)
+        self.assertEqual(out, "联系电话：*** Tel: *** rx 13900001111 bytes")
 
     def test_consistent_pseudonyms_and_inventory_allowlist(self) -> None:
         self._build()

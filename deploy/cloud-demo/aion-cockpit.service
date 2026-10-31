@@ -1,0 +1,51 @@
+# /etc/systemd/system/aion-cockpit.service  (LAN-156 cloud demo)
+# Read-only cockpit on 127.0.0.1:8766 over a sanitized demo data root. No collection.
+[Unit]
+Description=AION cockpit demo (read-only, 127.0.0.1:8766)
+After=network.target
+
+[Service]
+Type=simple
+User=aion
+Group=aion
+WorkingDirectory=/opt/aion/app
+Environment=AION_DATA_ROOT=/srv/aion-demo/current
+Environment=PYTHONUTF8=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/aion/venv/bin/python scripts/serve_cockpit_api.py --port 8766
+Restart=on-failure
+RestartSec=3
+
+# Hardening: nothing writable, no outbound network, no privileges.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+AmbientCapabilities=
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0077
+MemoryMax=512M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target
