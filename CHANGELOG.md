@@ -7,7 +7,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Chore: Markdown lint baseline and CI gate (2026-10-31, no Linear ticket)
+
+- **Changed**: MD013 (line length) off in `.markdownlint.json` and `.pymarkdown.json`; it was 85% of
+  findings, and hard-wrapping Chinese prose breaks sentences. The two configs now hold the same rules.
+- **Changed**: `.markdownlintignore` also skips `droid-wiki/` (generated), `docs/archive/` (verbatim) and
+  `tests/fixtures/` (probe records); these were 82% of editor findings.
+- **Added**: `scripts/lint_markdown.py`: git-tracked `*.md` minus `.markdownlintignore`, run with
+  `--config .pymarkdown.json` (pymarkdown never auto-loaded that file). `lint_markdown.ps1` wraps it.
+  CI runs it (`pymarkdownlnt==0.9.40`). Tests: `tests/test_lint_markdown.py`.
+- **Fixed**: blank line after 51 CHANGELOG headings (MD022/MD032); `<x>` in backticks (MD033);
+  `CLAUDE.md` starts with a heading (MD041). Maintained docs: 18 files, 0 findings.
+- **Removed**: `check_markdown_line_length.py`, `wrap_markdown_lines.py` (it dropped list indentation)
+  and their test.
+- No code, profile, threshold or schedule change. **Verified**: pytest, pyright, markdown lint all clean.
+
 ### Chore: Windows dev-environment hardening (2026-10-31, no Linear ticket)
+
 - **Added**: `.gitattributes` (`* text=auto`, binary assets). The index was already all LF;
   `git add --renormalize .` changes nothing. Working-tree endings still follow `core.autocrlf`.
 - **Added**: `tests/test_ps1_encoding.py`: `scripts/*.ps1` must be ASCII or UTF-8 with BOM, because
@@ -23,6 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Verified**: pytest all passed (default and `PYTHONUTF8=1`), pyright `src scripts tests` 0 errors.
 
 ### LAN-155: Cockpit rebuilt, promoted to `/`, final polish and demo datasets (2026-10-31)
+
 - **Added**: new `frontend/` (React + Vite, SVG charts, offline Geist, light/dark), dist committed. Gate `/` →
   home `/home` → overview (daily brief), fleet, risk ledger, timeline, operations, device dossier.
 - **Added**: `cockpit/deck.py`; read-only `GET /api/days|fleet|timeline`, `/api/device/{id}[/trend]`; status and
@@ -39,6 +56,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   390 (portrait / landscape), 820; sanitizer run on 30 live days, independent grep clean.
 
 ### Docs: Refresh and restructure droid-wiki (2026-10-29, no Linear ticket)
+
 - **Changed**: `droid-wiki/` re-synced to main `b9a8584` (was `d007dd5`). Vendor
   registry, collection, parser and day-loading pages now describe series command
   selection (`profiles/capabilities.py`), `plumbed_sections()`, `parse(commands=...)`
@@ -56,6 +74,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - No code, test, profile, threshold, CI, or scheduling change. No device SSH.
 
 ### Docs: Slim agent instruction files (2026-10-29, no Linear ticket)
+
 - **Changed**: `PROGRESS.md` is a short status board (769 → ~110 lines): active
   tickets, done index, production prohibitions, pitfalls, follow-ups. Former
   sections 1–5 moved verbatim to `docs/archive/progress-phase6.md`.
@@ -71,6 +90,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - No code, test, profile, threshold, CI, or scheduling change. No device SSH.
 
 ### LAN-154 follow-up: Tighten review-flagged tests (2026-10-29)
+
 - **Scope**: tests only, from the last Droid review of PR #100. The
   empty-chain check in `test_parser_names_follow_the_collect_edit` removed
   the `alarms` rows and then asserted that no `alarms` rows were left, so it
@@ -85,6 +105,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   0 errors.
 
 ### LAN-154: Pass the planned command table into plugin.parse (2026-10-27)
+
 - **Scope** (PR #100): `collect._parse_outputs` and `_collect_profile` pass the planned
   `commands` into `plugin.parse`. `VendorPlugin.parse` gains keyword-only
   `commands: Sequence[CollectCommand] | None = None` (the plan for this run,
@@ -129,6 +150,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   from a `setUp` into `test_huawei_standard._load_s5720_raw`.
 
 ### LAN-153: Import boundary test and VendorPlugin.plumbed_sections (2026-10-27)
+
 - **Scope**: `tests/test_import_boundaries.py` (new, stdlib `ast` only).
   `VendorPlugin.plumbed_sections() -> dict[str, tuple[str, ...]]` is the
   rename allowlist. `HuaweiPlugin` and `DPtechPlugin` return `{}`.
@@ -176,6 +198,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   reverted.
 
 ### Docs: Sync ticket and merge status (2026-10-27)
+
 - **Scope**: `AGENTS.md` (active ticket), `PROGRESS.md` (status lines and a
   2026-10-27 decision entry), this file. No code, test, profile, report, or
   wrapper change. No collection, no device SSH, no `--all`.
@@ -187,6 +210,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   current summary.
 
 ### LAN-151: Align CI dependency resolution with pyrightconfig.json (2026-10-23)
+
 - **Scope**: `.github/workflows/ci.yml` (creates `.venv`, installs dependencies
   into it, runs pytest and pyright from it), `docs/conventions.md` (CI bullet
   notes the venv). No source, test, parser, profile, report, or wrapper change.
@@ -207,6 +231,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   must not contain the venv warning.
 
 ### LAN-150: Commit-level CI workflow (2026-10-22)
+
 - **Scope**: `.github/workflows/ci.yml` (new: `pytest tests` and `pyright src tests` on push to
   `main` and on `pull_request`), `docs/conventions.md` (CI pyright bullet points at the
   workflow). No source,
@@ -237,6 +262,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   The merged head `f55ff47` then passed all checks on `windows-latest`.
 
 ### LAN-149: Series-scoped standard temperature command for USG9560 (2026-10-22)
+
 - **Scope**: `src/aion/profiles/capabilities.py`; `get_standard_commands` and
   `get_basic_commands`; collect reads same-day `identity.json` `software_version`
   and passes inventory `model` plus that string into command lookup and
@@ -410,6 +436,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   0 skipped, 40 subtests, exit 0. `pyright src tests` 0 errors.
 
 ### LAN-148: Parse USG9560 and AC6005 standard environment tables (2026-10-21)
+
 - **Scope**: `src/aion/parsers/huawei_standard.py` (power, fan, and temperature
   row parsers, and temperature source / `inputs` selection). Fixtures:
   `tests/fixtures/huawei_usg9560_standard/`, `huawei_ac6005_standard/`. Tests:
@@ -456,6 +483,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   passed, 21 subtests, exit 0; `pyright src tests` 0 errors.
 
 ### Wiki: Refresh Pages, Add Recovery Page, Remove Video (2026-10-21)
+
 - **Scope**: User-requested housekeeping, no Linear ticket. `droid-wiki/` only, plus this record
   and the LAN-147 status line in `PROGRESS.md`. No `aion` runtime code change; no profile,
   command-table, threshold, or scheduling change. No collection, no device SSH, no Task
@@ -473,6 +501,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   merged. LAN-121 stays open.
 
 ### LAN-147: Parse remaining H3C standard environment tables (2026-10-20)
+
 - **Scope**: `src/aion/parsers/h3c_standard.py` (`_parse_powerid_table`,
   `_parse_fan_trays`, `_parse_temperature`, and the power/fan fallbacks that
   call them). Fixtures: `tests/fixtures/h3c_s9810_standard/`,
@@ -506,6 +535,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `pyright src tests` 0 errors.
 
 ### LAN-146: State each port's own Down count (2026-10-20)
+
 - **Scope**: `alarm_text.brief_problem`, `risk_engine` port-down rows, and
   `day_trends` port-down entries. Docs: `docs/reporting.md` and the analysis
   wiki notes. Tests: `tests/test_lan146_regression.py`. No parser, profile,
@@ -537,6 +567,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `pyright src tests` 0 errors.
 
 ### LAN-144: Stop false DPtech backup diffs and H3C legend counts (2026-10-19)
+
 - **Scope**: `backup_continuity.py`, `h3c_basic.py`, `tests/test_lan144_regression.py`,
   and this review note. No new dependency. No basic-profile command. No P0–P3 or
   deduction change. No Task Scheduler edit. No recovery-coordinator deploy.
@@ -564,6 +595,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `pyright src tests`: 0 errors.
 
 ### LAN-143: Correct Missed-Window and Recovery Ops Notes (2026-10-19)
+
 - **Scope**: Documentation only. No Python, PowerShell, tests, config templates, `.gitignore`,
   or other runtime files. No Task Scheduler edit. `config/recovery.yaml` was not created.
   No collection, no device SSH, no network probe, and no rewrite of production
@@ -593,6 +625,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   reading. The operational log does not say it.
 
 ### LAN-132: Judge the Pager and the Prompt on the Visible Screen (2026-10-18)
+
 - **Scope**: SSH read loop only (`src/aion/ssh/client.py`). No change to `config_command_timeout`,
   `max_more_pages`, command tables, inventory, daily wrappers, or Task Scheduler. No hostname,
   address, or device branch. No production `--all`, no device SSH, and no production artifact
@@ -622,6 +655,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   pyright `src tests`: 0 errors.
 
 ### LAN-131: Isolate the Wrapper Lock Regression from the Production Tree (2026-10-18)
+
 - **Scope**: Test isolation only. The four daily wrappers, `_pipeline_lock.ps1`, exit 3 / 4,
   and stage order are unchanged. No Task Scheduler edit, no `config/recovery.yaml`, no collection,
   no SSH, and no recovery deployment. LAN-121 stays open. The coordinator stays undeployed.
@@ -650,6 +684,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `recovery_check.py` usage rejects, and `_print_data_root.py` stay as they were.
 
 ### LAN-130: Fail-Closed Serial Recovery Coordinator (2026-10-16)
+
 - **Scope**: Implementation, contract tests, and ops notes for independent review. Not deployed.
   No Task Scheduler registration or edit. No production `raw/` `data/` `reports/` `backups/` change.
   No historical backfill. Not `READY_FOR_PRODUCTION`. Does not close LAN-121 and does not patch dev-05.
@@ -676,6 +711,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   and removing the lock calls. Do not delete the 2026-10-15 basic artifacts.
 
 ### LAN-130 Review Round 1: Watch Budget Exhaustion and Stage Output Logs (2026-10-17)
+
 - **Scope**: Fixes the two REQUEST_CHANGES items from the independent review of PR #62, plus their fake-clock
   and fake-runner tests. Still PR-only and not deployed; no Task Scheduler, SSH, probe, or production-data change.
 - **Fixed (P1 — `run_watch` budget exhaustion)**: an exhausted check budget with pending stages no longer
@@ -701,6 +737,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   log stop, runner-error exit/output recording). pyright `src tests`: 0 errors.
 
 ### LAN-130 Review Round 2: Live Open Start, Unreadable Logs, Midnight Re-check (2026-10-17)
+
 - **Scope**: Fixes the three REQUEST_CHANGES items from the second independent review of PR #62
   (head `1ff8063`). Still PR-only and not deployed; no Task Scheduler, SSH, probe, or production-data
   change. No historical backfill. Not `READY_FOR_PRODUCTION`.
@@ -728,6 +765,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   probe crossing midnight stops before the stage runs). pyright `src tests`: 0 errors.
 
 ### Repo Cleanup: Placeholder Dirs, Dead Script, Wiki Ticket Refs (2026-10-16)
+
 - **Scope**: User-approved housekeeping, no Linear ticket. No `aion` runtime code change; one
   unreferenced script removed and 33 wiki pages plus `.wiki-meta.json` hand-curated.
 - **Removed from the repo**: empty placeholder dirs `dashboard/` and `topology/` (only a `.gitkeep`
@@ -747,6 +785,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   no `aion` code changed.
 
 ### Agent Tooling Cleanup: Remove Devin and VS Code Config (2026-10-16)
+
 - **Scope**: User-approved housekeeping, no Linear ticket. Factory Droid is the primary tool;
   no runtime code, profile, report, or task change.
 - **Removed**: `.devin/config.json` (Devin permission rules; Factory never reads it) and the whole
@@ -765,6 +804,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `.devin`; regenerate the wiki to refresh them.
 
 ### Scripts: Fix Frontmatter False Positive in Markdown Line-Length Check (2026-10-16)
+
 - **Scope**: Repo housekeeping, no Linear ticket. One lint helper script plus its regression tests;
   no runtime code, profile, report, or task change.
 - **Bug**: `scripts/check_markdown_line_length.py` treated any `---` line as a YAML frontmatter
@@ -781,6 +821,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   pyright 0 errors on both changed files.
 
 ### Repo Hygiene: Ignore Factory Droid Generated Workspaces (2026-10-16)
+
 - **Scope**: User-requested repo housekeeping, no Linear ticket. `.gitignore` only; no code, profile,
   report, or task change.
 - **Added to `.gitignore`**: `.factory/settings.local.json`, `.factory/artifacts/`, and `.factory/video/`.
@@ -795,12 +836,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `kokoro-v1.1-zh.int8.onnx` regardless.
 
 ### LAN-121: dev-05 idle timeout cause, after the 2026-10-16 batch
+
 - **No code or task change**: Read stored `show running-config` partials only. No new SSH session, no scheduled-task edit, no historical re-collection.
 - **2026-10-16 natural chain**: basic 02:30:01–02:39:09 exit 1 (21/22, dev-05 only); standard 03:30:01–03:33:22 exit 0 (22/22, including dev-05); report 04:00:01–04:00:03 exit 0; registration 04:15:01–04:15:02 exit 0. Health 18, `CRITICAL`, 13 risk rows, 10 risk devices. dev-05 is P0 `collect_fail` and P1 `backup_missing`. One ed25519 signature exception on dev-03 was followed by a completed command set; the failure list is only dev-05.
 - **Cause**: On 2026-10-13, 2026-10-14, and 2026-10-16 the partial ends with the same 595-byte trailer after `--More(CTRL+C break)--`: 24 backspaces, 24 spaces, 24 backspaces, then the angle-bracket prompt padded to the 200-column PTY. `_paging_more_span` looks only at the last 512 bytes, so it does not send a page-continue space. `_looks_like_prompt` rejects the line while the More text remains, because backspaces are applied too late. Applying them makes the prompt check succeed. Forty-eight earlier 24-backspace runs show that previous pages were consumed. The 2026-10-15 success file is cleaned and does not keep the trailer. The 300s idle timeout is this miss. The reader change is LAN-132. This entry stays the field record. LAN-121 stays open.
 - **Record**: `docs/archive/LAN-121-phase4-followup-2026-10-16.md` section 10. LAN-121 stays open. Missed-window catch-up is still not claimed fixed.
 
 ### LAN-121 Phase 4: isolated HTTP, missed-batch evidence, dev-05 record (2026-10-16)
+
 - **No code or production change**: Did not collect, did not start the four scheduled tasks, did not rebuild production `data/cockpit.sqlite`, and did not edit task definitions. LAN-121 stays open.
 - **Cockpit HTTP on a fresh isolate of 2026-10-14**: `serve_cockpit_api.py --root` on `127.0.0.1:8767`, copied sqlite, no index rebuild. Overview, day, history, device detail, the 13 risk rows (`risk_total` 10 devices), and html/xlsx export match `analysis.json`. dev-05 stays `collect_failed` / P0 `collect_fail` plus P1 `backup_missing`. dev-14/dev-15 stay `env_fan_fault`. Forbidden static paths and traversal return 404. Headless Chrome rendered the home, day, and device pages. The numeric health score is the API field and the exported HTML label. Production sqlite hash unchanged.
 - **2026-10-15 miss**: Still Basic-only. At 2026-10-16 00:23, Standard, report, and registration still had `NumberOfMissedRuns=1` after the 08:59 logon. The operational log is disabled. A temporary one-shot task with `StartWhenAvailable` did not start and was removed. That test does not reproduce the reboot-then-later-logon case. Proposal only: one serial recovery with predecessor checks. Not applied.
@@ -808,6 +851,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Verdict**: CONDITIONAL PASS. Report: `docs/archive/LAN-121-phase4-followup-2026-10-16.md`.
 
 ### LAN-121 follow-up: isolated cockpit, missed catch-up, dev-05 record (2026-10-15)
+
 - **No code or production change**: Did not collect, did not start the four scheduled tasks, and did not rebuild production `data/cockpit.sqlite`. LAN-121 stays open.
 - **Cockpit on an isolated copy of 2026-10-14**: `run_cockpit_api.ps1` was not used because it rebuilds the production index. The copy was served with `AION_DATA_ROOT` on `127.0.0.1:8766`. Overview, day, history, device detail, the 13 risk rows, and html/xlsx export match `analysis.json`. dev-05 is `collect_failed` / P0 `collect_fail` plus P1 `backup_missing`. dev-14/dev-15 stay `env_fan_fault`. `/raw/` and `/backups/` return 404. Production sqlite hash unchanged.
 - **2026-10-15 miss**: At 16:46, Standard, report, and registration still had `NumberOfMissedRuns=1` after the 08:59 interactive logon. The machine was up at 03:30/04:00/04:15 with no interactive session. Daily triggers have no end boundary and no repetition, so `StartWhenAvailable` did not release them. The 2026-09-25, 2026-09-26, and 2026-10-08 same-second starts remain the overlap case (report exit 2, registration rebuilds before data exists). Proposal only: one serial recovery, predecessor guards, no four-task catch-up. Not applied.
@@ -815,11 +859,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Report**: `docs/archive/LAN-121-phase3-followup-2026-10-15.md`.
 
 ### LAN-121 Phase 3 natural-schedule validation (2026-10-15)
+
 - **Read-only, no code change**: Checked the 2026-10-14 unattended chain on main `8897656`. Basic 02:30 exit 1 (21/22; dev-05 required `show running-config` idle timeout), Standard 03:30 exit 0 (22/22), report 04:00 exit 0, registration 04:15 exit 0. No overlap. Health 18, 13 risk rows, `risk_total` 10 devices. dev-05 is P0 `collect_fail` / display `collect_failed`. dev-14/dev-15 `env_fan_fault` and Huawei Eth-Trunk exclusion still match the raw files. Registration, `day_index`, and the in-process read model match `analysis.json`.
 - **2026-10-15 gap**: Basic finished 22/22 at 02:34 before the Windows Update reboots at 02:59 and 03:01. Standard, report, and registration have no log. `StartWhenAvailable` did not catch them up. Not backfilled.
 - **Verdict**: CONDITIONAL PASS. Cockpit HTTP was not verified. Missed-window recovery is still not claimed fixed. LAN-121 was not closed. Report: `docs/archive/LAN-121-phase3-2026-10-14.md`.
 
 ### LAN-127: Guard Collection CLI Against Historical/Future Dates (2026-10-12)
+
 - **Today-only collection CLI**: `aion.cli.main` accepts `--date` only when it equals local `date.today()`.
   Omitting `--date` keeps the previous default (`day=None`; collect stores local today).
   A past or future date prints an actionable `[error]` and exits 2 before settings, license, inventory, SSH,
@@ -836,6 +882,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Explicit local today and an omitted `--date` still reach collect. 532 tests pass, pyright 0 errors.
 
 ### LAN-125: Close Remaining False-Healthy / Fail-Open Paths (2026-10-11)
+
 - **Incomplete-Batch Status Backfill (B1)**: `load_day` now resolves a device's profile status from a readable `meta_<profile>.json` when that profile has no summary (`success is True` → `ok`, otherwise `fail`), so the existing `collect_fail` rule applies. Previously a core device whose standard meta failed during an interrupted batch rendered `outcome=ok` in the report and `healthy` in the cockpit. `inspected[]` gains `basic_status_source` / `standard_status_source` (`summary` / `meta`); the HTML roster marks meta-sourced cells `批次未完成 · meta`. Summary rows still win when the summary exists. `docs/reporting.md` "批次缺 summary" rule updated (replaces the LAN-108 no-backfill rule).
 - **`command_failed` Parse Warning (B2)**: Huawei/H3C/DPtech standard parsers write `inputs` (logical command names per section) into `environment.json`, `alarms.json`, and `clock.json`. `load_day` cross-checks `meta_standard.json.commands[]` and emits a visibility-only `command_failed` warning when every attempted input of a section (alarms, logs, power, fans, temperature, NTP) failed. A timed-out or rejected optional command no longer reads as "no alarms" / "no fan info". No deduction.
 - **Full Recent-Log Risk Input (B3)**: `filter_recent_lines` returns `RecentLogs` ordered newest first by parsed time. `alarms.json` gains `recent_log_events` (all last-24h lines, cap 200), which `load_day` feeds to the risk engine; `recent_log_sample` stays the first 8 for display. Old JSON falls back to `recent_log_sample`. Fixes H3C (oldest-first logbuffer) keeping only the oldest 8 recent lines and events beyond line 8 being ignored.
@@ -850,27 +897,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Offline replay (review round 4, 2026-10-11 and 2026-10-12)**: Re-parsed ok standard raw into a temp root and regenerated both reports with and without `inputs.traps`. No SSH. Production `raw/` `data/` `reports/` `backups/` SHA-256 unchanged (30805 files). Report diff is empty on both days. 2026-10-11 stays health 41, 12 risk rows, 14 `environment_unparsed`, 5 H3C `alarm` `command_failed`. 2026-10-12 is health 53, 8 risk rows, the same 14 + 5 warnings. All 11 Huawei `trapbuffer` commands on each day are `ok` with payload. Stored meta has no Huawei `trapbuffer` failure. A temp-only edit of dev-02 (`alarm_active` and `logbuffer` left `ok`, `trapbuffer` set `ok=false`) emits one `Trap 缓冲` `command_failed` for both the 2026-10-12 meta and the 2026-10-11 meta that has no `nonblank`.
 
 ### LAN-121 Phase 2 supplementary live-chain validation (2026-10-10)
+
 - **Ops rerun, no code change**: After `27c8f92` (LAN-124 merged), one serial production pass used `scripts/run_basic_all.ps1`, `run_standard_all.ps1`, `run_report_daily.ps1`, and `run_registration_daily.ps1`. Basic and standard were 22/22, exit 0. Report, registration, `day_index`, cockpit API, and the dev-14 page agree. dev-14/dev-15 now emit `env_fan_fault` (P1/8). Huawei `error_in_sum` excludes Eth-Trunk rows (dev-02 morning 2847 = members 2397 + trunk 450; stored value is now 2397).
 - **Verdict**: CONDITIONAL PASS. Missed-window Task Scheduler catch-up was not exercised and is not claimed fixed. LAN-121 was not closed. Report: `docs/archive/LAN-121-phase2-supplementary-2026-10-10.md`.
 
 ### LAN-124: Environment False-Healthy Fix & LAN-121 Phase 2 Follow-ups (2026-10-10)
+
 - **H3C Multi-Line Fan/Power Parsing (F-0)**: `h3c_standard._parse_power`/`_parse_fans` keep the single-line regex path and fall back to a `Slot n` / `FAN|Power n` / `State : X` state machine covering S5120-EI and S5130S outputs. Previously `fans.count=0` on dev-14/dev-15 while `State : Fault` was real — and `environment.fans` had no consumer, so both devices reported `healthy` for 42 days. New fixtures copied verbatim from 2026-10-10 raw (`tests/fixtures/h3c_s5120ei_standard`, `tests/fixtures/h3c_s5130s_standard`).
 - **Environment Fault Risks**: `load_day` now extracts `env_power_faults`/`env_fan_faults` from environment items whose `state` contains Fault/Fail/Abnormal/Error (Absent excluded). `risk_engine` emits `env_power_fault`/`env_fan_fault` rows at P1 with deduction 8; `env_power_fault` is deduplicated when the device already has `alarm_power_fault`. Risk table documented in `docs/reporting.md`.
-- **`environment_unparsed` Parse Warnings (F-2)**: Standard parsers now set `environment.<power|fans|temperature>.source` to the outputs key actually used (`power`/`power_supply`/`fan`/`temperature`/`health`/`environment`), or `None` for empty output or a "There is no <x> information" notice. `load_day` emits a visibility-only `environment_unparsed` warning (no deduction) when a section has a source but `count == 0`.
+- **`environment_unparsed` Parse Warnings (F-2)**: Standard parsers now set `environment.<power|fans|temperature>.source` to the outputs key actually used (`power`/`power_supply`/`fan`/`temperature`/`health`/`environment`), or `None` for empty output or a "There is no `<x>` information" notice. `load_day` emits a visibility-only `environment_unparsed` warning (no deduction) when a section has a source but `count == 0`.
 - **CLI Reject Phrase (F-3)**: `too many parameters` added to `CLI_REJECT_PHRASES`; Huawei `Error:Too many parameters found at '^' position.` now marks the command not-ok instead of a false success.
 - **Huawei Eth-Trunk Error Sums (F-1)**: `_parse_interface_brief` excludes `Eth-Trunk*` logical rows from `error_in_sum`/`error_out_sum` (previously double-counted trunk + member ports); trunk rows still count toward up/down totals and the sample.
 - **Boundary Tests**: Exact-`TEMP_ABNORMAL_C` sensor counts as Abnormal in the DPtech parser; registration `temp_flag` boundary verified at `max_c == 70` / `69` under the shared default threshold; `temperature.abnormal > 0` produces the `temperature_abnormal` P2 risk row with deduction 5.
 - **Parse-Pending Outcome (review fix A)**: `inspected[].outcome` is now `risk` when the device has risk rows, else `parse_warning` when it has device-level parse warnings, else `ok` (mutually exclusive). `counts` gains `parse_warning_devices`/`risk_devices`; `charts.outcome` gains a trailing `parse_warning` (解析待确认) slice; `ok_devices` no longer counts warning-only devices. The HTML roster shows 解析待确认 with the warning count and notes extra warnings on risk rows. Still no deduction; risks, health score, and risk level unchanged.
-- **Scoped No-Info Notices (review fix B)**: `env_source` now takes a required `kind` (`power`/`fan`/`temperature`). A "There is no <x> information" notice suppresses the source only when its kind matches the section, or when every non-blank line is a notice; a notice for a different section no longer hides the section's real source — fixing suppressed DPtech `environment` fallback sources and the resulting lost `environment_unparsed` warnings.
+- **Scoped No-Info Notices (review fix B)**: `env_source` now takes a required `kind` (`power`/`fan`/`temperature`). A "There is no `<x>` information" notice suppresses the source only when its kind matches the section, or when every non-blank line is a notice; a notice for a different section no longer hides the section's real source — fixing suppressed DPtech `environment` fallback sources and the resulting lost `environment_unparsed` warnings.
 - **Regression Coverage**: 26 new tests (`tests/test_lan124_regression.py` plus additions to vendor/parser/threshold suites) covering warning emission, risk dedup, Absent/state-less items, the `temperature_abnormal` risk row, the cockpit `parse_warning` display status, report outcome/counts/charts/HTML for warning-only devices, and per-section no-info notice scoping. Isolated 2026-10-10 replay verified dev-14/dev-15 gain `env_fan_fault` (day health 54 -> 38) with production `raw/`/`data/`/`reports/`/`backups/` untouched (pre/post SHA-256 identical).
 
 ### Agent Tooling Config Migration to Devin (2026-10-10)
+
 - **`.devin/config.json`**: Ported the AI visibility boundary from `.cursorignore` into Devin permission `deny` rules — read/write blocked on `.env*`, `*.pem`, `*.key`, `id_*`, `nmclaw_*`, `config/settings.yaml`, `config/license.json`; allow-listed project Python/pytest invocations, `schtasks /query`, and workspace writes.
 - **`.vscode/settings.json`**: Removed dead extension keys (`grok.*`, `cursor.*`, `cursorpyright.*`, `jules-extension.*`); switched default terminal profile to Git Bash for agent shell consistency; kept proxy, venv interpreter, and watcher/search excludes.
 - **`.vscode/extensions.json`**: Dropped `anysphere.cursorpyright` recommendation (Cursor-marketplace only); kept pylance suppression since Devin ships a built-in Pyright.
 - **Cleanup**: Deleted `.cursorignore` / `.cursorindexingignore` (semantics absorbed by `.devin/config.json` deny rules and `.vscode` excludes); removed untracked `.agents/mcp_config.json` which duplicated user-level MCP config with plaintext credentials (all servers now provided via OAuth at user scope).
 
 ### LAN-123: Cockpit SQLite Concurrency Hardening & Read Model Memory Optimization (2026-10-08)
+
 - **Transient Lock Protection & Confirmed Corruption Isolation (P0)**: Differentiated transient lock contention (`database is locked`, `database is busy`, `SQLITE_BUSY`, `SQLITE_LOCKED`) and non-corruption operational errors (disk I/O, disk full) from confirmed SQLite corruption (`_is_confirmed_corruption`) in `connect_index()`. Destructive recovery (`_remove_db_files()`) is strictly reserved for confirmed corruption; all other errors propagate safely without deleting the database.
 - **Strict Risk Severity & Parse Warnings Validation (P1)**: Enforced strict contract for `risks[].severity` in `is_valid_analysis()`, requiring a non-empty string in `{"P0", "P1", "P2", "P3"}`; missing keys, None, whitespace, numbers, containers, or unknown strings fail closed to prevent silent bypass during rollup. Aligned `parse_warnings` validation with producer contract: profile-level warnings (`device_id=""`) strictly require `profile` in actual producer profiles (`"basic"`, `"standard"`), rejecting bogus profiles and malformed empty-device warnings.
 - **Fail-Closed Malformed Analysis Status (P1)**: Fixed false-positive `healthy` status in `read_model.py` (`display_status` and `assemble_day`) when collection succeeds (`summary_basic.json` / `summary_standard.json` succeeded) but `analysis.json` is malformed or invalid. When analysis is corrupted/untrusted, devices and day summary fail closed to `not_run` (preventing false `healthy`), matching `/api/day` and `/api/overview` fail-closed semantics while preserving original behavior for collection-only days without analysis files.
@@ -883,12 +934,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Regression Suite**: Expanded to 39 comprehensive regression tests in `tests/test_lan123_regression.py` and API tests in `tests/test_cockpit_api.py` covering risk severity validation contract, fail-closed handling for malformed analysis with successful collection, strict parse warnings profile discriminator (basic/standard only), readonly mode, connection cleanup, transient locking, confirmed corruption recovery, non-corruption error propagation, v1->v2 migration preservation, malformed projection fallback, lazy loading, and risk semantics (all 457 tests pass, pyright 0 errors).
 
 ### Documentation Refactoring & Agent Protocol Hardening (2026-10-07)
+
 - **Hot/Cold Decoupling**: Archived Phase 0-5 historical decisions and completed checklist into `docs/archive/progress-phase0-5.md`. Slashed `PROGRESS.md` overhead by ~80% while migrating it to concise technical English.
 - **Deduplication**: Eliminated repetitive ticket lists across `AGENTS.md`, `PROJECT.md`, and `PROGRESS.md`.
 - **Agent Lifecycle Protocol**: Enforced mandatory concise English documentation sync (`PROGRESS.md` & `CHANGELOG.md`) and testing verification in `AGENTS.md` before PR submission or task completion.
 - **LAN-123 Guardrails**: Documented pitfalls and non-negotiable contract constraints for SQLite WAL mode and memory optimization in `PROGRESS.md`.
 
 ### LAN-121: Parser Fields, Dead Code & Doc Calibration (2026-09-28)
+
 - **Huawei Alarm Severity**: Extract `max_severity` from structured alarm rows; keep null for DPtech (no standalone alarm command). Scoring continues based on raw alarm text without changing P0-P3 classifications.
 - **Huawei Interface Brief**: Sum `inErrors` and `outErrors` only when columns exist in header; null otherwise.
 - **DPtech Power Status**: Preserved `Abnormal` power status as faulty in registration sheet rather than empty slot.
@@ -901,32 +954,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Phase 6: Hardening & Packaging] - 2026-09-18 to 2026-09-22
 
 ### LAN-109: Idle Timeout Partial Buffer Capture (2026-09-22)
+
 - Saved partial buffer received before idle timeout to raw file alongside `[collect error]`.
 - Enforced a hard truncation cap of 65536 UTF-8 bytes to prevent unbounded disk writes.
 - Recorded truncated buffer length in `bytes` metadata. Failed commands never write to `backups/`.
 
 ### LAN-108: Daily Report Incomplete Batch Handling (2026-09-22)
+
 - Marked profile batch as "incomplete" if `summary_<profile>.json` is missing but `meta_<profile>.json` files exist.
 - Kept uncollected devices in the `data` column without fabricating successful collection stats.
 
 ### LAN-107: SSH Read Loop Pagination Echo Handling (2026-09-22)
+
 - Prevented pagination echoes (CSI/ESC, C0 controls, padding spaces, backspaced bytes) from resetting the idle timer in `_read_until_prompt`.
 - Guaranteed continuous configuration streams reset timeout on actual payload bytes without an arbitrary wall-clock ceiling.
 
 ### LAN-112: PowerShell Batch Wrapper Robustness (2026-09-22)
+
 - Replaced `$ErrorActionPreference = Stop` combined with stderr redirection in `scripts/run_*.ps1` with Continue and `python -u`.
 - Prevented benign Python stderr messages from aborting batch execution early. Preserved Python exit codes.
 - Ensured index rebuild continues on registration exit code 1.
 
 ### LAN-74: Offline Licensing Hook (2026-09-18)
+
 - Added offline licensing verification via `config/license.json` (gitignored) and `config/license.example.json`.
 - Defaulted to `license.required=false`. Checked local expiration date without network calls or hardware lock-in.
 
 ### LAN-72: Program Root & Data Root Separation (2026-09-18)
+
 - Introduced `aion.config.resolve_data_root()` to decouple runtime data (`raw/`, `data/`, `reports/`, `backups/`, `logs/`, `cockpit.sqlite`) from repository code.
 - Supported `AION_DATA_ROOT` environment variable and `paths.data_root` in settings, falling back to repository root.
 
 ### LAN-73: Windows Machine Migration Documentation (2026-09-18)
+
 - Added step-by-step procedures in `docs/ops-windows-migrate.md` for migrating to a new Windows machine.
 - Emphasized git clone, Python venv setup, copying runtime data, and `--all-days` SQLite index rebuild without installing Node.js.
 
@@ -935,24 +995,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Phase 5: Cockpit V2 Local Workbench] - 2026-09-15 to 2026-09-18
 
 ### LAN-67: Full Cockpit Verification & Acceptance (2026-09-18)
+
 - Verified all 6 acceptance criteria via `verify-cockpit` on `http://127.0.0.1:8766/`: overview counts, 14-day matrix, attention list, device detail trends with clock fallback, 6-level daily inspection filtering, and scheduled non-daemon services. All PASS.
 
 ### LAN-79: Track Pre-built Frontend in Git (2026-09-18)
+
 - Bundled `frontend/dist/` into repository tracking, enabling target collection machines to run the cockpit without Node.js or npm dependencies.
 
 ### LAN-69 & LAN-71: Cockpit Behavior & Data Quality Contracts (2026-09-18)
+
 - Added `tests/test_cockpit_behavior.py` to freeze API error handling, missing-day fallbacks, and export restrictions.
 - Added data quality attributes (`clock_unreliable`, NTP details) to `DeviceDay` read models.
 
 ### LAN-70: Scheduled Index Rebuild (2026-09-18)
+
 - Integrated `rebuild_cockpit_index.py` into the end of `scripts/run_registration_daily.ps1` at 04:15.
 
 ### LAN-48 to LAN-54: Cockpit V2 Read Model & UI Implementation (2026-09-17)
+
 - Implemented read models (`DaySummary`, `DeviceDay`, `RiskEvent`) and stdlib HTTP server on `127.0.0.1:8766`.
 - Built modern offline UI in `frontend/` (React + TypeScript + Vite + ECharts) covering Dashboard overview, Device detail drill-down, and Daily inspection views.
 - Revoked obsolete LAN-45/LAN-46 prototype via LAN-47.
 
 ### LAN-40 & LAN-44: Architecture Lock & SQLite Derived Index (2026-09-15)
+
 - Locked deployment to single Windows machine architecture.
 - Added read-only SQLite derived index in `data/cockpit.sqlite` via `sqlite3`.
 

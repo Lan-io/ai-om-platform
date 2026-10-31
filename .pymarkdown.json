@@ -1,10 +1,7 @@
 {
   "plugins": {
-    "md013": {
-      "line_length": 100,
-      "code_block_line_length": 100,
-      "heading_line_length": 100,
-      "table_line_length": 999
-    }
+    "md003": { "style": "atx" },
+    "md013": { "enabled": false },
+    "md024": { "siblings_only": true }
   }
 }

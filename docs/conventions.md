@@ -358,12 +358,15 @@ cast(Any, self.transport)._send_message(msg)
 - Grok build、Factory Droid、Claude Code 并用，共用 `AGENTS.md`（`CLAUDE.md` 仅导入它）。
   仓库不再有共享 IDE 配置（`.vscode/`、`.devin/` 已于 2026-10-16 删除，
   见 CHANGELOG）。编辑器/类型检查统一用程序根 `.venv` 解释器，确保能解析已安装的 `paramiko`
-- Markdown：根目录 `.markdownlint.json`（正文 120 列；代码块/表格不计 MD013）。校验：
-  `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/lint_markdown.ps1`。仓库技能（`.agents/skills/`，当前无）须 YAML frontmatter
+- Markdown：规则在 `.markdownlint.json`（编辑器）与 `.pymarkdown.json`（命令行 / CI），两者保持同一套：
+  全部默认规则，**不限行长**（MD013 关闭，中文无空格，硬折行只会在句中断开），标题与列表前后留空行。
+  检查范围 = Git 跟踪的 `*.md` 减去 `.markdownlintignore`；生成物（`droid-wiki/`）、归档（`docs/archive/`）、
+  探测记录（`tests/fixtures/`）不检查。校验：`.venv/Scripts/python.exe scripts/lint_markdown.py`
+  （`scripts/lint_markdown.ps1` 为同一入口的包装），CI 阻断。仓库技能（`.agents/skills/`，当前无）须 YAML frontmatter
 - 类型分析以仓库根 **`pyrightconfig.json`** 为准（`typeCheckingMode` / `extraPaths` 写在此文件；
   Pylance 与 pyright CLI 均读它，不要再造仓库级 IDE 配置重复这些开关）
 - 假阳性用局部 `cast` / `type: ignore`，不要全局关闭检查
-- CI 跑 `pytest tests` 与 `pyright src scripts tests`（`.github/workflows/ci.yml`，LAN-150 起；LAN-151：依赖装入 `.venv` 对齐 `pyrightconfig.json`，版本固定为本地所用）；编辑器接入仍为建议，非阻断门禁
+- CI 跑 `pytest tests`、`pyright src scripts tests` 与 Markdown lint（`.github/workflows/ci.yml`，LAN-150 起；LAN-151：依赖装入 `.venv` 对齐 `pyrightconfig.json`，版本固定为本地所用）；编辑器接入仍为建议，非阻断门禁
 
 ignore **职责**（2026-10-16 起 Factory 口径；`.cursorignore` / `.cursorindexingignore` 早在
 2026-10-10 已删除，表中不再出现）：
@@ -371,7 +374,7 @@ ignore **职责**（2026-10-16 起 Factory 口径；`.cursorignore` / `.cursorin
 | 文件 | 作用 | 放什么 |
 | --- | --- | --- |
 | `.gitignore` | 不进 Git | 运行时数据、`config/settings.yaml`、`config/license.json`、venv、`node_modules/`（`frontend/dist` 入库，LAN-79）、`.factory/` 生成物、`.vscode/`、`.devin/`、`.pytest_cache/` |
-| `.markdownlintignore` | markdownlint 扩展/CLI 扫描跳过 | `.venv/`、`node_modules/`、`temp/`、`.pytest_cache/`、`资料库/` |
+| `.markdownlintignore` | 编辑器 markdownlint 与 `scripts/lint_markdown.py` 共同跳过 | `.venv/`、`node_modules/`、`temp/`、`.pytest_cache/`、`资料库/`、`droid-wiki/`、`docs/archive/`、`tests/fixtures/` |
 
 机密不入库由 `.gitignore` + 只读账号纪律 + Droid Shield 承担。`资料库/**/*.md` 保持可读、可 `@` 引用；
 `config/license.json` 与 `config/settings.yaml` 一样只留在本机。

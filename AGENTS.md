@@ -88,6 +88,7 @@
 
 - 测试：`.venv/Scripts/python.exe -m pytest tests`（改单模块时可先跑对应测试文件）
 - 类型检查：`.venv/Scripts/python.exe -m pyright src scripts tests`
+- Markdown：`.venv/Scripts/python.exe scripts/lint_markdown.py`（CI 阻断；不限行长，标题和列表前后留空行）
 - 只用 `.venv/Scripts/python.exe`，不用裸 `python` / `pip`（本机系统 Python 版本不是 3.11）。
 - 独立 worktree 没有 `.venv`：用主目录的解释器，pyright 加
   `--pythonpath D:/ai-om-platform/.venv/Scripts/python.exe`；不要在 worktree 里另建 venv 或链接。
