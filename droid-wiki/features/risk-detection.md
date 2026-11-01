@@ -15,7 +15,7 @@ Each day the platform turns collected data into a short list of risk rows and on
 | **P2** | Unplanned port down; low optical RX; CPU or memory ≥ P2 threshold (default 90 %); abnormal temperature | 3–5 |
 | **P3** | CPU or memory ≥ P3 threshold (default 80 %); NTP not synchronised; missing backup elsewhere; half-duplex on non-access devices; other Warning/INFO alarms | 1–2 |
 
-- `health_score = 100 − Σ deductions`, clamped to 0–100.
+- Fleet metric (LAN-159): `healthy_rate` = inspected devices with no P0–P2 row / inspected, floored percent (`healthy_devices` is the count). `inspected[].device_score` = 100 − that device's deductions, floor 0. Deductions are never summed across devices.
 - `risk_level`: any P0 → `CRITICAL`, any P1 → `HIGH`, any P2 → `MEDIUM`, else `LOW`.
 - Alarms are scored by their own kind and level. The old rule "any active alarm → P1" is gone and must not return.
 - Thresholds live under `thresholds:` in `config/settings.yaml`; changing them does not recompute files already written.

@@ -95,7 +95,7 @@ Top level:
 | `date`, `generated_at` | string | Day and build time. |
 | `inventory_total`, `inspected_count` | int | Inventory size and devices inspected. |
 | `profiles.basic`, `profiles.standard` | object | `eligible`, `succeeded`, `failed`, `skipped`, `started_at`, `finished_at`, `present`, `incomplete`, `source`. |
-| `health_score` | int | Score defined in `docs/reporting.md`. |
+| `healthy_devices`, `healthy_rate` | int | Devices with no P0–P2 row, and that count / `inspected_count` as a floored percent (`null` if none inspected). LAN-159; older files have `health_score` instead. |
 | `risk_level` | string | Overall P0 to P3 level. |
 | `counts` | object | `fail_devices`, `alarm_devices`, `resource_high`, `ntp_unsync`, `backup_missing`, `backup_changed`, `inspected`, `ok_devices`, `parse_warning_devices`, `risk_devices`. |
 | `risks[]` | array | See below. |
@@ -201,7 +201,7 @@ File `data/cockpit.sqlite` under the data root. `SCHEMA_VERSION = "2"` in `src/a
 | `high_risk_count` | INTEGER | Devices whose worst severity is P0, P1 or P2. |
 | `info_risk_count` | INTEGER | Devices whose worst severity is P3. |
 | `risk_total` | INTEGER | Devices with any risk, which is `high_risk_count` plus `info_risk_count` (device-level, not risk rows). |
-| `analysis_health_score` | INTEGER | `health_score`. |
+| `healthy_devices`, `healthy_rate` | INTEGER | From `aion.health` (schema v3, LAN-159). |
 | `analysis_risk_level` | TEXT | `risk_level`. |
 
 `device_index` (primary key `day`, `device_id`)

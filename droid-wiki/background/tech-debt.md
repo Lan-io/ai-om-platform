@@ -6,7 +6,6 @@ What is worth tidying, and what only looks dead. `src/` has no `TODO` / `FIXME` 
 
 | Area | Item |
 | --- | --- |
-| Scoring | `alarm_max_severity` is loaded but unused by scoring |
 | Cockpit copy | P1 shown as 中风险 while the report says HIGH |
 | Batch eligibility | A device an interrupted batch never reached has no row status; needs inventory-based eligibility |
 | Trends | A single-device rerun is not reflected when a summary row exists; `resolved` is set even when today's source failed |

@@ -16,9 +16,11 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **LAN-110** (Todo): residual Basic/Standard window-overlap risk — shared lock and
   recovery coordinator deployment. See §3. Blocked on an owner decision (office-network
   probe anchor + deploy approval); no code work until then.
+- **LAN-159** (In Review): option A — healthy-device rate (no P0–P2 / inspected) + per-device
+  score replace the summed `health_score`; F-6 dead field removed. Report, cockpit, index v3, dist.
+  After merge: `rebuild_cockpit_index.py --all-days` once; republish the demo (LAN-158).
 - **Queued** (handoff notes in each Linear ticket): LAN-157 H3C active-alarm command
-  verification (Todo, High); LAN-159 health-score redesign, fleet score falls as devices grow,
-  plus F-6 (Todo, owner picks the metric first); LAN-111 hide failed task windows (Todo);
+  verification (Todo, High); LAN-111 hide failed task windows (Todo);
   LAN-158 demo refresh + health check (Backlog). Phase 7 LAN-75–78 wait for Phase 6.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)
@@ -97,10 +99,11 @@ These hold until an explicit owner decision changes them.
 - A `/wiki` regeneration may re-add ticket citations to `droid-wiki/`; re-curate after.
 - Task Scheduler runs wrappers with `powershell.exe` 5.1: a `.ps1` must be ASCII or UTF-8 with BOM.
 - Demo sanitizer must cover free-text identifiers too (log login names, report footer); spot-check output.
+- Fleet health is the healthy-device rate (`aion.health`); never sum deductions across devices again.
 
 More background: `droid-wiki/background/pitfalls.md`.
 
-## 5. Open Follow-ups (not tickets yet; F-6 is in LAN-159, H3C alarms are LAN-157)
+## 5. Open Follow-ups (not tickets yet; H3C alarms are LAN-157)
 
 - LAN-125: devices an interrupted batch never reached have no row status (needs
   inventory-based eligibility); single-device rerun vs summary (B7); trend `resolved`
