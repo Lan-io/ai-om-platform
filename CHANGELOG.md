@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   check: USG9560 temperature parsed, 5 H3C alarm hints still shown as unevaluated) added to §2; LAN-124/125/127
   rows moved to `docs/archive/progress-phase6.md` §7.
 - **Removed**: stale follow-up F-9 (cockpit P1 label), resolved by LAN-155.
+- **Changed**: follow-ups F-6 and the H3C alarm gap became LAN-159 / LAN-157; §1 lists the queued tickets.
 - **Changed**: PROJECT.md notes the demo access gate. No code change.
 
 ### LAN-156: Public cloud demo with access gate (2026-11-01)

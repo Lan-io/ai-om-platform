@@ -16,6 +16,9 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **LAN-110** (Todo): residual Basic/Standard window-overlap risk — shared lock and
   recovery coordinator deployment. See §3. Blocked on an owner decision (office-network
   probe anchor + deploy approval); no code work until then.
+- **Queued** (handoff notes in each Linear ticket): LAN-157 H3C active-alarm command
+  verification (Todo, High); LAN-111 hide failed task windows (Todo); LAN-158 demo refresh +
+  health check (Backlog); LAN-159 decide `alarm_max_severity` (Backlog). Phase 7 LAN-75–78 wait for Phase 6.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)
 
@@ -94,16 +97,13 @@ These hold until an explicit owner decision changes them.
 
 More background: `droid-wiki/background/pitfalls.md`.
 
-## 5. Open Follow-ups (not tickets yet)
+## 5. Open Follow-ups (not tickets yet; F-6 is LAN-159, H3C alarms are LAN-157)
 
-- LAN-124 F-6: `alarm_max_severity` is loaded but unused by scoring.
 - Ops: physically inspect the dev-14 / dev-15 FAN1 fault.
 - LAN-125: devices an interrupted batch never reached have no row status (needs
   inventory-based eligibility); single-device rerun vs summary (B7); trend `resolved`
   when today's source failed (B6); `alarm_text` power/fan "failed" keywords (B5);
   S12700E fan and Huawei `NotSupply` semantics (need live raw / ops decision).
-- Five H3C alarm warnings on S5120-EI / S5120-SI / S5130S stay unevaluated
-  (those releases reject `display alarm`; no valid fallback).
 - Cockpit acceptance skill: `verify-cockpit` (LAN-67 contract) was removed with the old
   workbench in LAN-155; open a ticket if a skill for the new pages is wanted.
 - Demo: `registration.xlsx` is withheld (binary, not sanitized); a sanitized workbook needs openpyxl
