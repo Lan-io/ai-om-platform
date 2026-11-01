@@ -17,8 +17,9 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
   recovery coordinator deployment. See §3. Blocked on an owner decision (office-network
   probe anchor + deploy approval); no code work until then.
 - **Queued** (handoff notes in each Linear ticket): LAN-157 H3C active-alarm command
-  verification (Todo, High); LAN-111 hide failed task windows (Todo); LAN-158 demo refresh +
-  health check (Backlog); LAN-159 decide `alarm_max_severity` (Backlog). Phase 7 LAN-75–78 wait for Phase 6.
+  verification (Todo, High); LAN-159 health-score redesign, fleet score falls as devices grow,
+  plus F-6 (Todo, owner picks the metric first); LAN-111 hide failed task windows (Todo);
+  LAN-158 demo refresh + health check (Backlog). Phase 7 LAN-75–78 wait for Phase 6.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)
 
@@ -62,6 +63,8 @@ These hold until an explicit owner decision changes them.
 - Never re-collect a past date. Do not backfill 2026-10-15. A historical report is
   rebuilt with `generate_daily_report.py` from data already on disk.
 - Pending owner decision: report-only regeneration for 2026-10-08 (no re-collection).
+- dev-14 / dev-15 FAN1 fault is known and reported (no spare parts, 2026-11-01). The daily P1
+  `env_fan_fault` stays by design; do not suppress or special-case it.
 - LAN-132 reader tests are synthetic; they do not prove the live dev-05 pager miss is gone.
 - Cloud demo publishes only `build_demo_dataset.py` output (leak scan clean); never the repo inventory,
   `config/`, SSH keys or raw data. The server still binds 127.0.0.1 behind a reverse proxy.
@@ -97,9 +100,8 @@ These hold until an explicit owner decision changes them.
 
 More background: `droid-wiki/background/pitfalls.md`.
 
-## 5. Open Follow-ups (not tickets yet; F-6 is LAN-159, H3C alarms are LAN-157)
+## 5. Open Follow-ups (not tickets yet; F-6 is in LAN-159, H3C alarms are LAN-157)
 
-- Ops: physically inspect the dev-14 / dev-15 FAN1 fault.
 - LAN-125: devices an interrupted batch never reached have no row status (needs
   inventory-based eligibility); single-device rerun vs summary (B7); trend `resolved`
   when today's source failed (B6); `alarm_text` power/fan "failed" keywords (B5);
