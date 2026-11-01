@@ -7,6 +7,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-159: Healthy-device rate replaces the summed health score (2026-11-01)
+
+- **Changed**: fleet metric is `healthy_rate` = inspected devices with no P0–P2 row / inspected (floored %),
+  with `healthy_devices`; it no longer falls as the fleet grows. `inspected[].device_score` = 100 − that
+  device's deductions (floor 0). Shared pure module `aion/health.py`. `health_score` is no longer written.
+- **Changed**: daily report KPI shows the rate and "N/M 台无 P0–P2 风险"; device table has a 设备分 column.
+- **Changed**: cockpit index schema v3 (`healthy_devices` / `healthy_rate`; `analysis_health_score` dropped on
+  upgrade, un-rebuilt rows fall back to `analysis.json`). Overview gauge / brief / 30-day chart, landing,
+  timeline use the rate; fleet table and device dossier show the device score. `frontend/dist` rebuilt.
+- **Removed** (F-6): unused `DeviceRecord.alarm_max_severity`; `alarms.json` `max_severity` stays.
+- Boundary: P0–P3 rules and deduction numbers unchanged; old `analysis.json` not rewritten (the cockpit
+  derives the rate from `inspected` + `risks`). **Verified**: pytest, pyright, markdown lint clean; 30-day
+  read-only replay: derived = re-run rate on every day (54–86%; old score 5–72); demo cockpit checked.
+
 ### Docs: status sync after LAN-156 (2026-11-01, no Linear ticket)
 
 - **Changed**: PROGRESS §1 keeps only LAN-110; LAN-156 and LAN-152 (closed in Linear after the post-collection

@@ -133,7 +133,7 @@
 - 日报与登记表运行时不得调用模型，不得执行设备采集；只分析已经落盘的数据。
 - 正式日报交付：`reports/YYYY-MM-DD/analysis.json` 与 `daily_inspection.html`。`daily_inspection.md` 只是调试副本。
 - 登记表正式产物：`reports/YYYY-MM-DD/registration.xlsx`。
-- 风险等级和健康分以 `docs/reporting.md` 为准。不得擅自改变 P0–P3 语义。不得恢复 `active_count > 0 → P1`。
+- 风险等级、健康设备率与设备分以 `docs/reporting.md` 为准。不得擅自改变 P0–P3 语义。不得恢复 `active_count > 0 → P1`。
   计划内 shutdown、空光模块、接入半双工等过滤保持现有定义。建议须带主机名与管理地址。
 
 ## Session Start

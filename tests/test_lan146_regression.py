@@ -134,7 +134,7 @@ class TestLan146PortDownWording(unittest.TestCase):
         downs = [row for row in analysis["risks"] if row["code"] == "alarm_port_down"]
         self.assertEqual(len(downs), 4)
         self.assertTrue(all(row["severity"] == "P2" and row["deduction"] == 3 for row in downs))
-        self.assertEqual(analysis["health_score"], 88)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 12)
 
     def _assert_multi(self, analysis: dict, hostname: str, counts: list[tuple[str, int]]) -> None:
         row = _port_risk(analysis, hostname)
@@ -327,4 +327,4 @@ class TestLan146PortDownWording(unittest.TestCase):
             for other in ports:
                 if other != port:
                     self.assertNotIn(other, problem)
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)

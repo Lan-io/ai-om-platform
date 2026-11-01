@@ -95,6 +95,11 @@ function Body({ d, trend, days, setDays, nav }: { d: DevicePayload; trend: Devic
           <div className="row wrap" style={{ gap: 8, marginBottom: 6 }}>
             <StatusPill status={c.status} solid />
             {c.risk_level && <Sev level={c.risk_level} />}
+            {typeof c.device_score === "number" && (
+              <span className="chip ink" title="100 − 本机风险扣分，最低 0（docs/reporting.md「计分」）">
+                设备分 <b className="num">{c.device_score}</b>
+              </span>
+            )}
             <span className="chip">{c.vendor}</span>
             <span className="chip">{typeLabel(c.device_type)}</span>
             <span className="chip">{roleLabel(c.role)}</span>
@@ -189,6 +194,9 @@ function Body({ d, trend, days, setDays, nav }: { d: DevicePayload; trend: Devic
           {/* 02 risk */}
           <Section k="risk">
             <RiskBlock d={d} />
+            <Panel idx="02.E" title={`${days} 日设备分`} meta={<span>100 − 本机扣分</span>} style={{ marginTop: 14 }}>
+              <LineChart dates={dates} height={150} yMax={100} marker={date} onPick={setDate} series={[{ key: "ds", label: "设备分", color: "var(--ink)", values: pts.map((p) => p.device_score ?? null), area: true }]} />
+            </Panel>
           </Section>
 
           {/* 03 resources */}
@@ -488,7 +496,7 @@ function RiskBlock({ d }: { d: DevicePayload }) {
   const tr = an.trend;
   return (
     <div className="grid g-12">
-      <Panel idx="02.A" title="风险条目" meta={<span>{risks.length} 条 · 扣分 −{risks.reduce((a, r) => a + (r.deduction ?? 0), 0)}</span>} className="span-8" flush>
+      <Panel idx="02.A" title="风险条目" meta={<span>{risks.length} 条 · 扣分 −{risks.reduce((a, r) => a + (r.deduction ?? 0), 0)}{typeof d.card.device_score === "number" ? ` · 设备分 ${d.card.device_score}` : ""}</span>} className="span-8" flush>
         {risks.length ? (
           <div className="riskcards">
             {risks.map((r, i) => (

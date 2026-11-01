@@ -231,7 +231,8 @@ class TestLazyLoadingAndRiskPreservation(unittest.TestCase):
 
             self.assertEqual(summary.date, "2026-09-15")
             self.assertTrue(summary.has_analysis)
-            self.assertEqual(summary.analysis_health_score, 70)
+            self.assertEqual(summary.healthy_devices, 3)
+            self.assertEqual(summary.healthy_rate, 60)
             self.assertEqual(summary.analysis_risk_level, "CRITICAL")
             self.assertIsNotNone(summary.high_risk)
             assert summary.high_risk is not None
@@ -305,7 +306,8 @@ class TestAnalysisSemanticsAndFallback(unittest.TestCase):
             self.assertIsNone(summary.high_risk)
             self.assertIsNone(summary.info)
             self.assertIsNone(summary.risk_total)
-            self.assertIsNone(summary.analysis_health_score)
+            self.assertIsNone(summary.healthy_devices)
+            self.assertIsNone(summary.healthy_rate)
             self.assertIsNone(summary.analysis_risk_level)
             self.assertNotEqual(summary.high_risk, 0)
 
@@ -483,7 +485,8 @@ class TestAnalysisSemanticsAndFallback(unittest.TestCase):
                 self.assertIsNone(summary.high_risk)
                 self.assertIsNone(summary.info)
                 self.assertIsNone(summary.risk_total)
-                self.assertIsNone(summary.analysis_health_score)
+                self.assertIsNone(summary.healthy_devices)
+                self.assertIsNone(summary.healthy_rate)
                 self.assertIsNone(summary.analysis_risk_level)
                 self.assertNotEqual(summary.high_risk, 0)
                 self.assertNotEqual(summary.day_status, "healthy")
@@ -557,7 +560,7 @@ class TestAnalysisSemanticsAndFallback(unittest.TestCase):
                 ver = conn.execute(
                     "SELECT value FROM schema_meta WHERE key = 'version'"
                 ).fetchone()[0]
-                self.assertEqual(ver, "2")
+                self.assertEqual(ver, "3")
 
                 days = [
                     row[0]
@@ -582,9 +585,10 @@ class TestAnalysisSemanticsAndFallback(unittest.TestCase):
                 )
 
                 row_15 = conn.execute(
-                    "SELECT high_risk_count, analysis_health_score FROM day_index WHERE day = '2026-09-15'"
+                    "SELECT high_risk_count, healthy_devices, healthy_rate FROM day_index WHERE day = '2026-09-15'"
                 ).fetchone()
                 self.assertIsNotNone(row_15[0])
+                self.assertEqual((row_15[1], row_15[2]), (3, 60))
             finally:
                 conn.close()
 
@@ -837,7 +841,6 @@ class TestParseWarningsValidityAndContract(unittest.TestCase):
         """Case A: summary/profile warning (device_id="") is valid and preserves inspection/risk data."""
         payload = {
             "inspected_count": 1,
-            "health_score": 70,
             "risk_level": "P0",
             "inspected": [
                 {
@@ -899,7 +902,9 @@ class TestParseWarningsValidityAndContract(unittest.TestCase):
             self.assertEqual(summary_proj.high_risk, 1)
             self.assertEqual(summary_proj.risk_total, 1)
             self.assertEqual(summary_proj.day_status, "critical")
-            self.assertEqual(summary_proj.analysis_health_score, 70)
+            # Pre-LAN-159 shape (no healthy_* stored): derived from inspected + risks.
+            self.assertEqual(summary_proj.healthy_devices, 0)
+            self.assertEqual(summary_proj.healthy_rate, 0)
             self.assertEqual(summary_proj.analysis_risk_level, "P0")
             self.assertEqual(len(summary_proj.devices), 1)
             dev_proj = next(d for d in summary_proj.devices if d.device_id == "dev-01")
@@ -932,7 +937,6 @@ class TestParseWarningsValidityAndContract(unittest.TestCase):
         """Case B: device warning (non-empty device_id) is valid and projects correctly."""
         payload = {
             "inspected_count": 1,
-            "health_score": 100,
             "risk_level": "healthy",
             "inspected": [
                 {
@@ -1133,7 +1137,7 @@ class TestParseWarningsValidityAndContract(unittest.TestCase):
             # Check projection-based read model (load_details=False)
             summary_proj = assemble_day(root, day, load_details=False)
             self.assertTrue(summary_proj.has_analysis)
-            self.assertIsNotNone(summary_proj.analysis_health_score)
+            self.assertEqual(summary_proj.healthy_rate, 100)
             self.assertEqual(len(summary_proj.devices), 1)
             dev_p = summary_proj.devices[0]
             self.assertEqual(dev_p.device_id, "dev-01")
@@ -1145,7 +1149,7 @@ class TestParseWarningsValidityAndContract(unittest.TestCase):
             # Check SOT read model (load_details=True)
             summary_full = assemble_day(root, day, load_details=True)
             self.assertTrue(summary_full.has_analysis)
-            self.assertIsNotNone(summary_full.analysis_health_score)
+            self.assertEqual(summary_full.healthy_rate, 100)
             self.assertEqual(len(summary_full.devices), 1)
             dev_f = summary_full.devices[0]
             self.assertEqual(dev_f.device_id, "dev-01")
@@ -1511,7 +1515,8 @@ class TestAnalysisContractAndMalformedHealthyRegression(unittest.TestCase):
             self.assertIsNone(summary.high_risk)
             self.assertIsNone(summary.info)
             self.assertIsNone(summary.risk_total)
-            self.assertIsNone(summary.analysis_health_score)
+            self.assertIsNone(summary.healthy_devices)
+            self.assertIsNone(summary.healthy_rate)
             self.assertIsNone(summary.analysis_risk_level)
             self.assertNotEqual(summary.day_status, "healthy")
             self.assertEqual(summary.day_status, "not_run")
@@ -1580,8 +1585,8 @@ class TestAnalysisContractAndMalformedHealthyRegression(unittest.TestCase):
                         f"Fixture {idx} risk_total must be None",
                     )
                     self.assertIsNone(
-                        summary.analysis_health_score,
-                        f"Fixture {idx} analysis_health_score must be None",
+                        summary.healthy_rate,
+                        f"Fixture {idx} healthy_rate must be None",
                     )
                     self.assertIsNone(
                         summary.analysis_risk_level,

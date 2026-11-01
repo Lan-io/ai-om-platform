@@ -95,7 +95,7 @@ export default function Landing() {
             <span className="l-title-main">
               网络运维驾驶舱<i className="l-cursor" aria-hidden />
             </span>
-            <span className="l-title-sub">从全网健康分，到每一个端口。</span>
+            <span className="l-title-sub">从全网健康设备率，到每一个端口。</span>
           </h1>
           <p className="l-en mono">
             {["MULTI-VENDOR", "READ-ONLY", "OFFLINE", "NO MODEL AT RUNTIME"].map((t, i, all) => (
@@ -131,7 +131,13 @@ export default function Landing() {
           </ol>
 
           <div className="l-readouts">
-            <Readout idx="01" label="健康分 HEALTH" value={<CountUp value={a?.health_score} />} unit="/100" tone={tone} />
+            <Readout
+              idx="01"
+              label="健康设备率 HEALTHY"
+              value={<CountUp value={a?.healthy_rate} />}
+              unit={typeof a?.healthy_devices === "number" ? `% · ${a.healthy_devices}/${a.inspected_count ?? "—"} 台` : "%"}
+              tone={tone}
+            />
             <Readout idx="02" label="风险等级 LEVEL" value={a?.risk_level ?? "—"} unit={a?.risk_level ? DAY_RISK_LABEL[a.risk_level] ?? "" : ""} tone={tone} />
             <Readout idx="03" label="巡检设备 INSPECTED" value={<CountUp value={a?.inspected_count ?? data?.day.counts.inspected} />} unit={`/${a?.inventory_total ?? cards.length}`} />
             <Readout idx="04" label="风险条目 RISKS" value={<CountUp value={a?.risks?.length} />} unit={`· ${a?.counts?.risk_devices ?? "—"} 台`} tone={a?.risks?.length ? "high" : undefined} />
@@ -196,7 +202,9 @@ export default function Landing() {
             unit="条风险"
             tone={a?.risks?.length ? "warn" : undefined}
             lines={[
-              a ? `健康分 ${a.health_score ?? "—"} · 等级 ${DAY_RISK_LABEL[a.risk_level ?? ""] ?? a.risk_level ?? "—"}` : "该日尚无日报",
+              a
+                ? `健康设备率 ${typeof a.healthy_rate === "number" ? `${a.healthy_rate}%` : "—"} · 等级 ${DAY_RISK_LABEL[a.risk_level ?? ""] ?? a.risk_level ?? "—"}`
+                : "该日尚无日报",
               `${a?.recommendations?.length ?? 0} 条处置建议 · 不调用模型`,
             ]}
           />

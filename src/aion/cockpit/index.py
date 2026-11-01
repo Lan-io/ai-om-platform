@@ -2,6 +2,7 @@
 
 Filesystem JSON remains the source of truth. This module never stores raw
 CLI dumps or backup .cfg bodies. It does not call a model, SSH, or risk_engine.
+The healthy-device columns use ``aion.health`` (pure, same as the report).
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
+from aion.health import analysis_fleet_health
 from aion.paths import (
     cockpit_index_file,
     daily_analysis_file,
@@ -24,7 +26,7 @@ from aion.paths import (
     summary_profile_file,
 )
 
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
 _DATE_DIR_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _PROFILES = ("basic", "standard")
 _SEV_RANK = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
@@ -38,6 +40,7 @@ _INSPECTED_PROJECTION_KEYS = (
     "basic_status",
     "standard_status",
     "worst_severity",
+    "device_score",
     "backup_status",
     "backup_status_label",
     "backup_change_summary",
@@ -80,7 +83,8 @@ CREATE TABLE IF NOT EXISTS day_index (
   high_risk_count INTEGER,
   info_risk_count INTEGER,
   risk_total INTEGER,
-  analysis_health_score INTEGER,
+  healthy_devices INTEGER,
+  healthy_rate INTEGER,
   analysis_risk_level TEXT
 );
 
@@ -308,12 +312,17 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
             ("high_risk_count", "INTEGER"),
             ("info_risk_count", "INTEGER"),
             ("risk_total", "INTEGER"),
-            ("analysis_health_score", "INTEGER"),
+            ("healthy_devices", "INTEGER"),
+            ("healthy_rate", "INTEGER"),
             ("analysis_risk_level", "TEXT"),
         )
         for col_name, col_type in _day_new_cols:
             if col_name not in day_cols:
                 conn.execute(f"ALTER TABLE day_index ADD COLUMN {col_name} {col_type};")
+        # LAN-159: the summed fleet score is gone. Rows from v2 keep NULL healthy_*
+        # until rebuilt; the read model then reads analysis.json for that day.
+        if "analysis_health_score" in day_cols:
+            conn.execute("ALTER TABLE day_index DROP COLUMN analysis_health_score;")
 
         dev_cols = {
             str(col[1])
@@ -497,7 +506,8 @@ def rebuild_day(
     high_risk_count: int | None = None
     info_risk_count: int | None = None
     risk_total: int | None = None
-    analysis_health_score: int | None = None
+    healthy_devices: int | None = None
+    healthy_rate: int | None = None
     analysis_risk_level: str | None = None
 
     inspected_map: dict[str, dict[str, Any]] = {}
@@ -511,7 +521,7 @@ def rebuild_day(
         if inspected_count is None:
             inspected_count = len(inspected_list)
 
-        analysis_health_score = _as_int(analysis.get("health_score"))
+        healthy_devices, healthy_rate = analysis_fleet_health(analysis)
         level_raw = analysis.get("risk_level")
         analysis_risk_level = str(level_raw).strip() if level_raw is not None else None
 
@@ -584,8 +594,8 @@ def rebuild_day(
           standard_eligible, standard_attempted, standard_succeeded, standard_failed,
           has_analysis_json, has_daily_inspection_html, has_registration_xlsx,
           rebuilt_at, inspected_count, high_risk_count, info_risk_count, risk_total,
-          analysis_health_score, analysis_risk_level
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          healthy_devices, healthy_rate, analysis_risk_level
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             day_key,
@@ -607,7 +617,8 @@ def rebuild_day(
             high_risk_count,
             info_risk_count,
             risk_total,
-            analysis_health_score,
+            healthy_devices,
+            healthy_rate,
             analysis_risk_level,
         ),
     )

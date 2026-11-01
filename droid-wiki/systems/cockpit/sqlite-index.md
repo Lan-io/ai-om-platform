@@ -42,7 +42,7 @@ In `--all-days` mode, if no day folder exists, both tables are emptied.
 1. Read `summary_basic.json` and `summary_standard.json` through `summary_profile_file`. Take eligible, attempted, succeeded and failed counts. If `attempted_count` is absent, count device rows with status `ok` or `fail`.
 2. Check whether `analysis.json`, `daily_inspection.html` and `registration.xlsx` exist.
 3. Load `analysis.json` and validate it. An invalid file is treated as absent for projection, but `has_analysis_json` still records that the file exists.
-4. From a valid file, compute `inspected_count`, `analysis_health_score`, `analysis_risk_level`, and device-level risk rollups. `high_risk_count` counts devices whose worst severity is P0, P1 or P2. `info_risk_count` counts P3 devices. `risk_total` is the union.
+4. From a valid file, compute `inspected_count`, `healthy_devices` / `healthy_rate` (via `aion.health`, derived for pre-LAN-159 files), `analysis_risk_level`, and device-level risk rollups. `high_risk_count` counts devices whose worst severity is P0, P1 or P2. `info_risk_count` counts P3 devices. `risk_total` is the union.
 5. Build per-device projections: the whitelisted `inspected` keys (null values dropped), all risk rows, all parse-warning rows. `clock_unreliable` and `device_recorded_time` found on risk rows are copied into the inspected projection when the inspected row lacks them.
 6. The device set is the union of devices seen in either summary, risks, inspected and warnings. Each gets one `device_index` row. `risk_level` is the worst severity across the inspected row and its risk rows.
 
@@ -63,8 +63,8 @@ The read model imports the same function, so index and fallback agree on what co
 
 `_ensure_schema` creates `schema_meta` first, then runs `_SCHEMA_SQL` (all `CREATE TABLE IF NOT EXISTS`).
 
-- No version row: insert version 2.
-- Version differs from 2: read `PRAGMA table_info`, then `ALTER TABLE ... ADD COLUMN` for each missing column. `day_index` gains `inspected_count`, `high_risk_count`, `info_risk_count`, `risk_total`, `analysis_health_score`, `analysis_risk_level`. `device_index` gains `inspected`, `risks`, `parse_warnings`, `parse_warning_count`. Then the version row is updated.
+- No version row: insert the current version (3).
+- Version differs: read `PRAGMA table_info`, then `ALTER TABLE ... ADD COLUMN` for each missing column. `day_index` gains `inspected_count`, `high_risk_count`, `info_risk_count`, `risk_total`, `healthy_devices`, `healthy_rate`, `analysis_risk_level`, and a v2 `analysis_health_score` column is dropped (schema v3, LAN-159). `device_index` gains `inspected`, `risks`, `parse_warnings`, `parse_warning_count`. Then the version row is updated.
 
 The migration keeps existing rows. Old v1 day rows have null analysis columns, so the read model falls back to `analysis.json` for them until the day is rebuilt. `load_devices` in `src/aion/cockpit/queries.py` selects the short column list when the version is below 2.
 

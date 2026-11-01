@@ -23,7 +23,7 @@ flowchart LR
 | --- | --- | --- |
 | 1. Load | `load_day.py` | `DaySnapshot`: inventory, `basic`/`standard` `ProfileBatch`, one `DeviceRecord` per device, parse warnings. Missing day directory raises `DayLoadError` (CLI exit 2). [Day loading](day-loading.md) |
 | 2. Backup status | `backup_continuity.py` | `backup_status` per record, comparing today's `.cfg` with the newest earlier one. [Trends, age and backup](trends.md) |
-| 3. Score | `risk_engine.py`, `alarm_text.py` | Risk rows, `health_score`, `risk_level`, roster (`inspected`), counts, charts, top CPU/memory, recommendations. [Risk engine](risk-engine.md) |
+| 3. Score | `risk_engine.py`, `alarm_text.py` | Risk rows, `healthy_devices` / `healthy_rate`, `risk_level`, roster (`inspected`, with `device_score`), counts, charts, top CPU/memory, recommendations. [Risk engine](risk-engine.md) |
 | 4. Trend | `day_trends.py` | `trend` (new / continuing / resolved), `consecutive_days`, CPU and memory deltas |
 | 5. Age | `risk_age.py` | Age labels, `device_recorded_time`, `clock_unreliable` flags and note |
 

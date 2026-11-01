@@ -103,7 +103,8 @@ def _normal_day(root: Path, day: str = "2026-09-15") -> None:
         root / "reports" / day / "analysis.json",
         {
             "date": day,
-            "health_score": 70,
+            "healthy_devices": 3,
+            "healthy_rate": 60,
             "risk_level": "CRITICAL",
             "inspected_count": 5,
             "inspected": [
@@ -207,7 +208,7 @@ def _day_counts(root: Path, day: date) -> dict:
 
 class TestCockpitReadModel(unittest.TestCase):
     def test_schema_version_unchanged(self) -> None:
-        self.assertEqual(SCHEMA_VERSION, "2")
+        self.assertEqual(SCHEMA_VERSION, "3")
 
     def test_normal_day_status_mapping(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

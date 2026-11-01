@@ -22,6 +22,7 @@ from aion.cockpit.read_model import (
     clamp_history_days,
     load_analysis,
 )
+from aion.health import analysis_fleet_health
 from aion.inventory import InventoryError, load_inventory
 from aion.paths import (
     daily_analysis_file,
@@ -101,7 +102,8 @@ _ANALYSIS_KEYS = (
     "inventory_total",
     "inspected_count",
     "profiles",
-    "health_score",
+    "healthy_devices",
+    "healthy_rate",
     "risk_level",
     "counts",
     "charts",
@@ -431,6 +433,7 @@ def _card(
         "data_present": bool(files.get("present")),
         "status": item.get("status") or "no_data",
         "risk_level": item.get("risk_level"),
+        "device_score": _int(item.get("device_score")),
         "basic_status": item.get("basic_status"),
         "standard_status": item.get("standard_status"),
         "parse_warning": bool(item.get("parse_warning")),
@@ -509,10 +512,18 @@ def _summary_detail(root: Path, day: date, profile: str) -> dict[str, Any] | Non
     return out
 
 
+def _with_fleet_health(analysis: dict[str, Any]) -> dict[str, Any]:
+    """Healthy-device fields; derived for analysis.json written before LAN-159."""
+    healthy, rate = analysis_fleet_health(analysis)
+    return {"healthy_devices": healthy, "healthy_rate": rate}
+
+
 def _analysis_view(analysis: dict[str, Any] | None) -> dict[str, Any] | None:
     if analysis is None:
         return None
-    return _strip_paths(_pick(analysis, _ANALYSIS_KEYS))
+    view = _pick(analysis, _ANALYSIS_KEYS)
+    view.update(_with_fleet_health(analysis))
+    return _strip_paths(view)
 
 
 def assemble_fleet(
@@ -717,6 +728,7 @@ def assemble_device_trend(
         cell = by_date.get(point["date"], {})
         point["status"] = cell.get("status")
         point["risk_level"] = cell.get("risk_level")
+        point["device_score"] = cell.get("device_score")
     return {"device_id": device_id, "end": end.isoformat(), "points": points}
 
 
@@ -743,7 +755,7 @@ def assemble_timeline(
             profiles = _obj(analysis.get("profiles"))
             point.update(
                 {
-                    "health_score": _int(analysis.get("health_score")),
+                    **_with_fleet_health(analysis),
                     "risk_level": analysis.get("risk_level"),
                     "inspected": _int(analysis.get("inspected_count")),
                     "counts": _obj(analysis.get("counts")),

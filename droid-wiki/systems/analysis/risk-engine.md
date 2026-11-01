@@ -67,7 +67,7 @@ Interface state is trusted only from alarm and log text, never from a config sna
 
 ### Health score and level
 
-`_health_score` starts at 100, subtracts each risk row's `deduction` and clamps to 0..100. It is not a flat per-level number. `_risk_level` maps the worst severity to `CRITICAL`, `HIGH`, `MEDIUM` or `LOW`.
+Fleet health comes from `aion.health` (LAN-159): `healthy_devices` / `healthy_rate` count inspected devices with no P0–P2 row, and each roster row gets `device_score` = 100 − its own deductions (floor 0). Deductions are never summed across devices. `_risk_level` maps the worst severity to `CRITICAL`, `HIGH`, `MEDIUM` or `LOW`.
 
 ### Alarm text
 

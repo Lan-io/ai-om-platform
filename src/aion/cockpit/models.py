@@ -116,6 +116,7 @@ class DeviceDay:
     basic_status: str | None = None
     standard_status: str | None = None
     risk_level: str | None = None
+    device_score: int | None = None
     risks: list[RiskEvent] = field(default_factory=list)
     parse_warnings: list[dict[str, Any]] = field(default_factory=list)
     backup_status: str | None = None
@@ -151,6 +152,7 @@ class DeviceDay:
                 "basic_status": self.basic_status,
                 "standard_status": self.standard_status,
                 "risk_level": self.risk_level,
+                "device_score": self.device_score,
                 "backup_status": self.backup_status,
                 "backup_status_label": self.backup_status_label,
                 "backup_change_summary": self.backup_change_summary,
@@ -181,6 +183,8 @@ class DeviceDay:
         }
         if self.risk_level is not None:
             cell["risk_level"] = self.risk_level
+        if self.device_score is not None:
+            cell["device_score"] = self.device_score
         return cell
 
 
@@ -203,7 +207,8 @@ class DaySummary:
     risk_total: int | None
     status_counts: dict[str, int]
     devices: list[DeviceDay]
-    analysis_health_score: int | None = None
+    healthy_devices: int | None = None
+    healthy_rate: int | None = None
     analysis_risk_level: str | None = None
 
     def to_dict(self, *, include_devices: bool = True) -> dict[str, Any]:
@@ -231,7 +236,8 @@ class DaySummary:
         }
         extra = _omit_none(
             {
-                "analysis_health_score": self.analysis_health_score,
+                "healthy_devices": self.healthy_devices,
+                "healthy_rate": self.healthy_rate,
                 "analysis_risk_level": self.analysis_risk_level,
             }
         )

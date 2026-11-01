@@ -19,8 +19,11 @@ Severity (per finding):
       ntp_synchronized is false;
       non-critical backup missing
 
-health_score starts at 100 and subtracts each row's ``deduction``
-(not a flat P1=−10). Clamped to [0, 100].
+Fleet health (LAN-159, ``aion.health``): ``healthy_devices`` counts
+inspected devices with no P0–P2 row; ``healthy_rate`` is that count over
+``inspected_count`` as a floored percent. Each inspected row carries
+``device_score`` = 100 − that device's ``deduction`` sum (floor 0). Deductions
+are never summed across devices.
 
 risk_level is the worst finding:
   any P0 → CRITICAL; else any P1 → HIGH; else any P2 → MEDIUM; else LOW.
@@ -49,6 +52,7 @@ from aion.analysis.backup_continuity import (
 from aion.analysis.day_trends import apply_day_trends
 from aion.analysis.risk_age import apply_risk_age
 from aion.analysis.load_day import DaySnapshot, DeviceRecord, PROFILES
+from aion.health import device_score, fleet_health
 from aion.thresholds import Thresholds, get_thresholds
 
 # Runtime thresholds come from get_thresholds(settings) / analyze_day(thresholds=).
@@ -477,14 +481,6 @@ def _risk_level(risks: list[dict[str, Any]]) -> str:
     return "LOW"
 
 
-def _health_score(risks: list[dict[str, Any]]) -> int:
-    """Subtract each row's ``deduction``. A missing deduction subtracts nothing."""
-    score = 100
-    for risk in risks:
-        score -= int(risk.get("deduction") or 0)
-    return max(0, min(100, score))
-
-
 def _was_inspected(record: DeviceRecord) -> bool:
     return bool(record.attempted or record.has_data_dir)
 
@@ -522,6 +518,7 @@ def _roster_row(record: DeviceRecord, device_risks: list[dict[str, Any]]) -> dic
         "memory_delta": None,
         "risk_count": len(device_risks),
         "worst_severity": None if worst is None else worst.get("severity"),
+        "device_score": device_score(device_risks),
         "parse_warning_count": len(record.parse_warnings),
         "outcome": (
             "risk"
@@ -632,6 +629,7 @@ def analyze_day(
 
     inspected_recs = [rec for rec in snapshot.devices if _was_inspected(rec)]
     inspected = [_roster_row(rec, risks_by_device.get(rec.device_id, [])) for rec in inspected_recs]
+    healthy_n, healthy_pct = fleet_health((rec.device_id for rec in inspected_recs), risks)
     backup_targets = [rec for rec in inspected_recs if rec.backup_applicable]
     backup_ok = sum(1 for rec in backup_targets if rec.backup_present)
     backup_missing_n = len(backup_targets) - backup_ok
@@ -664,7 +662,8 @@ def analyze_day(
             "basic": _profile_block(snapshot, "basic"),
             "standard": _profile_block(snapshot, "standard"),
         },
-        "health_score": _health_score(risks),
+        "healthy_devices": healthy_n,
+        "healthy_rate": healthy_pct,
         "risk_level": _risk_level(risks),
         "counts": {
             "fail_devices": len(fail_ids),

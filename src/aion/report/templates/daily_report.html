@@ -18,9 +18,9 @@
       </p>
       <div class="kpis">
         <div class="kpi">
-          <span class="label">健康分</span>
-          <span class="value">{{ analysis.health_score }}</span>
-          <span class="hint">100 起评，按风险扣分</span>
+          <span class="label">健康设备率</span>
+          <span class="value">{{ healthy.rate_text }}</span>
+          <span class="hint">{{ healthy.detail }}</span>
         </div>
         <div class="kpi">
           <span class="label">风险等级</span>
@@ -175,7 +175,7 @@
     {% if analysis.parse_warnings %}
     <section class="parse-warnings">
       <h2>解析提示</h2>
-      <p class="lead">P3 提示：JSON 损坏、缺关键文件、日志时间戳无法解析，环境段（温度/电源/风扇）有命令输出但未解析出条目，或某分区（告警/日志/电源/风扇/温度/NTP）的采集命令全部失败（该段状态未评估，不得当作正常）。不升 P0/P1，不参与健康分；仅有解析提示、无风险项的设备在设备一览中标为「解析待确认」，不计入正常设备。</p>
+      <p class="lead">P3 提示：JSON 损坏、缺关键文件、日志时间戳无法解析，环境段（温度/电源/风扇）有命令输出但未解析出条目，或某分区（告警/日志/电源/风扇/温度/NTP）的采集命令全部失败（该段状态未评估，不得当作正常）。不升 P0/P1，不影响健康设备率与设备分；仅有解析提示、无风险项的设备在设备一览中标为「解析待确认」，不计入正常设备。</p>
       <ul class="notice-list">
         {% for row in analysis.parse_warnings %}
         <li>
@@ -205,6 +205,7 @@
             <th>basic</th>
             <th>standard</th>
             <th>备份</th>
+            <th>设备分</th>
             <th>结论</th>
           </tr>
         </thead>
@@ -225,6 +226,7 @@
               <span class="sid">{{ row.backup_change_summary }}</span>
               {% endif %}
             </td>
+            <td>{{ row.device_score if row.device_score is not none else "—" }}</td>
             <td>
               {% if row.outcome == "ok" %}
               正常

@@ -843,7 +843,7 @@ class TestUsgTemperature(unittest.TestCase):
         self.assertEqual(risks[0]["severity"], "P2")
         self.assertEqual(risks[0]["deduction"], DEDUCTION_TEMP)
         self.assertEqual(DEDUCTION_TEMP, 5)
-        self.assertEqual(analysis["health_score"], 95)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 5)
 
     def test_cpu_memory_health_stays_unevaluated(self) -> None:
         env = parse_huawei_standard({"health": self._health()})["environment"]
@@ -886,7 +886,7 @@ class TestUsgTemperature(unittest.TestCase):
             "temperature_abnormal",
             [row["code"] for row in analysis["risks"] if row["device_id"] == "lab-usg"],
         )
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
 
     def test_health_text_in_temperature_slot_is_not_a_sensor_table(self) -> None:
         env = parse_huawei_standard({"temperature": self._health()})["environment"]
@@ -1264,7 +1264,7 @@ class TestH3cAlarmChain(unittest.TestCase):
         self.assertIn(_FALLBACK, failed[0]["message"])
         self.assertIn("未评估", failed[0]["message"])
         analysis = _analyze(_root_with("lab-sw", vendor="H3C", alarms=alarms, meta=meta))
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
         self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
 
     def test_ordinary_log_is_not_an_active_alarm(self) -> None:
@@ -1357,7 +1357,7 @@ class TestH3cAlarmChain(unittest.TestCase):
         self.assertIn("未评估", blank_warnings[0]["message"])
         self.assertNotIn("全部失败", blank_warnings[0]["message"])
         self.assertEqual(_analyze(blank_root)["inspected"][0]["outcome"], "parse_warning")
-        self.assertEqual(_analyze(blank_root)["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in _analyze(blank_root)["risks"]), 0)
 
         chained = _alarms({"alarm": _REJECT, _FALLBACK: " \t\r\n"})
         self.assertEqual(chained["alarm_outcome"], "unevaluated")
@@ -1545,7 +1545,7 @@ class TestH3cAlarmChain(unittest.TestCase):
         self.assertIn("未评估", failed[0]["message"])
         self.assertNotIn("全部失败", failed[0]["message"])
         analysis = _analyze(root)
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
         self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
 
     def test_foreign_primary_does_not_hide_a_later_alarm_table(self) -> None:
