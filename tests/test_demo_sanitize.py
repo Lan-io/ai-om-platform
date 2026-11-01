@@ -19,7 +19,13 @@ from aion.cockpit.api import dispatch  # noqa: E402
 from aion.cockpit.deck import list_available_days, load_inventory_full  # noqa: E402
 from aion.cockpit.read_model import load_inventory_meta  # noqa: E402
 from aion.demo import DEMO_MANIFEST, is_demo_root  # noqa: E402
-from aion.demo.sanitize import build_demo_dataset, main, sanitize_text, build_plan  # noqa: E402
+from aion.demo.sanitize import (  # noqa: E402
+    SanitizeError,
+    build_demo_dataset,
+    build_plan,
+    main,
+    sanitize_text,
+)
 
 DAY = "2026-10-30"
 SALT = bytes.fromhex("00112233445566778899aabbccddeeff")
@@ -392,6 +398,19 @@ class TestSanitizeText(unittest.TestCase):
         plan = build_plan([], SALT)
         self.assertTrue(plan.host("SomeRouter", None).startswith("HOST-"))
         self.assertEqual(date(2026, 10, 30).isoformat(), DAY)
+
+
+class TestPlanLimits(unittest.TestCase):
+    def test_too_many_management_addresses_fail_closed(self) -> None:
+        rows = [
+            {"id": f"dev-{i:03d}", "hostname": f"SW{i:03d}", "management_ip": f"10.9.{i // 200}.{i % 200 + 1}"}
+            for i in range(255)
+        ]
+        with self.assertRaises(SanitizeError):
+            build_plan(rows, SALT)
+        plan = build_plan(rows[:254], SALT)
+        self.assertEqual(len(plan.mgmt_ip), 254)
+        self.assertTrue(all(ip.rsplit(".", 1)[1] != "255" for ip in plan.mgmt_ip.values()))
 
 
 if __name__ == "__main__":

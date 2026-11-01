@@ -15,6 +15,10 @@ string. It does not read device id, hostname, address, or the report date.
 An unknown model, or a model whose recorded software does not contain the
 verified token, keeps the generic table. Missing or blank software is not
 verified.
+
+``ConfirmedUnsupported`` records commands a series and release does not
+have. It never edits the command table. Collect uses it only to mark a
+CLI-rejected command as ``unsupported`` in the meta (LAN-157).
 """
 
 from __future__ import annotations
@@ -85,6 +89,87 @@ _SERIES_PROFILES: tuple[SeriesProfile, ...] = (
 def series_profiles() -> tuple[SeriesProfile, ...]:
     """Registered series chains. Tests may patch this tuple."""
     return _SERIES_PROFILES
+
+
+@dataclass(frozen=True)
+class ConfirmedUnsupported:
+    """Logical commands a series and release is known not to support.
+
+    Collect still runs these commands, so the daily raw keeps the device's
+    reply as evidence. A command is marked ``unsupported`` in the meta only
+    when the device rejects it at the CLI and this entry matches. A timeout
+    or SSH error is never marked. The section stays unevaluated either way.
+    ``basis`` names the manual that has no such command.
+    """
+
+    vendor: str
+    series: tuple[str, ...]
+    section: str
+    names: tuple[str, ...]
+    verified_software: str
+    basis: str
+
+
+# These H3C access-switch releases have no current-alarm command. Each one
+# rejects ``display alarm`` on the live device (raw since 2026-10). The
+# official command references list only ``display transceiver alarm``
+# (transceiver alarms) and ``display rmon alarm`` (user RMON thresholds).
+# Neither is a device alarm table, and neither is registered as a fallback.
+# The series token is a whole token of the inventory model. The software
+# token must appear in the same-day basic identity ``software_version``.
+_CONFIRMED_UNSUPPORTED: tuple[ConfirmedUnsupported, ...] = (
+    ConfirmedUnsupported(
+        vendor="H3C",
+        series=("S5120",),
+        section="alarms",
+        names=("alarm",),
+        verified_software="2202P06",
+        basis="S5120-EI Release 2202 Fundamentals Command Reference, Device Management",
+    ),
+    ConfirmedUnsupported(
+        vendor="H3C",
+        series=("S5120",),
+        section="alarms",
+        names=("alarm",),
+        verified_software="1513P62",
+        basis="S5120-SI Release 1513 Fundamentals Command Reference, Device Management",
+    ),
+    ConfirmedUnsupported(
+        vendor="H3C",
+        series=("S5130S",),
+        section="alarms",
+        names=("alarm",),
+        verified_software="6113",
+        basis="S5130S-HI R612x / R63xx Command Reference index",
+    ),
+)
+
+
+def confirmed_unsupported() -> tuple[ConfirmedUnsupported, ...]:
+    """Registered unsupported commands. Tests may patch this tuple."""
+    return _CONFIRMED_UNSUPPORTED
+
+
+def confirmed_unsupported_names(
+    vendor: str,
+    model: str | None,
+    software: str | None,
+) -> frozenset[str]:
+    """Logical names this vendor, model, and software cannot run.
+
+    Matching follows ``SeriesProfile``: whole model token and whole software
+    token. Unknown or blank software matches nothing.
+    """
+    names: set[str] = set()
+    for entry in confirmed_unsupported():
+        if entry.vendor != vendor:
+            continue
+        if not any(model_has_series(model, series) for series in entry.series):
+            continue
+        if not software_has_token(software, entry.verified_software):
+            continue
+        names.update(entry.names)
+    return frozenset(names)
 
 
 def _has_whole_token(text: str | None, wanted: str) -> bool:

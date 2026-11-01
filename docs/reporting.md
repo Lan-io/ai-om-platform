@@ -151,6 +151,12 @@ HTML「巡检设备一览」备份列展示上述中文。登记表「配置备�
   `No alarm information.`）或有合法表头但没有数据行，这两种都是有效 0 条，不提示。`unevaluated` 表示整条链
   没有接受告警表：只有空白的成功候选，或主命令失败后回退也只有空白，都保留这一条未评估提示。没有该字段的
   旧数据和 Huawei / DPtech 仍用原来的覆盖规则，Huawei 空白 `alarm_active` 成功不提示。
+- `capability_unsupported`（LAN-157）：某分区本应发 `command_failed`，但该分区读取的命令在 meta 里全都是
+  `ok=false` 且 `unsupported: true` 时，改发这一条。`unsupported` 由采集写入，只用于被 CLI 拒绝、且型号系列与
+  软件版本已登记为不支持的命令（登记见 `docs/profiles.md`）。文案写明「已确认不支持此项查询」、未评估、
+  不得当作正常，并注明重采不会改变结果。超时、SSH 错误、未登记的版本，以及没有该字段的旧 meta，都仍是
+  `command_failed`。链中还有成功但不是告警表的输出时，也仍是 `command_failed`。两种提示同属 P3 解析提示：
+  不扣分，不影响健康设备率与设备分，设备 `outcome` 仍是 `parse_warning`，不计入正常。
 
 ## 跨日风险与资源趋势
 

@@ -34,7 +34,8 @@ _ENV_INPUTS = {
 # into ``parse_h3c_standard``. This module does not import profiles. No
 # current-alarm fallback is registered: Release 2202 / 1513 / 6113 reject
 # ``display alarm``, and trapbuffer is a historical trap buffer, not a
-# current-alarm table.
+# current-alarm table. Those releases are registered as confirmed
+# unsupported (LAN-157). That only changes the report hint, not this chain.
 H3C_ALARM_CANDIDATES = ("alarm",)
 
 

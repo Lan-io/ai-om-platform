@@ -236,5 +236,19 @@ class TestHttp(GateCase):
         self.assertIn("Max-Age=0", headers["set-cookie"])
 
 
+class TestSocketTimeout(GateCase):
+    def test_handler_has_a_socket_timeout(self) -> None:
+        # Single-threaded server: a stalled client must not block every login.
+        httpd = serve(self.gate, 0, secure_cookie=False)
+        try:
+            timeout = getattr(httpd.RequestHandlerClass, "timeout", None)
+            self.assertIsNotNone(timeout)
+            assert timeout is not None
+            self.assertGreater(timeout, 0)
+            self.assertLessEqual(timeout, 30)
+        finally:
+            httpd.server_close()
+
+
 if __name__ == "__main__":
     unittest.main()

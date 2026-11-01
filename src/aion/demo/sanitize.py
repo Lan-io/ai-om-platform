@@ -424,6 +424,9 @@ def build_plan(inventory: list[dict[str, Any]], salt: bytes) -> Plan:
         ip = str(row.get("management_ip") or "").strip()
         if ip and not _keep_ipv4(ip):
             seq = len(plan.mgmt_ip) + 1
+            if seq > 254:
+                # The last octet would stop being a valid address.
+                raise SanitizeError("more than 254 management addresses; extend the demo address plan")
             pseudo_ip = f"198.18.{site_index.get(str(row.get('site') or ''), 9) + 10}.{seq}"
             plan.mgmt_ip[ip] = pseudo_ip
             plan.ip_map[ip] = pseudo_ip

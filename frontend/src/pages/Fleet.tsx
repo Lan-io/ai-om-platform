@@ -181,7 +181,7 @@ export default function Fleet() {
       render: (d) => (
         <span className="num">
           <span
-            title={d.alarms?.outcome === "unevaluated" ? "该机型不支持告警命令，未评估" : undefined}
+            title={d.alarms?.outcome === "unevaluated" ? "活跃告警未评估（原因见解析提示），不得当作正常" : undefined}
             style={{ color: d.alarms?.outcome === "unevaluated" ? "var(--st-parse)" : d.alarms?.active_count ? "var(--signal)" : undefined }}
           >
             {alarmText(d.alarms)}

@@ -157,6 +157,17 @@ S5120-EI Comware 5.20 Release 2202P06、S5120-SI Release 1513P62、S5130S-HI Rel
 是当前告警，但不适用于 2202。Release 2208 信息中心的 `display trapbuffer` 是历史 Trap
 缓冲，不是当前告警，不作为回退。这三族的活跃告警因此保持未评估。只有再登记并核对过的
 系列，才可以在 `alarm` 之后追加当前告警候选。被拒绝或空白的候选仍写入 `inputs`。
+
+**已确认不支持（LAN-157）**：这三个版本的官方命令手册里没有任何当前告警命令：S5120-EI
+Release 2202 和 S5120-SI Release 1513 的 Fundamentals Command Reference（Device Management），
+以及 S5130S-HI R612x / R63xx 的 Command Index。手册里带 alarm 的只有两条，都不是设备告警表，不作为候选：
+`display transceiver alarm`（光模块）和 `display rmon alarm`（用户配置的 RMON 阈值）。
+`display alarm current`、`display current-alarm` 不在任何手册中。三族登记在
+`profiles/capabilities.py` 的 `ConfirmedUnsupported`（型号系列 token + 软件版本 token：
+`S5120` + `2202P06`、`S5120` + `1513P62`、`S5130S` + `6113`；逻辑命令 `alarm`）。
+登记**不改命令表**：采集照常执行 `display alarm`，raw 每天保留拒绝原文。只有命令被 CLI 拒绝、
+且命中登记时，`meta_standard.json` 中该行才写 `unsupported: true`。超时或 SSH 错误不打标。
+版本变化后登记不再命中。拒绝原文 fixture：三族目录下的 `alarm.txt`。
 没有 `Slot … Level Info` 表头（含多机框 `Chassis Slot CPU Level Info`）、也不是
 `NO alarm` 的成功输出不是告警表：不写入 `inputs`，并在整条链都没有告警表时保持未评估。
 单条生产 `alarm` 命令也走同一判定。表头行本身不记成告警。`Info:`、`Info.` 这类标点后缀不是
