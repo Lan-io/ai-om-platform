@@ -1,0 +1,11 @@
+# /etc/fail2ban/jail.d/aion-gate.local  (LAN-156)
+# A locked address is also dropped at the firewall for 80/443 only (SSH stays reachable,
+# so the owner can still log in and run `demo_gate.py unlock`).
+[aion-gate]
+enabled  = true
+backend  = systemd
+filter   = aion-gate
+port     = http,https
+maxretry = 1
+findtime = 1d
+bantime  = 7d

@@ -91,6 +91,25 @@ _ACCOUNT_KV = re.compile(
     r"(?i)\b(user(?:\s*name)?|username|account|login(?:\s*name)?)(\s*[=:]\s*)"
     r"([^\s,;'\"()\[\]=:]{1,64})(?![^\s,;'\"()\[\]=:]|[=:])"
 )
+# Login names in device log phrasing (LAN-156). Group 1 is the account.
+#   SSHS_CONNECT: SSH user alice (IP: ...)      SSHS_LOG: User alice logged out from ...
+#   WEB_AGENT_TIMEOUT: user alice from ...      SHELL_CMD: -User=alice-IPAddr=...
+#   sshd: Change of username or service not allowed: (alice,ssh-connection)
+_LOG_ACCOUNTS = (
+    re.compile(r"(?i)\b(?:ssh|sftp|scp|telnet|ftp|https?|web|netconf|console)\s+user\s+([^\s(),;:=]{1,64})(?=\s*\()"),
+    re.compile(
+        r"(?i)\buser\s+([^\s(),;:=]{1,64})"
+        r"(?=\s+(?:logged|login|logout|log\s+(?:in|out)|from|failed|succeeded|connected|disconnected)\b)"
+    ),
+    re.compile(r"(?i)\buser(?:\s*name)?=([^\s,;'\"()\[\]=:*-]{1,64})(?=-[A-Za-z][A-Za-z0-9]*=)"),
+    re.compile(r"(?i)\busername\b[^()\n]{0,40}\(([^\s,()=:]{1,64}),"),
+)
+# Placeholders the sanitizer itself writes; never treated as a real account.
+_ACCOUNT_PLACEHOLDERS = frozenset({"operator", "*", "**", "***"})
+# Owner notice in report footers ("© <organisation> ... 联系电话：...") names the real site (LAN-156).
+_OWNER_NOTICE = re.compile(r"(?:©|&copy;)[^<\r\n]*")
+DEMO_OWNER_NOTICE = "© AION 演示环境 · 脱敏数据"
+_PHONE_CTX = re.compile(r"(?i)((?:电话|手机|联系方式|tel|phone|mobile)\s*[:：]?\s*)(\+?\d[\d -]{5,18}\d)")
 _SERIAL_KV = re.compile(
     r"(?i)\b(serial(?:[ _-]?(?:number|no))?|esn|sn|bar[ _-]?code)(\s*[:=]\s*)([A-Za-z0-9][A-Za-z0-9-]{5,})"
 )
@@ -263,7 +282,38 @@ def sanitize_text(text: str, plan: Plan) -> str:
     if plan._user_re is not None:
         out = plan._user_re.sub("operator", out)
     out = _ACCOUNT_KV.sub(lambda m: m.group(1) + m.group(2) + "***", out)
+    for pattern in _LOG_ACCOUNTS:
+        out = pattern.sub(_mask_account, out)
+    out = _OWNER_NOTICE.sub(DEMO_OWNER_NOTICE, out)
+    out = _PHONE_CTX.sub(lambda m: m.group(1) + "***", out)
     return out
+
+
+def _mask_account(m: re.Match[str]) -> str:
+    whole = m.group(0)
+    start, end = m.start(1) - m.start(0), m.end(1) - m.start(0)
+    value = m.group(1)
+    masked = value if value.lower() in _ACCOUNT_PLACEHOLDERS else "operator"
+    return whole[:start] + masked + whole[end:]
+
+
+def log_accounts(text: str) -> set[str]:
+    """Login names that device log phrasing reveals in ``text`` (placeholders excluded)."""
+    found: set[str] = set()
+    for pattern in _LOG_ACCOUNTS:
+        for m in pattern.finditer(text):
+            value = m.group(1)
+            if value.lower() not in _ACCOUNT_PLACEHOLDERS:
+                found.add(value)
+    return found
+
+
+def _learn_accounts(text: str, plan: Plan) -> None:
+    # Numeric or very short names are masked in context only: as a global token they
+    # would also rewrite counters and other measurements ("user 11295" vs "11295 pkts").
+    for name in log_accounts(text):
+        if len(name) >= 3 and not name.isdigit():
+            plan.usernames.add(name)
 
 
 def _ipv6_sub(token: str, plan: Plan) -> str:
@@ -332,6 +382,8 @@ def _collect(obj: Any, plan: Plan, device_id: str | None) -> None:
     elif isinstance(obj, list):
         for item in obj:
             _collect(item, plan, device_id)
+    elif isinstance(obj, str):
+        _learn_accounts(obj, plan)
 
 
 def _flatten_strings(value: Any) -> list[str]:
@@ -495,6 +547,10 @@ def build_demo_dataset(
             continue
         _collect(payload, plan, device_id)
         loaded.append((rel, payload, device_id))
+    for day in chosen:
+        html = source / "reports" / day / "daily_inspection.html"
+        if html.is_file():
+            _learn_accounts(html.read_text(encoding="utf-8"), plan)
     plan.compile()
 
     out.mkdir(parents=True, exist_ok=True)
@@ -598,6 +654,12 @@ def scan_for_leaks(out: Path, plan: Plan, source: Path) -> list[str]:
                 leaks.append(f"{rel}: ip-outside-demo-range:{ip}")
         if _WIN_PATH.search(text):
             leaks.append(f"{rel}: windows-path")
+        if log_accounts(text):
+            leaks.append(f"{rel}: account-in-log")
+        if any(m.group(0) != DEMO_OWNER_NOTICE for m in _OWNER_NOTICE.finditer(text)):
+            leaks.append(f"{rel}: owner-notice")
+        if _PHONE_CTX.search(text):
+            leaks.append(f"{rel}: phone")
     return leaks
 
 
