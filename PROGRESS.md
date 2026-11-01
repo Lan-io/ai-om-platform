@@ -13,22 +13,20 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 ## 1. Active
 
-- **LAN-152** (In Progress): architecture research on parser / profile capability
-  dependency direction (low hard-coding, multi-vendor). Delivered so far:
-  - PR1 = **LAN-153** (Done): import boundary guard; `plumbed_sections()` in `VendorPlugin`.
-  - PR2 = **LAN-154** (Done): collect passes the planned command table into
-    `plugin.parse(..., commands=...)`; `section_command_names` and the
-    `capabilities → vendors` edge are gone.
-  - Next step: not yet defined in this repo; check Linear before starting.
-- **LAN-156** (In Review): public cloud demo behind an access-code gate; sanitizer
-  log-account / owner-footer gaps fixed. Live on the demo host; PR pending merge.
 - **LAN-110** (Todo): residual Basic/Standard window-overlap risk — shared lock and
-  recovery coordinator deployment. See §3.
+  recovery coordinator deployment. See §3. Blocked on an owner decision (office-network
+  probe anchor + deploy approval); no code work until then.
+- **Queued** (handoff notes in each Linear ticket): LAN-157 H3C active-alarm command
+  verification (Todo, High); LAN-159 health-score redesign, fleet score falls as devices grow,
+  plus F-6 (Todo, owner picks the metric first); LAN-111 hide failed task windows (Todo);
+  LAN-158 demo refresh + health check (Backlog). Phase 7 LAN-75–78 wait for Phase 6.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
+| LAN-156 | `e3c0980` | #109 | Public cloud demo behind an access-code gate; sanitizer log-account / owner-footer gaps |
+| LAN-152 | — | — | Parser/profile architecture ADR; implemented as LAN-153/154; post-collection check passed |
 | chore | — | — | Markdown lint: one config + ignore list, no line-length rule, maintained docs at 0, CI gate |
 | chore | `26583ec` | #106 | Dev env: `.gitattributes`, ASCII `.ps1` guard, pyright covers `scripts/`, encoding rules |
 | LAN-155 | `1392cbc` | #105 | Cockpit rebuilt at `/`; old workbench removed; sanitized demo datasets |
@@ -47,9 +45,6 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 | LAN-132 | `ad25ff4` | #66 | Pager and prompt judged on the visible screen |
 | LAN-131 | `727fc05` | #64 | Wrapper lock regression isolated from the source tree |
 | LAN-130 | `78b48d7` | #62 | Serial recovery coordinator (code only; not registered) |
-| LAN-127 | `8d3f6b3` | #58 | Collection `--date` must equal local today |
-| LAN-125 | `8897656` | #55 | False-healthy / fail-open paths closed |
-| LAN-124 | `27c8f92` | #53 | Environment false-healthy fix |
 
 Keep at most ~20 rows. Move older rows to the archive.
 
@@ -68,6 +63,8 @@ These hold until an explicit owner decision changes them.
 - Never re-collect a past date. Do not backfill 2026-10-15. A historical report is
   rebuilt with `generate_daily_report.py` from data already on disk.
 - Pending owner decision: report-only regeneration for 2026-10-08 (no re-collection).
+- dev-14 / dev-15 FAN1 fault is known and reported (no spare parts, 2026-11-01). The daily P1
+  `env_fan_fault` stays by design; do not suppress or special-case it.
 - LAN-132 reader tests are synthetic; they do not prove the live dev-05 pager miss is gone.
 - Cloud demo publishes only `build_demo_dataset.py` output (leak scan clean); never the repo inventory,
   `config/`, SSH keys or raw data. The server still binds 127.0.0.1 behind a reverse proxy.
@@ -103,17 +100,12 @@ These hold until an explicit owner decision changes them.
 
 More background: `droid-wiki/background/pitfalls.md`.
 
-## 5. Open Follow-ups (not tickets yet)
+## 5. Open Follow-ups (not tickets yet; F-6 is in LAN-159, H3C alarms are LAN-157)
 
-- LAN-124 F-6: `alarm_max_severity` is loaded but unused by scoring.
-- LAN-124 F-9: cockpit shows P1 as 中风险 while the report says HIGH — mapping review.
-- Ops: physically inspect the dev-14 / dev-15 FAN1 fault.
 - LAN-125: devices an interrupted batch never reached have no row status (needs
   inventory-based eligibility); single-device rerun vs summary (B7); trend `resolved`
   when today's source failed (B6); `alarm_text` power/fan "failed" keywords (B5);
   S12700E fan and Huawei `NotSupply` semantics (need live raw / ops decision).
-- Five H3C alarm warnings on S5120-EI / S5120-SI / S5130S stay unevaluated
-  (those releases reject `display alarm`; no valid fallback).
 - Cockpit acceptance skill: `verify-cockpit` (LAN-67 contract) was removed with the old
   workbench in LAN-155; open a ticket if a skill for the new pages is wanted.
 - Demo: `registration.xlsx` is withheld (binary, not sanitized); a sanitized workbook needs openpyxl

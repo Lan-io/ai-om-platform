@@ -25,7 +25,7 @@
   - **技术边界**：开发态采用 React + TypeScript + Vite（图表自绘 SVG，字体随包离线）构建至 `frontend/dist`；生产运行时仅由 Python 标准库 HTTP 进程托管（`scripts/serve_cockpit_api.py`，默认绑定 `127.0.0.1:8766`）。
   - **生产零依赖**：采集机无需安装 Node.js、不访问公网、不触发实时采集、不调用大语言模型。
   - **跨设备**：桌面、2K / 4K 与手机共用一套前端，按屏幕重新排布（手机独立导航）。
-  - **云端演示**：同一前端与服务读取脱敏数据根（`scripts/build_demo_dataset.py`），每页标明演示数据；不采集、不放凭据。见 `docs/ops-cloud-demo.md`。
+  - **云端演示**：同一前端与服务读取脱敏数据根（`scripts/build_demo_dataset.py`），每页标明演示数据；不采集、不放凭据；公网访问需开屏门禁码（LAN-156）。见 `docs/ops-cloud-demo.md`。
 - **运行时原则**：日常巡检由纯 Python 确定性脚本执行，不依赖模型实时推理。模型仅用于代码研发、迭代及偶发疑难日志离线分析。
 
 ## 阶段演进

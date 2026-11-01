@@ -777,3 +777,13 @@ Earlier phases: [`progress-phase0-5.md`](progress-phase0-5.md).
 | --- | --- | --- | --- |
 | LAN-123 | `e6ab7b8` | #51 | Cockpit SQLite concurrency, read-model memory |
 | LAN-121 | — | — | Closed in Linear 2026-10-20 as stale; operational rules kept in §3 |
+
+## 7. Done-index rows moved from PROGRESS.md (2026-11-01)
+
+| Ticket | Main commit | PR | Summary |
+| --- | --- | --- | --- |
+| LAN-127 | `8d3f6b3` | #58 | Collection `--date` must equal local today |
+| LAN-125 | `8897656` | #55 | False-healthy / fail-open paths closed |
+| LAN-124 | `27c8f92` | #53 | Environment false-healthy fix |
+
+F-9 (cockpit P1 label vs report HIGH) was resolved by LAN-155: `frontend/src/lib/status.ts` labels name the P level directly.
