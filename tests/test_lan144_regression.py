@@ -120,7 +120,7 @@ class TestLan144DptechCipher(unittest.TestCase):
         self.assertEqual(row["backup_change_summary"], "")
         self.assertEqual(analysis["counts"]["backup_changed"], 0)
         self.assertEqual(analysis["counts"]["backup_missing"], 0)
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
         self.assertFalse(
             any(item.get("code") == "backup_missing" for item in analysis["risks"])
         )
@@ -141,5 +141,5 @@ class TestLan144DptechCipher(unittest.TestCase):
         self.assertEqual(row["backup_status"], "changed")
         self.assertIn("+1/-0", row["backup_change_summary"])
         self.assertEqual(analysis["counts"]["backup_changed"], 1)
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
         self.assertNotIn("%@%@", row["backup_change_summary"])

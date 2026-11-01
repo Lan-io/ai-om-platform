@@ -158,7 +158,7 @@ class TestDailyReportCli(unittest.TestCase):
             html = (root / "reports" / "2026-01-02" / "daily_inspection.html").read_text(
                 encoding="utf-8"
             )
-            self.assertEqual(analysis["health_score"], 100)
+            self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
             self.assertEqual(analysis["risk_level"], "LOW")
             self.assertFalse(analysis["profiles"]["basic"]["present"])
             self.assertFalse(analysis["profiles"]["standard"]["present"])
@@ -183,7 +183,7 @@ class TestDailyReportCli(unittest.TestCase):
             self.assertIn(("P2", "cpu_critical", "ACC-SW-1"), sevs)
             self.assertIn(("P3", "ntp_unsync", "ACC-SW-2"), sevs)
             self.assertEqual(analysis["risk_level"], "CRITICAL")
-            self.assertLess(analysis["health_score"], 100)
+            self.assertGreater(sum(r["deduction"] for r in analysis["risks"]), 0)
             self.assertTrue(analysis["risks"])
             for risk in analysis["risks"]:
                 self.assertTrue(risk["problem"])
@@ -970,7 +970,7 @@ class TestParseWarnings(unittest.TestCase):
             self.assertTrue(
                 any(w.get("file") == "resources.json" for w in analysis["parse_warnings"])
             )
-            self.assertEqual(analysis["health_score"], 100)
+            self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
             self.assertFalse(
                 any(r.get("code") == "json_invalid" for r in analysis["risks"])
             )
@@ -1013,7 +1013,7 @@ class TestParseWarnings(unittest.TestCase):
             )
             codes = [w["code"] for w in analysis["parse_warnings"]]
             self.assertIn("log_timestamps_unparsed", codes)
-            self.assertEqual(analysis["health_score"], 100)
+            self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
             self.assertFalse(
                 any(
                     r.get("code") == "log_timestamps_unparsed"
@@ -1060,7 +1060,7 @@ class TestParseWarnings(unittest.TestCase):
                     for w in analysis.get("parse_warnings") or []
                 )
             )
-            self.assertEqual(analysis["health_score"], 100)
+            self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
 
 
 def _write_cfg(root: Path, day: str, device_id: str, text: str) -> Path:
@@ -1146,7 +1146,7 @@ class TestBackupContinuity(unittest.TestCase):
             self.assertEqual(row["backup_status_label"], "与上次相同")
             self.assertEqual(row["backup_previous_date"], "2026-03-28")
             self.assertEqual(analysis["counts"]["backup_changed"], 0)
-            self.assertEqual(analysis["health_score"], 100)
+            self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
 
     def test_changed_short_summary_not_full_diff(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1184,7 +1184,7 @@ class TestBackupContinuity(unittest.TestCase):
             self.assertFalse(
                 any(r.get("code") == "backup_missing" for r in analysis["risks"])
             )
-            self.assertEqual(analysis["health_score"], 100)
+            self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
             self.assertIn("配置变更", analysis["backup_summary"])
 
     def test_skips_empty_newer_previous_and_uses_older(self) -> None:
@@ -1225,7 +1225,7 @@ class TestBackupContinuity(unittest.TestCase):
         self.assertEqual(row["backup_status"], "unchanged")
         self.assertEqual(row["backup_change_summary"], "")
         self.assertEqual(analysis["counts"]["backup_changed"], 0)
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
 
     def test_bang_and_blank_only_is_unchanged(self) -> None:
         prev = "!\n\nsysname ACC-SW-1\n!\ninterface GigabitEthernet0/0/1\n"
@@ -1260,7 +1260,7 @@ class TestBackupContinuity(unittest.TestCase):
         self.assertEqual(row["backup_status"], "unchanged")
         self.assertEqual(row["backup_change_summary"], "")
         self.assertEqual(analysis["counts"]["backup_changed"], 0)
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
 
     def test_real_command_add_remove_is_changed(self) -> None:
         prev = "sysname ACC-SW-1\ninterface GigabitEthernet0/0/1\nacl 2000\n"
@@ -1274,7 +1274,7 @@ class TestBackupContinuity(unittest.TestCase):
         dumped = json.dumps(analysis, ensure_ascii=False)
         self.assertNotIn("diff --git", dumped)
         self.assertEqual(analysis["counts"]["backup_changed"], 1)
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
 
     def test_html_missing_label(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1332,7 +1332,7 @@ class TestDayTrends(unittest.TestCase):
             self.assertEqual(analysis["trend"]["counts"]["new"], 0)
             self.assertNotIn("trend", analysis["risks"][0])
             self.assertIn("不做趋势对比", html)
-            self.assertEqual(analysis["health_score"], 95)
+            self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 5)
             self.assertTrue(outputs.analysis.is_file())
 
     def test_corrupt_yesterday_does_not_fail(self) -> None:
@@ -1344,7 +1344,7 @@ class TestDayTrends(unittest.TestCase):
             bad.write_text("{not-json", encoding="utf-8")
             analysis = analyze_day(load_day(date(2026, 7, 2), root=root))
             self.assertFalse(analysis["trend"]["available"])
-            self.assertEqual(analysis["health_score"], 95)
+            self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 5)
 
     def test_new_continuing_resolved_and_port_keys(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1420,7 +1420,7 @@ class TestDayTrends(unittest.TestCase):
             self.assertEqual(cpu_risk["trend_label"], "历史未恢复")
             self.assertEqual(cpu_risk["age_label"], "连续 3 天")
             self.assertEqual(cpu_risk["deduction"], 5)
-            self.assertEqual(analysis["health_score"], 92)
+            self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 8)
             self.assertIn("新增", html)
             self.assertIn("历史未恢复", html)
             self.assertIn("连续 3 天", html)
@@ -1453,7 +1453,7 @@ class TestDayTrends(unittest.TestCase):
             res = analysis["trend"]["resources"][0]
             self.assertEqual(res["cpu_delta"], 5.0)
             self.assertEqual(res["memory_delta"], -10.0)
-            self.assertEqual(analysis["health_score"], 98)
+            self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 2)
 
     def test_resource_fallback_top_cpu(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1610,7 +1610,7 @@ class TestRiskAge(unittest.TestCase):
             self.assertTrue(ntp["clock_unreliable"])
             self.assertEqual(chassis["deduction"], 8)
             self.assertEqual(ntp["deduction"], 2)
-            self.assertEqual(analysis["health_score"], 90)
+            self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 10)
             self.assertIn("时钟不可靠", html)
             self.assertNotIn("设备记录时间 2022-06-01", html)
 
@@ -1636,15 +1636,121 @@ class TestRiskAge(unittest.TestCase):
             self.assertNotIn("时钟不可靠（NTP 未对齐，不采信设备时间）", html)
 
 
-class TestHealthScoreUsesDeduction(unittest.TestCase):
-    def test_p2_deduction_is_not_the_old_flat_weight(self) -> None:
-        from aion.analysis.risk_engine import _health_score
+def _scaled_day(root: Path, copies: int, day: str = "2026-03-01") -> None:
+    """``copies`` × (one clean access switch + one at CPU 91% → P2)."""
+    inventory = []
+    devices = []
+    day_dir = root / "data" / day
+    for i in range(copies):
+        for kind, cpu in (("ok", 12.0), ("cpu", 91.0)):
+            dev_id = f"acc-{kind}-{i:02d}"
+            host = f"ACC-{kind.upper()}-{i:02d}"
+            inventory.append(_inventory_row(dev_id, host, f"10.1.{i}.{1 if kind == 'ok' else 2}"))
+            devices.append(
+                {"device_id": dev_id, "hostname": host, "vendor": "Huawei", "status": "ok", "message": "OK"}
+            )
+            _write_json(day_dir / dev_id / "identity.json", {"hostname": host})
+            _write_json(
+                day_dir / dev_id / "resources.json",
+                {"cpu": {"system_cpu_usage_percent": cpu}, "memory": {"memory_using_percent": 12.0}},
+            )
+            _write_json(day_dir / dev_id / "config_backup.json", {"collected": True})
+    _write_json(root / "docs" / "device-inventory.json", inventory)
+    n = len(devices)
+    _write_json(
+        day_dir / "summary_basic.json",
+        {
+            "profile": "basic",
+            "eligible_count": n,
+            "succeeded_count": n,
+            "failed_count": 0,
+            "skipped_count": 0,
+            "started_at": f"{day} 02:30:00",
+            "finished_at": f"{day} 02:31:00",
+            "devices": devices,
+        },
+    )
 
+
+class TestHealthyDeviceRate(unittest.TestCase):
+    """LAN-159: fleet metric is healthy devices / inspected, not 100 − Σ deductions."""
+
+    def test_device_score_and_rate_helpers(self) -> None:
+        from aion.health import device_score, fleet_health, healthy_rate
+
+        self.assertEqual(device_score([{"severity": "P2", "deduction": 5}]), 95)
+        self.assertEqual(device_score([{"severity": "P2"}]), 100)
+        self.assertEqual(device_score([{"deduction": 60}, {"deduction": 60}]), 0)
+        self.assertEqual(healthy_rate(15, 22), 68)
+        self.assertEqual(healthy_rate(199, 200), 99)
+        self.assertIsNone(healthy_rate(0, 0))
         self.assertEqual(
-            _health_score([{"severity": "P2", "deduction": 5}]),
-            95,
+            fleet_health(
+                ["a", "b", "c"],
+                [
+                    {"device_id": "a", "severity": "P1"},
+                    {"device_id": "b", "severity": "P3"},
+                ],
+            ),
+            (2, 66),
         )
-        self.assertEqual(_health_score([{"severity": "P2"}]), 100)
+
+    def test_mini_day_counts_p3_only_device_as_healthy(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _mini_day(root, "2026-02-01")
+            outputs = generate_daily_report(date(2026, 2, 1), root=root)
+            analysis = json.loads(outputs.analysis.read_text(encoding="utf-8"))
+            html = outputs.html.read_text(encoding="utf-8")
+            md = outputs.markdown.read_text(encoding="utf-8") if outputs.markdown else ""
+            self.assertNotIn("health_score", analysis)
+            self.assertEqual(analysis["inspected_count"], 3)
+            self.assertEqual(analysis["healthy_devices"], 1)
+            self.assertEqual(analysis["healthy_rate"], 33)
+            rows = {r["device_id"]: r for r in analysis["inspected"]}
+            for dev_id, row in rows.items():
+                own = sum(r["deduction"] for r in analysis["risks"] if r["device_id"] == dev_id)
+                self.assertEqual(row["device_score"], max(0, 100 - own))
+            self.assertEqual(rows["acc-02"]["device_score"], 100 - 2)
+            self.assertIn("健康设备率", html)
+            self.assertIn("33%", html)
+            self.assertIn("1/3 台无 P0–P2 风险", html)
+            self.assertIn("<th>设备分</th>", html)
+            self.assertNotIn("健康分", html)
+            self.assertIn("健康设备率：33%", md)
+
+    def test_empty_day_rate_is_null(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data" / "2026-01-02").mkdir(parents=True)
+            outputs = generate_daily_report(date(2026, 1, 2), root=root)
+            analysis = json.loads(outputs.analysis.read_text(encoding="utf-8"))
+            html = outputs.html.read_text(encoding="utf-8")
+            self.assertEqual(analysis["healthy_devices"], 0)
+            self.assertIsNone(analysis["healthy_rate"])
+            self.assertIn("当日无已巡检设备", html)
+
+    def test_doubling_fleet_does_not_lower_rate(self) -> None:
+        results = []
+        for copies in (2, 4):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                _scaled_day(root, copies)
+                analysis = analyze_day(
+                    load_day(date(2026, 3, 1), root=root),
+                    generated_at=datetime(2026, 3, 1, 4, 0, 0),
+                )
+                results.append(analysis)
+        small, large = results
+        self.assertEqual(large["inspected_count"], 2 * small["inspected_count"])
+        # Deductions double with the fleet; the old 100 − Σ metric would fall.
+        self.assertEqual(
+            sum(r["deduction"] for r in large["risks"]),
+            2 * sum(r["deduction"] for r in small["risks"]),
+        )
+        self.assertEqual(small["healthy_rate"], 50)
+        self.assertEqual(large["healthy_rate"], small["healthy_rate"])
+        self.assertEqual(large["healthy_devices"], 2 * small["healthy_devices"])
 
 
 if __name__ == "__main__":

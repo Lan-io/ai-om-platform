@@ -192,6 +192,19 @@ def bar_svg(bars: list[dict[str, Any]], *, width: int = 280, height: int = 168) 
     return "".join(parts)
 
 
+def _healthy(analysis: dict[str, Any]) -> dict[str, str]:
+    """健康设备率 KPI text (LAN-159). Rate is a floored percent of inspected devices."""
+    rate = analysis.get("healthy_rate")
+    healthy = analysis.get("healthy_devices")
+    inspected = analysis.get("inspected_count")
+    rate_text = f"{rate}%" if isinstance(rate, int) and not isinstance(rate, bool) else "—"
+    if isinstance(healthy, int) and isinstance(inspected, int) and inspected > 0:
+        detail = f"{healthy}/{inspected} 台无 P0–P2 风险"
+    else:
+        detail = "当日无已巡检设备"
+    return {"rate_text": rate_text, "detail": detail}
+
+
 def _env() -> Environment:
     env = Environment(
         loader=FileSystemLoader(str(_TEMPLATE_DIR)),
@@ -221,6 +234,7 @@ def render_html(analysis: dict[str, Any]) -> str:
         analysis=analysis,
         styles=styles,
         profiles=profiles,
+        healthy=_healthy(analysis),
         groups=_groups(analysis),
         pie_svg=pie_svg(list(charts.get("outcome") or [])),
         bar_svg=bar_svg(list(charts.get("severity") or [])),
@@ -250,11 +264,13 @@ def _md_table(headers: list[str], rows: list[list[Any]]) -> list[str]:
 def render_markdown(analysis: dict[str, Any]) -> str:
     """Debug markdown. Hostname / IP first; not the formal deliverable."""
     date = analysis.get("date") or ""
+    healthy = _healthy(analysis)
     lines = [
         f"# 每日巡检报告（调试） {date}",
         "",
         f"- 生成时间：{analysis.get('generated_at')}",
-        f"- 健康分：{analysis.get('health_score')}　风险等级：{analysis.get('risk_level')}",
+        f"- 健康设备率：{healthy['rate_text']}（{healthy['detail']}）"
+        f"　风险等级：{analysis.get('risk_level')}",
         f"- 清单设备：{analysis.get('inventory_total')}",
         "",
         "> 正式交付是 `daily_inspection.html` 与 `analysis.json`。本文件仅供调试。",

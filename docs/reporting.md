@@ -116,16 +116,21 @@ CPU / 内存 / 温度线可在 `config/settings.yaml` 的 `thresholds:` 覆盖�
 | `changed` | 有变更 | 归一化后仍有真变更（命令增删等）；`backup_change_summary` 为短摘要（行数增减 + 一句摘录），**不落全量 diff** |
 
 HTML「巡检设备一览」备份列展示上述中文。登记表「配置备份」列读同一 `inspected[]` 字段（无 `analysis.json`
-时才回退旧有/无）；缺当日仍标红，变更不改扣分。缺当日仍走既有 P1/P3 `backup_missing` 扣分，**不改扣分数字**。配置变更只可见、不另开风险行、不改健康分。空文件与非
+时才回退旧有/无）；缺当日仍标红，变更不改扣分。缺当日仍走既有 P1/P3 `backup_missing` 扣分，**不改扣分数字**。配置变更只可见、不另开风险行、不改健康设备率与设备分。空文件与非
 `YYYY-MM-DD` 目录不参与「上一备份日」。对比在 `backup_continuity` 内归一化，**不改** `risk_engine` 扣分与登记表列映射。
 
 ## 计分
 
-- `health_score`：从 100 起，减去各风险行的 `deduction`，限制在 0–100。
+- 全网指标是**健康设备率**，不随设备总数变化（LAN-159，替代旧的全网累计扣分 `health_score`）：
+  - `healthy_devices`：已巡检设备（`inspected[]`）中没有 P0–P2 风险行的台数。只有 P3 的设备算健康。
+  - `healthy_rate`：`healthy_devices / inspected_count` 的整数百分比（向下取整，0–100）；当日无已巡检设备时为 `null`。
+  - `inspected[].device_score`：100 减去**该设备自身**风险行的 `deduction` 之和，最低 0。用于设备档案与排序，不跨设备求和。
+  - 实现在 `aion.health`，日报与驾驶舱共用。LAN-159 之前的 `analysis.json` 不改写；驾驶舱按同一定义从其
+    `inspected[]` 与 `risks[]` 推算（缺 `inspected[]` 的早期文件显示为空）。新日报不再写 `health_score`。
 - `risk_level`：有 P0 → `CRITICAL`；否则有 P1 → `HIGH`；否则有 P2 → `MEDIUM`；否则 `LOW`（含仅 P3 或无风险）。
 - `parse_warnings`：JSON 损坏、缺关键文件、日志时间戳全部解析失败、环境段（温度/电源/风扇）有命令输出但解析为 0 项（`environment_unparsed`），或
   standard 成功但某分区（告警/Trap 缓冲/近期日志/电源/风扇/温度/NTP）未被实际读到（`command_failed`；分区读取哪些命令由
-  parser 写在各 JSON 的 `inputs` 里，且必须是该分区实际读取的命令，含已经实现的回退）时的提示；**不参与 P0–P2 扣分**，也不进入健康分公式。
+  parser 写在各 JSON 的 `inputs` 里，且必须是该分区实际读取的命令，含已经实现的回退）时的提示；**不参与 P0–P2 扣分**，也不影响健康设备率与设备分。
   输入命令全部 `ok=false` 会提示。回退链上，前面的命令若被解析器当成空，不能挡住后面的失败：解析器会改读下一条，下一条失败则该分区未评估。新采集的 meta 用 `nonblank`（`bool(text.strip())`）表示有没有非空白输出；只有空白时 `nonblank` 为 false，即使 `bytes` 大于 0。`bytes` 仍是实际 UTF-8 字节数，含义不变。旧 meta 没有 `nonblank` 时不按空白重解释，仍只看 `bytes`（为 0 才算空）；没有 `bytes` 时 `ok` 仍视为可用输入。
   解析器实际读到的命令若成功，即使输出为空或只有空白，也不提示（日志为空即无日志；空成功、仅空白，或 “There is no … information” 仍是无信息，不是失败）。
   环境段已经写了 `source` 时只发 `environment_unparsed`，不重复发 `command_failed`。
@@ -186,4 +191,4 @@ HTML「跨日趋势」节展示三类风险与资源变化；风险表可有「�
 
 主列：主机名、管理地址、厂商、角色。`device_id` 仅作主机名下小字，不作表头主列。
 含：当日成果饼图/柱状图（inline SVG）、全部已巡检设备一览、跨日趋势（无昨日则说明跳过）、风险表（新增 / 历史未恢复 / 连续 N
-天；设备记录时间或时钟不可靠）、网络健康（告警原文+扣分）。
+天；设备记录时间或时钟不可靠）、网络健康（告警原文+扣分）。抬头 KPI 为健康设备率（「N/M 台无 P0–P2 风险」），设备一览带设备分列。

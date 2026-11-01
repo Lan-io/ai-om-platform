@@ -129,7 +129,7 @@ class TestUsgPowerAndFan(unittest.TestCase):
         self.assertNotIn("env_power_fault", codes)
         self.assertNotIn("env_fan_fault", codes)
         self.assertNotIn("temperature_abnormal", codes)
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
 
     def test_fan_blocks_keep_slot_presence_and_speed(self) -> None:
         fans = _env(_usg_outputs())["fans"]
@@ -193,7 +193,7 @@ class TestUsgPowerAndFan(unittest.TestCase):
             any(row["code"] == "environment_unparsed" and row["message"].startswith(("电源", "风扇"))
                 for row in warnings)
         )
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
         self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
         self.assertNotIn(
             "temperature_abnormal",
@@ -249,7 +249,7 @@ class TestAcEnvironment(unittest.TestCase):
         self.assertNotIn("env_power_fault", codes)
         self.assertNotIn("env_fan_fault", codes)
         self.assertNotIn("temperature_abnormal", codes)
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
 
 
 class TestTemperatureSourceSelection(unittest.TestCase):
@@ -276,4 +276,4 @@ class TestTemperatureSourceSelection(unittest.TestCase):
         self.assertEqual(len(warnings), 1)
         self.assertEqual(warnings[0]["code"], "environment_unparsed")
         self.assertIn("风扇", warnings[0]["message"])
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)

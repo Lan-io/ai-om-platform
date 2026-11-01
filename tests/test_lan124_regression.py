@@ -279,7 +279,7 @@ class TestEnvironmentHardwareFaultRisks(unittest.TestCase):
         self.assertEqual(env[0]["severity"], "P1")
         self.assertEqual(env[0]["deduction"], 8)
         self.assertIn("1/FAN1", env[0]["problem"])
-        self.assertEqual(analysis["health_score"], 92)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 8)
         self.assertEqual(analysis["risk_level"], "HIGH")
 
     def test_dptech_power_abnormal_emits_env_power_fault(self) -> None:
@@ -416,7 +416,7 @@ class TestTemperatureAbnormalRiskRow(unittest.TestCase):
         self.assertEqual(risks[0]["severity"], "P2")
         self.assertEqual(risks[0]["deduction"], 5)
         self.assertIn("75", risks[0]["problem"])
-        self.assertEqual(analysis["health_score"], 95)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 5)
 
     def test_zero_abnormal_emits_no_row(self) -> None:
         root = _root_with("dev-ok2", self._env(0))
@@ -506,9 +506,11 @@ class TestReportParseWarningOutcome(unittest.TestCase):
             _multi_root([("dev-ok", _ENV_OK), ("dev-risk", _ENV_RISK)])
         )
         self.assertEqual(risk_keys(with_warn), risk_keys(without_warn))
+        # The parse-pending device has no P0–P2 row, so it counts as healthy.
         self.assertEqual(
-            with_warn["health_score"], without_warn["health_score"]
+            with_warn["healthy_devices"], without_warn["healthy_devices"] + 1
         )
+        self.assertEqual(_inspected_row(with_warn, "dev-warn")["device_score"], 100)
         self.assertEqual(with_warn["risk_level"], without_warn["risk_level"])
 
     def test_html_shows_parse_pending_row_and_env_hint(self) -> None:

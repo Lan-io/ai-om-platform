@@ -434,7 +434,7 @@ class TestB2CommandFailedVisibility(unittest.TestCase):
         )
         analysis = analyze_day(snapshot)
         self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
 
     def test_no_command_failed_when_meta_not_success_or_inputs_absent(self) -> None:
         root = self._root()
@@ -565,7 +565,7 @@ class TestB2CommandFailedVisibility(unittest.TestCase):
         self.assertNotIn("environment", fan_msgs[0])
         analysis = analyze_day(load_day(_DAY, root=root))
         self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
         self.assertNotIn("env_fan_fault", _codes(analysis["risks"], "sw-1"))
 
     def test_h3c_failed_fan_and_environment_warn_on_their_own_sections(self) -> None:
@@ -650,7 +650,7 @@ class TestB2CommandFailedVisibility(unittest.TestCase):
         fan_msgs = [w["message"] for w in self._warnings(root) if w["message"].startswith("风扇")]
         self.assertEqual(fan_msgs, [])
         analysis = analyze_day(load_day(_DAY, root=root))
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
         self.assertNotIn("env_fan_fault", _codes(analysis["risks"], "sw-1"))
 
     def test_dptech_fan_and_environment_both_failed_still_warn(self) -> None:
@@ -737,7 +737,7 @@ class TestB2CommandFailedVisibility(unittest.TestCase):
         )
         analysis = analyze_day(load_day(_DAY, root=root))
         self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
 
     def test_huawei_empty_temperature_and_failed_health_warns(self) -> None:
         root = self._root()
@@ -905,7 +905,7 @@ class TestB2CommandFailedVisibility(unittest.TestCase):
         self.assertIn("idle-timed out", power_msgs[0])
         analysis = analyze_day(load_day(_DAY, root=root))
         self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
 
     def test_h3c_whitespace_power_and_successful_power_supply_is_silent(self) -> None:
         root = self._root()
@@ -1157,7 +1157,7 @@ class TestB2CommandFailedVisibility(unittest.TestCase):
         self.assertFalse(any(w["message"].startswith("近期日志") for w in warnings))
         analysis = analyze_day(load_day(_DAY, root=root))
         self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
 
     def test_huawei_empty_or_blank_trapbuffer_success_is_silent(self) -> None:
         """A successful empty or whitespace-only trapbuffer is no traps, not

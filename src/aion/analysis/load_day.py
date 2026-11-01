@@ -58,7 +58,6 @@ class DeviceRecord:
     alarm_active_count: int | None = None
     alarm_samples: list[str] = field(default_factory=list)
     recent_logs: list[str] = field(default_factory=list)
-    alarm_max_severity: str | None = None
     ntp_synchronized: bool | None = None
     ntp_detail: str | None = None
     temperature_abnormal: int | None = None
@@ -900,8 +899,6 @@ def _build_device(
             logs = events if isinstance(events, list) else alarms.get("recent_log_sample") or []
             if isinstance(logs, list):
                 rec.recent_logs = [str(s) for s in logs if str(s).strip()]
-            max_sev = alarms.get("max_severity")
-            rec.alarm_max_severity = str(max_sev).strip() if max_sev else None
             _maybe_log_timestamp_warning(rec.parse_warnings, alarms)
     elif rec.statuses.get("standard") == "ok":
         _append_parse_warning(

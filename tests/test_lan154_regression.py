@@ -231,7 +231,7 @@ class TestRejectedAlarmStaysUnevaluated(unittest.TestCase):
         self.assertIn("alarm", failed[0]["message"])
         self.assertIn("未评估", failed[0]["message"])
         analysis = _analyze(root)
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
         self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
 
     def test_rejected_alarm_absent_from_raw_stays_on_the_chain(self) -> None:
@@ -279,7 +279,7 @@ class TestRejectedAlarmStaysUnevaluated(unittest.TestCase):
         self.assertIn("未评估", failed[0]["message"])
         self.assertIn("不得当作正常", failed[0]["message"])
         analysis = _analyze(root)
-        self.assertEqual(analysis["health_score"], 100)
+        self.assertEqual(sum(r["deduction"] for r in analysis["risks"]), 0)
         self.assertEqual(analysis["inspected"][0]["outcome"], "parse_warning")
 
 
