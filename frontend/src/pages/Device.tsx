@@ -545,7 +545,7 @@ function RiskBlock({ d }: { d: DevicePayload }) {
             <div className="col" style={{ gap: 6 }}>
               {an.parse_warnings!.map((w, i) => (
                 <div key={i} className="note" data-s="parse_warning">
-                  <span className="mono" style={{ fontSize: 11 }}>{w.code}</span>
+                  <span className="mono" style={{ fontSize: 11 }} title={w.code}>{codeLabel(w.code)}</span>
                   <span style={{ fontSize: 12 }}>{w.message}</span>
                 </div>
               ))}
@@ -802,7 +802,7 @@ function LogBlock({ d }: { d: DevicePayload }) {
         {al.outcome === "unevaluated" && (
           <div className="note" data-s="parse_warning" style={{ margin: 12 }}>
             <b>未评估</b>
-            <span>该机型不支持告警命令，活跃告警状态未评估，不得当作正常。</span>
+            <span>告警命令没有取得有效告警表（已确认不支持、执行失败或输出无法解析，原因见解析提示），活跃告警状态未评估，不得当作正常。</span>
           </div>
         )}
         {al.active_sample.length ? (

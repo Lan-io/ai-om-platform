@@ -563,10 +563,13 @@ def _device_analysis(analysis: dict[str, Any] | None, device_id: str) -> dict[st
     inspected = next(iter(_rows(analysis.get("inspected"))), None)
     trend = _obj(analysis.get("trend"))
     hostname = (inspected or {}).get("hostname")
+    # Recommendations read "<hostname>（<ip>）：…". Match the full name, so
+    # "SW-1" does not pick up the rows of "SW-10".
+    prefix = f"{hostname}（" if hostname else None
     recs = [
         str(r)
         for r in _list(analysis.get("recommendations"))
-        if hostname and isinstance(r, str) and r.startswith(str(hostname))
+        if prefix and isinstance(r, str) and r.startswith(prefix)
     ]
     top_cpu = [_obj(r) for r in _list(analysis.get("top_cpu"))]
     top_mem = [_obj(r) for r in _list(analysis.get("top_memory"))]

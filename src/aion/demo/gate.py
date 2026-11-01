@@ -51,6 +51,7 @@ PBKDF2_ITERATIONS = 300_000
 MIN_CODE_LENGTH = 6
 MAX_CODE_LENGTH = 128
 MAX_BODY_BYTES = 2048
+SOCKET_TIMEOUT_S = 10
 
 
 @dataclass(frozen=True)
@@ -367,6 +368,9 @@ def make_handler(gate: Gate, *, secure_cookie: bool = True) -> type[BaseHTTPRequ
     class GateHandler(BaseHTTPRequestHandler):
         server_version = "aion-gate"
         sys_version = ""
+        # The server is single-threaded. A connection that stops sending would
+        # otherwise block every auth_request and login behind it.
+        timeout = SOCKET_TIMEOUT_S
 
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 - stdlib signature
             return  # access lines come from nginx; gate decisions are logged by Gate

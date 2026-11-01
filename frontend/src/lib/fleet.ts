@@ -19,6 +19,8 @@ export interface FleetTotals {
   tempHot: DeviceCard | null;
   alarmsActive: number;
   alarmDevices: number;
+  /** Devices whose alarm chain accepted no table: not zero alarms, not normal. */
+  alarmUnevaluated: number;
   traps: number;
   logs24h: number;
   backupBytes: number;
@@ -74,6 +76,7 @@ export function fleetTotals(fleet: FleetPayload): FleetTotals {
     tempHot,
     alarmsActive: sum(d.map((c) => c.alarms?.active_count)),
     alarmDevices: d.filter((c) => (c.alarms?.active_count ?? 0) > 0).length,
+    alarmUnevaluated: d.filter((c) => c.alarms?.outcome === "unevaluated").length,
     traps: sum(d.map((c) => c.alarms?.trap_count)),
     logs24h: sum(d.map((c) => c.alarms?.log_24h)),
     backupBytes: sum(d.map((c) => c.backup.bytes)),

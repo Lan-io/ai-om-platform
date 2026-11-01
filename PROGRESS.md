@@ -16,9 +16,6 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **LAN-110** (Todo): residual Basic/Standard window-overlap risk — shared lock and
   recovery coordinator deployment. See §3. Blocked on an owner decision (office-network
   probe anchor + deploy approval); no code work until then.
-- **LAN-159** (In Review): option A — healthy-device rate (no P0–P2 / inspected) + per-device
-  score replace the summed `health_score`; F-6 dead field removed. Report, cockpit, index v3, dist.
-  After merge: `rebuild_cockpit_index.py --all-days` once; republish the demo (LAN-158).
 - **LAN-157** (In Review): H3C S5120-EI 2202P06 / S5120-SI 1513P62 / S5130S-HI 6113 have no
   current-alarm command (official manuals). Registered as `ConfirmedUnsupported`; a CLI-rejected
   `display alarm` there gives `capability_unsupported` (still unevaluated, P3) instead of `command_failed`.
@@ -29,6 +26,7 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
+| LAN-159 | `4bc57fb` | #114 | Healthy-device rate + per-device score replace the summed health score |
 | LAN-156 | `e3c0980` | #109 | Public cloud demo behind an access-code gate; sanitizer log-account / owner-footer gaps |
 | LAN-152 | — | — | Parser/profile architecture ADR; implemented as LAN-153/154; post-collection check passed |
 | chore | — | — | Markdown lint: one config + ignore list, no line-length rule, maintained docs at 0, CI gate |
@@ -106,6 +104,9 @@ These hold until an explicit owner decision changes them.
 More background: `droid-wiki/background/pitfalls.md`.
 
 ## 5. Open Follow-ups (not tickets yet)
+
+- Ops (LAN-159 post-merge, owner action): the collector checkout was 8 commits behind `origin/main`
+  on 2026-11-01. Pull main, then `rebuild_cockpit_index.py --all-days` once (index is still schema v2).
 
 - LAN-125: devices an interrupted batch never reached have no row status (needs
   inventory-based eligibility); single-device rerun vs summary (B7); trend `resolved`

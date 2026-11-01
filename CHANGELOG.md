@@ -19,8 +19,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Added**: `load_day` emits `capability_unsupported` instead of `command_failed` when every command a
   section reads is unsupported. Still unevaluated, P3, `outcome=parse_warning`, no deduction.
 - **Added**: fixtures `alarm.txt` (raw reject, 2026-11-01) for the three families; `tests/test_lan157_regression.py`.
-- Boundary: no frontend change (cockpit already shows the code and message); old meta keeps `command_failed`.
-  **Verified**: pytest, pyright, markdown lint clean.
+- **Changed**: cockpit shows parse-warning code labels (已确认不支持 / 命令失败); the alarm KPI counts unevaluated
+  devices instead of reading them as zero alarms; the unevaluated note no longer says "model unsupported" for
+  every cause. `frontend/dist` rebuilt.
+- Boundary: old meta keeps `command_failed`. **Verified**: pytest, pyright, markdown lint, `npm run build` clean.
+
+### Review: post-merge code review of #105–#114 (2026-11-01, in PR #115)
+
+- **Fixed**: demo gate handler had no socket timeout; one stalled connection blocked every login and
+  `auth_request` on the single-threaded server (now 10 s).
+- **Fixed**: device dossier matched recommendations by hostname prefix, so `SW-1` also showed `SW-10`'s rows.
+- **Fixed**: demo sanitizer now fails closed past 254 management addresses instead of writing invalid IPs.
+- **Found, not code**: the collector checkout runs `e3c0980` (LAN-159 not pulled); cockpit index is still v2.
+  Reviewed without findings: LAN-159 health / index / read model, cockpit API path checks, sanitizer leak scan,
+  nginx template, CI, markdown lint script.
 
 ### LAN-159: Healthy-device rate replaces the summed health score (2026-11-01)
 

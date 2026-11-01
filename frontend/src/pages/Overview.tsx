@@ -140,7 +140,12 @@ function Body({
             <Kpi label="风险设备 AT RISK" value={c.risk_devices ?? fleet.day.counts.risk_total ?? "—"} status={(c.risk_devices ?? 0) > 0 ? "warning" : undefined} sub={`P0–P2 ${fleet.day.counts.high_risk ?? "—"} · P3 ${fleet.day.counts.info ?? "—"}`} to={link("/deck/risks")} />
           </div>
           <div className="kpis">
-            <Kpi label="告警设备" value={c.alarm_devices ?? t.alarmDevices} sub={`活跃告警 ${t.alarmsActive} 条`} />
+            <Kpi
+              label="告警设备"
+              value={c.alarm_devices ?? t.alarmDevices}
+              status={t.alarmUnevaluated > 0 && !(c.alarm_devices ?? t.alarmDevices) ? "parse_warning" : undefined}
+              sub={`活跃告警 ${t.alarmsActive} 条${t.alarmUnevaluated ? ` · 未评估 ${t.alarmUnevaluated} 台` : ""}`}
+            />
             <Kpi label="资源超阈" value={c.resource_high ?? 0} status={(c.resource_high ?? 0) > 0 ? "warning" : undefined} sub={`均值 CPU ${pct(t.avgCpu, 1)} · MEM ${pct(t.avgMem, 1)}`} />
             <Kpi label="NTP 未同步" value={c.ntp_unsync ?? t.ntpUnsync.length} status={(c.ntp_unsync ?? 0) > 0 ? "info" : undefined} sub="时钟可信度" />
             <Kpi label="配置变更" value={c.backup_changed ?? t.backupChanged.length} status={(c.backup_changed ?? 0) > 0 ? "warning" : undefined} sub={`缺失 ${c.backup_missing ?? 0} · ${bytes(t.backupBytes)}`} />

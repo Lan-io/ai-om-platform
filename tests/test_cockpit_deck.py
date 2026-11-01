@@ -503,5 +503,19 @@ class TestCommittedDist(unittest.TestCase):
         self.assertFalse((_ROOT / "frontend-v2").exists(), "frontend-v2/ was promoted to frontend/")
 
 
+class TestRecommendationMatch(DeckTestCase):
+    def test_hostname_prefix_of_another_device_is_not_matched(self) -> None:
+        path = self.root / "reports" / DAY / "analysis.json"
+        analysis = json.loads(path.read_text(encoding="utf-8"))
+        analysis["recommendations"] = [
+            "CORE-SW（10.0.0.1）：现场检查风扇。",
+            "CORE-SW-2（10.0.0.9）：补做配置备份。",
+        ]
+        _write(path, analysis)
+        d = assemble_device_dossier(self.root, TODAY, "dev-01")
+        assert d is not None
+        self.assertEqual(d["analysis"]["recommendations"], ["CORE-SW（10.0.0.1）：现场检查风扇。"])
+
+
 if __name__ == "__main__":
     unittest.main()

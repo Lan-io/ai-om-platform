@@ -101,7 +101,7 @@ export function DeviceTile({ card }: { card: DeviceCard }) {
           <span className="label">ALM</span>
           <span
             className="num"
-            title={card.alarms?.outcome === "unevaluated" ? "该机型不支持告警命令，未评估" : undefined}
+            title={card.alarms?.outcome === "unevaluated" ? "活跃告警未评估（原因见解析提示），不得当作正常" : undefined}
             style={{ color: card.alarms?.outcome === "unevaluated" ? "var(--st-parse)" : card.alarms?.active_count ? "var(--signal)" : undefined }}
           >
             {alarmText(card.alarms)}

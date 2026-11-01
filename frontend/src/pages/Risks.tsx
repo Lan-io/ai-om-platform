@@ -307,12 +307,12 @@ function ParseList({ rows, link }: { rows: ParseWarning[]; link: (p: string) => 
     <div className="col" style={{ padding: 14, gap: 8 }}>
       <div className="note" data-s="parse_warning">
         <b>说明</b>
-        <span>解析提示表示某分区命令失败或未能解析，状态为“未评估”，不得当作正常；不参与 P0–P2 扣分，不影响健康设备率与设备分。</span>
+        <span>解析提示表示某分区命令失败、未能解析，或该型号与软件版本已确认不支持此项查询，状态为“未评估”，不得当作正常；不参与 P0–P2 扣分，不影响健康设备率与设备分。</span>
       </div>
       {rows.map((w, i) => (
         <Link key={i} to={link(`/deck/device/${w.device_id}`)} className="note" data-s="parse_warning">
           <span className="mono" style={{ minWidth: 120 }}>
-            {w.code}
+            <span title={w.code}>{codeLabel(w.code)}</span>
             <span className="sub">{w.file}</span>
           </span>
           <span className="grow">

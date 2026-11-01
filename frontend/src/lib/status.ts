@@ -134,6 +134,8 @@ export const CODE_LABEL: Record<string, string> = {
   ntp_unsync: "NTP 未同步",
   backup_missing: "备份缺失",
   command_failed: "命令失败",
+  capability_unsupported: "已确认不支持",
+  log_timestamps_unparsed: "日志时间戳未解析",
 };
 
 export function codeLabel(code: string | null | undefined): string {
