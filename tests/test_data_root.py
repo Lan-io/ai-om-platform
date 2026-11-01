@@ -189,7 +189,7 @@ class TestCollectReportIndexUseDataRoot(unittest.TestCase):
             (raw / "display_version.txt").write_text(_MARKER, encoding="utf-8")
             write_json(data_dir / "identity.json", {"id": "dev-01"})
             backup.write_text(_MARKER, encoding="utf-8")
-            write_json(reports / "analysis.json", {"health_score": 100})
+            write_json(reports / "analysis.json", {"healthy_rate": 100})
 
             self.assertTrue((data_root / "raw" / _DAY.isoformat() / "dev-01").is_dir())
             self.assertFalse((program / "raw").exists())

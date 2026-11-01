@@ -83,6 +83,9 @@ python scripts/rebuild_cockpit_index.py --all-days
 
 `run_cockpit_api.ps1` 内部仍是无参 rebuild（只刷新今天）。换机首次应先 `--all-days` 再跑包装脚本；无参不会删掉已写入的旧日。
 
+索引 schema 升级（LAN-159：v2 → v3，健康分列换成健康设备率列）时，打开旧库会自动加列、删旧列；未重建的旧日行
+改为回读该日 `analysis.json`，数字正确但页面稍慢。升级后跑一次 `--all-days` 即恢复索引读取。
+
 ## 第三步：采集机启动服务
 
 在仓库根：

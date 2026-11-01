@@ -67,7 +67,8 @@ def _quality_day(root: Path, day: str = "2026-09-16") -> None:
         root / "reports" / day / "analysis.json",
         {
             "date": day,
-            "health_score": 80,
+            "healthy_devices": 2,
+            "healthy_rate": 100,
             "risk_level": "LOW",
             "inspected_count": 2,
             "inspected": [
@@ -125,7 +126,7 @@ def _quality_day(root: Path, day: str = "2026-09-16") -> None:
 
 class TestQualityReadModel(unittest.TestCase):
     def test_schema_version_unchanged(self) -> None:
-        self.assertEqual(SCHEMA_VERSION, "2")
+        self.assertEqual(SCHEMA_VERSION, "3")
 
     def test_clock_unreliable_on_device_day(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

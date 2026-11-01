@@ -72,6 +72,7 @@ export function Gauge({
   max = 100,
   label,
   sub,
+  unit,
   tone = "var(--ink)",
   size = 220,
 }: {
@@ -79,6 +80,7 @@ export function Gauge({
   max?: number;
   label: string;
   sub?: ReactNode;
+  unit?: string;
   tone?: string;
   size?: number;
 }) {
@@ -135,6 +137,11 @@ export function Gauge({
       <circle cx={cx} cy={cy} r={4} fill="var(--panel)" stroke="var(--ink)" strokeWidth={1.4} />
       <text x={cx} y={cy + 38} textAnchor="middle" fontFamily="var(--font-mono)" fontSize={34} fontWeight={500} fill={tone} letterSpacing="-1">
         {value === null || value === undefined ? "—" : value}
+        {unit && value !== null && value !== undefined && (
+          <tspan fontSize={16} dx={2} fill="var(--ink-3)">
+            {unit}
+          </tspan>
+        )}
       </text>
       <text x={cx} y={cy + 56} textAnchor="middle" fontFamily="var(--font-mono)" fontSize={8.5} letterSpacing="1.2" fill="var(--ink-3)">
         {label}

@@ -168,7 +168,8 @@ def _field_root(root: Path) -> None:
         rep / "analysis.json",
         {
             "date": DAY,
-            "health_score": 88,
+            "healthy_devices": 1,
+            "healthy_rate": 50,
             "risk_level": "LOW",
             "inspected_count": 2,
             "inventory_total": 2,
@@ -242,7 +243,7 @@ class TestBuildDemoDataset(unittest.TestCase):
         self.assertIn("0.0.0.255", log)
         self.assertIn("User=***", log)
         analysis = json.loads((self.out / "reports" / DAY / "analysis.json").read_text(encoding="utf-8"))
-        self.assertEqual(analysis["health_score"], 88)
+        self.assertEqual((analysis["healthy_devices"], analysis["healthy_rate"]), (1, 50))
         self.assertEqual(analysis["risks"][0]["code"], "cpu_high")
         self.assertEqual(analysis["risks"][0]["problem"], "CPU 偏高")
 

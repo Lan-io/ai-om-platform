@@ -200,13 +200,17 @@ def _summary(profile: str, start: str, end: str) -> dict[str, Any]:
     }
 
 
-def _analysis(day: str, health: int) -> dict[str, Any]:
+def _analysis(day: str, *, legacy: bool = False) -> dict[str, Any]:
+    """``legacy`` = pre-LAN-159 file: old summed score, no healthy_* / device_score."""
+    fleet: dict[str, Any] = (
+        {"health_score": 44} if legacy else {"healthy_devices": 1, "healthy_rate": 50}
+    )
     return {
         "date": day,
         "generated_at": f"{day} 04:00:03",
         "inventory_total": 2,
         "inspected_count": 2,
-        "health_score": health,
+        **fleet,
         "risk_level": "HIGH",
         "counts": {"risk_devices": 1, "alarm_devices": 1},
         "charts": {
@@ -251,9 +255,9 @@ def _tree(root: Path) -> None:
     _device_day(root, "dev-01", day=PREV, cpu=7.0)
     _write(root / "data" / DAY / "summary_basic.json", _summary("basic", "02:30:02", "02:34:12"))
     _write(root / "data" / DAY / "summary_standard.json", _summary("standard", "03:30:02", "03:33:21"))
-    _write(root / "reports" / DAY / "analysis.json", _analysis(DAY, 41))
+    _write(root / "reports" / DAY / "analysis.json", _analysis(DAY))
     _write(root / "reports" / DAY / "daily_inspection.html", "<html></html>")
-    _write(root / "reports" / PREV / "analysis.json", _analysis(PREV, 44))
+    _write(root / "reports" / PREV / "analysis.json", _analysis(PREV, legacy=True))
 
 
 class DeckTestCase(unittest.TestCase):
@@ -319,7 +323,14 @@ class TestFleet(DeckTestCase):
 
     def test_analysis_and_runs(self) -> None:
         fleet = assemble_fleet(self.root, TODAY)
-        self.assertEqual(fleet["analysis"]["health_score"], 41)
+        self.assertEqual(fleet["analysis"]["healthy_devices"], 1)
+        self.assertEqual(fleet["analysis"]["healthy_rate"], 50)
+        self.assertNotIn("health_score", fleet["analysis"])
+        self.assertEqual(fleet["day"]["healthy_rate"], 50)
+        cards = {c["device_id"]: c for c in fleet["devices"]}
+        # No stored device_score in the fixture: derived 100 − 8 for the fan fault.
+        self.assertEqual(cards["dev-01"]["device_score"], 92)
+        self.assertEqual(cards["dev-02"]["device_score"], 100)
         self.assertEqual(fleet["analysis"]["trend"]["counts"]["continuing"], 1)
         self.assertEqual(fleet["runs"]["basic"]["duration_s"], 250)
         self.assertEqual(len(fleet["runs"]["standard"]["devices"]), 2)
@@ -386,13 +397,18 @@ class TestTrendAndTimeline(DeckTestCase):
         self.assertEqual(points[2]["cpu"], 8.0)
         self.assertEqual(points[2]["temp_max"], 47.0)
         self.assertEqual(points[2]["status"], "warning")
+        self.assertIsNone(points[0]["device_score"])
+        self.assertEqual(points[2]["device_score"], 92)
 
     def test_trend_unknown_device(self) -> None:
         self.assertIsNone(assemble_device_trend(self.root, "dev-99", TODAY, 3))
 
     def test_timeline_series_and_matrix(self) -> None:
         tl = assemble_timeline(self.root, TODAY, 2)
-        self.assertEqual([p["health_score"] for p in tl["series"]], [44, 41])
+        # PREV is a legacy file: same metric derived from inspected + risks.
+        self.assertEqual([p["healthy_rate"] for p in tl["series"]], [50, 50])
+        self.assertEqual([p["healthy_devices"] for p in tl["series"]], [1, 1])
+        self.assertTrue(all("health_score" not in p for p in tl["series"]))
         self.assertEqual(tl["series"][1]["severity"], {"P1": 1})
         self.assertEqual(tl["series"][1]["runs"]["basic"]["duration_s"], 250)
         self.assertEqual(tl["matrix"]["days"], [PREV, DAY])

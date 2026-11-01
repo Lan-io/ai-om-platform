@@ -93,6 +93,20 @@ export default function Fleet() {
       sort: (d) => severityRank(d.risk_level) * 100 - d.risk_count,
     },
     {
+      key: "score",
+      label: "设备分",
+      num: true,
+      render: (d) =>
+        typeof d.device_score === "number" ? (
+          <span className={d.device_score < 100 ? "num" : "num muted"} title="100 − 本机风险扣分，最低 0">
+            {d.device_score}
+          </span>
+        ) : (
+          <span className="muted">—</span>
+        ),
+      sort: (d) => d.device_score,
+    },
+    {
       key: "cpu",
       label: "CPU",
       num: true,

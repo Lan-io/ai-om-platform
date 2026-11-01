@@ -58,7 +58,7 @@ function Body({ fleet }: { fleet: FleetPayload }) {
         ))}
         <Kpi label="告警原文" value={a.alarm_lines?.length ?? 0} sub="alarm_lines" />
         <Kpi label="新增 / 消失" value={`${tr?.counts?.new ?? 0}/${tr?.counts?.resolved ?? 0}`} sub={`持续 ${tr?.counts?.continuing ?? 0}`} />
-        <Kpi label="解析提示" value={a.parse_warnings?.length ?? 0} status={(a.parse_warnings?.length ?? 0) > 0 ? "parse_warning" : undefined} sub="不计入健康分" />
+        <Kpi label="解析提示" value={a.parse_warnings?.length ?? 0} status={(a.parse_warnings?.length ?? 0) > 0 ? "parse_warning" : undefined} sub="不影响健康设备率" />
       </div>
 
       <Panel idx="R0" title="风险构成" meta={<span>BY CODE</span>}>
@@ -307,7 +307,7 @@ function ParseList({ rows, link }: { rows: ParseWarning[]; link: (p: string) => 
     <div className="col" style={{ padding: 14, gap: 8 }}>
       <div className="note" data-s="parse_warning">
         <b>说明</b>
-        <span>解析提示表示某分区命令失败或未能解析，状态为“未评估”，不得当作正常；不参与 P0–P2 扣分与健康分。</span>
+        <span>解析提示表示某分区命令失败或未能解析，状态为“未评估”，不得当作正常；不参与 P0–P2 扣分，不影响健康设备率与设备分。</span>
       </div>
       {rows.map((w, i) => (
         <Link key={i} to={link(`/deck/device/${w.device_id}`)} className="note" data-s="parse_warning">

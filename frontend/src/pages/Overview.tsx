@@ -49,11 +49,13 @@ function Body({
   const t = useMemo(() => fleetTotals(fleet), [fleet]);
   const series = timeline?.series ?? [];
   const dates = series.map((s) => s.date);
-  const prev = [...series].reverse().find((s) => s.date < date && s.health_score !== null && s.health_score !== undefined);
-  const healthDelta = a?.health_score !== undefined && prev?.health_score !== undefined && prev?.health_score !== null ? a.health_score - prev.health_score : null;
+  const rate = a?.healthy_rate ?? null;
+  const prevRate = [...series].reverse().find((s) => s.date < date && typeof s.healthy_rate === "number")?.healthy_rate ?? null;
+  const healthDelta = rate !== null && prevRate !== null ? rate - prevRate : null;
+  const inspectedN = a?.inspected_count ?? fleet.day.counts.inspected ?? null;
+  const healthyN = a?.healthy_devices ?? null;
   const tone = dayRiskTone(a?.risk_level);
   const toneVar = { critical: "var(--st-critical)", high: "var(--st-warning)", medium: "var(--st-medium)", low: "var(--st-healthy)", none: "var(--ink)" }[tone] ?? "var(--ink)";
-  const deductions = (a?.risks ?? []).reduce((s, r) => s + (r.deduction ?? 0), 0);
   const c = a?.counts ?? {};
   const noData = !fleet.day.data_present && !fleet.day.reports_present;
 
@@ -73,7 +75,7 @@ function Body({
         title="全网态势"
         sub={
           a
-            ? `日报生成于 ${a.generated_at ?? "—"} · 健康分与风险按 docs/reporting.md 规则计算，本页只读呈现`
+            ? `日报生成于 ${a.generated_at ?? "—"} · 健康设备率与风险按 docs/reporting.md 规则计算，本页只读呈现`
             : "该日无 analysis.json：仅展示采集落盘数据，不计算风险"
         }
       >
@@ -103,17 +105,23 @@ function Body({
           </div>
         </div>
         <div className="brief-gauge">
-          <Gauge value={a?.health_score} label="FLEET HEALTH / 100" tone={toneVar} sub={a?.risk_level ? `LEVEL · ${a.risk_level}` : undefined} />
+          <Gauge
+            value={rate}
+            unit="%"
+            label="HEALTHY DEVICES"
+            tone={toneVar}
+            sub={healthyN !== null && inspectedN ? `${healthyN}/${inspectedN} 台无 P0–P2 风险` : undefined}
+          />
           <div className="gauge-foot">
             <div>
               <span className="label">较前日</span>
               <b className="num" style={{ color: healthDelta === null ? undefined : healthDelta < 0 ? "var(--st-critical)" : "var(--st-healthy)" }}>
-                {healthDelta === null ? "—" : signed(healthDelta, 0)}
+                {healthDelta === null ? "—" : `${signed(healthDelta, 0)} pt`}
               </b>
             </div>
             <div>
-              <span className="label">扣分合计</span>
-              <b className="num">{a ? `−${deductions}` : "—"}</b>
+              <span className="label">P0–P2 设备</span>
+              <b className="num">{healthyN !== null && inspectedN !== null ? inspectedN - healthyN : "—"}</b>
             </div>
             <div>
               <span className="label">风险条目</span>
@@ -172,16 +180,17 @@ function Body({
 
       <SecHead idx="02" title="趋势与变化" en="30-DAY TRAJECTORY" />
       <div className="grid g-12">
-        <Panel idx="B1" title="健康分 · 30 日" meta={<span>点击曲线切换日期</span>} className="span-8">
+        <Panel idx="B1" title="健康设备率 · 30 日" meta={<span>无 P0–P2 设备占比 · 点击曲线切换日期</span>} className="span-8">
           {timeline ? (
             <div className="col" style={{ gap: 10 }}>
               <LineChart
                 dates={dates}
                 height={200}
                 yMax={100}
+                unit="%"
                 marker={date}
                 onPick={setDate}
-                series={[{ key: "h", label: "健康分", color: "var(--ink)", values: series.map((s) => s.health_score ?? null), area: true }]}
+                series={[{ key: "h", label: "健康设备率", color: "var(--ink)", values: series.map((s) => s.healthy_rate ?? null), area: true }]}
               />
               <Columns
                 dates={dates}
@@ -319,7 +328,7 @@ function Body({
 /**
  * Plain-language summary of the day, built only from fields already on the page:
  * collection counts, analysis risks by severity, the day-over-day trend and the
- * health score. No inference beyond those numbers.
+ * healthy-device rate. No inference beyond those numbers.
  */
 function Brief({ fleet, healthDelta }: { fleet: FleetPayload; healthDelta: number | null }) {
   const a = fleet.analysis;
@@ -388,8 +397,8 @@ function Brief({ fleet, healthDelta }: { fleet: FleetPayload; healthDelta: numbe
           ) : (
             "缺少前一日日报，无法对比；"
           )}
-          健康分 <em>{a.health_score ?? "—"}</em>
-          {healthDelta !== null && <small>（{signed(healthDelta, 0)}）</small>}，风险等级
+          健康设备率 <em>{a.healthy_rate === null || a.healthy_rate === undefined ? "—" : `${a.healthy_rate}%`}</em>
+          {typeof a.healthy_devices === "number" && <small>（{a.healthy_devices}/{a.inspected_count ?? inspected} 台{healthDelta !== null ? `，较前日 ${signed(healthDelta, 0)} pt` : ""}）</small>}，风险等级
           {DAY_RISK_LABEL[a.risk_level ?? ""] ?? a.risk_level ?? "—"}。
         </p>
       )}

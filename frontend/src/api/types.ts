@@ -123,7 +123,10 @@ export interface AnalysisView {
   inventory_total?: number;
   inspected_count?: number;
   profiles?: Record<string, ProfileRun>;
-  health_score?: number;
+  /** Inspected devices with no P0–P2 risk (LAN-159). */
+  healthy_devices?: number | null;
+  /** healthy_devices / inspected_count, floored percent; null when nothing was inspected. */
+  healthy_rate?: number | null;
   risk_level?: string;
   counts?: Record<string, number>;
   charts?: { outcome?: ChartItem[]; severity?: ChartItem[] };
@@ -186,6 +189,8 @@ export interface DeviceCard {
   data_present: boolean;
   status: DisplayStatus;
   risk_level?: string | null;
+  /** 100 − this device's deductions (floor 0); null when the day has no analysis. */
+  device_score?: number | null;
   basic_status?: string | null;
   standard_status?: string | null;
   parse_warning: boolean;
@@ -242,7 +247,8 @@ export interface DaySummary {
   exports: { daily_inspection_html: boolean; registration_xlsx: boolean };
   counts: Record<string, number | null>;
   status_counts: Record<string, number>;
-  analysis_health_score?: number;
+  healthy_devices?: number;
+  healthy_rate?: number;
   analysis_risk_level?: string;
 }
 
@@ -400,6 +406,7 @@ export interface TrendPoint {
   backup_bytes: number | null;
   status?: string | null;
   risk_level?: string | null;
+  device_score?: number | null;
 }
 
 export interface DeviceTrendPayload {
@@ -413,7 +420,8 @@ export interface TimelinePoint {
   data_present: boolean;
   reports_present: boolean;
   has_analysis: boolean;
-  health_score?: number | null;
+  healthy_devices?: number | null;
+  healthy_rate?: number | null;
   risk_level?: string;
   inspected?: number | null;
   counts?: Record<string, number>;
@@ -429,6 +437,7 @@ export interface MatrixCell {
   status: string;
   parse_warning: boolean;
   risk_level?: string;
+  device_score?: number;
 }
 
 export interface TimelinePayload {

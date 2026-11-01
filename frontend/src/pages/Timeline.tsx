@@ -19,7 +19,7 @@ export default function Timeline() {
   const dates = s.map((p) => p.date);
   const withA = s.filter((p) => p.has_analysis);
   const stats = useMemo(() => {
-    const scores = withA.map((p) => p.health_score).filter((v): v is number => typeof v === "number");
+    const scores = withA.map((p) => p.healthy_rate).filter((v): v is number => typeof v === "number");
     return {
       coverage: withA.length,
       avg: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
@@ -46,15 +46,15 @@ export default function Timeline() {
           </PageHead>
           <div className="kpis">
             <Kpi label="日报覆盖" value={stats.coverage} unit={`/${s.length} 天`} sub={`无采集数据 ${stats.gaps} 天`} />
-            <Kpi label="平均健康分" value={stats.avg ?? "—"} sub={`区间 ${stats.min ?? "—"} – ${stats.max ?? "—"}`} />
+            <Kpi label="平均健康设备率" value={stats.avg ?? "—"} unit={stats.avg === null ? undefined : "%"} sub={`区间 ${stats.min ?? "—"} – ${stats.max ?? "—"}%`} />
             <Kpi label="累计新增风险" value={num(withA.reduce((a, p) => a + (p.trend_counts?.new ?? 0), 0))} sub="逐日 new 求和" />
             <Kpi label="累计消失风险" value={num(withA.reduce((a, p) => a + (p.trend_counts?.resolved ?? 0), 0))} sub="逐日 resolved 求和" />
             <Kpi label="采集失败设备日" value={num(withA.reduce((a, p) => a + (p.counts?.fail_devices ?? 0), 0))} sub="fail_devices 求和" />
           </div>
 
           <div className="grid g-12">
-            <Panel idx="T1" title="健康分" meta={<span>HEALTH</span>} className="span-6">
-              <LineChart dates={dates} height={210} yMax={100} marker={date} onPick={setDate} series={[{ key: "h", label: "健康分", color: "var(--ink)", values: s.map((p) => p.health_score ?? null), area: true }]} />
+            <Panel idx="T1" title="健康设备率" meta={<span>无 P0–P2 设备占比</span>} className="span-6">
+              <LineChart dates={dates} height={210} yMax={100} unit="%" marker={date} onPick={setDate} series={[{ key: "h", label: "健康设备率", color: "var(--ink)", values: s.map((p) => p.healthy_rate ?? null), area: true }]} />
             </Panel>
             <Panel idx="T2" title="风险设备与告警设备" meta={<span>DEVICES</span>} className="span-6">
               <LineChart

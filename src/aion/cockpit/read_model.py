@@ -27,6 +27,7 @@ from aion.cockpit.queries import (
     load_devices,
     open_index_readonly,
 )
+from aion.health import analysis_fleet_health, device_score
 from aion.inventory import InventoryError, load_inventory
 from aion.paths import (
     cockpit_index_file,
@@ -318,6 +319,16 @@ def _device_ids(
     return ordered
 
 
+def _device_score(
+    inspected_row: dict[str, Any] | None, risk_rows: list[dict[str, Any]]
+) -> int:
+    """Stored ``inspected[].device_score``, else derived (analysis.json before LAN-159)."""
+    stored = _as_int((inspected_row or {}).get("device_score"))
+    if stored is not None:
+        return stored
+    return device_score(r for r in risk_rows if isinstance(r, dict))
+
+
 def assemble_device_day(
     *,
     day: date,
@@ -399,6 +410,7 @@ def assemble_device_day(
         basic_status=basic_status,
         standard_status=standard_status,
         risk_level=risk_level,
+        device_score=_device_score(inspected_row, risk_rows) if in_analysis else None,
         risks=[_risk_event(device_id, row) for row in risk_rows],
         parse_warnings=list(warning_rows),
         backup_status=_as_text(passed.get("backup_status")),
@@ -469,10 +481,10 @@ def assemble_day(
         and index_devices is not None
     ):
         projection_ok = True
-        if (
-            day_row.get("has_analysis_json") == 1
-            and day_row.get("high_risk_count") is None
-            and day_row.get("analysis_health_score") is None
+        # A v2 row (pre LAN-159) has no healthy_* yet: read analysis.json instead.
+        if day_row.get("has_analysis_json") == 1 and (
+            day_row.get("high_risk_count") is None
+            or day_row.get("healthy_devices") is None
         ):
             projection_ok = False
 
@@ -539,7 +551,8 @@ def assemble_day(
     high_risk: int | None = None
     info_count: int | None = None
     risk_total: int | None = None
-    health: int | None = None
+    healthy_n: int | None = None
+    healthy_pct: int | None = None
     analysis_level: str | None = None
 
     if should_load_analysis:
@@ -552,14 +565,11 @@ def assemble_day(
             inspected_count = _as_int(analysis.get("inspected_count"))
             if inspected_count is None:
                 inspected_count = len(inspected_map)
-            health = _as_int(analysis.get("health_score"))
+            healthy_n, healthy_pct = analysis_fleet_health(analysis)
             analysis_level = _as_text(analysis.get("risk_level"))
     else:
         if day_row is not None:
-            has_analysis = (
-                day_row.get("high_risk_count") is not None
-                or day_row.get("analysis_health_score") is not None
-            )
+            has_analysis = day_row.get("high_risk_count") is not None
             if has_analysis:
                 inspected_count = _as_int(day_row.get("inspected_count"))
                 if inspected_count is None:
@@ -567,7 +577,8 @@ def assemble_day(
                 high_risk = _as_int(day_row.get("high_risk_count"))
                 info_count = _as_int(day_row.get("info_risk_count"))
                 risk_total = _as_int(day_row.get("risk_total"))
-                health = _as_int(day_row.get("analysis_health_score"))
+                healthy_n = _as_int(day_row.get("healthy_devices"))
+                healthy_pct = _as_int(day_row.get("healthy_rate"))
                 analysis_level = _as_text(day_row.get("analysis_risk_level"))
 
     index_by_id = {
@@ -621,6 +632,8 @@ def assemble_day(
         high_risk = None
         info_count = None
         risk_total = None
+        healthy_n = None
+        healthy_pct = None
         day_status: DisplayStatus = "no_data"
     else:
         attempted = sum(
@@ -672,7 +685,8 @@ def assemble_day(
         risk_total=risk_total,
         status_counts=status_counts,
         devices=devices,
-        analysis_health_score=health,
+        healthy_devices=healthy_n,
+        healthy_rate=healthy_pct,
         analysis_risk_level=analysis_level,
     )
 
