@@ -324,6 +324,29 @@ def _error_detail(error: str) -> str:
     return f"：{error[:80]}"
 
 
+def _unsupported_section_message(
+    label: str,
+    tried: list[str],
+    results: dict[str, tuple[bool, str, int | None, bool | None]],
+    unsupported: set[str],
+) -> str | None:
+    """``capability_unsupported`` text when every tried command is unsupported.
+
+    Collect writes ``unsupported: true`` only for a CLI-rejected command whose
+    series and release are registered as not having it. A timeout, an SSH
+    error, or old meta without the flag is not unsupported, so the section
+    keeps ``command_failed``. The section is still unevaluated, never normal.
+    """
+    if not tried or any(name not in unsupported for name in tried):
+        return None
+    error = next((results[name][1] for name in tried if results[name][1]), "")
+    return (
+        f"{label}：该型号与软件版本已确认不支持此项查询"
+        f"（{'、'.join(tried)}{_error_detail(error)}），"
+        f"{label}状态未评估，不得当作正常；与偶发命令失败不同，重采不会改变结果。"
+    )
+
+
 def _split_failed_empty(
     tried: list[str],
     results: dict[str, tuple[bool, str, int | None, bool | None]],
@@ -521,11 +544,20 @@ def _command_failure_warnings(
                 _command_nbytes(cmd),
                 _command_nonblank(cmd),
             )
+    # A flagged row counts only when the kept result for that name failed.
+    unsupported = {
+        str(cmd.get("name") or "").strip()
+        for cmd in commands
+        if isinstance(cmd, dict) and cmd.get("unsupported") is True
+    }
+    unsupported = {name for name in unsupported if name in results and not results[name][0]}
     for key, inputs in sections:
         if parsed_sources.get(key):
             continue
         tried = [name for name in inputs if name in results]
         label = _SECTION_LABELS[key]
+        # Decide first whether the section has a gap at all. Only then may a
+        # fully unsupported chain replace the ``command_failed`` wording.
         if key == "alarms":
             hinted = _alarm_section_warning(
                 tried, results, foreign_alarms or [], alarm_outcome
@@ -533,20 +565,24 @@ def _command_failure_warnings(
             if hinted is None:
                 continue
             message, source_file = hinted
-            _append_parse_warning(
-                warnings,
-                code="command_failed",
-                file=source_file,
-                message=message,
+            invalid = [name for name in foreign_alarms or [] if name not in tried]
+        else:
+            gap = _uncovered_section_message(label, tried, results)
+            if gap is None:
+                continue
+            message, source_file, invalid = gap, "meta_standard.json", []
+        code = "command_failed"
+        if not invalid:
+            unsupported_message = _unsupported_section_message(
+                label, tried, results, unsupported
             )
-            continue
-        message = _uncovered_section_message(label, tried, results)
-        if message is None:
-            continue
+            if unsupported_message is not None:
+                code = "capability_unsupported"
+                message, source_file = unsupported_message, "meta_standard.json"
         _append_parse_warning(
             warnings,
-            code="command_failed",
-            file="meta_standard.json",
+            code=code,
+            file=source_file,
             message=message,
         )
 

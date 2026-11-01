@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-157: H3C releases with no current-alarm command (2026-11-01)
+
+- **Finding**: S5120-EI Release 2202, S5120-SI Release 1513 and S5130S-HI R612x / R63xx command references
+  have no current-alarm command; only `display transceiver alarm` / `display rmon alarm` (not device alarm
+  tables). No live probe: no candidate to run. Evidence is in the LAN-157 Linear comment.
+- **Added**: `ConfirmedUnsupported` registry in `profiles/capabilities.py` (vendor + model series token +
+  software token + logical name + manual): `S5120`+`2202P06`, `S5120`+`1513P62`, `S5130S`+`6113` → `alarm`.
+- **Added**: collect writes `unsupported` per command in `meta_standard.json`; true only for a CLI-rejected
+  command that the registry matches. Timeouts / SSH errors are never marked. Command table unchanged.
+- **Added**: `load_day` emits `capability_unsupported` instead of `command_failed` when every command a
+  section reads is unsupported. Still unevaluated, P3, `outcome=parse_warning`, no deduction.
+- **Added**: fixtures `alarm.txt` (raw reject, 2026-11-01) for the three families; `tests/test_lan157_regression.py`.
+- Boundary: no frontend change (cockpit already shows the code and message); old meta keeps `command_failed`.
+  **Verified**: pytest, pyright, markdown lint clean.
+
 ### LAN-159: Healthy-device rate replaces the summed health score (2026-11-01)
 
 - **Changed**: fleet metric is `healthy_rate` = inspected devices with no P0–P2 row / inspected (floored %),

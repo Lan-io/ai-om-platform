@@ -21,6 +21,7 @@ from aion.paths import (
     summary_profile_file,
 )
 from aion.profiles.basic import CollectCommand, get_basic_commands
+from aion.profiles.capabilities import confirmed_unsupported_names
 from aion.profiles.standard import (
     STANDARD_LONG_TIMEOUT_NAMES,
     get_standard_commands,
@@ -123,6 +124,11 @@ class CommandResult:
     # still blank to the parsers. Failed commands record the fragment, not
     # the ``[collect error]`` line (same split as ``bytes``).
     nonblank: bool = False
+    # The device answered with a CLI reject (not a timeout or SSH error).
+    rejected: bool = False
+    # Rejected, and the series/release registry says the command does not
+    # exist there (``confirmed_unsupported_names``). Written to the meta.
+    unsupported: bool = False
 
 
 @dataclass
@@ -584,6 +590,11 @@ def _collect_profile(
         )
     except ValueError as exc:
         raise InventoryError(str(exc)) from exc
+    unsupported_names = (
+        confirmed_unsupported_names(vendor, device.get("model"), software)
+        if name == "standard"
+        else frozenset()
+    )
 
     key_path = resolve_device_ssh_key(device)
 
@@ -615,6 +626,8 @@ def _collect_profile(
                     root=root,
                     timeout_override=long_to,
                 )
+                if result.rejected and result.name in unsupported_names:
+                    result.unsupported = True
                 cmd_results.append(result)
                 if result.ok and result.name:
                     raw_file = raw_dir / command_to_filename(item.command)
@@ -819,6 +832,7 @@ def _run_one_command(
                 error=rejected,
                 bytes=len(output.encode("utf-8")),
                 nonblank=_payload_nonblank(output),
+                rejected=True,
             )
         if item.is_config and output.strip():
             backup = backups_device_file(device_id, collect_day, root)
@@ -888,6 +902,7 @@ def _build_meta(
                 "bytes": r.bytes,
                 "nonblank": r.nonblank,
                 "error": r.error,
+                "unsupported": r.unsupported,
             }
             for r in cmd_results
         ],
