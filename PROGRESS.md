@@ -13,22 +13,16 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 ## 1. Active
 
-- **LAN-152** (In Progress): architecture research on parser / profile capability
-  dependency direction (low hard-coding, multi-vendor). Delivered so far:
-  - PR1 = **LAN-153** (Done): import boundary guard; `plumbed_sections()` in `VendorPlugin`.
-  - PR2 = **LAN-154** (Done): collect passes the planned command table into
-    `plugin.parse(..., commands=...)`; `section_command_names` and the
-    `capabilities → vendors` edge are gone.
-  - Next step: not yet defined in this repo; check Linear before starting.
-- **LAN-156** (In Review): public cloud demo behind an access-code gate; sanitizer
-  log-account / owner-footer gaps fixed. Live on the demo host; PR pending merge.
 - **LAN-110** (Todo): residual Basic/Standard window-overlap risk — shared lock and
-  recovery coordinator deployment. See §3.
+  recovery coordinator deployment. See §3. Blocked on an owner decision (office-network
+  probe anchor + deploy approval); no code work until then.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
+| LAN-156 | `e3c0980` | #109 | Public cloud demo behind an access-code gate; sanitizer log-account / owner-footer gaps |
+| LAN-152 | — | — | Parser/profile architecture ADR; implemented as LAN-153/154; post-collection check passed |
 | chore | — | — | Markdown lint: one config + ignore list, no line-length rule, maintained docs at 0, CI gate |
 | chore | `26583ec` | #106 | Dev env: `.gitattributes`, ASCII `.ps1` guard, pyright covers `scripts/`, encoding rules |
 | LAN-155 | `1392cbc` | #105 | Cockpit rebuilt at `/`; old workbench removed; sanitized demo datasets |
@@ -47,9 +41,6 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 | LAN-132 | `ad25ff4` | #66 | Pager and prompt judged on the visible screen |
 | LAN-131 | `727fc05` | #64 | Wrapper lock regression isolated from the source tree |
 | LAN-130 | `78b48d7` | #62 | Serial recovery coordinator (code only; not registered) |
-| LAN-127 | `8d3f6b3` | #58 | Collection `--date` must equal local today |
-| LAN-125 | `8897656` | #55 | False-healthy / fail-open paths closed |
-| LAN-124 | `27c8f92` | #53 | Environment false-healthy fix |
 
 Keep at most ~20 rows. Move older rows to the archive.
 
@@ -106,7 +97,6 @@ More background: `droid-wiki/background/pitfalls.md`.
 ## 5. Open Follow-ups (not tickets yet)
 
 - LAN-124 F-6: `alarm_max_severity` is loaded but unused by scoring.
-- LAN-124 F-9: cockpit shows P1 as 中风险 while the report says HIGH — mapping review.
 - Ops: physically inspect the dev-14 / dev-15 FAN1 fault.
 - LAN-125: devices an interrupted batch never reached have no row status (needs
   inventory-based eligibility); single-device rerun vs summary (B7); trend `resolved`

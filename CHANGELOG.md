@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Docs: status sync after LAN-156 (2026-11-01, no Linear ticket)
+
+- **Changed**: PROGRESS §1 keeps only LAN-110; LAN-156 and LAN-152 (closed in Linear after the post-collection
+  check: USG9560 temperature parsed, 5 H3C alarm hints still shown as unevaluated) added to §2; LAN-124/125/127
+  rows moved to `docs/archive/progress-phase6.md` §7.
+- **Removed**: stale follow-up F-9 (cockpit P1 label), resolved by LAN-155.
+- **Changed**: PROJECT.md notes the demo access gate. No code change.
+
 ### LAN-156: Public cloud demo with access gate (2026-11-01)
 
 - **Added**: `aion.demo.gate` + `scripts/demo_gate.py`: stdlib gate on `127.0.0.1:8767`, nginx `auth_request`
