@@ -12,10 +12,29 @@
   font-display: swap;
 }
 
+/* Headlines: Smiley Sans (得意黑) subset, renamed per its Reserved Font Name clause. */
+@font-face {
+  font-family: "AION Display";
+  src: url("../assets/fonts/AionDisplay-Subset.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Instrument readouts: big numbers on KPI tiles, gauges and the architecture map. */
+@font-face {
+  font-family: "Oxanium";
+  src: url("../assets/fonts/Oxanium-Variable.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
 /* Paper — the default, after factory.ai's warm off-white and near-black ink. */
 :root {
   --font-sans: "Geist", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: "Geist Mono", "Cascadia Mono", "Consolas", "Microsoft YaHei UI", monospace;
+  --font-display: "AION Display", "Geist", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --font-num: "Oxanium", "Geist Mono", "Consolas", monospace;
 
   --bg: #f3f2ee;
   --bg-sunk: #ebe9e3;

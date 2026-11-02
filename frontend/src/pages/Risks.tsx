@@ -5,7 +5,7 @@ import type { FleetPayload, ParseWarning, RiskRow } from "../api/types";
 import { StackBar } from "../components/charts/Charts";
 import { Shell } from "../components/Shell";
 import { Empty, ErrorNote, Kpi, Loader, PageHead, Panel, Sev, Tabs } from "../components/ui";
-import { devNo } from "../lib/format";
+import { devNo, timeOf } from "../lib/format";
 import { SEVERITY_ORDER, TREND_LABEL, codeLabel, roleLabel, severityRank } from "../lib/status";
 import { useDeck } from "../state";
 
@@ -51,7 +51,7 @@ function Body({ fleet }: { fleet: FleetPayload }) {
 
   return (
     <div className="page">
-      <PageHead code={`02 / RISK LEDGER · ${date}`} title="风险台账" sub={`来自 reports/${date}/analysis.json · 生成于 ${a.generated_at ?? "—"} · 每条均带主机名与管理地址`} />
+      <PageHead code={`02 / RISK LEDGER · ${date}`} title="风险台账" sub={<span className="mono">{`analysis.json · REPORT ${timeOf(a.generated_at)}`}</span>} />
       <div className="kpis">
         {SEVERITY_ORDER.map((s) => (
           <Kpi key={s} label={`${s} 条目`} value={risks.filter((r) => r.severity === s).length} status={risks.some((r) => r.severity === s) ? s : undefined} sub={`${new Set(risks.filter((r) => r.severity === s).map((r) => r.device_id)).size} 台设备`} />

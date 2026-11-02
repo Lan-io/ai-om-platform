@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { api, useResource } from "../api/client";
 import type { FleetPayload } from "../api/types";
+import { nightlyChain } from "../lib/chain";
 import { devNo, weekday } from "../lib/format";
 import { STATUS_LABEL, asStatus } from "../lib/status";
 import { useDeck } from "../state";
@@ -13,6 +14,7 @@ export const MODULES = [
   { idx: "02", path: "/deck/risks", name: "风险台账", short: "风险", en: "RISK LEDGER" },
   { idx: "03", path: "/deck/timeline", name: "历史时间线", short: "历史", en: "TIMELINE" },
   { idx: "04", path: "/deck/ops", name: "采集作业", short: "作业", en: "OPERATIONS" },
+  { idx: "05", path: "/deck/arch", name: "系统架构", short: "架构", en: "ARCHITECTURE" },
 ];
 
 /** Tab glyphs for the phone bar: drawn on a 20px grid, stroke follows currentColor. */
@@ -51,6 +53,14 @@ function TabGlyph({ i }: { i: number }) {
         <g {...common}>
           <circle cx="10" cy="10" r="7" />
           <path d="M10 5.5V10l3 2" />
+        </g>
+      )}
+      {i === 5 && (
+        <g {...common}>
+          <rect x="2.5" y="2.5" width="5" height="5" />
+          <rect x="12.5" y="7.5" width="5" height="5" />
+          <rect x="2.5" y="12.5" width="5" height="5" fill="currentColor" />
+          <path d="M7.5 5h2.5v5h2.5M7.5 15h2.5v-5" />
         </g>
       )}
     </svg>
@@ -99,7 +109,7 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
       if (e.key === "[" && older) deck.setDate(older.date);
       if (e.key === "]" && newer) deck.setDate(newer.date);
       const m = MODULES[Number(e.key)];
-      if (/^[0-4]$/.test(e.key) && m) navigate(link(m.path));
+      if (/^[0-5]$/.test(e.key) && m) navigate(link(m.path));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -135,9 +145,10 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
           <div className="rail-keys">
             <span><i className="kbd">Ctrl</i><i className="kbd">K</i> 查找设备</span>
             <span><i className="kbd">[</i><i className="kbd">]</i> 前 / 后一日</span>
-            <span><i className="kbd">0</i>–<i className="kbd">4</i> 切换模块</span>
+            <span><i className="kbd">0</i>–<i className="kbd">5</i> 切换模块</span>
           </div>
         </div>
+        <RailChain />
         <div className="rail-foot">
           {demo && <DatasetBadge block />}
           <div className="kv"><span>MODE</span><b>READ-ONLY</b></div>
@@ -157,6 +168,7 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
               </span>
             ))}
           </nav>
+          {demo && <DatasetBadge />}
           <div className="datebox">
             <button className="btn icon" disabled={!older} onClick={() => older && deck.setDate(older.date)} title="前一日 [">
               ‹
@@ -249,9 +261,6 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
         {demo && (
           <div className="demo-strip">
             <DatasetBadge />
-            <span className="demo-strip-note">
-              现场真实巡检结果；主机名、站点、IP、MAC、序列号与账号已替换。本环境不连接设备、不执行采集。
-            </span>
           </div>
         )}
         {children}
@@ -297,6 +306,32 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
       )}
       <Palette />
     </div>
+  );
+}
+
+/** Nightly chain for the selected day, drawn as a vertical bus with a travelling packet. */
+function RailChain() {
+  const { date, dayRow, link } = useDeck();
+  const fleet = useResource<FleetPayload>(api.fleet(date));
+  const stages = nightlyChain(fleet.data, dayRow);
+  const done = stages.filter((s) => s.done).length;
+  return (
+    <Link to={link("/deck/ops")} className="rail-chain" title="每日流水线 · 打开采集作业">
+      <div className="label rail-chain-hd">
+        <span>夜间流水线</span>
+        <span className="num">{fleet.data ? `${done}/4` : "—"}</span>
+      </div>
+      <ol className="rc-list" data-live={done > 0 || undefined}>
+        {stages.map((s) => (
+          <li key={s.key} data-done={s.done || undefined}>
+            <i className="rc-node" aria-hidden />
+            <span className="rc-at num">{s.actual ?? s.at}</span>
+            <span className="rc-name">{s.name}</span>
+            <span className="rc-k mono">{s.ratio ?? (s.note ? "WITHHELD" : s.done ? "OK" : "—")}</span>
+          </li>
+        ))}
+      </ol>
+    </Link>
   );
 }
 

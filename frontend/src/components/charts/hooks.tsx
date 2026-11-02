@@ -1,4 +1,5 @@
-import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 export function useSize<T extends HTMLElement>(): [React.RefObject<T>, { width: number; height: number }] {
   const ref = useRef<T>(null);
@@ -32,24 +33,41 @@ export function useTip() {
   return { show, hide, node };
 }
 
+/**
+ * Cursor-following tooltip. Rendered into <body> through a portal: an ancestor with a
+ * transform, filter or animation (e.g. `.page` rise, the blurred top bar) would
+ * otherwise become the containing block of `position: fixed` and offset the tip.
+ * Placement is written straight to the element before paint, so it never lags a frame.
+ */
 function Tip({ x, y, content }: TipState) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ left: x + 14, top: y + 14 });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const gap = 16;
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    let left = x + 14;
-    let top = y + 14;
-    if (left + w > window.innerWidth - 8) left = x - w - 14;
-    if (top + h > window.innerHeight - 8) top = y - h - 14;
-    setPos({ left, top });
-  }, [x, y]);
-  return (
-    <div ref={ref} className="tip" style={{ left: pos.left, top: pos.top }}>
+    let left = x + gap;
+    let top = y + gap;
+    let side = "br";
+    if (left + w > window.innerWidth - 8) {
+      left = x - w - gap;
+      side = "bl";
+    }
+    if (top + h > window.innerHeight - 8) {
+      top = y - h - gap;
+      side = side === "br" ? "tr" : "tl";
+    }
+    el.style.transform = `translate3d(${Math.max(8, Math.round(left))}px, ${Math.max(8, Math.round(top))}px, 0)`;
+    el.dataset.side = side;
+    el.dataset.ready = "1";
+  }, [x, y, content]);
+  return createPortal(
+    <div ref={ref} className="tip tip-float" role="tooltip">
+      <i className="tip-mark" aria-hidden />
       {content}
-    </div>
+    </div>,
+    document.body,
   );
 }
 

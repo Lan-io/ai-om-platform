@@ -78,6 +78,7 @@ export function Kpi({
   status,
   to,
   corner,
+  viz,
 }: {
   label: string;
   value: ReactNode;
@@ -86,6 +87,8 @@ export function Kpi({
   status?: string;
   to?: string;
   corner?: string;
+  /** A small graphic (cell bar, meter, stack) that replaces a line of prose. */
+  viz?: ReactNode;
 }) {
   const body = (
     <>
@@ -95,6 +98,7 @@ export function Kpi({
         {value}
         {unit && <small>{unit}</small>}
       </span>
+      {viz && <span className="kpi-viz">{viz}</span>}
       {sub && <span className="s">{sub}</span>}
     </>
   );
@@ -165,6 +169,63 @@ export function Meter({ value, max = 100, tone, marks = [] }: { value: number | 
       {marks.map((m) => (
         <span key={m} className="mark" style={{ left: `${(m / max) * 100}%` }} />
       ))}
+    </span>
+  );
+}
+
+/** One cell per item (device, PSU…): a row of lamps instead of a sentence. */
+export function CellBar({ cells, title }: { cells: { key: string; color: string; title?: string }[]; title?: string }) {
+  return (
+    <span className="cellbar" title={title} data-dense={cells.length > 30 || undefined}>
+      {cells.map((c, i) => (
+        <i key={c.key} style={{ background: c.color, animationDelay: `${i * 18}ms` }} title={c.title} />
+      ))}
+    </span>
+  );
+}
+
+/** Proportional segments with tiny counts underneath. */
+export function MiniStack({ segments }: { segments: { key: string; label: string; value: number; color: string }[] }) {
+  const total = segments.reduce((a, s) => a + s.value, 0);
+  return (
+    <span className="ministack">
+      <span className="ministack-bar">
+        {total === 0 ? (
+          <i style={{ flex: 1, background: "var(--bg-sunk)" }} />
+        ) : (
+          segments.filter((s) => s.value > 0).map((s) => <i key={s.key} style={{ flex: s.value, background: s.color }} />)
+        )}
+      </span>
+      <span className="ministack-keys">
+        {segments.map((s) => (
+          <span key={s.key} data-zero={s.value === 0 || undefined}>
+            <i style={{ background: s.color }} />
+            {s.label}
+            <b>{s.value}</b>
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
+/** Thin labelled meters stacked, e.g. CPU / MEM fleet averages. */
+export function MiniMeters({ rows }: { rows: { key: string; label: string; value: number | null | undefined; max?: number; tone?: string; text?: string }[] }) {
+  return (
+    <span className="minimeters">
+      {rows.map((r) => {
+        const max = r.max ?? 100;
+        const ratio = typeof r.value === "number" && max > 0 ? Math.min(1, Math.max(0, r.value / max)) : 0;
+        return (
+          <span key={r.key} className="mm-row">
+            <span className="mm-k">{r.label}</span>
+            <span className="mm-track">
+              <i style={{ width: `${ratio * 100}%`, background: r.tone ?? "var(--ink)" }} />
+            </span>
+            <b className="mm-v">{r.text ?? (typeof r.value === "number" ? r.value : "—")}</b>
+          </span>
+        );
+      })}
     </span>
   );
 }
@@ -301,7 +362,7 @@ export function DatasetBadge({ block, compact }: { block?: boolean; compact?: bo
   const { dataset } = useDeck();
   if (dataset.mode !== "demo") return null;
   return (
-    <span className={`ds-badge${block ? " block" : ""}`} title="现场数据经脱敏处理；本环境不连接设备、不执行采集">
+    <span className={`ds-badge${block ? " block" : ""}`} title="现场真实巡检结果；主机名、站点、IP、MAC、序列号与账号已替换。本环境不连接设备、不执行采集。">
       <i aria-hidden />
       <b>DEMO</b>
       {!compact && <span>脱敏现场数据{dataset.last_day ? ` · 截至 ${dataset.last_day}` : ""}</span>}

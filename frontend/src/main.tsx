@@ -7,6 +7,8 @@ import "./styles/components.css";
 import "./styles/pages.css";
 import "./styles/gate.css";
 import "./styles/responsive.css";
+import "./styles/v3.css";
+import "./styles/arch.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -108,7 +108,7 @@ function Body({ fleet }: { fleet: FleetPayload }) {
 
   return (
     <div className="page">
-      <PageHead code={`04 / OPERATIONS · ${date}`} title="采集作业" sub="基础巡检 02:30 → 标准巡检 03:30 → 日报 04:00 → 登记表 04:15（Windows 任务计划）· 本页只读，不触发任何采集" />
+      <PageHead code={`04 / OPERATIONS · ${date}`} title="采集作业" sub={<span className="mono">02:30 BASIC → 03:30 STANDARD → 04:00 REPORT → 04:15 REGISTRY · READ-ONLY</span>} />
       <div className="grid g-2">
         <RunCard name="BASIC" title="基础巡检" run={runs.basic} />
         <RunCard name="STANDARD" title="标准巡检" run={runs.standard} />

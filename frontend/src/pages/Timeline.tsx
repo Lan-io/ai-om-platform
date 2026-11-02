@@ -37,7 +37,7 @@ export default function Timeline() {
         <Loader />
       ) : (
         <div className="page">
-          <PageHead code={`03 / TIMELINE · ${dates[0]} → ${data.end}`} title="历史时间线" sub="所有曲线、柱与矩阵均可点击，切换驾驶舱日期或下钻到单台设备当日档案">
+          <PageHead code={`03 / TIMELINE · ${dates[0]} → ${data.end}`} title="历史时间线" sub={<span className="mono">CLICK ANY POINT → THAT DAY</span>}>
             <Seg<number>
               options={[14, 30, 60, 90].map((n) => ({ key: n, label: `${n} 天` }))}
               value={days}
