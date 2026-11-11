@@ -7,6 +7,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-160: Cockpit v3 polish + system architecture module (2026-11-02)
+
+- **Fixed**: hover tooltips (device status strip, fleet tiles, charts, gantt) were offset from the cursor:
+  `position: fixed` resolved against the animated `.page`. The tip now portals to `<body>`; restyled to the theme.
+- **Changed**: overview re-laid out: KPI tiles carry small graphics (device cell bars, P0–P3 stack, load meters,
+  signal lamps); the 30-day trend row no longer leaves dead space (change panel follows the chart height and
+  scrolls); recommendations read in two columns; the duplicate severity panel is gone.
+- **Changed**: less prose: landing subtitle / description / "how it works" paragraph removed, demo note moved into
+  the DEMO badge tooltip, page subtitles shortened. Landing adds a 30-day healthy-rate strip; rail shows the
+  nightly chain for the selected day.
+- **Added**: module `05 系统架构` (`/deck/arch`, key `5`): 20 real components / 22 paths (scheduler → SSH →
+  vendors / profiles → parsers → raw/ data/ → analysis → report / registration → index → API → UI, plus the
+  sanitize → gate → cloud demo chain); packets on one rAF loop, phase replay, live per-component readouts.
+  Landing entry: animated AION core.
+- **Added**: fonts (OFL): Smiley Sans subset renamed "AION Display" for headlines (`frontend/tools/subset_display_font.py`),
+  Oxanium for readouts. Licenses in `frontend/src/assets/fonts/`.
+- **Added**: `deploy/cloud-demo/` v3 preview on `:8443` (`aion-cockpit-v3.service` → `127.0.0.1:8768`, same gate);
+  fail2ban jail covers 8443. Boundary: frontend + deploy only; no API, collection, rule or threshold change.
+- **Verified**: `npm run build`, pytest, pyright, markdown lint; headless Chrome sweep of every route (dark / light,
+  1600 / 1100 / 390 px), no console errors, map at display refresh rate.
+
 ### LAN-157: H3C releases with no current-alarm command (2026-11-01)
 
 - **Finding**: S5120-EI 2202 / S5120-SI 1513 / S5130S-HI R612x–R63xx manuals have no current-alarm command

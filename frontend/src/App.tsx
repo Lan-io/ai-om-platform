@@ -12,6 +12,7 @@ const Risks = lazy(() => import("./pages/Risks"));
 const Timeline = lazy(() => import("./pages/Timeline"));
 const Operations = lazy(() => import("./pages/Operations"));
 const Device = lazy(() => import("./pages/Device"));
+const Architecture = lazy(() => import("./pages/Architecture"));
 
 function NotFound() {
   return (
@@ -38,6 +39,7 @@ export default function App() {
             <Route path="/deck/timeline" element={<Timeline />} />
             <Route path="/deck/ops" element={<Operations />} />
             <Route path="/deck/device/:id" element={<Device />} />
+            <Route path="/deck/arch" element={<Architecture />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

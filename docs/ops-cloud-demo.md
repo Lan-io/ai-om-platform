@@ -149,6 +149,22 @@ npm ci
 AION_BASE=/aion/ npm run build
 ```
 
+## 并行预览实例（LAN-160）
+
+新版前端先以独立端口并行上线，与现存 `:443` 演示共存，确认后再决定是否替换：
+
+| 项 | `:443` 现存演示 | `:8443` v3 预览 |
+| --- | --- | --- |
+| 程序包 | `/opt/aion/app` | `/opt/aion/app-v3`（同样方式打包） |
+| 驾驶舱服务 | `aion-cockpit.service` → `127.0.0.1:8766` | `aion-cockpit-v3.service` → `127.0.0.1:8768` |
+| 数据根 | `/srv/aion-demo/current` | `/srv/aion-demo-v3/current`（同一批脱敏数据的副本，索引用 v3 程序重建） |
+| nginx | `nginx-aion-demo.conf` | `nginx-aion-demo-v3.conf`（依赖前者定义的限流区，同一证书） |
+| 门禁 | `aion-gate.service` `:8767` | **同一个**门禁服务：同一门禁码、同一锁定状态 |
+
+开放端口：`ufw allow 8443/tcp`，云安全组同样放行；fail2ban `aion-gate` 监狱的 `port` 含 `8443`。
+Cookie 按主机名生效，在任一端口登录后另一端口同样有效。替换或下线时删除 v3 的站点、单元与目录即可，
+不影响 `:443`。
+
 ## 更新演示数据
 
 在采集机重新执行第一步，生成到新目录，校验通过后整体替换云端目录。服务按请求读取文件，不必重启。

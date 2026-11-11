@@ -5,10 +5,10 @@ import type { FleetPayload, RiskRow, TimelinePayload } from "../api/types";
 import { Columns, Gauge, HBars, LineChart, StackBar } from "../components/charts/Charts";
 import { TileBoard } from "../components/Fleetviz";
 import { Shell } from "../components/Shell";
-import { Empty, ErrorNote, Kpi, Loader, PageHead, Panel, SecHead, Sev, StatusPill, loadTone } from "../components/ui";
+import { CellBar, Empty, ErrorNote, Kpi, Loader, MiniMeters, MiniStack, PageHead, Panel, SecHead, Sev, StatusPill, loadTone } from "../components/ui";
 import { OUTCOME_COLOR, SEV_COLOR, STATUS_COLOR, fleetTotals } from "../lib/fleet";
-import { bytes, duration, num, pct, signed, timeOf, weekday } from "../lib/format";
-import { DAY_RISK_LABEL, STATUS_LABEL, STATUS_ORDER, codeLabel, dayRiskTone } from "../lib/status";
+import { bytes, devNo, duration, num, pct, signed, timeOf, weekday } from "../lib/format";
+import { DAY_RISK_LABEL, STATUS_LABEL, STATUS_ORDER, asStatus, codeLabel, dayRiskTone } from "../lib/status";
 import { useDeck } from "../state";
 
 export default function Overview() {
@@ -57,6 +57,8 @@ function Body({
   const tone = dayRiskTone(a?.risk_level);
   const toneVar = { critical: "var(--st-critical)", high: "var(--st-warning)", medium: "var(--st-medium)", low: "var(--st-healthy)", none: "var(--ink)" }[tone] ?? "var(--ink)";
   const c = a?.counts ?? {};
+  const sev: Record<string, number> = {};
+  (a?.charts?.severity ?? []).forEach((s) => (sev[s.key] = s.value ?? 0));
   const noData = !fleet.day.data_present && !fleet.day.reports_present;
 
   if (noData) {
@@ -74,9 +76,9 @@ function Body({
         code={`00 / OVERVIEW · ${date} ${weekday(date)}`}
         title="全网态势"
         sub={
-          a
-            ? `日报生成于 ${a.generated_at ?? "—"} · 健康设备率与风险按 docs/reporting.md 规则计算，本页只读呈现`
-            : "该日无 analysis.json：仅展示采集落盘数据，不计算风险"
+          <span className="mono">
+            {a ? `REPORT ${timeOf(a.generated_at)} · RULE ENGINE · READ-ONLY` : "NO ANALYSIS · 仅展示采集落盘数据"}
+          </span>
         }
       >
         <StatusPill status={fleet.day.day_status} solid />
@@ -133,32 +135,76 @@ function Body({
 
       <div className="grid g-12">
         <div className="span-12 col" style={{ gap: 14 }}>
-          <div className="kpis">
-            <Kpi label="资产 INVENTORY" value={fleet.day.counts.inventory_total ?? "—"} sub={`${t.vendors.map(([v, n]) => `${v} ${n}`).join(" · ")}`} to={link("/deck/fleet")} />
-            <Kpi label="已巡检 INSPECTED" value={fleet.day.counts.inspected ?? "—"} unit={`/${fleet.day.counts.inventory_total ?? "—"}`} sub={`尝试 ${fleet.day.counts.attempted ?? "—"} 台`} />
-            <Kpi label="采集失败 FAILED" value={c.fail_devices ?? fleet.day.counts.failed ?? 0} status={(c.fail_devices ?? 0) > 0 ? "collect_failed" : undefined} sub={`未运行 ${fleet.day.counts.not_run ?? 0}`} to={link("/deck/ops")} />
-            <Kpi label="风险设备 AT RISK" value={c.risk_devices ?? fleet.day.counts.risk_total ?? "—"} status={(c.risk_devices ?? 0) > 0 ? "warning" : undefined} sub={`P0–P2 ${fleet.day.counts.high_risk ?? "—"} · P3 ${fleet.day.counts.info ?? "—"}`} to={link("/deck/risks")} />
-          </div>
-          <div className="kpis">
+          <div className="kpis kpis-instr">
             <Kpi
-              label="告警设备"
-              value={c.alarm_devices ?? t.alarmDevices}
-              status={t.alarmUnevaluated > 0 && !(c.alarm_devices ?? t.alarmDevices) ? "parse_warning" : undefined}
-              sub={`活跃告警 ${t.alarmsActive} 条${t.alarmUnevaluated ? ` · 未评估 ${t.alarmUnevaluated} 台` : ""}`}
+              label="巡检覆盖 COVERAGE"
+              value={fleet.day.counts.inspected ?? "—"}
+              unit={`/${fleet.day.counts.inventory_total ?? "—"}`}
+              to={link("/deck/fleet")}
+              viz={
+                <CellBar
+                  title="每格一台设备，颜色为当日状态"
+                  cells={fleet.devices.map((d) => ({
+                    key: d.device_id,
+                    color: STATUS_COLOR[asStatus(d.status)],
+                    title: `${d.hostname ?? d.device_id} · ${STATUS_LABEL[asStatus(d.status)]}`,
+                  }))}
+                />
+              }
+              sub={<span className="mono">{t.vendors.map(([v, n]) => `${v} ${n}`).join(" · ")}</span>}
             />
-            <Kpi label="资源超阈" value={c.resource_high ?? 0} status={(c.resource_high ?? 0) > 0 ? "warning" : undefined} sub={`均值 CPU ${pct(t.avgCpu, 1)} · MEM ${pct(t.avgMem, 1)}`} />
-            <Kpi label="NTP 未同步" value={c.ntp_unsync ?? t.ntpUnsync.length} status={(c.ntp_unsync ?? 0) > 0 ? "info" : undefined} sub="时钟可信度" />
-            <Kpi label="配置变更" value={c.backup_changed ?? t.backupChanged.length} status={(c.backup_changed ?? 0) > 0 ? "warning" : undefined} sub={`缺失 ${c.backup_missing ?? 0} · ${bytes(t.backupBytes)}`} />
-            <Kpi label="解析待确认" value={c.parse_warning_devices ?? 0} status={(c.parse_warning_devices ?? 0) > 0 ? "parse_warning" : undefined} sub={`${a?.parse_warnings?.length ?? 0} 条提示`} />
+            <Kpi
+              label="风险设备 AT RISK"
+              value={c.risk_devices ?? fleet.day.counts.risk_total ?? "—"}
+              unit=" 台"
+              status={(c.risk_devices ?? 0) > 0 ? "warning" : undefined}
+              to={link("/deck/risks")}
+              viz={<MiniStack segments={["P0", "P1", "P2", "P3"].map((k) => ({ key: k, label: k, value: sev[k] ?? 0, color: SEV_COLOR[k] }))} />}
+            />
+            <Kpi
+              label="告警设备 ALARMS"
+              value={c.alarm_devices ?? t.alarmDevices}
+              unit=" 台"
+              status={t.alarmUnevaluated > 0 && !(c.alarm_devices ?? t.alarmDevices) ? "parse_warning" : undefined}
+              viz={
+                <CellBar
+                  title="每格一台设备：橙 = 有活跃告警，紫 = 告警未评估"
+                  cells={fleet.devices.map((d) => ({
+                    key: d.device_id,
+                    color:
+                      (d.alarms?.active_count ?? 0) > 0
+                        ? "var(--st-warning)"
+                        : d.alarms?.outcome === "unevaluated"
+                          ? "var(--st-parse)"
+                          : "var(--st-nodata)",
+                    title: `${d.hostname ?? d.device_id} · ${d.alarms?.active_count ?? 0} 条`,
+                  }))}
+                />
+              }
+              sub={<span className="mono">ACTIVE {t.alarmsActive}{t.alarmUnevaluated ? ` · 未评估 ${t.alarmUnevaluated}` : ""}</span>}
+            />
+            <Kpi
+              label="资源 LOAD"
+              value={c.resource_high ?? 0}
+              unit=" 超阈"
+              status={(c.resource_high ?? 0) > 0 ? "warning" : undefined}
+              viz={
+                <MiniMeters
+                  rows={[
+                    { key: "cpu", label: "CPU", value: t.avgCpu, tone: loadTone(t.avgCpu), text: pct(t.avgCpu, 1) },
+                    { key: "mem", label: "MEM", value: t.avgMem, tone: loadTone(t.avgMem), text: pct(t.avgMem, 1) },
+                  ]}
+                />
+              }
+            />
+            <div className="kpi kpi-lamps">
+              <span className="label">信号 SIGNALS</span>
+              <Lamp label="采集失败" n={c.fail_devices ?? fleet.day.counts.failed ?? 0} s="collect_failed" to={link("/deck/ops")} />
+              <Lamp label="NTP 未同步" n={c.ntp_unsync ?? t.ntpUnsync.length} s="info" />
+              <Lamp label="配置变更" n={c.backup_changed ?? t.backupChanged.length} s="warning" />
+              <Lamp label="解析待确认" n={c.parse_warning_devices ?? 0} s="parse_warning" />
+            </div>
           </div>
-          <div className="grid g-2">
-            <Panel idx="A2" title="风险分级" meta={<span>SEVERITY</span>}>
-              {a ? (
-                <StackBar segments={(a.charts?.severity ?? []).map((s) => ({ key: s.key, label: s.label, value: s.value, color: SEV_COLOR[s.key] ?? "var(--ink-3)" }))} />
-              ) : (
-                <Empty title="NO ANALYSIS" hint="该日无日报" />
-              )}
-            </Panel>
             <Panel idx="A3" title="设备结论" meta={<span>OUTCOME</span>}>
               {a ? (
                 <StackBar segments={(a.charts?.outcome ?? []).map((s) => ({ key: s.key, label: s.label, value: s.value, color: OUTCOME_COLOR[s.key] ?? "var(--ink-3)" }))} />
@@ -166,7 +212,6 @@ function Body({
                 <Empty title="NO ANALYSIS" hint="该日无日报" />
               )}
             </Panel>
-          </div>
         </div>
       </div>
 
@@ -210,13 +255,18 @@ function Body({
             <div className="skeleton" style={{ height: 320 }} />
           )}
         </Panel>
-        <Panel idx="B2" title="较前日变化" meta={<span>vs {a?.trend?.previous_date ?? "—"}</span>} className="span-4" flush>
+        <Panel idx="B2" title="较前日变化" meta={<span>vs {a?.trend?.previous_date ?? "—"}</span>} className="span-4 fit" flush>
           {a?.trend?.available ? (
             <div className="delta">
               <div className="delta-head">
                 <DeltaCount label="新增" s="new" n={a.trend.counts?.new ?? 0} />
                 <DeltaCount label="持续" s="continuing" n={a.trend.counts?.continuing ?? 0} />
                 <DeltaCount label="消失" s="resolved" n={a.trend.counts?.resolved ?? 0} />
+              </div>
+              <div className="delta-bar" aria-hidden>
+                {(["new", "continuing", "resolved"] as const).map((k) => (
+                  <i key={k} data-s={k} style={{ flex: a.trend?.counts?.[k] ?? 0 }} />
+                ))}
               </div>
               <DeltaList title="新增" rows={a.trend.new ?? []} s="new" link={link} />
               <DeltaList title="今日消失" rows={a.trend.resolved ?? []} s="resolved" link={link} />
@@ -262,32 +312,55 @@ function Body({
       </div>
 
       <SecHead idx="03" title="物理层与采集面" en="PLANT & PIPELINE" />
-      <div className="kpis">
-        <Kpi label="接口 UP" value={num(t.ifUp)} unit={`/${num(t.ifTotal)}`} sub={`Down ${num(t.ifDown)} · Admin ${num(t.ifAdmin)}`} />
-        <Kpi label="电源模块" value={t.psuPresent} unit={`/${t.psuCount}`} sub="在位 / 槽位" />
-        <Kpi label="风扇" value={t.fanPresent} unit={`/${t.fanCount}`} sub="在位 / 槽位" />
-        <Kpi label="温度传感器" value={t.sensors} sub={t.tempHot ? `最高 ${t.tempMax}°C · ${t.tempHot.device_id}` : "—"} />
-        <Kpi label="日志 24h" value={num(t.logs24h)} sub={`Trap ${num(t.traps)}`} />
-        <Kpi label="堆叠/集群" value={t.stacks} sub="多成员设备" />
-        <Kpi label="命令成功" value={t.cmdOk} unit={`/${t.cmdTotal}`} sub={`原始输出 ${bytes(t.rawBytes)}`} to={link("/deck/ops")} />
+      <div className="kpis kpis-plant">
+        <Kpi
+          label="接口 UP"
+          value={num(t.ifUp)}
+          unit={`/${num(t.ifTotal)}`}
+          viz={<MiniStack segments={[
+            { key: "up", label: "UP", value: t.ifUp, color: "var(--st-healthy)" },
+            { key: "down", label: "DOWN", value: t.ifDown, color: "var(--ink-3)" },
+            { key: "adm", label: "ADM", value: t.ifAdmin, color: "var(--ink-4)" },
+          ]} />}
+        />
+        <Kpi
+          label="电源 PSU"
+          value={t.psuPresent}
+          unit={`/${t.psuCount}`}
+          viz={<CellBar title="每格一个电源槽位" cells={Array.from({ length: t.psuCount }, (_, i) => ({ key: `p${i}`, color: i < t.psuPresent ? "var(--st-healthy)" : "var(--st-nodata)" }))} />}
+        />
+        <Kpi
+          label="风扇 FAN"
+          value={t.fanPresent}
+          unit={`/${t.fanCount}`}
+          viz={<CellBar title="每格一个风扇槽位" cells={Array.from({ length: t.fanCount }, (_, i) => ({ key: `f${i}`, color: i < t.fanPresent ? "var(--st-healthy)" : "var(--st-nodata)" }))} />}
+        />
+        <Kpi label="温度 TEMP" value={t.tempMax ?? "—"} unit={t.tempMax !== null ? "°C 最高" : undefined} sub={<span className="mono">{t.sensors} SENSORS{t.tempHot ? ` · ${devNo(t.tempHot.device_id)}` : ""}</span>} />
+        <Kpi label="日志 24H" value={num(t.logs24h)} sub={<span className="mono">TRAP {num(t.traps)} · STACK {t.stacks}</span>} />
+        <Kpi
+          label="命令 CMD"
+          value={t.cmdOk}
+          unit={`/${t.cmdTotal}`}
+          to={link("/deck/ops")}
+          viz={<MiniMeters rows={[{ key: "ok", label: "OK", value: t.cmdOk, max: t.cmdTotal || 1, tone: "var(--st-healthy)", text: bytes(t.rawBytes) }]} />}
+        />
       </div>
 
-      <div className="grid g-12">
-        <Panel idx="C1" title="处置建议" meta={<span>{a?.recommendations?.length ?? 0} 条 · 来自日报</span>} className="span-7" flush>
-          {a?.recommendations?.length ? (
-            <ol className="recs">
-              {a.recommendations.map((r, i) => (
-                <li key={i}>
-                  <span className="mono">{String(i + 1).padStart(2, "0")}</span>
-                  <span>{r}</span>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <Empty title="NO ACTION" hint="今日无处置建议" />
-          )}
-        </Panel>
-        <div className="span-5 col" style={{ gap: 14 }}>
+      <Panel idx="C1" title="处置建议" meta={<span>{a?.recommendations?.length ?? 0} 条 · 来自日报</span>} flush>
+        {a?.recommendations?.length ? (
+          <ol className="recs recs-2col">
+            {a.recommendations.map((r, i) => (
+              <li key={i}>
+                <span className="mono">{String(i + 1).padStart(2, "0")}</span>
+                <span>{r}</span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <Empty title="NO ACTION" hint="今日无处置建议" />
+        )}
+      </Panel>
+      <div className="grid g-2">
           <Panel idx="C2" title="配置备份" meta={<span>BACKUP</span>}>
             <p style={{ fontSize: 12.5, lineHeight: 1.7 }}>{a?.backup_summary || "无日报备份摘要"}</p>
             {t.backupChanged.length > 0 && (
@@ -318,14 +391,13 @@ function Body({
               })}
             </div>
           </Panel>
-          {a?.clock_unreliable_note && (
-            <div className="note" data-s="info">
-              <b>时钟</b>
-              <span>{a.clock_unreliable_note}</span>
-            </div>
-          )}
-        </div>
       </div>
+      {a?.clock_unreliable_note && (
+        <div className="note" data-s="info">
+          <b>时钟</b>
+          <span>{a.clock_unreliable_note}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -411,6 +483,25 @@ function Brief({ fleet, healthDelta }: { fleet: FleetPayload; healthDelta: numbe
   );
 }
 
+function Lamp({ label, n, s, to }: { label: string; n: number; s: string; to?: string }) {
+  const body = (
+    <>
+      <i className="lamp-led" aria-hidden />
+      <span className="lamp-k">{label}</span>
+      <b className="lamp-v">{n}</b>
+    </>
+  );
+  return to ? (
+    <Link to={to} className="lamp" data-s={s} data-on={n > 0 || undefined}>
+      {body}
+    </Link>
+  ) : (
+    <span className="lamp" data-s={s} data-on={n > 0 || undefined}>
+      {body}
+    </span>
+  );
+}
+
 function DeltaCount({ label, n, s }: { label: string; n: number; s: string }) {
   return (
     <div data-s={s}>
@@ -429,7 +520,7 @@ function DeltaList({ title, rows, s, link }: { title: string; rows: RiskRow[]; s
       <div className="label" style={{ padding: "8px 14px 4px" }}>
         {title} · {rows.length}
       </div>
-      {rows.slice(0, 8).map((r, i) => (
+      {rows.map((r, i) => (
         <Link key={i} to={link(`/deck/device/${r.device_id}`)} className="delta-row" data-s={s}>
           <Sev level={r.severity} />
           <span className="ellipsis grow">
@@ -438,7 +529,6 @@ function DeltaList({ title, rows, s, link }: { title: string; rows: RiskRow[]; s
           </span>
         </Link>
       ))}
-      {rows.length > 8 && <div className="label" style={{ padding: "6px 14px" }}>+{rows.length - 8} 条，见风险台账</div>}
     </div>
   );
 }

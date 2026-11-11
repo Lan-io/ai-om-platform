@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, useResource } from "../api/client";
-import type { FleetPayload } from "../api/types";
+import type { FleetPayload, TimelinePayload } from "../api/types";
+import { useTip } from "../components/charts/hooks";
 import { Rack, groupByRole } from "../components/Fleetviz";
 import { BrandMark, CountUp, DatasetBadge } from "../components/ui";
+import { AionCore } from "../components/AionCore";
+import { nightlyChain } from "../lib/chain";
 import { fleetTotals } from "../lib/fleet";
 import { bytes, duration, num, timeOf, weekday } from "../lib/format";
 import { DAY_RISK_LABEL, dayRiskTone } from "../lib/status";
@@ -51,7 +54,6 @@ export default function Landing() {
   const shown = latest ?? date;
   const runs = data?.runs;
   const dayRow = days.find((d) => d.date === shown);
-  const regWithheld = dayRow?.withheld_exports?.includes("registration.xlsx") ?? false;
   const totals = useMemo(() => (data ? fleetTotals(data) : null), [data]);
 
   return (
@@ -95,7 +97,6 @@ export default function Landing() {
             <span className="l-title-main">
               网络运维驾驶舱<i className="l-cursor" aria-hidden />
             </span>
-            <span className="l-title-sub">从全网健康设备率，到每一个端口。</span>
           </h1>
           <p className="l-en mono">
             {["MULTI-VENDOR", "READ-ONLY", "OFFLINE", "NO MODEL AT RUNTIME"].map((t, i, all) => (
@@ -104,10 +105,6 @@ export default function Landing() {
                 {i < all.length - 1 && <i aria-hidden>/</i>}
               </span>
             ))}
-          </p>
-          <p className="l-desc">
-            每天 02:30 基础巡检、03:30 标准巡检落盘的结构化数据、日报与配置备份，汇成一张可追溯的作战图；
-            下钻到单台设备的电源、风扇、温度、接口与日志。
           </p>
           <div className="l-cta">
             <Link to={link("/deck", shown)} className="l-enter">
@@ -123,11 +120,12 @@ export default function Landing() {
             </span>
           </div>
 
+          <Pulse date={shown} />
+
           <ol className="l-pipe" aria-label="每日流水线">
-            <PipeStep at="02:30" k="BASIC" name="基础巡检" done={Boolean(runs?.basic)} actual={runs?.basic ? timeOf(runs.basic.started_at) : undefined} />
-            <PipeStep at="03:30" k="STANDARD" name="标准巡检" done={Boolean(runs?.standard)} actual={runs?.standard ? timeOf(runs.standard.started_at) : undefined} />
-            <PipeStep at="04:00" k="REPORT" name="日报" done={Boolean(a)} actual={a ? timeOf(a.generated_at) : undefined} />
-            <PipeStep at="04:15" k="REGISTRY" name="登记表 · 索引" done={Boolean(dayRow?.has_registration_xlsx) || regWithheld} note={regWithheld ? "演示不发布" : undefined} />
+            {nightlyChain(data, dayRow).map((s) => (
+              <PipeStep key={s.key} at={s.at} k={s.en} name={s.name} done={s.done} actual={s.actual} note={s.note} />
+            ))}
           </ol>
 
           <div className="l-readouts">
@@ -163,37 +161,17 @@ export default function Landing() {
       </main>
 
       <section className="l-how" aria-label="平台如何工作">
-        <div className="l-how-hd">
-          <span className="mono l-how-idx">[ HOW IT WORKS ]</span>
-          <h2>每天一次，从设备到结论</h2>
-          <p>
-            采集机在凌晨用只读账号登录每台设备，执行固定的查看命令；原始输出被解析成结构化记录，再由规则引擎打分、定级、给出处置建议。
-            全程不改设备配置，也不调用模型。下面是 {shown} 这一天的实际数字。
-          </p>
-        </div>
+        <Link to={link("/deck/arch", shown)} className="l-core" aria-label="查看系统架构">
+          <AionCore />
+          <span className="l-core-cap">
+            <span className="mono l-how-idx">[ SYSTEM MAP ]</span>
+            <b>系统架构</b>
+            <span className="mono l-core-go">ENTER ↗</span>
+          </span>
+        </Link>
         <ol className="l-how-flow">
-          <HowStep
-            idx="01"
-            en="COLLECT"
-            title="只读采集"
-            value={totals?.cmdTotal}
-            unit="条命令"
-            lines={[
-              `${totals?.devices ?? "—"} 台设备 · ${vendors.length} 家厂商`,
-              `原始输出 ${totals ? bytes(totals.rawBytes) : "—"} · SSH 只读账号`,
-            ]}
-          />
-          <HowStep
-            idx="02"
-            en="PARSE"
-            title="结构化解析"
-            value={totals?.ifTotal}
-            unit="个接口"
-            lines={[
-              `${totals?.sensors ?? "—"} 个温度传感器 · ${totals?.psuCount ?? "—"} 个电源 · ${totals?.fanCount ?? "—"} 个风扇`,
-              `${a?.counts?.parse_warning_devices ?? 0} 台设备有解析待确认项`,
-            ]}
-          />
+          <HowStep idx="01" en="COLLECT" title="只读采集" value={totals?.cmdTotal} unit="条命令" line={`${totals?.devices ?? "—"} DEV · ${vendors.length} VENDORS · ${totals ? bytes(totals.rawBytes) : "—"}`} />
+          <HowStep idx="02" en="PARSE" title="结构化解析" value={totals?.ifTotal} unit="个接口" line={`${totals?.sensors ?? "—"} TEMP · ${totals?.psuCount ?? "—"} PSU · ${totals?.fanCount ?? "—"} FAN`} />
           <HowStep
             idx="03"
             en="ANALYZE"
@@ -201,21 +179,9 @@ export default function Landing() {
             value={a?.risks?.length}
             unit="条风险"
             tone={a?.risks?.length ? "warn" : undefined}
-            lines={[
-              a
-                ? `健康设备率 ${typeof a.healthy_rate === "number" ? `${a.healthy_rate}%` : "—"} · 等级 ${DAY_RISK_LABEL[a.risk_level ?? ""] ?? a.risk_level ?? "—"}`
-                : "该日尚无日报",
-              `${a?.recommendations?.length ?? 0} 条处置建议 · 不调用模型`,
-            ]}
+            line={a ? `${typeof a.healthy_rate === "number" ? `${a.healthy_rate}%` : "—"} HEALTHY · LEVEL ${DAY_RISK_LABEL[a.risk_level ?? ""] ?? a.risk_level ?? "—"}` : "NO REPORT"}
           />
-          <HowStep
-            idx="04"
-            en="PRESENT"
-            title="呈现与追溯"
-            value={dayCount}
-            unit="天可回溯"
-            lines={["日报 · 登记表 · 驾驶舱", "历史任意一天可下钻到单台设备"]}
-          />
+          <HowStep idx="04" en="PRESENT" title="呈现与追溯" value={dayCount} unit="天可回溯" line="REPORT · REGISTRY · COCKPIT" />
         </ol>
       </section>
 
@@ -251,7 +217,7 @@ function HowStep({
   title,
   value,
   unit,
-  lines,
+  line,
   tone,
 }: {
   idx: string;
@@ -259,7 +225,7 @@ function HowStep({
   title: string;
   value: number | null | undefined;
   unit: string;
-  lines: string[];
+  line: string;
   tone?: "warn";
 }) {
   return (
@@ -275,9 +241,7 @@ function HowStep({
         </b>
         <span>{unit}</span>
       </div>
-      {lines.map((line) => (
-        <p key={line}>{line}</p>
-      ))}
+      <p className="mono">{line}</p>
     </li>
   );
 }
@@ -302,6 +266,65 @@ function SpecCell({ k, v, s }: { k: string; v: string; s: string }) {
       <span className="label">{k}</span>
       <span className="num spec-v">{v}</span>
       <span className="spec-s">{s}</span>
+    </div>
+  );
+}
+
+const TONE_VAR: Record<string, string> = {
+  critical: "var(--st-critical)",
+  high: "var(--st-warning)",
+  medium: "var(--st-medium)",
+  low: "var(--st-healthy)",
+};
+
+/** 30 days of healthy-device rate as a bar strip; a bar opens that day in the cockpit. */
+function Pulse({ date }: { date: string }) {
+  const { link } = useDeck();
+  const timeline = useResource<TimelinePayload>(api.timeline(date, 30));
+  const tip = useTip();
+  const series = timeline.data?.series ?? [];
+  const rated = series.filter((s) => typeof s.healthy_rate === "number");
+  const avg = rated.length ? Math.round(rated.reduce((a, s) => a + (s.healthy_rate ?? 0), 0) / rated.length) : null;
+  return (
+    <div className="l-pulse">
+      <div className="l-pulse-hd">
+        <span className="label">30D · 健康设备率</span>
+        <span className="label">
+          AVG <b className="num">{avg ?? "—"}%</b>
+        </span>
+      </div>
+      <div className="l-pulse-bars">
+        {(series.length ? series : Array.from({ length: 30 }, (_, i) => ({ date: `${i}`, has_analysis: false }) as never)).map(
+          (s: TimelinePayload["series"][number], i: number) => {
+            const r = typeof s.healthy_rate === "number" ? s.healthy_rate : null;
+            const tone = TONE_VAR[dayRiskTone(s.risk_level)] ?? "var(--ink-3)";
+            const body = <i style={{ height: r === null ? "6%" : `${Math.max(8, r)}%`, background: r === null ? "var(--line-2)" : tone, animationDelay: `${i * 22}ms` }} />;
+            return s.has_analysis ? (
+              <Link
+                key={s.date}
+                to={link("/deck", s.date)}
+                data-cur={s.date === date || undefined}
+                onMouseMove={(e) =>
+                  tip.show(
+                    e,
+                    <div>
+                      <div className="label">{s.date} {weekday(s.date)}</div>
+                      <div className="row"><span>健康设备率</span><b>{r === null ? "—" : `${r}%`}</b></div>
+                      <div className="row"><span>风险等级</span><b>{DAY_RISK_LABEL[s.risk_level ?? ""] ?? s.risk_level ?? "—"}</b></div>
+                    </div>,
+                  )
+                }
+                onMouseLeave={tip.hide}
+              >
+                {body}
+              </Link>
+            ) : (
+              <span key={s.date}>{body}</span>
+            );
+          },
+        )}
+      </div>
+      {tip.node}
     </div>
   );
 }

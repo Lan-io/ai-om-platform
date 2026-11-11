@@ -19,6 +19,9 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **LAN-111** (In Progress): daily tasks must not leave a console window that Enter could rerun.
   Reproduce with a fake `AI-OM-TEST-*` task only, then hide the window in the four registration
   snippets; exit codes and logs unchanged. Registered production tasks are not touched in this ticket.
+- **LAN-160** (In Review): cockpit v3 polish (layout, tooltip fix, less prose, fonts) + `05 系统架构` module;
+  parallel cloud preview on `:8443` (same gate). Frontend + `deploy/cloud-demo/` only. Next: owner review, then
+  decide whether v3 replaces the `:443` demo.
 - **Queued** (handoff notes in each Linear ticket): LAN-158 demo refresh + health check (Backlog).
   Phase 7 LAN-75–78 wait for Phase 6.
 

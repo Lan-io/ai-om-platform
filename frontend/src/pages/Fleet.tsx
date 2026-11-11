@@ -223,7 +223,7 @@ export default function Fleet() {
         <Loader />
       ) : (
         <div className="page">
-          <PageHead code={`01 / FLEET · ${date}`} title="设备群" sub={`共 ${devices.length} 台 · 当前筛选 ${rows.length} 台 · 点击任一行进入设备档案`}>
+          <PageHead code={`01 / FLEET · ${date}`} title="设备群" sub={<span className="mono">{`${rows.length} / ${devices.length} DEVICES · CLICK ROW → DOSSIER`}</span>}>
             <Seg<View> options={[{ key: "table", label: "表格" }, { key: "tiles", label: "面板" }]} value={view} onChange={setView} />
           </PageHead>
           <div className="filters">
