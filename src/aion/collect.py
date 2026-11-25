@@ -11,7 +11,13 @@ from typing import Any, Callable
 
 from aion.cli_reject import cli_rejected_message as _cli_rejected_message
 from aion.config import ConfigError, known_hosts_path, load_settings, resolve_data_root
-from aion.inventory import InventoryError, get_device, load_inventory, resolve_device_ssh_key
+from aion.inventory import (
+    InventoryError,
+    get_device,
+    load_inventory,
+    resolve_device_ssh_key,
+    resolve_legacy_algorithms,
+)
 from aion.paths import (
     backups_device_file,
     command_to_filename,
@@ -80,6 +86,9 @@ def _ssh_client_kwargs(
         raise InventoryError(
             f"Device {device_id} ssh_port is not an integer: {device.get('ssh_port')!r}"
         ) from exc
+    allow_legacy = resolve_legacy_algorithms(
+        device, bool(ssh_cfg.get("allow_legacy_algorithms", True))
+    )
     try:
         return {
             "host": device["management_ip"],
@@ -93,7 +102,7 @@ def _ssh_client_kwargs(
             "max_retries": int(ssh_cfg.get("max_retries", 3)),
             "retry_interval": float(ssh_cfg.get("retry_interval", 2)),
             "max_more_pages": int(ssh_cfg.get("max_more_pages", 5000)),
-            "allow_legacy_algorithms": bool(ssh_cfg.get("allow_legacy_algorithms", True)),
+            "allow_legacy_algorithms": allow_legacy,
             "known_hosts_path": known_hosts_path(settings),
         }
     except (TypeError, ValueError) as exc:

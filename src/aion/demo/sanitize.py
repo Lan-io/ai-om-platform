@@ -37,6 +37,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from aion.analysis.backup_continuity import redact_change_summary
 from aion.demo import DEMO_MANIFEST
 
 _DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -286,6 +287,9 @@ def sanitize_text(text: str, plan: Plan) -> str:
         out = pattern.sub(_mask_account, out)
     out = _OWNER_NOTICE.sub(DEMO_OWNER_NOTICE, out)
     out = _PHONE_CTX.sub(lambda m: m.group(1) + "***", out)
+    # backup_change_summary snippets written before snippet redaction may hold a
+    # plaintext community / password line (analysis.json, cockpit deck, report HTML).
+    out = redact_change_summary(out)
     return out
 
 

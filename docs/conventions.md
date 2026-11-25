@@ -108,7 +108,8 @@ cleanup 不检查。
   为准。
 - 脚本必须可独立命令行运行，并返回明确成功/失败状态
 - **会话层**：自研 Paramiko 客户端（`src/aion/ssh/`）。**不引入 Netmiko。** 主机密钥默认校验 `~/.ssh/known_hosts`（匹配继续 /
-  不匹配拒绝 / 未知 TOFU 追加）。legacy 算法按连接启用，不改 Transport 类首选列表。见 `docs/ops-ssh-hostkeys.md`。
+  不匹配拒绝 / 未知 TOFU 追加）。legacy 算法按连接启用，不改 Transport 类首选列表；设备可用可选布尔字段 `legacy_algorithms` 覆盖全局
+  `ssh.allow_legacy_algorithms`。见 `docs/ops-ssh-hostkeys.md`。
 - **解析**：自研 parser。**不引入 ntc-templates**（三厂商输出差异大，该库覆盖不了本机机型）。
 
 ### CLI

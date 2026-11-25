@@ -7,6 +7,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security: fixes from the 2026-11-20 read-only review (2026-11-25, no Linear ticket)
+
+- **Fixed** (medium): `short_change_summary` snippets could carry plaintext SNMP community, `simple` password,
+  `password` / `key` / `secret` / `pre-shared` lines into `analysis.json`, report HTML, `registration.xlsx`, the
+  cockpit and the demo. Such snippet lines now read `敏感配置行已隐藏`; +/- counts and `normalize_backup_text`
+  equality unchanged (a changed community still counts as a change). Demo `sanitize_text` redacts stored summaries.
+- **Fixed** (low): the summary snippet is the first changed block; a later replace block no longer overwrites it.
+- **Fixed** (low): `report/renderer.py:bar_svg` HTML-escapes bar labels.
+- **Added** (hardening): optional per-device inventory boolean `legacy_algorithms` overrides
+  `ssh.allow_legacy_algorithms` (absent / null = global; non-bool rejected). Global default, settings example and
+  every inventory row unchanged, so production behaviour is the same. Unit tests only, no device contact.
+- **Accepted risk**: `react-router-dom` 6.30.6 open-redirect advisories need v7; not upgraded here (PROGRESS §5).
+- **Observed OK**: cockpit read-only WAL access: the 04:15 index rebuild ran fine on the new collector after the
+  2026-11-24 cutover. No code change.
+- **Verified**: `tests/test_security_review_20261125.py`; pytest, pyright 0 errors, markdown lint.
+
 ### chore: drop Droid (Factory.ai) (2026-11-25)
 
 - **Removed**: `droid-wiki/` (50 generated pages) and `.github/workflows/droid.yml` (`@droid` trigger). The team

@@ -36,6 +36,17 @@ STATUS_LABELS = {
 _SUMMARY_MAX = 80
 _SNIPPET_MAX = 40
 
+# Snippet text placed in analysis.json, the daily report, registration.xlsx and the
+# cockpit. A line that may carry a credential is replaced whole. Counts and the
+# changed/unchanged decision are untouched (``normalize_backup_text`` is separate).
+SENSITIVE_SNIPPET_PLACEHOLDER = "敏感配置行已隐藏"
+_SENSITIVE_LINE_RE = re.compile(
+    r"(?i)(?:community|password|passwd|secret|pre-shared|\bkey\b|-key\b|\bsimple\b)"
+)
+_SUMMARY_SNIPPET_RE = re.compile(
+    r"(较 \d{4}-\d{2}-\d{2}：\+\d+/-\d+ 行；)([^<\"\n]*)"
+)
+
 _MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*"
 _WEEKDAY = r"(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?![a-zA-Z])"
 
@@ -180,6 +191,31 @@ def _clip(text: str, limit: int) -> str:
     return compact[: limit - 1] + "…"
 
 
+def redact_snippet(line: str) -> str:
+    """Return ``line``, or a neutral placeholder if it may carry a secret."""
+    if _SENSITIVE_LINE_RE.search(line):
+        return SENSITIVE_SNIPPET_PLACEHOLDER
+    return line
+
+
+def redact_change_summary(text: str) -> str:
+    """Redact the snippet part of every ``较 …：+a/-r 行；<snippet>`` in ``text``.
+
+    Used on stored summaries (and rendered HTML) produced before snippet redaction.
+    """
+    if not text or "较 " not in text:
+        return text
+    return _SUMMARY_SNIPPET_RE.sub(
+        lambda m: m.group(1)
+        + (
+            SENSITIVE_SNIPPET_PLACEHOLDER
+            if _SENSITIVE_LINE_RE.search(m.group(2))
+            else m.group(2)
+        ),
+        text,
+    )
+
+
 def short_change_summary(prev_text: str, curr_text: str, prev_day: date) -> str:
     prev_lines = prev_text.splitlines()
     curr_lines = curr_text.splitlines()
@@ -192,15 +228,18 @@ def short_change_summary(prev_text: str, curr_text: str, prev_day: date) -> str:
             continue
         if tag in ("replace", "delete"):
             removed += i2 - i1
-            if not snippet and i1 < len(prev_lines):
-                snippet = prev_lines[i1]
         if tag in ("replace", "insert"):
             added += j2 - j1
-            if j1 < len(curr_lines) and (not snippet or tag == "replace"):
-                snippet = curr_lines[j1]
+        if snippet:
+            # Keep the first changed block; later blocks must not overwrite it.
+            continue
+        if tag in ("replace", "insert") and j1 < len(curr_lines):
+            snippet = curr_lines[j1]
+        elif i1 < len(prev_lines):
+            snippet = prev_lines[i1]
     parts = [f"较 {prev_day.isoformat()}：+{added}/-{removed} 行"]
     if snippet.strip():
-        parts.append(_clip(snippet, _SNIPPET_MAX))
+        parts.append(_clip(redact_snippet(snippet), _SNIPPET_MAX))
     return _clip("；".join(parts), _SUMMARY_MAX)
 
 

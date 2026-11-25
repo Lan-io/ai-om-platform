@@ -22,7 +22,7 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **ops (no ticket yet)**: collector move gw → aiom (Windows Server 2022 VM). Cut over 2026-11-24 (phase C):
   gw's four tasks Disabled (kept for rollback); aiom tasks enabled under non-admin `aiomsvc`. Cockpit on
   `https://172.16.18.246/` behind the gate. Runbook: `docs/ops-migrate-gw-to-vm.md`. 11-25 first run ok (22/22). Next: observe
-  to 11-28, then phase D (gw retire); PR with the security fixes after that.
+  to 11-28, then phase D (gw retire).
 - **Queued** (handoff notes in each Linear ticket): LAN-158 demo refresh + health check (Backlog).
   Phase 7 LAN-75–78 wait for Phase 6.
 
@@ -30,7 +30,8 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
-| chore | — | — | Droid (Factory.ai) dropped: `droid-wiki/`, `droid.yml` and all references removed |
+| security | — | #121 | 2026-11-20 review fixes: backup-summary secret redaction, `bar_svg` escaping, per-device `legacy_algorithms` |
+| ops + chore | `4315a82` | #120 | Collector move gw → aiom (runbook, `deploy/aiom/`); Droid (Factory.ai) dropped: `droid-wiki/`, `droid.yml` and all references removed |
 | LAN-160 | `bef52e2` | #118 | Cockpit v3 polish + `05 系统架构` module; `:8443` v3 preview behind the same gate |
 | LAN-157 | `d1a21e2` | #115 | H3C S5120 / S5130S alarm registered as confirmed unsupported; post-merge review fixes |
 | LAN-159 | `4bc57fb` | #114 | Healthy-device rate + per-device score replace the summed health score |
@@ -111,10 +112,6 @@ These hold until an explicit owner decision changes them.
 
 ## 5. Open Follow-ups (not tickets yet)
 
-- Security review 2026-11-20 (fix in the PR after cutover): backup change summary can show plaintext SNMP
-  community / `simple` passwords (redact the snippet, sanitizer too); `allow_legacy_algorithms` is global (make it
-  per-device; paramiko CVE-2026-44405 is the SHA-1 RSA we enable on purpose); react-router 6.30 advisories (low);
-  `bar_svg` label escaping; summary snippet picks the last replace block. Detail kept locally in `temp/`.
 - LAN-125: devices an interrupted batch never reached have no row status (needs
   inventory-based eligibility); single-device rerun vs summary (B7); trend `resolved`
   when today's source failed (B6); `alarm_text` power/fan "failed" keywords (B5);
@@ -123,3 +120,4 @@ These hold until an explicit owner decision changes them.
   workbench in LAN-155; open a ticket if a skill for the new pages is wanted.
 - Demo: `registration.xlsx` is withheld (binary, not sanitized); a sanitized workbook needs openpyxl
   rewriting and its own ticket. Tile board on very wide screens still groups by role row.
+- Security review 2026-11-20 (accepted / open): `react-router-dom` 6.30.6 backslash open-redirect advisories need v7 (major bump, own ticket); per-device `legacy_algorithms: false` needs one approved single-device real check before any inventory flip.
