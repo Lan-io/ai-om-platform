@@ -99,7 +99,7 @@
 
 ## 文档同步与写入预算
 
-目的：让每个会话读得少、又不丢关键记忆。各工具（Claude / Grok / Factory 等）共用此规则。
+目的：让每个会话读得少、又不丢关键记忆。各工具（Claude / Grok 等）共用此规则。
 
 - **`PROGRESS.md` 是状态看板，不是日志**，总长 ≤ 150 行。只写：活跃票、近期完成索引、生产禁区、踩坑、待办。
   - 进行中的票：§1 写 ≤ 5 行（目标、边界、下一步）。
@@ -109,7 +109,7 @@
   - 超出预算时：把 §2 最旧的行与过时内容原文移入 `docs/archive/progress-phase<N>.md`。
 - **`CHANGELOG.md`**：每张票一条，放在 `[Unreleased]` 顶部，≤ 15 行（Added / Changed / Fixed 要点、边界、验证结果一行）。
   - 编辑时**只读文件开头约 80 行**找插入点，不要整文件读取。
-- 默认不读：`docs/archive/`、`droid-wiki/`、`temp/`、`资料库/`、`CHANGELOG.md` 全文。需要某票历史时再按票号搜索。
+- 默认不读：`docs/archive/`、`temp/`、`资料库/`、`CHANGELOG.md` 全文。需要某票历史时再按票号搜索。
 
 ## 多 Agent 协作
 
@@ -117,8 +117,7 @@
 
 - 主目录有其它 Agent 的未提交改动或其它票正在进行时，在**独立 git worktree / 分支**里工作，不要切换主目录分支、不要改动别人正在改的文件。
 - 文档整理类改动（`PROGRESS.md` / `CHANGELOG.md` 重排）应避开正在进行的票，在其合并后再 rebase 落地。
-- PR 门禁只有 CI（`ci.yml`：pytest + pyright）。Droid 无自动审查；PR / issue 标题、正文、评论中
-  **不要写 `@droid`**，除非用户明确要求一次 Droid 审查（每次触发都计费）。
+- PR 门禁只有 CI（`ci.yml`：pytest + pyright），没有自动审查机器人。
 
 ## Testing & QA
 

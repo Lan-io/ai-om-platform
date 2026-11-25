@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### chore: drop Droid (Factory.ai) (2026-11-25)
+
+- **Removed**: `droid-wiki/` (50 generated pages) and `.github/workflows/droid.yml` (`@droid` trigger). The team
+  dropped Droid because its subscription quota was too low; a replacement wiki will be written separately.
+- **Changed**: `AGENTS.md`, `CLAUDE.md`, `PROGRESS.md`, `docs/conventions.md`, `.gitignore`, `.markdownlintignore`
+  and `tests/test_lint_markdown.py` no longer reference Droid, `droid-wiki/` or `.factory/`. PR gating stays CI only.
+- **Boundary**: docs / config / one test fixture list. No `src/` / `scripts/` change. History entries untouched;
+  the wiki stays recoverable from git history.
+- **Verified (macOS)**: pytest failure set identical to `main` (Windows-only cases), pyright 0 errors, markdown lint ok.
+
 ### ops: collector move gw → aiom, standby + cutover (2026-11-20 / 11-24)
 
 - **Added**: `docs/ops-migrate-gw-to-vm.md`: machines, accounts, collection gate, cockpit on 443, push-from-Mac code

@@ -30,6 +30,7 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
+| chore | — | — | Droid (Factory.ai) dropped: `droid-wiki/`, `droid.yml` and all references removed |
 | LAN-160 | `bef52e2` | #118 | Cockpit v3 polish + `05 系统架构` module; `:8443` v3 preview behind the same gate |
 | LAN-157 | `d1a21e2` | #115 | H3C S5120 / S5130S alarm registered as confirmed unsupported; post-merge review fixes |
 | LAN-159 | `4bc57fb` | #114 | Healthy-device rate + per-device score replace the summed health score |
@@ -38,7 +39,6 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 | chore | — | — | Markdown lint: one config + ignore list, no line-length rule, maintained docs at 0, CI gate |
 | chore | `26583ec` | #106 | Dev env: `.gitattributes`, ASCII `.ps1` guard, pyright covers `scripts/`, encoding rules |
 | LAN-155 | `1392cbc` | #105 | Cockpit rebuilt at `/`; old workbench removed; sanitized demo datasets |
-| docs | — | — | `droid-wiki/` refreshed to main `b9a8584`; 59 → 49 pages, architecture redrawn |
 | LAN-154 | `ecf063f` (+`ce14222`) | #100, #101 | Planned command table into `plugin.parse`; reverse name derivation removed |
 | LAN-153 | `bbd52fb` | #99 | Import boundary test; `plumbed_sections` in `VendorPlugin` |
 | LAN-151 | `8ac01d4` | #94 | CI runs pytest/pyright from a workspace `.venv` |
@@ -102,18 +102,12 @@ These hold until an explicit owner decision changes them.
 - Do not widen `_SCAN_WINDOW` to hide an erased pager; render the visible screen.
 - `display health` on Huawei USG9560 is CPU/memory, not a temperature source.
 - CI runs on `windows-latest` only: recovery lock tests use kernel32.
-- Droid has no automatic PR review. Writing `@droid` in a PR / issue title, body, or
-  comment starts a paid Droid run (`.github/workflows/droid.yml`).
-- `.factory/` must not be blanket-ignored; only local/generated subpaths are.
-- A `/wiki` regeneration may re-add ticket citations to `droid-wiki/`; re-curate after.
 - Task Scheduler runs wrappers with `powershell.exe` 5.1: a `.ps1` must be ASCII or UTF-8 with BOM.
 - Demo sanitizer must cover free-text identifiers too (log login names, report footer); spot-check output.
 - Server 2022: the built-in OpenSSH.Server capability shares the `sshd` service name with the MSI build; a CU
   reboot can wipe the MSI service. Keep only the MSI build. OpenSSH 10.x rejects `GSSAPIAuthentication`: run `sshd -t`.
 - aiom: S4U registration for another local account is refused; tasks use Password logon via `deploy/aiom/` scripts.
 - Fleet health is the healthy-device rate (`aion.health`); never sum deductions across devices again.
-
-More background: `droid-wiki/background/pitfalls.md`.
 
 ## 5. Open Follow-ups (not tickets yet)
 
