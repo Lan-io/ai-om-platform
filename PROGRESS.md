@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-11-01
+**Last Updated**: 2026-11-20
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archives** (not loaded by default; read only for a specific ticket's history):
 [Phase 0–5](docs/archive/progress-phase0-5.md) ·
@@ -19,9 +19,10 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **LAN-111** (In Progress): daily tasks must not leave a console window that Enter could rerun.
   Reproduce with a fake `AI-OM-TEST-*` task only, then hide the window in the four registration
   snippets; exit codes and logs unchanged. Registered production tasks are not touched in this ticket.
-- **LAN-160** (In Review): cockpit v3 polish (layout, tooltip fix, less prose, fonts) + `05 系统架构` module;
-  parallel cloud preview on `:8443` (same gate). Frontend + `deploy/cloud-demo/` only. Next: owner review, then
-  decide whether v3 replaces the `:443` demo.
+- **ops (no ticket yet)**: collector move gw → aiom (Windows Server 2022 VM). Cut over 2026-11-24 (phase C):
+  gw's four tasks Disabled (kept for rollback); aiom tasks enabled under non-admin `aiomsvc`. Cockpit on
+  `https://172.16.18.246/` behind the gate. Runbook: `docs/ops-migrate-gw-to-vm.md`. 11-25 first run ok (22/22). Next: observe
+  to 11-28, then phase D (gw retire); PR with the security fixes after that.
 - **Queued** (handoff notes in each Linear ticket): LAN-158 demo refresh + health check (Backlog).
   Phase 7 LAN-75–78 wait for Phase 6.
 
@@ -29,6 +30,8 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
+| chore | — | — | Droid (Factory.ai) dropped: `droid-wiki/`, `droid.yml` and all references removed |
+| LAN-160 | `bef52e2` | #118 | Cockpit v3 polish + `05 系统架构` module; `:8443` v3 preview behind the same gate |
 | LAN-157 | `d1a21e2` | #115 | H3C S5120 / S5130S alarm registered as confirmed unsupported; post-merge review fixes |
 | LAN-159 | `4bc57fb` | #114 | Healthy-device rate + per-device score replace the summed health score |
 | LAN-156 | `e3c0980` | #109 | Public cloud demo behind an access-code gate; sanitizer log-account / owner-footer gaps |
@@ -36,7 +39,6 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 | chore | — | — | Markdown lint: one config + ignore list, no line-length rule, maintained docs at 0, CI gate |
 | chore | `26583ec` | #106 | Dev env: `.gitattributes`, ASCII `.ps1` guard, pyright covers `scripts/`, encoding rules |
 | LAN-155 | `1392cbc` | #105 | Cockpit rebuilt at `/`; old workbench removed; sanitized demo datasets |
-| docs | — | — | `droid-wiki/` refreshed to main `b9a8584`; 59 → 49 pages, architecture redrawn |
 | LAN-154 | `ecf063f` (+`ce14222`) | #100, #101 | Planned command table into `plugin.parse`; reverse name derivation removed |
 | LAN-153 | `bbd52fb` | #99 | Import boundary test; `plumbed_sections` in `VendorPlugin` |
 | LAN-151 | `8ac01d4` | #94 | CI runs pytest/pyright from a workspace `.venv` |
@@ -72,6 +74,11 @@ These hold until an explicit owner decision changes them.
 - LAN-132 reader tests are synthetic; they do not prove the live dev-05 pager miss is gone.
 - Cloud demo publishes only `build_demo_dataset.py` output (leak scan clean); never the repo inventory,
   `config/`, SSH keys or raw data. The server still binds 127.0.0.1 behind a reverse proxy.
+- aiom is the only collector since 2026-11-24. Never re-enable gw's `AI-OM-*` tasks while aiom's are enabled
+  (rollback = aiom `register_aiom_tasks.ps1 -Disable` + move keys off, then enable gw).
+- aiom holds no GitHub credentials; code reaches it only by `git push` from the dev machine (`main` only for
+  `C:\ai-om-platform`). Its cockpit runs as `AION-web-*` startup tasks (owner decision 2026-11-20), never `0.0.0.0`
+  for the Python services.
 - Cloud demo stays behind the LAN-156 gate; never expose `:8766` / `:8767` directly or put the code in a file.
 
 ## 4. Pitfalls (keep short; one line each)
@@ -95,18 +102,19 @@ These hold until an explicit owner decision changes them.
 - Do not widen `_SCAN_WINDOW` to hide an erased pager; render the visible screen.
 - `display health` on Huawei USG9560 is CPU/memory, not a temperature source.
 - CI runs on `windows-latest` only: recovery lock tests use kernel32.
-- Droid has no automatic PR review. Writing `@droid` in a PR / issue title, body, or
-  comment starts a paid Droid run (`.github/workflows/droid.yml`).
-- `.factory/` must not be blanket-ignored; only local/generated subpaths are.
-- A `/wiki` regeneration may re-add ticket citations to `droid-wiki/`; re-curate after.
 - Task Scheduler runs wrappers with `powershell.exe` 5.1: a `.ps1` must be ASCII or UTF-8 with BOM.
 - Demo sanitizer must cover free-text identifiers too (log login names, report footer); spot-check output.
+- Server 2022: the built-in OpenSSH.Server capability shares the `sshd` service name with the MSI build; a CU
+  reboot can wipe the MSI service. Keep only the MSI build. OpenSSH 10.x rejects `GSSAPIAuthentication`: run `sshd -t`.
+- aiom: S4U registration for another local account is refused; tasks use Password logon via `deploy/aiom/` scripts.
 - Fleet health is the healthy-device rate (`aion.health`); never sum deductions across devices again.
-
-More background: `droid-wiki/background/pitfalls.md`.
 
 ## 5. Open Follow-ups (not tickets yet)
 
+- Security review 2026-11-20 (fix in the PR after cutover): backup change summary can show plaintext SNMP
+  community / `simple` passwords (redact the snippet, sanitizer too); `allow_legacy_algorithms` is global (make it
+  per-device; paramiko CVE-2026-44405 is the SHA-1 RSA we enable on purpose); react-router 6.30 advisories (low);
+  `bar_svg` label escaping; summary snippet picks the last replace block. Detail kept locally in `temp/`.
 - LAN-125: devices an interrupted batch never reached have no row status (needs
   inventory-based eligibility); single-device rerun vs summary (B7); trend `resolved`
   when today's source failed (B6); `alarm_text` power/fan "failed" keywords (B5);

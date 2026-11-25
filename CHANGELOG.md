@@ -7,6 +7,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### chore: drop Droid (Factory.ai) (2026-11-25)
+
+- **Removed**: `droid-wiki/` (50 generated pages) and `.github/workflows/droid.yml` (`@droid` trigger). The team
+  dropped Droid because its subscription quota was too low; a replacement wiki will be written separately.
+- **Changed**: `AGENTS.md`, `CLAUDE.md`, `PROGRESS.md`, `docs/conventions.md`, `.gitignore`, `.markdownlintignore`
+  and `tests/test_lint_markdown.py` no longer reference Droid, `droid-wiki/` or `.factory/`. PR gating stays CI only.
+- **Boundary**: docs / config / one test fixture list. No `src/` / `scripts/` change. History entries untouched;
+  the wiki stays recoverable from git history.
+- **Verified (macOS)**: pytest failure set identical to `main` (Windows-only cases), pyright 0 errors, markdown lint ok.
+
+### ops: collector move gw → aiom, standby + cutover (2026-11-20 / 11-24)
+
+- **Added**: `docs/ops-migrate-gw-to-vm.md`: machines, accounts, collection gate, cockpit on 443, push-from-Mac code
+  delivery, phase A record / acceptance, phase B sync, phase C cutover / rollback, phase D decommission, pitfalls.
+- **Added**: `deploy/aiom/`: `setup_aiomsvc.ps1` (account, logon rights, read-only program roots, `raw/` `backups/`
+  closed to other users), `register_aiom_tasks.ps1` (four daily tasks as `aiomsvc`, Password logon, state kept), `setup_aion_web.ps1` + `nginx-aion-aiom.conf` (nginx 443 → LAN-156 gate → read-only API,
+  as non-admin `aionweb`, private name-constrained CA). No keys, passwords or gate code in the repo.
+- **Changed** (owner decisions): schedule docs note the aiom account principle (Interactive stays gw-only);
+  cockpit / migrate docs note the aiom 443 exception. `AGENTS.md` lists `deploy/aiom/`; worktree pyright hint no
+  longer hardcodes the old host's drive path.
+- **Boundary**: docs + deploy templates. No `src/` / `scripts/` change. Cutover 11-24: gw tasks Disabled, aiom
+  tasks enabled; device contact limited to handshake + auth-only checks (no shell, no commands).
+- **Verified on aiom**: 56,884 runtime files sha256-identical to gw; pytest 711 passed, pyright 0 errors, markdown
+  lint ok; reports / registration for 11-18..11-20 identical except timestamps; wrappers exit 0 as `aiomsvc` on a
+  scratch data root; 443 gate flow (redirect, 401, login, 200) checked from the LAN. Cutover: 59,648 files
+  sha256-identical after final sync; 22/22 host keys match, 22/22 read-only auth ok.
+
 ### LAN-160: Cockpit v3 polish + system architecture module (2026-11-02)
 
 - **Fixed**: hover tooltips (device status strip, fleet tiles, charts, gantt) were offset from the cursor:

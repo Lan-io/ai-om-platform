@@ -20,6 +20,7 @@
   - `src/aion/cockpit/`：驾驶舱只读索引、Read Model 与查询
   - `src/aion/demo/`：云端演示用的脱敏数据集生成（只读源数据，输出新数据根）与演示门禁服务
   - `deploy/cloud-demo/`：云端演示的 nginx / systemd / fail2ban 模板（不含任何密钥或门禁码）
+  - `deploy/aiom/`：采集 VM（aiom）的日批注册与驾驶舱 443（nginx + 门禁）模板（不含任何密钥或门禁码）
   - `scripts/`：CLI 入口、调度包装、独立工具
   - `tests/`：测试与设备输出 fixtures
 - **默认部署**：单台 Windows 一体（采集 + 文件真源 + 驾驶舱只读索引）。不以独立平台服务器或麒麟 VM 为现行方案。
@@ -92,13 +93,13 @@
 - Markdown：`.venv/Scripts/python.exe scripts/lint_markdown.py`（CI 阻断；不限行长，标题和列表前后留空行）
 - 只用 `.venv/Scripts/python.exe`，不用裸 `python` / `pip`（本机系统 Python 版本不是 3.11）。
 - 独立 worktree 没有 `.venv`：用主目录的解释器，pyright 加
-  `--pythonpath D:/ai-om-platform/.venv/Scripts/python.exe`；不要在 worktree 里另建 venv 或链接。
+  `--pythonpath <主目录>/.venv/Scripts/python.exe`；不要在 worktree 里另建 venv 或链接。
 - `scripts/*.ps1` 按任务计划程序的方式验证：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File ...`（5.1）。
 - 文本编码规则见 `docs/conventions.md`「文本 I/O 与 Windows 编码」。
 
 ## 文档同步与写入预算
 
-目的：让每个会话读得少、又不丢关键记忆。各工具（Claude / Grok / Factory 等）共用此规则。
+目的：让每个会话读得少、又不丢关键记忆。各工具（Claude / Grok 等）共用此规则。
 
 - **`PROGRESS.md` 是状态看板，不是日志**，总长 ≤ 150 行。只写：活跃票、近期完成索引、生产禁区、踩坑、待办。
   - 进行中的票：§1 写 ≤ 5 行（目标、边界、下一步）。
@@ -108,7 +109,7 @@
   - 超出预算时：把 §2 最旧的行与过时内容原文移入 `docs/archive/progress-phase<N>.md`。
 - **`CHANGELOG.md`**：每张票一条，放在 `[Unreleased]` 顶部，≤ 15 行（Added / Changed / Fixed 要点、边界、验证结果一行）。
   - 编辑时**只读文件开头约 80 行**找插入点，不要整文件读取。
-- 默认不读：`docs/archive/`、`droid-wiki/`、`temp/`、`资料库/`、`CHANGELOG.md` 全文。需要某票历史时再按票号搜索。
+- 默认不读：`docs/archive/`、`temp/`、`资料库/`、`CHANGELOG.md` 全文。需要某票历史时再按票号搜索。
 
 ## 多 Agent 协作
 
@@ -116,8 +117,7 @@
 
 - 主目录有其它 Agent 的未提交改动或其它票正在进行时，在**独立 git worktree / 分支**里工作，不要切换主目录分支、不要改动别人正在改的文件。
 - 文档整理类改动（`PROGRESS.md` / `CHANGELOG.md` 重排）应避开正在进行的票，在其合并后再 rebase 落地。
-- PR 门禁只有 CI（`ci.yml`：pytest + pyright）。Droid 无自动审查；PR / issue 标题、正文、评论中
-  **不要写 `@droid`**，除非用户明确要求一次 Droid 审查（每次触发都计费）。
+- PR 门禁只有 CI（`ci.yml`：pytest + pyright），没有自动审查机器人。
 
 ## Testing & QA
 

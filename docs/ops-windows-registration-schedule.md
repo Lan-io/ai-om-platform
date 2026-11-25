@@ -50,6 +50,7 @@ python scripts/rebuild_cockpit_index.py
 - Python 3.11+，依赖已装在仓库 `.venv`（含 openpyxl）
 - **不需要** SSH 私钥；本任务不采集
 - 运行账户与三份日批相同。注册时**优先复用已有任务的 Principal**，避免 WORKGROUP 下 `USERDOMAIN\USERNAME` 映射失败
+- aiom（2026-11-20 起，owner 决定）：运行账户为本机非管理员 `aiomsvc`，登录类型 Password（不论是否登录都运行），用 `deploy/aiom/register_aiom_tasks.ps1` 注册。本页的 Interactive 片段只适用于 gw，gw 下线后改写。见 `docs/ops-migrate-gw-to-vm.md`
 
 ## 任务参数
 

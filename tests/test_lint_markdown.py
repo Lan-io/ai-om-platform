@@ -17,8 +17,7 @@ _spec.loader.exec_module(lint_markdown)
 
 class TestIgnorePatterns(unittest.TestCase):
     def test_directory_pattern_matches_at_any_depth(self) -> None:
-        patterns = ["droid-wiki/", "docs/archive/", "node_modules/"]
-        self.assertTrue(lint_markdown.is_ignored("droid-wiki/overview/architecture.md", patterns))
+        patterns = ["docs/archive/", "node_modules/"]
         self.assertTrue(lint_markdown.is_ignored("docs/archive/progress-phase6.md", patterns))
         self.assertTrue(lint_markdown.is_ignored("frontend/node_modules/x/README.md", patterns))
 
@@ -37,8 +36,8 @@ class TestIgnorePatterns(unittest.TestCase):
     def test_load_skips_comments_and_blanks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / ".markdownlintignore").write_text("# note\n\ndroid-wiki/\n", encoding="utf-8")
-            self.assertEqual(lint_markdown.load_ignore_patterns(root), ["droid-wiki/"])
+            (root / ".markdownlintignore").write_text("# note\n\ndocs/archive/\n", encoding="utf-8")
+            self.assertEqual(lint_markdown.load_ignore_patterns(root), ["docs/archive/"])
 
     def test_missing_ignore_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -53,7 +52,6 @@ class TestRepoSelection(unittest.TestCase):
             "CHANGELOG.md",
             "docs/reporting.md",
             "docs/archive/progress-phase6.md",
-            "droid-wiki/index.md",
             "tests/fixtures/h3c_s10506_standard/PROBE_RESULTS.md",
             "资料库/manual.md",
         ]

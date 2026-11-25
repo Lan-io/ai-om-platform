@@ -42,6 +42,7 @@ python scripts/generate_daily_report.py --no-markdown
 - 当日 `data/YYYY-MM-DD/` 已存在（通常由 02:30 basic、03:30 standard 写出）
 - **不需要** SSH 私钥；本任务不采集
 - 任务以**当前登录用户**运行（Interactive），与采集日批同一账户即可。若需“不论是否登录都跑”，须改 LogonType 并在本文件改写账户原则（本机未启用）
+- aiom（2026-11-20 起，owner 决定）：运行账户为本机非管理员 `aiomsvc`，登录类型 Password（不论是否登录都运行），用 `deploy/aiom/register_aiom_tasks.ps1` 注册。本页的 Interactive 片段只适用于 gw，gw 下线后改写。见 `docs/ops-migrate-gw-to-vm.md`
 
 ## 任务参数
 
