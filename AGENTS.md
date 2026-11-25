@@ -20,6 +20,7 @@
   - `src/aion/cockpit/`：驾驶舱只读索引、Read Model 与查询
   - `src/aion/demo/`：云端演示用的脱敏数据集生成（只读源数据，输出新数据根）与演示门禁服务
   - `deploy/cloud-demo/`：云端演示的 nginx / systemd / fail2ban 模板（不含任何密钥或门禁码）
+  - `deploy/aiom/`：采集 VM（aiom）的日批注册与驾驶舱 443（nginx + 门禁）模板（不含任何密钥或门禁码）
   - `scripts/`：CLI 入口、调度包装、独立工具
   - `tests/`：测试与设备输出 fixtures
 - **默认部署**：单台 Windows 一体（采集 + 文件真源 + 驾驶舱只读索引）。不以独立平台服务器或麒麟 VM 为现行方案。
@@ -92,7 +93,7 @@
 - Markdown：`.venv/Scripts/python.exe scripts/lint_markdown.py`（CI 阻断；不限行长，标题和列表前后留空行）
 - 只用 `.venv/Scripts/python.exe`，不用裸 `python` / `pip`（本机系统 Python 版本不是 3.11）。
 - 独立 worktree 没有 `.venv`：用主目录的解释器，pyright 加
-  `--pythonpath D:/ai-om-platform/.venv/Scripts/python.exe`；不要在 worktree 里另建 venv 或链接。
+  `--pythonpath <主目录>/.venv/Scripts/python.exe`；不要在 worktree 里另建 venv 或链接。
 - `scripts/*.ps1` 按任务计划程序的方式验证：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File ...`（5.1）。
 - 文本编码规则见 `docs/conventions.md`「文本 I/O 与 Windows 编码」。
 

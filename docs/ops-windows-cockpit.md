@@ -52,6 +52,7 @@ CLI 与绑定规则见 `docs/conventions.md`。本文件给采集机逐步操作
 - 离线许可默认不强制。现网不放 `config/license.json` 也能启动。若 `settings.yaml` 里 `license.required` 为 true，缺文件或过期则
   `serve_cockpit_api.py` exit 2、不听 8766；看数据根 `logs/cockpit-api-YYYY-MM-DD.log` 里的 `[error]`。许可文件跟程序走，不跟数据根
 - 浏览器在**同一台采集机**上打开。不要从别的电脑访问，也不要改成监听 `0.0.0.0`
+- 例外（2026-11-20 owner 决定）：aiom 上驾驶舱常驻，经 nginx + 门禁在 `https://172.16.18.246/` 提供，服务仍只绑 `127.0.0.1`。见 `docs/ops-migrate-gw-to-vm.md`「驾驶舱」
 
 ## 第一步：采集机拉代码
 

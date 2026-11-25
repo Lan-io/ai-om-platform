@@ -41,6 +41,7 @@ python scripts/collect.py --profile standard --all
 - `.venv` 已装 paramiko 3.x
 - 私钥在当前用户 `~/.ssh/`，文件名见 inventory `ssh_key`
 - 与 basic 同一采集账户（Interactive）
+- aiom（2026-11-20 起，owner 决定）：运行账户为本机非管理员 `aiomsvc`，登录类型 Password（不论是否登录都运行），用 `deploy/aiom/register_aiom_tasks.ps1` 注册。本页的 Interactive 片段只适用于 gw，gw 下线后改写。见 `docs/ops-migrate-gw-to-vm.md`
 
 ## 任务参数
 
