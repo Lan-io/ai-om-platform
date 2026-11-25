@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import math
 from pathlib import Path
 from typing import Any
@@ -186,7 +187,8 @@ def bar_svg(bars: list[dict[str, Any]], *, width: int = 280, height: int = 168) 
         )
         parts.append(
             f'<text x="{x + bar_w / 2:.1f}" y="{pad_t + inner_h + 14:.1f}" '
-            f'text-anchor="middle" class="chart-axis">{item.get("label") or ""}</text>'
+            f'text-anchor="middle" class="chart-axis">'
+            f'{html.escape(str(item.get("label") or ""))}</text>'
         )
     parts.append("</svg>")
     return "".join(parts)

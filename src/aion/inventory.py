@@ -79,6 +79,22 @@ def get_device(path: Path, device_id: str) -> dict[str, Any]:
     return match
 
 
+def resolve_legacy_algorithms(device: dict[str, Any], global_default: bool) -> bool:
+    """Per-device ``legacy_algorithms`` override of ``ssh.allow_legacy_algorithms``.
+
+    Absent or ``null``: the global setting applies. Present: must be a JSON boolean.
+    """
+    raw = device.get("legacy_algorithms")
+    if raw is None:
+        return bool(global_default)
+    if not isinstance(raw, bool):
+        raise InventoryError(
+            f"Device {device.get('id', '<unknown>')} legacy_algorithms must be a "
+            f"boolean, got {raw!r}"
+        )
+    return raw
+
+
 def _require_ssh_port(device_id: str, raw: Any) -> int:
     if isinstance(raw, bool) or raw is None:
         raise InventoryError(
