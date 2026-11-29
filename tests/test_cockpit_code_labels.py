@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import ast
 import re
+import sys
 import unittest
 from pathlib import Path
 
-from aion.analysis.alarm_text import _KIND_COPY  # pyright: ignore[reportPrivateUsage]
-
 ROOT = Path(__file__).resolve().parents[1]
+_SRC = ROOT / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+from aion.analysis.alarm_text import _KIND_COPY  # noqa: E402  # pyright: ignore[reportPrivateUsage]
+
 STATUS_TS = ROOT / "frontend" / "src" / "lib" / "status.ts"
 RISK_ENGINE_PY = ROOT / "src" / "aion" / "analysis" / "risk_engine.py"
 LOAD_DAY_PY = ROOT / "src" / "aion" / "analysis" / "load_day.py"
@@ -50,7 +55,8 @@ class TestCockpitCodeLabels(unittest.TestCase):
         backend_codes: set[str] = set()
         backend_codes.update(_extract_keyword_codes(RISK_ENGINE_PY, "_risk"))
         backend_codes.update(_extract_keyword_codes(LOAD_DAY_PY, "_append_parse_warning"))
-        backend_codes.add("capability_unsupported")
+        # load_day passes these two through a variable (code=code), so the AST scan cannot see them.
+        backend_codes.update({"command_failed", "capability_unsupported"})
         backend_codes.update(f"alarm_{kind}" for kind in _KIND_COPY)
 
         missing = sorted(backend_codes - frontend_keys)

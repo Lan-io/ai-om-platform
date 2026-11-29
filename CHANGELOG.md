@@ -11,7 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - **Fixed** (`frontend/src/lib/status.ts`, `tests/test_cockpit_code_labels.py`): added missing backend risk/warning
   codes (`cpu_critical`, `mem_critical`, `mem_high`, `temperature_abnormal`, `json_invalid`, `json_unexpected_type`,
-  `missing_file`) to `CODE_LABEL` while keeping legacy keys, locked by an AST/module alignment test.
+  `missing_file`) to `CODE_LABEL` while keeping legacy keys, locked by an AST/module alignment test (runs standalone;
+  also pins the variable-passed `command_failed` / `capability_unsupported`).
 - **Fixed** (`deploy/aiom/`, `deploy/cloud-demo/`): added `proxy_hide_header` for `Content-Security-Policy`,
   `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy` across all 3 nginx configs so upstream headers
   do not duplicate nginx's policy headers.
