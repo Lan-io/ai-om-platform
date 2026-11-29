@@ -1089,7 +1089,7 @@
   position: relative;
   height: 100%;
   background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
-  background-size: calc(100% / 6) 100%;
+  background-size: 25% 100%;
 }
 
 .gantt-track i {
@@ -1243,11 +1243,25 @@
   min-width: 0;
 }
 
+.kpis-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (max-width: 1100px) {
+  .kpis-5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .kpis-5 .kpi {
+    border-bottom: 1px solid var(--line);
+  }
+}
+
 .dev-sec {
   scroll-margin-top: calc(var(--top-h) + 20px);
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
 }
 
 @media (max-width: 1100px) {

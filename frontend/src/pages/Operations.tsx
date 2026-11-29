@@ -113,7 +113,7 @@ function Body({ fleet }: { fleet: FleetPayload }) {
         <RunCard name="BASIC" title="基础巡检" run={runs.basic} />
         <RunCard name="STANDARD" title="标准巡检" run={runs.standard} />
       </div>
-      <div className="kpis">
+      <div className="kpis kpis-5">
         <Kpi label="命令执行" value={okCmd} unit={`/${totalCmd}`} sub="成功 / 计划（两批合计）" />
         <Kpi label="命令失败" value={totalCmd - okCmd} status={totalCmd - okCmd > 0 ? "parse_warning" : undefined} sub="多为机型不支持的候选命令" />
         <Kpi label="原始输出" value={bytes(fleet.devices.reduce((a, d) => a + (d.collect.basic?.bytes ?? 0) + (d.collect.standard?.bytes ?? 0), 0))} sub="raw/ 落盘体积" />
@@ -266,14 +266,14 @@ function Gantt({ devices, runs, onPick }: { devices: DeviceCard[]; runs: FleetPa
         const t0 = toSec(run.started_at) ?? 0;
         const t1 = Math.max(toSec(run.finished_at) ?? t0 + 60, t0 + 1);
         const span = t1 - t0;
-        const ticks = Array.from({ length: 7 }, (_, i) => t0 + (span * i) / 6);
+        const ticks = Array.from({ length: 5 }, (_, i) => t0 + (span * i) / 4);
         return (
           <div key={k} className="gantt-lane">
             <div className="gantt-hd">
               <span className="label">{k.toUpperCase()}</span>
               <div className="gantt-axis">
                 {ticks.map((t, i) => (
-                  <span key={i} style={{ left: `${(i / 6) * 100}%` }} className="mono">
+                  <span key={i} style={{ left: `${(i / 4) * 100}%` }} className="mono">
                     {new Date(t * 1000).toISOString().slice(11, 19)}
                   </span>
                 ))}
