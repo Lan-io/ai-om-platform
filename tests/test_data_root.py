@@ -119,7 +119,7 @@ class TestResolveDataRoot(unittest.TestCase):
                 environ={},
                 program_root=Path(tmp),
             )
-            self.assertEqual(relative, Path(tmp) / "runtime-rel")
+            self.assertEqual(relative, Path(tmp).resolve() / "runtime-rel")
 
     def test_env_overrides_settings(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

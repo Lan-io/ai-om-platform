@@ -287,7 +287,7 @@ export function LineChart({
 }) {
   const [ref, { width }] = useSize<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const pad = { l: 38, r: 12, t: 12, b: 24 };
+  const pad = { l: 38, r: 18, t: 12, b: 24 };
   const w = Math.max(width, 200);
   const innerW = w - pad.l - pad.r;
   const innerH = height - pad.t - pad.b;
@@ -298,6 +298,8 @@ export function LineChart({
   const y = (v: number) => pad.t + innerH - ((v - lo) / (hi - lo || 1)) * innerH;
   const yTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => lo + (hi - lo) * t);
   const labelEvery = Math.max(1, Math.ceil(dates.length / Math.max(2, Math.floor(innerW / 64))));
+  const minGap = Math.max(1, Math.ceil(labelEvery * 0.6));
+  const showXLabel = (i: number) => i === dates.length - 1 || (i % labelEvery === 0 && dates.length - 1 - i >= minGap);
 
   const paths = useMemo(
     () =>
@@ -348,10 +350,17 @@ export function LineChart({
             </g>
           ))}
           {dates.map((d, i) =>
-            i % labelEvery === 0 || i === dates.length - 1 ? (
+            showXLabel(i) ? (
               <g key={d}>
                 <line x1={x(i)} x2={x(i)} y1={pad.t + innerH} y2={pad.t + innerH + 4} stroke="var(--ink-4)" />
-                <text x={x(i)} y={height - 6} textAnchor="middle" fontSize={9.5} fontFamily="var(--font-mono)" fill="var(--ink-3)">
+                <text
+                  x={x(i)}
+                  y={height - 6}
+                  textAnchor={i === dates.length - 1 && dates.length > 2 ? "end" : "middle"}
+                  fontSize={9.5}
+                  fontFamily="var(--font-mono)"
+                  fill="var(--ink-3)"
+                >
                   {shortDate(d)}
                 </text>
               </g>
@@ -457,7 +466,7 @@ export function Columns({
 }) {
   const [ref, { width }] = useSize<HTMLDivElement>();
   const tip = useTip();
-  const pad = { l: 30, r: 6, t: 8, b: 22 };
+  const pad = { l: 30, r: 14, t: 8, b: 22 };
   const w = Math.max(width, 200);
   const innerW = w - pad.l - pad.r;
   const innerH = height - pad.t - pad.b;
@@ -465,6 +474,8 @@ export function Columns({
   const hi = niceMax(Math.max(...totals, 1));
   const bw = innerW / Math.max(dates.length, 1);
   const labelEvery = Math.max(1, Math.ceil(dates.length / Math.max(2, Math.floor(innerW / 60))));
+  const minGap = Math.max(1, Math.ceil(labelEvery * 0.6));
+  const showXLabel = (i: number) => i === dates.length - 1 || (i % labelEvery === 0 && dates.length - 1 - i >= minGap);
   return (
     <div ref={ref} style={{ width: "100%" }}>
       {width > 0 && (
@@ -530,8 +541,15 @@ export function Columns({
                     />
                   );
                 })}
-                {(i % labelEvery === 0 || i === dates.length - 1) && (
-                  <text x={gx + bw / 2} y={height - 6} textAnchor="middle" fontSize={9} fontFamily="var(--font-mono)" fill={isMarker ? "var(--signal)" : "var(--ink-3)"}>
+                {showXLabel(i) && (
+                  <text
+                    x={i === dates.length - 1 && dates.length > 4 ? gx + bw : gx + bw / 2}
+                    y={height - 6}
+                    textAnchor={i === dates.length - 1 && dates.length > 4 ? "end" : "middle"}
+                    fontSize={9}
+                    fontFamily="var(--font-mono)"
+                    fill={isMarker ? "var(--signal)" : "var(--ink-3)"}
+                  >
                     {shortDate(d)}
                   </text>
                 )}

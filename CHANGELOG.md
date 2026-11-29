@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### fix: post-audit cockpit, nginx CSP & test fixes (2026-11-29, no Linear ticket)
+
+- **Fixed** (`frontend/src/lib/status.ts`, `tests/test_cockpit_code_labels.py`): added missing backend risk/warning
+  codes (`cpu_critical`, `mem_critical`, `mem_high`, `temperature_abnormal`, `json_invalid`, `json_unexpected_type`,
+  `missing_file`) to `CODE_LABEL` while keeping legacy keys, locked by an AST/module alignment test.
+- **Fixed** (`deploy/aiom/`, `deploy/cloud-demo/`): added `proxy_hide_header` for `Content-Security-Policy`,
+  `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy` across all 3 nginx configs so upstream headers
+  do not duplicate nginx's policy headers.
+- **Fixed** (`Device.tsx`, `Operations.tsx`, `Charts.tsx`, `pages.css` + rebuilt `frontend/dist`): wrapped Device
+  slot-memory and command tables in `.tbl-wrap` to remove horizontal overflow; fixed 5-card `.kpis-5` row and 5-tick
+  Gantt axis spacing on Operations; prevented right-edge x-axis clipping and date collisions in `LineChart` / `Columns`.
+- **Fixed** (`tests/test_data_root.py`, `docs/ops-windows-cockpit.md`): resolved `Path(tmp)` symlink mismatch on macOS;
+  documented module `05 系统架构` and shortcuts `0`–`5`.
+- **Verified**: `npm run build`, `pyright` 0 errors, markdown lint ok, `pytest` green (Windows lock suite verified on CI).
+
 ### Security: fixes from the 2026-11-20 read-only review (2026-11-25, no Linear ticket)
 
 - **Fixed** (medium): `short_change_summary` snippets could carry plaintext SNMP community, `simple` password,

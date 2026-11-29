@@ -233,33 +233,35 @@ function Body({ d, trend, days, setDays, nav }: { d: DevicePayload; trend: Devic
               </Panel>
               {(d.resources?.memory?.slots?.length ?? 0) > 0 && (
                 <Panel idx="03.D" title="分槽位内存" meta={<span>{d.resources?.memory?.raw_summary}</span>} className="span-12" flush>
-                  <table className="tbl compact">
-                    <thead>
-                      <tr>
-                        <th>槽位</th>
-                        <th style={{ width: "40%" }}>占用</th>
-                        <th className="num">已用</th>
-                        <th className="num">空闲</th>
-                        <th className="num">总量</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {d.resources!.memory!.slots!.map((sl, i) => (
-                        <tr key={i}>
-                          <td className="mono">#{i}</td>
-                          <td>
-                            <span className="cellmeter wide">
-                              <Meter value={sl.using_percent} tone={loadTone(sl.using_percent)} marks={[80, 90]} />
-                              <span className="num">{pct(sl.using_percent, 1)}</span>
-                            </span>
-                          </td>
-                          <td className="num">{kb(sl.used_kb)}</td>
-                          <td className="num">{kb(sl.free_kb)}</td>
-                          <td className="num">{kb(sl.total_kb)}</td>
+                  <div className="tbl-wrap">
+                    <table className="tbl compact">
+                      <thead>
+                        <tr>
+                          <th>槽位</th>
+                          <th style={{ width: "40%" }}>占用</th>
+                          <th className="num">已用</th>
+                          <th className="num">空闲</th>
+                          <th className="num">总量</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {d.resources!.memory!.slots!.map((sl, i) => (
+                          <tr key={i}>
+                            <td className="mono">#{i}</td>
+                            <td>
+                              <span className="cellmeter wide">
+                                <Meter value={sl.using_percent} tone={loadTone(sl.using_percent)} marks={[80, 90]} />
+                                <span className="num">{pct(sl.using_percent, 1)}</span>
+                              </span>
+                            </td>
+                            <td className="num">{kb(sl.used_kb)}</td>
+                            <td className="num">{kb(sl.free_kb)}</td>
+                            <td className="num">{kb(sl.total_kb)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </Panel>
               )}
             </div>
@@ -925,31 +927,33 @@ function CommandTable({ name, meta }: { name: string; meta: MetaDetail | null })
       }
       flush
     >
-      <table className="tbl compact">
-        <thead>
-          <tr>
-            <th>分区</th>
-            <th>命令</th>
-            <th>结果</th>
-            <th className="num">字节</th>
-          </tr>
-        </thead>
-        <tbody>
-          {meta.commands.map((c, i) => (
-            <tr key={i}>
-              <td className="mono">{c.name}{c.required ? <b className="signal"> *</b> : null}</td>
-              <td>
-                <span className="mono" style={{ fontSize: 11.5 }}>{c.command}</span>
-                {c.error && <span className="sub mono" style={{ color: "var(--st-medium)" }}>{c.error}</span>}
-              </td>
-              <td>
-                <span className="pill" data-s={c.ok ? "ok" : "parse_warning"}>{c.ok ? "OK" : "FAIL"}</span>
-              </td>
-              <td className="num">{bytes(c.bytes)}</td>
+      <div className="tbl-wrap">
+        <table className="tbl compact">
+          <thead>
+            <tr>
+              <th>分区</th>
+              <th>命令</th>
+              <th>结果</th>
+              <th className="num">字节</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {meta.commands.map((c, i) => (
+              <tr key={i}>
+                <td className="mono">{c.name}{c.required ? <b className="signal"> *</b> : null}</td>
+                <td>
+                  <span className="mono" style={{ fontSize: 11.5 }}>{c.command}</span>
+                  {c.error && <span className="sub mono" style={{ color: "var(--st-medium)" }}>{c.error}</span>}
+                </td>
+                <td>
+                  <span className="pill" data-s={c.ok ? "ok" : "parse_warning"}>{c.ok ? "OK" : "FAIL"}</span>
+                </td>
+                <td className="num">{bytes(c.bytes)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {meta.error && <div className="note" data-s="critical" style={{ margin: 10 }}>{meta.error}</div>}
     </Panel>
   );
