@@ -493,7 +493,7 @@ function Barcode({ text }: { text: string }) {
 function RiskBlock({ d }: { d: DevicePayload }) {
   const an = d.analysis;
   const { link } = useDeck();
-  if (!an.present) return <Empty title="NO ANALYSIS" hint="该日无日报，驾驶舱不自行推算风险" />;
+  if (!an.present) return <Empty title="NO ANALYSIS" hint="该日无拂晓简报，驾驶舱不自行推算风险" />;
   const risks = an.risks ?? [];
   const tr = an.trend;
   return (
@@ -824,7 +824,7 @@ function LogBlock({ d }: { d: DevicePayload }) {
           <span>FILTER <b className="mono">{al.time_filter ?? "—"}</b></span>
         </div>
       </Panel>
-      <Panel idx="06.B" title="日报告警判读" meta={<span>{lines.length} 条 alarm_lines</span>} className="span-6" flush>
+      <Panel idx="06.B" title="拂晓简报告警判读" meta={<span>{lines.length} 条 alarm_lines</span>} className="span-6" flush>
         {lines.length ? (
           <div className="col" style={{ gap: 0, maxHeight: 340, overflow: "auto" }}>
             {lines.map((r, i) => (
@@ -838,7 +838,7 @@ function LogBlock({ d }: { d: DevicePayload }) {
             ))}
           </div>
         ) : (
-          <Empty title="NONE" hint="日报未从该设备判读出告警行" />
+          <Empty title="NONE" hint="拂晓简报未从该设备判读出告警行" />
         )}
       </Panel>
       <Panel

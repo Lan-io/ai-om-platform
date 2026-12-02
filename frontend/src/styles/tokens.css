@@ -1,111 +1,99 @@
 @font-face {
-  font-family: "Geist";
-  src: url("../assets/fonts/Geist-Variable.woff2") format("woff2");
-  font-weight: 100 900;
+  font-family: "Noto Serif SC";
+  src: url("../assets/fonts/NotoSerifSC-SemiBold-Subset.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Geist Mono";
-  src: url("../assets/fonts/GeistMono-Variable.woff2") format("woff2");
-  font-weight: 100 900;
+  font-family: "Noto Serif SC";
+  src: url("../assets/fonts/NotoSerifSC-Black-Subset.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
   font-display: swap;
 }
 
-/* Headlines: Smiley Sans (得意黑) subset, renamed per its Reserved Font Name clause. */
+/* Telemetry monospace: Modified Version of IBM Plex Mono (Latin subset, renamed per RFN). */
 @font-face {
-  font-family: "AION Display";
-  src: url("../assets/fonts/AionDisplay-Subset.woff2") format("woff2");
+  font-family: "Yexun Mono";
+  src: url("../assets/fonts/YexunMono-Regular-Subset.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 
-/* Instrument readouts: big numbers on KPI tiles, gauges and the architecture map. */
 @font-face {
-  font-family: "Oxanium";
-  src: url("../assets/fonts/Oxanium-Variable.woff2") format("woff2");
-  font-weight: 200 800;
+  font-family: "Yexun Mono";
+  src: url("../assets/fonts/YexunMono-Medium-Subset.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
   font-display: swap;
 }
 
-/* Paper — the default, after factory.ai's warm off-white and near-black ink. */
+/* Calibrated Obsidian — dark-only control-room palette (DESIGN.md). */
 :root {
-  --font-sans: "Geist", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
-  --font-mono: "Geist Mono", "Cascadia Mono", "Consolas", "Microsoft YaHei UI", monospace;
-  --font-display: "AION Display", "Geist", "PingFang SC", "Microsoft YaHei UI", sans-serif;
-  --font-num: "Oxanium", "Geist Mono", "Consolas", monospace;
+  --font-display: "Noto Serif SC", "Songti SC", "SimSun", serif;
+  --font-sans: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
+  --font-mono: "Yexun Mono", "Cascadia Mono", "Consolas", monospace;
+  --font-num: "Yexun Mono", "Cascadia Mono", "Consolas", monospace;
 
-  --bg: #f3f2ee;
-  --bg-sunk: #ebe9e3;
-  --panel: #fafaf7;
-  --panel-2: #f5f4f0;
-  --ink: #0f0f0d;
-  --ink-2: #4a4743;
-  --ink-3: #85807a;
-  --ink-4: #b3aea7;
-  --line: #dcd8d0;
-  --line-2: #c9c4bb;
-  --line-strong: #0f0f0d;
-  --grid: rgba(15, 15, 13, 0.045);
-  --hatch: rgba(15, 15, 13, 0.08);
-  --hatch-paper: #b3aea7; /* hover hatch drawn on a paper surface */
-  --hatch-ink: #4a4743; /* hover hatch drawn on an ink surface */
-  --invert-bg: #0f0f0d;
-  --invert-ink: #f3f2ee;
+  --bg-sunk: #040507;
+  --bg: #08090c;
+  --rail-bg: #0c0e13;
+  --panel: #101217;
+  --panel-2: #161920;
 
-  --signal: #ff5a1f;
-  --signal-ink: #ffffff;
-  --signal-soft: rgba(255, 90, 31, 0.1);
+  --ink: #f2f1ec;
+  --ink-2: #c5c3ba;
+  --ink-3: #92918a;
+  --ink-4: #4b4f59;
 
-  --st-critical: #d92d20;
-  --st-failed: #9e1a5b;
-  --st-warning: #f06a16;
-  --st-medium: #d99a0b;
-  --st-parse: #7a5bd1;
-  --st-info: #2f6fd6;
-  --st-healthy: #22895a;
-  --st-notrun: #a39e96;
-  --st-nodata: #cfcac2;
+  --line: #21252d;
+  --line-2: #313744;
+  --line-strong: #4b5366;
 
-  --shadow: 0 1px 0 rgba(15, 15, 13, 0.04);
+  --grid: rgba(242, 241, 236, 0.035);
+  --hatch: rgba(242, 241, 236, 0.07);
+  --hatch-surface: #313744;
+  --hatch-ink: #92918a;
+  --invert-bg: #f2f1ec;
+  --invert-ink: #08090c;
+
+  --signal: #ff6a2b;
+  --signal-ink: #08090c;
+  --signal-soft: rgba(255, 106, 43, 0.14);
+  --dawn: #f6c28b;
+
+  --st-critical: #ff453a;
+  --st-failed: #e64d8c;
+  --st-warning: #ff6a2b;
+  --st-medium: #f0b429;
+  --st-parse: #a389f4;
+  --st-info: #5494f7;
+  --st-healthy: #2d8a61;
+  --st-notrun: #686d78;
+  --st-nodata: #313640;
+
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --rail-w: 232px;
   --top-h: 52px;
-  color-scheme: light;
+  color-scheme: dark;
 }
 
-/* Graphite — control-room night mode. */
-:root[data-theme="dark"] {
-  --bg: #0c0c0b;
-  --bg-sunk: #080807;
-  --panel: #131311;
-  --panel-2: #181816;
-  --ink: #ecebe6;
-  --ink-2: #b4b0a8;
-  --ink-3: #7b7770;
-  --ink-4: #4d4a45;
-  --line: #262522;
-  --line-2: #34322e;
-  --line-strong: #ecebe6;
-  --grid: rgba(236, 235, 230, 0.035);
-  --hatch: rgba(236, 235, 230, 0.07);
-  --hatch-paper: #3a3834;
-  --hatch-ink: #a8a49c;
-  --invert-bg: #ecebe6;
-  --invert-ink: #0c0c0b;
+@media (forced-colors: active) {
+  .panel,
+  .kpi,
+  .pill,
+  .sev,
+  .btn,
+  .chip,
+  .note {
+    border: 1px solid ButtonText;
+  }
 
-  --signal: #ff6a2b;
-  --signal-soft: rgba(255, 106, 43, 0.14);
-
-  --st-critical: #ff4d3d;
-  --st-failed: #e2508f;
-  --st-warning: #ff7a29;
-  --st-medium: #f0b429;
-  --st-parse: #a28bf0;
-  --st-info: #5b95f0;
-  --st-healthy: #3fbf7f;
-  --st-notrun: #6d6a64;
-  --st-nodata: #3a3834;
-  color-scheme: dark;
+  :focus-visible {
+    outline: 2px solid Highlight;
+  }
 }

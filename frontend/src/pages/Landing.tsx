@@ -4,8 +4,8 @@ import { api, useResource } from "../api/client";
 import type { FleetPayload, TimelinePayload } from "../api/types";
 import { useTip } from "../components/charts/hooks";
 import { Rack, groupByRole } from "../components/Fleetviz";
-import { BrandMark, CountUp, DatasetBadge } from "../components/ui";
-import { AionCore } from "../components/AionCore";
+import { YexunLockup, YexunMark } from "../components/YexunMark";
+import { CountUp, DatasetBadge } from "../components/ui";
 import { nightlyChain } from "../lib/chain";
 import { fleetTotals } from "../lib/fleet";
 import { bytes, duration, num, timeOf, weekday } from "../lib/format";
@@ -13,7 +13,7 @@ import { DAY_RISK_LABEL, dayRiskTone } from "../lib/status";
 import { useDeck } from "../state";
 
 export default function Landing() {
-  const { date, latest, link, theme, toggleTheme, days, dataset } = useDeck();
+  const { date, latest, link, days, dataset } = useDeck();
   const demo = dataset.mode === "demo";
   const fleet = useResource<FleetPayload>(latest || date ? api.fleet(latest ?? date) : null);
   const navigate = useNavigate();
@@ -62,9 +62,7 @@ export default function Landing() {
       {arriving && <div className="arrive-shutter" aria-hidden onAnimationEnd={() => setArriving(false)} />}
       <header className="l-top">
         <Link to="/" className="row l-brand" style={{ gap: 12 }} title="返回入口">
-          <BrandMark />
-          <span className="brand-word">AION</span>
-          <span className="label">AI-OM PLATFORM</span>
+          <YexunLockup compact />
         </Link>
         {demo ? (
           <div className="row l-sys l-sys-demo">
@@ -79,9 +77,6 @@ export default function Landing() {
         <div className="row" style={{ gap: 14 }}>
           <span className="label l-local">LOCAL</span>
           <span className="num l-local">{now.toLocaleTimeString("zh-CN", { hour12: false })}</span>
-          <button className="btn icon" onClick={toggleTheme} title="切换主题">
-            {theme === "light" ? "◐" : "◑"}
-          </button>
         </div>
       </header>
       <div className="ruler l-ruler" />
@@ -95,7 +90,7 @@ export default function Landing() {
           </div>
           <h1 className="l-title">
             <span className="l-title-main">
-              网络运维驾驶舱<i className="l-cursor" aria-hidden />
+              网络巡检驾驶舱<i className="l-cursor" aria-hidden />
             </span>
           </h1>
           <p className="l-en mono">
@@ -162,7 +157,7 @@ export default function Landing() {
 
       <section className="l-how" aria-label="平台如何工作">
         <Link to={link("/deck/arch", shown)} className="l-core" aria-label="查看系统架构">
-          <AionCore />
+          <YexunMark size={84} />
           <span className="l-core-cap">
             <span className="mono l-how-idx">[ SYSTEM MAP ]</span>
             <b>系统架构</b>
@@ -188,9 +183,9 @@ export default function Landing() {
       <footer className="l-spec">
         <SpecCell k="BASIC 窗口" v={runs?.basic ? `${timeOf(runs.basic.started_at)} → ${timeOf(runs.basic.finished_at)}` : "—"} s={runs?.basic ? `${runs.basic.succeeded_count}/${runs.basic.eligible_count} 成功 · ${duration(runs.basic.duration_s)}` : "未运行"} />
         <SpecCell k="STANDARD 窗口" v={runs?.standard ? `${timeOf(runs.standard.started_at)} → ${timeOf(runs.standard.finished_at)}` : "—"} s={runs?.standard ? `${runs.standard.succeeded_count}/${runs.standard.eligible_count} 成功 · ${duration(runs.standard.duration_s)}` : "未运行"} />
-        <SpecCell k="日报生成" v={timeOf(a?.generated_at)} s={a ? "analysis.json · html · xlsx" : "未生成"} />
+        <SpecCell k="拂晓简报" v={timeOf(a?.generated_at)} s={a ? "analysis.json · html · xlsx" : "未生成"} />
         <SpecCell k="厂商" v={vendors.map(([v, n]) => `${v} ${n}`).join(" · ") || "—"} s="Huawei · H3C · DPtech" />
-        <SpecCell k="历史" v={`${num(dayCount)} 天`} s="可回溯的日报天数" />
+        <SpecCell k="历史" v={`${num(dayCount)} 天`} s="可回溯的拂晓简报天数" />
         <SpecCell k="运行时" v="Python stdlib" s="127.0.0.1 · 只读 · 不采集" />
       </footer>
     </div>

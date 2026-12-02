@@ -45,7 +45,7 @@ export default function Timeline() {
             />
           </PageHead>
           <div className="kpis">
-            <Kpi label="日报覆盖" value={stats.coverage} unit={`/${s.length} 天`} sub={`无采集数据 ${stats.gaps} 天`} />
+            <Kpi label="拂晓简报覆盖" value={stats.coverage} unit={`/${s.length} 天`} sub={`无采集数据 ${stats.gaps} 天`} />
             <Kpi label="平均健康设备率" value={stats.avg ?? "—"} unit={stats.avg === null ? undefined : "%"} sub={`区间 ${stats.min ?? "—"} – ${stats.max ?? "—"}%`} />
             <Kpi label="累计新增风险" value={num(withA.reduce((a, p) => a + (p.trend_counts?.new ?? 0), 0))} sub="逐日 new 求和" />
             <Kpi label="累计消失风险" value={num(withA.reduce((a, p) => a + (p.trend_counts?.resolved ?? 0), 0))} sub="逐日 resolved 求和" />

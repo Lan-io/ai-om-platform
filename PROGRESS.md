@@ -24,7 +24,9 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
   `https://172.16.18.246/` behind the gate. Runbook: `docs/ops-migrate-gw-to-vm.md`. Next: phase D decision (gw retire).
 - **LAN-162** (In Progress, parent): cockpit renamed 夜巡 + `/wall` presentation mode + workbench fixes, split into
   sub-tickets (brand → wall → workbench; 拂晓简报 report title; LAN-163 gate). Specs: `docs/designs/yexun-*.md`,
-  `PRODUCT.md` D6–D9, `DESIGN.md`. Display names only; `aion` identifiers unchanged. Next: brand sub-ticket.
+  `PRODUCT.md` D6–D9, `DESIGN.md`. Display names only; `aion` identifiers unchanged.
+- **LAN-164** (In Review): 夜巡 brand & foundation (`YexunMark`, SVG wordmarks, Noto Serif SC + Yexun Mono subsets,
+  Calibrated Obsidian dark-only `tokens.css`, `拂晓简报` UI copy, `frontend/dist` rebuilt). Next: Claude PR review.
 - **Queued**: LAN-158 demo refresh + health check (Backlog). Phase 7 LAN-75–78 wait for Phase 6 & LAN-162.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)
