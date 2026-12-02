@@ -7,6 +7,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-164: 夜巡 brand & foundation (2026-12-02)
+
+- **Added** (`YexunMark.tsx`, `YexunWordmark.tsx`, `frontend/tools/`): `YexunMark` (40px standard/small variants),
+  `FuxiaoMark`, `YexunLockup`, and Noto Serif SC 900 SVG-path wordmarks (`夜巡`, `拂晓简报`); offline subsets for
+  `Noto Serif SC` 600/900 + renamed `Yexun Mono` 400/500 (from IBM Plex Mono) with SIL OFL licenses.
+- **Changed** (`tokens.css`, `index.html`, `favicon.svg`, `Shell.tsx`, pages): consolidated to dark-only Calibrated
+  Obsidian palette + `--dawn`, replaced all visible `AION` brand strings and `日报` copy with `夜巡` / `拂晓简报`,
+  fixed `.delta-row`/`.change-row` side-border finding, and rebuilt `frontend/dist`.
+- **Removed**: `AionCore.tsx`, `BrandMark`, Paper light theme / theme toggle / `aion-theme` storage, and legacy
+  `Geist` / `Geist Mono` / `AION Display` / `Oxanium` fonts. Internal `aion` identifiers, routes, and exports unchanged.
+- **Verified**: `npm run build` 0 errors, `impeccable detect` 0 findings, `pytest` 687 passed (`test_lan130_recovery.py`
+  skipped on macOS), `pyright` 0 errors, markdown lint ok, Edge DevTools 1440×900 & 1920×1080 0 errors/0 external requests.
+
 ### LAN-162: 夜巡 brand and presentation-mode specs (2026-12-02)
 
 - **Added** (`docs/designs/yexun-brand.md`, `docs/designs/assets/`): display name 夜巡 / 拂晓简报, mark geometry and

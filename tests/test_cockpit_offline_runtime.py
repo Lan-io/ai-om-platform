@@ -74,7 +74,23 @@ class TestFrontendDistCommitted(unittest.TestCase):
         index = _ROOT / "frontend" / "dist" / "index.html"
         self.assertTrue(index.is_file())
         html = index.read_text(encoding="utf-8")
-        self.assertIn("AION", html)
+        self.assertIn("夜巡 · 网络巡检驾驶舱", html)
+        self.assertNotIn("AION", html)
+        self.assertNotIn("AXION", html)
+
+    def test_font_licenses_and_no_external_urls(self) -> None:
+        fonts_dir = _ROOT / "frontend" / "src" / "assets" / "fonts"
+        noto_lic = fonts_dir / "LICENSE-NotoSerifSC.txt"
+        mono_lic = fonts_dir / "LICENSE-YexunMono-IBMPlex.txt"
+        self.assertTrue(noto_lic.is_file())
+        self.assertTrue(mono_lic.is_file())
+        self.assertIn("Yexun Mono", mono_lic.read_text(encoding="utf-8"))
+
+        dist = _ROOT / "frontend" / "dist"
+        for path in [dist / "index.html", *sorted((dist / "assets").glob("*.css"))]:
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn("http://", text, msg=f"external http:// URL in {path.name}")
+            self.assertNotIn("https://", text, msg=f"external https:// URL in {path.name}")
 
     def test_gitignore_tracks_frontend_dist_not_node_modules(self) -> None:
         gitignore = (_ROOT / ".gitignore").read_text(encoding="utf-8")

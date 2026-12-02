@@ -118,7 +118,7 @@ function Body({ fleet }: { fleet: FleetPayload }) {
         <Kpi label="命令失败" value={totalCmd - okCmd} status={totalCmd - okCmd > 0 ? "parse_warning" : undefined} sub="多为机型不支持的候选命令" />
         <Kpi label="原始输出" value={bytes(fleet.devices.reduce((a, d) => a + (d.collect.basic?.bytes ?? 0) + (d.collect.standard?.bytes ?? 0), 0))} sub="raw/ 落盘体积" />
         <Kpi label="配置备份" value={bytes(fleet.devices.reduce((a, d) => a + (d.backup.bytes ?? 0), 0))} sub={`${fleet.devices.filter((d) => d.backup.collected).length} 台已备份`} />
-        <Kpi label="日报产物" value={[fleet.day.has_analysis, fleet.day.exports.daily_inspection_html, fleet.day.exports.registration_xlsx].filter(Boolean).length} unit="/3" sub="analysis · html · xlsx" />
+        <Kpi label="拂晓简报产物" value={[fleet.day.has_analysis, fleet.day.exports.daily_inspection_html, fleet.day.exports.registration_xlsx].filter(Boolean).length} unit="/3" sub="analysis · html · xlsx" />
       </div>
 
       <SecHead idx="01" title="采集时序" en="COLLECTION GANTT" />
@@ -141,7 +141,7 @@ function Body({ fleet }: { fleet: FleetPayload }) {
                 <th className="num">设备目录</th>
                 <th>data/</th>
                 <th>analysis.json</th>
-                <th>日报 HTML</th>
+                <th>拂晓简报 HTML</th>
                 <th>登记表 XLSX</th>
                 <th />
               </tr>

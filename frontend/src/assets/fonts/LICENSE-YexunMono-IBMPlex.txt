@@ -1,8 +1,14 @@
-Copyright 2019 The Oxanium Project Authors (https://github.com/sevmeyer/oxanium)
+Modified Version notice (LAN-164):
+YexunMono-Regular-Subset.woff2 and YexunMono-Medium-Subset.woff2 are
+Latin-subsetted Modified Versions derived from IBM Plex Mono
+(@ibm/plex-mono@2.5.0) and renamed to "Yexun Mono" in accordance with
+the Reserved Font Name ("Plex") clause below.
+
+Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
-This license is copied below, and is also available with a FAQ at:
-https://scripts.sil.org/OFL
+
+This license is copied below, and is also available with a FAQ at: http://scripts.sil.org/OFL
 
 
 -----------------------------------------------------------
@@ -18,7 +24,7 @@ with others.
 
 The OFL allows the licensed fonts to be used, studied, modified and
 redistributed freely as long as they are not sold by themselves. The
-fonts, including any derivative works, can be bundled, embedded,
+fonts, including any derivative works, can be bundled, embedded, 
 redistributed and/or sold with any software provided that any reserved
 names are not used by derivative works. The fonts and derivatives,
 however, cannot be released under any other type of license. The

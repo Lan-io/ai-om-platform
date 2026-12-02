@@ -44,7 +44,7 @@ function Body({ fleet }: { fleet: FleetPayload }) {
     return (
       <div className="page">
         <PageHead code={`02 / RISK LEDGER · ${date}`} title="风险台账" sub="该日没有 analysis.json" />
-        <Empty title="NO ANALYSIS" hint="风险由 04:00 日报生成；该日日报缺失，驾驶舱不自行推算风险" />
+        <Empty title="NO ANALYSIS" hint="风险由 04:00 拂晓简报生成；该日拂晓简报缺失，驾驶舱不自行推算风险" />
       </div>
     );
   }

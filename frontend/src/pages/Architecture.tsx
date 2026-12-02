@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, useResource } from "../api/client";
 import type { FleetPayload } from "../api/types";
-import { AionCore } from "../components/AionCore";
+import { YexunMark } from "../components/YexunMark";
 import { Shell } from "../components/Shell";
 import { PageHead } from "../components/ui";
 import {
@@ -204,7 +204,7 @@ function ArchMap({
   const phaseNodes = new Set(NODES.filter((n) => n.phases.includes(phaseKey as never)).map((n) => n.id));
 
   return (
-    <svg className="arch-map" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label="AION 系统架构图" onMouseLeave={() => onHover(null)}>
+    <svg className="arch-map" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label="夜巡 系统架构图" onMouseLeave={() => onHover(null)}>
       <defs>
         <pattern id="arch-grid" width="24" height="24" patternUnits="userSpaceOnUse">
           <path d="M24 0H0V24" fill="none" stroke="var(--grid)" strokeWidth="1" />
@@ -416,7 +416,7 @@ function NodeDetail({ node, fleet, totals }: { node: ArchNode; fleet: FleetPaylo
   return (
     <div className="arch-detail" key={node.id}>
       <div className="ad-id">
-        <AionCore size={58} />
+        <YexunMark size={58} />
         <div>
           <span className="mono ad-no">
             {node.no}
@@ -537,7 +537,7 @@ function nodeFacts(id: string, fleet: FleetPayload | null, t: FleetTotals | null
       return [["今日", deck.dayRow?.has_registration_xlsx ? "已生成" : deck.dayRow?.withheld_exports?.includes("registration.xlsx") ? "演示不发布" : "未生成"]];
     case "index":
       return [
-        ["日报天数", `${reportDays}`],
+        ["拂晓简报天数", `${reportDays}`],
         ["最早", deck.days.length ? deck.days[deck.days.length - 1].date.slice(5) : dash],
         ["最新", deck.latest?.slice(5) ?? dash],
       ];

@@ -6,7 +6,8 @@ import { nightlyChain } from "../lib/chain";
 import { devNo, weekday } from "../lib/format";
 import { STATUS_LABEL, asStatus } from "../lib/status";
 import { useDeck } from "../state";
-import { BrandMark, DatasetBadge } from "./ui";
+import { DatasetBadge } from "./ui";
+import { YexunLockup, YexunMark } from "./YexunMark";
 
 export const MODULES = [
   { idx: "00", path: "/deck", name: "总览", short: "总览", en: "OVERVIEW", end: true },
@@ -78,7 +79,7 @@ function useClock() {
 
 export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { label: string; to?: string }[] }) {
   const deck = useDeck();
-  const { link, date, theme, toggleTheme, setPaletteOpen, dayRow, dataset } = deck;
+  const { link, date, setPaletteOpen, dayRow, dataset } = deck;
   const [sheet, setSheet] = useState(false);
   const location = useLocation();
   useEffect(() => setSheet(false), [location.pathname, location.search]);
@@ -121,8 +122,7 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
     <div className="shell">
       <aside className="rail">
         <Link to={link("/home")} className="rail-brand" title="返回首页">
-          <BrandMark />
-          <span className="brand-word">AION</span>
+          <YexunLockup compact />
         </Link>
         <nav className="rail-group">
           <div className="label">
@@ -160,7 +160,7 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
       <div className="main">
         <header className="topbar">
           <nav className="crumbs grow">
-            <Link to={link("/home")}>AION</Link>
+            <Link to={link("/home")}>夜巡</Link>
             {crumbs.map((c, i) => (
               <span key={i} className="row" style={{ gap: 8 }}>
                 <span className="sep">/</span>
@@ -183,7 +183,7 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
                 )}
                 {dataDays.map((d) => (
                   <option key={d.date} value={d.date}>
-                    {d.date} {weekday(d.date)} {d.has_analysis ? "" : "· 无日报"}
+                    {d.date} {weekday(d.date)} {d.has_analysis ? "" : "· 无拂晓简报"}
                   </option>
                 ))}
               </select>
@@ -202,7 +202,7 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
             <span className="kbd">Ctrl K</span>
           </button>
           <a className="btn" href={api.export("daily_inspection.html", date)} aria-disabled={!dayRow?.has_daily_inspection_html} style={dayRow?.has_daily_inspection_html ? undefined : { opacity: 0.4, pointerEvents: "none" }}>
-            日报 ↓
+            拂晓简报 ↓
           </a>
           <a
             className="btn"
@@ -212,13 +212,10 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
           >
             登记表 ↓
           </a>
-          <button className="btn icon" onClick={toggleTheme} title={theme === "light" ? "切换到石墨（暗色）" : "切换到纸面（亮色）"}>
-            {theme === "light" ? "◐" : "◑"}
-          </button>
         </header>
         <header className="mtop">
           <Link to={link("/home")} className="mtop-brand" aria-label="返回首页">
-            <BrandMark />
+            <YexunMark size={24} />
           </Link>
           <div className="mtop-title">
             <span className="mono mtop-code">
@@ -248,7 +245,7 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
               {!dataDays.some((d) => d.date === date) && <option value={date}>{date}</option>}
               {dataDays.map((d) => (
                 <option key={d.date} value={d.date}>
-                  {d.date} {weekday(d.date)} {d.has_analysis ? "" : "· 无日报"}
+                  {d.date} {weekday(d.date)} {d.has_analysis ? "" : "· 无拂晓简报"}
                 </option>
               ))}
             </select>
@@ -290,14 +287,11 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
               </button>
             )}
             <a className="btn" href={api.export("daily_inspection.html", date)} data-off={dayRow?.has_daily_inspection_html ? undefined : ""}>
-              下载日报 HTML
+              下载拂晓简报 HTML
             </a>
             <a className="btn" href={api.export("registration.xlsx", date)} data-off={dayRow?.has_registration_xlsx ? undefined : ""}>
               {xlsxWithheld ? "登记表 · 演示环境不发布" : "下载登记表 xlsx"}
             </a>
-            <button className="btn" onClick={toggleTheme}>
-              {theme === "light" ? "切换到石墨（暗色）" : "切换到纸面（亮色）"}
-            </button>
             <button className="btn ink" onClick={() => setSheet(false)}>
               关闭
             </button>

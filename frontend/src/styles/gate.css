@@ -83,22 +83,6 @@
   border: 1px solid var(--line-2);
   color: var(--ink-2);
 }
-.gate-theme {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line-2);
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-  font-size: 14px;
-  transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
-}
-.gate-theme:hover {
-  border-color: var(--ink);
-  background: var(--panel);
-}
 
 /* ---- centre stack */
 .gate-main {
@@ -125,94 +109,19 @@
 }
 
 .gate-emblem {
-  width: min(320px, 62vw, 38vh);
-  aspect-ratio: 1;
-  margin: clamp(10px, 2.4vh, 22px) 0 clamp(8px, 2vh, 18px);
+  display: grid;
+  place-items: center;
+  margin: clamp(16px, 3vh, 28px) 0 clamp(14px, 2.6vh, 24px);
   animation: gate-rise 0.9s var(--ease) both;
-}
-.gate-emblem-svg {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.g-hair {
-  stroke: var(--line-2);
-  stroke-width: 1;
-  stroke-dasharray: 2 4;
-}
-.g-circle {
-  fill: none;
-  stroke: var(--line-2);
-  stroke-width: 1;
-}
-.g-circle.dashed {
-  stroke: var(--ink-4);
-  stroke-dasharray: 1 5;
-}
-.g-tick {
-  stroke: var(--ink-4);
-  stroke-width: 1;
-}
-.g-tick.major {
-  stroke: var(--ink);
-  stroke-width: 1.5;
-}
-.g-index {
-  fill: var(--signal);
-}
-.g-ring {
-  transform-origin: 180px 180px;
-  animation: gate-spin 90s linear infinite;
-}
-.g-frame {
-  fill: var(--bg);
-  stroke: var(--ink);
-  stroke-width: 3;
-}
-.g-lead {
-  stroke: var(--ink);
-  stroke-width: 3;
-  fill: none;
-}
-.g-pin {
-  fill: var(--bg);
-  stroke: var(--ink);
-  stroke-width: 1.5;
-}
-.g-core {
-  fill: var(--signal);
-  transform-origin: 180px 180px;
-  animation: gate-core 3.2s var(--ease) infinite;
-}
-.g-scan {
-  fill: var(--signal);
-  opacity: 0.35;
-  animation: gate-scan 3.2s var(--ease) infinite;
-}
-.g-dim line {
-  stroke: var(--ink-3);
-  stroke-width: 1;
-}
-.g-dim text {
-  fill: var(--ink-3);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.08em;
 }
 
 .gate-word {
   margin: 0;
   display: flex;
-  font-family: var(--font-sans);
-  font-weight: 600;
-  font-size: clamp(56px, min(11vw, 14vh), 132px);
-  line-height: 0.9;
-  letter-spacing: -0.06em;
+  align-items: center;
+  justify-content: center;
   color: var(--ink);
-}
-.gate-word span {
-  display: inline-block;
-  animation: gate-letter 0.7s var(--ease) both;
+  animation: gate-fade 0.7s 0.15s var(--ease) both;
 }
 
 .gate-sub {
@@ -256,7 +165,7 @@
   font-weight: 500;
   letter-spacing: 0.14em;
   cursor: pointer;
-  --hx: var(--hatch-paper);
+  --hx: var(--hatch-surface);
   transition: color 0.15s, background-color 0.15s, border-color 0.15s;
 }
 .gate-enter::after {
