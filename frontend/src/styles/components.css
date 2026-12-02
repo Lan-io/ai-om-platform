@@ -13,7 +13,7 @@
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--line);
-  background: var(--panel);
+  background: var(--rail-bg);
   z-index: 20;
 }
 
@@ -21,23 +21,69 @@
   height: var(--top-h);
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 18px;
+  padding: 0 14px;
   border-bottom: 1px solid var(--line);
 }
 
-.brand-mark {
-  width: 22px;
-  height: 22px;
-  flex: none;
+.yexun-lockup {
+  display: inline-flex;
+  align-items: center;
+  min-width: 160px;
   color: var(--ink);
 }
 
-.brand-word {
+.yexun-mark {
+  display: block;
+  flex: none;
+}
+
+.yexun-lockup-word {
+  display: block;
+  flex: none;
+  margin-left: var(--mark-gap, 9px);
+}
+
+.yexun-lockup-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 10px;
+  background: var(--line-2);
+  flex: none;
+}
+
+.yexun-lockup.compact .yexun-lockup-sep {
+  height: 18px;
+  margin: 0 8px;
+}
+
+.yexun-lockup-sub {
+  display: grid;
+  gap: 2px;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.yexun-lockup-sub span:first-child {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--ink-2);
+}
+
+.yexun-lockup-sub span:last-child {
   font-family: var(--font-mono);
-  font-weight: 600;
-  font-size: 13px;
-  letter-spacing: 0.14em;
+  font-size: 8.5px;
+  letter-spacing: 0.24em;
+  color: var(--ink-3);
+}
+
+.yexun-lockup.compact .yexun-lockup-sub span:first-child {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+}
+
+.yexun-lockup.compact .yexun-lockup-sub span:last-child {
+  font-size: 8px;
+  letter-spacing: 0.2em;
 }
 
 
@@ -452,7 +498,7 @@
 }
 
 .pill.solid::before {
-  background: #fff;
+  background: currentColor;
 }
 
 .sev {
@@ -466,6 +512,14 @@
   font-weight: 600;
   color: #fff;
   background: var(--c, var(--ink-4));
+}
+
+.sev[data-s="P1"],
+.sev[data-s="P2"],
+.pill.solid[data-s="warning"],
+.pill.solid[data-s="HIGH"],
+.pill.solid[data-s="MEDIUM"] {
+  color: #08090c;
 }
 
 .chip {
@@ -598,7 +652,7 @@
   background: var(--invert-bg);
   color: var(--invert-ink);
   border-color: var(--invert-bg);
-  --hx: var(--hatch-paper);
+  --hx: var(--hatch-surface);
 }
 
 .btn.ink:hover,

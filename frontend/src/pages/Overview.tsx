@@ -209,7 +209,7 @@ function Body({
               {a ? (
                 <StackBar segments={(a.charts?.outcome ?? []).map((s) => ({ key: s.key, label: s.label, value: s.value, color: OUTCOME_COLOR[s.key] ?? "var(--ink-3)" }))} />
               ) : (
-                <Empty title="NO ANALYSIS" hint="该日无日报" />
+                <Empty title="NO ANALYSIS" hint="该日无拂晓简报" />
               )}
             </Panel>
         </div>
@@ -272,7 +272,7 @@ function Body({
               <DeltaList title="今日消失" rows={a.trend.resolved ?? []} s="resolved" link={link} />
             </div>
           ) : (
-            <Empty title="NO BASELINE" hint="缺少前一日日报，无法对比" />
+            <Empty title="NO BASELINE" hint="缺少前一日拂晓简报，无法对比" />
           )}
         </Panel>
       </div>
@@ -346,7 +346,7 @@ function Body({
         />
       </div>
 
-      <Panel idx="C1" title="处置建议" meta={<span>{a?.recommendations?.length ?? 0} 条 · 来自日报</span>} flush>
+      <Panel idx="C1" title="处置建议" meta={<span>{a?.recommendations?.length ?? 0} 条 · 来自拂晓简报</span>} flush>
         {a?.recommendations?.length ? (
           <ol className="recs recs-2col">
             {a.recommendations.map((r, i) => (
@@ -362,7 +362,7 @@ function Body({
       </Panel>
       <div className="grid g-2">
           <Panel idx="C2" title="配置备份" meta={<span>BACKUP</span>}>
-            <p style={{ fontSize: 12.5, lineHeight: 1.7 }}>{a?.backup_summary || "无日报备份摘要"}</p>
+            <p style={{ fontSize: 12.5, lineHeight: 1.7 }}>{a?.backup_summary || "无拂晓简报备份摘要"}</p>
             {t.backupChanged.length > 0 && (
               <div className="col" style={{ marginTop: 10, gap: 6 }}>
                 {t.backupChanged.map((d) => (
@@ -443,7 +443,7 @@ function Brief({ fleet, healthDelta }: { fleet: FleetPayload; healthDelta: numbe
         。
       </p>
       {!a ? (
-        <p className="muted">该日尚无日报，以下只展示采集落盘数据，不做风险研判。</p>
+        <p className="muted">该日尚无拂晓简报，以下只展示采集落盘数据，不做风险研判。</p>
       ) : riskTotal === 0 ? (
         <p>规则研判未发现风险。</p>
       ) : (
@@ -472,7 +472,7 @@ function Brief({ fleet, healthDelta }: { fleet: FleetPayload; healthDelta: numbe
               较前一日新增 <em>{trend.new ?? 0}</em> 条、消失 <em className="good">{trend.resolved ?? 0}</em> 条；
             </>
           ) : (
-            "缺少前一日日报，无法对比；"
+            "缺少前一日拂晓简报，无法对比；"
           )}
           健康设备率 <em>{a.healthy_rate === null || a.healthy_rate === undefined ? "—" : `${a.healthy_rate}%`}</em>
           {typeof a.healthy_devices === "number" && <small>（{a.healthy_devices}/{a.inspected_count ?? inspected} 台{healthDelta !== null ? `，较前日 ${signed(healthDelta, 0)} pt` : ""}）</small>}，风险等级

@@ -165,8 +165,47 @@ class TestCommittedFrontendDist(unittest.TestCase):
         response = dispatch(_ROOT, "GET", "/")
         self.assertEqual(response.status, 200)
         self.assertIn("text/html", response.content_type)
-        self.assertIn(b"AION", response.body)
+        self.assertIn("夜巡".encode("utf-8"), response.body)
+        self.assertNotIn(b"AION", response.body)
+        self.assertNotIn(b"AXION", response.body)
         self.assertNotIn(b"frontend_missing", response.body)
+
+    def test_dist_favicon_is_yexun_mark(self) -> None:
+        favicon = _ROOT / "frontend" / "dist" / "favicon.svg"
+        self.assertTrue(favicon.is_file(), "frontend/dist/favicon.svg must ship in the repo")
+        svg = favicon.read_text(encoding="utf-8")
+        self.assertIn("<title>夜巡</title>", svg)
+        self.assertIn("#ff6a2b", svg)
+
+    def test_dist_ships_yexun_fonts_without_legacy_fonts(self) -> None:
+        assets = _ROOT / "frontend" / "dist" / "assets"
+        woff2_names = [p.name for p in assets.glob("*.woff2")]
+        for required_prefix in (
+            "NotoSerifSC-SemiBold-Subset",
+            "NotoSerifSC-Black-Subset",
+            "YexunMono-Regular-Subset",
+            "YexunMono-Medium-Subset",
+        ):
+            self.assertTrue(
+                any(name.startswith(required_prefix) for name in woff2_names),
+                f"missing {required_prefix} woff2 in {woff2_names}",
+            )
+        for legacy in ("Geist", "AionDisplay", "Oxanium"):
+            self.assertFalse(
+                any(legacy in name for name in woff2_names),
+                f"legacy font {legacy} must not ship in {woff2_names}",
+            )
+
+    def test_dist_contains_no_uppercase_aion_or_axion(self) -> None:
+        dist = _ROOT / "frontend" / "dist"
+        targets = [dist / "index.html", dist / "favicon.svg"]
+        assets = dist / "assets"
+        targets.extend(sorted(assets.glob("*.js")))
+        targets.extend(sorted(assets.glob("*.css")))
+        for path in targets:
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn("AION", text, msg=f"unexpected uppercase AION in {path.name}")
+            self.assertNotIn("AXION", text, msg=f"unexpected uppercase AXION in {path.name}")
 
 
 if __name__ == "__main__":

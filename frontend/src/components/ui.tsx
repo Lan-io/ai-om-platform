@@ -405,14 +405,3 @@ function prefersReducedMotion(): boolean {
     return false;
   }
 }
-
-export function BrandMark({ className = "brand-mark" }: { className?: string }) {
-  // A routed-port glyph: square frame, four leads, offset core — "AION".
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <rect x="4.5" y="4.5" width="15" height="15" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M12 0.5V4.5M12 19.5V23.5M0.5 12H4.5M19.5 12H23.5" stroke="currentColor" strokeWidth="1.5" />
-      <rect x="9" y="9" width="6" height="6" fill="var(--signal)" />
-    </svg>
-  );
-}

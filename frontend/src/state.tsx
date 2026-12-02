@@ -1,9 +1,7 @@
-import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { ReactNode, createContext, useCallback, useContext, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api, useResource } from "./api/client";
 import type { Dataset, DayRow, DaysPayload } from "./api/types";
-
-export type Theme = "light" | "dark";
 
 interface Deck {
   date: string;
@@ -14,8 +12,6 @@ interface Deck {
   dayRow: DayRow | undefined;
   setDate: (date: string) => void;
   link: (path: string, date?: string) => string;
-  theme: Theme;
-  toggleTheme: () => void;
   paletteOpen: boolean;
   setPaletteOpen: (open: boolean) => void;
 }
@@ -28,36 +24,16 @@ function localToday(): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-function readTheme(): Theme {
-  try {
-    const saved = window.localStorage.getItem("aion-theme");
-    if (saved === "dark" || saved === "light") return saved;
-  } catch {
-    /* storage may be blocked */
-  }
-  return "light";
-}
-
 export function DeckProvider({ children }: { children: ReactNode }) {
   const days = useResource<DaysPayload>(api.days());
   const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const [theme, setTheme] = useState<Theme>(readTheme);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
   const param = params.get("date");
   const latest = days.data?.latest ?? null;
   const date = param && /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : latest ?? localToday();
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try {
-      window.localStorage.setItem("aion-theme", theme);
-    } catch {
-      /* ignore */
-    }
-  }, [theme]);
 
   const setDate = useCallback(
     (next: string) => navigate({ pathname: location.pathname, search: `?date=${next}` }),
@@ -76,12 +52,10 @@ export function DeckProvider({ children }: { children: ReactNode }) {
       dayRow: days.data?.days.find((d) => d.date === date),
       setDate,
       link,
-      theme,
-      toggleTheme: () => setTheme((t) => (t === "light" ? "dark" : "light")),
       paletteOpen,
       setPaletteOpen,
     }),
-    [date, latest, days.data, days.loading, setDate, link, theme, paletteOpen],
+    [date, latest, days.data, days.loading, setDate, link, paletteOpen],
   );
 
   return <DeckContext.Provider value={value}>{children}</DeckContext.Provider>;

@@ -24,16 +24,18 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
   `https://172.16.18.246/` behind the gate. Runbook: `docs/ops-migrate-gw-to-vm.md`. Next: phase D decision (gw retire).
 - **LAN-162** (In Progress, parent): cockpit renamed 夜巡 + `/wall` presentation mode + workbench fixes, split into
   sub-tickets (brand → wall → workbench; 拂晓简报 report title; LAN-163 gate). Specs: `docs/designs/yexun-*.md`,
-  `PRODUCT.md` D6–D9, `DESIGN.md`. Display names only; `aion` identifiers unchanged. Next: brand sub-ticket.
+  `PRODUCT.md` D6–D9, `DESIGN.md`. Display names only; `aion` identifiers unchanged. LAN-164 (brand) done;
+  next: LAN-166 workbench, then LAN-165 `/wall`.
 - **LAN-166** (Todo): workbench hardening. Overview layout mockup approved as its input:
   `docs/designs/mockups/yexun-overview.html` (three-column brief, severity-sorted fleet grid, role filter chips).
-  Next: Antigravity slice plan after LAN-164 merges.
+  Next: Antigravity slice plan.
 - **Queued**: LAN-158 demo refresh + health check (Backlog). Phase 7 LAN-75–78 wait for Phase 6 & LAN-162.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
+| LAN-164 | `97bffd3` | #131 | 夜巡 brand foundation: mark + SVG wordmarks, Noto Serif SC / Yexun Mono offline subsets, dark-only palette, 拂晓简报 copy |
 | fix (audit) | `75a16ec` | #123 | Cockpit `CODE_LABEL` sync + regression test, nginx `proxy_hide_header` dedup, Device/Gantt/Chart fixes, `test_data_root` macOS fix |
 | security | — | #121 | 2026-11-20 review fixes: backup-summary secret redaction, `bar_svg` escaping, per-device `legacy_algorithms` |
 | ops + chore | `4315a82` | #120 | Collector move gw → aiom (runbook, `deploy/aiom/`); Droid (Factory.ai) dropped: `droid-wiki/`, `droid.yml` and all references removed |

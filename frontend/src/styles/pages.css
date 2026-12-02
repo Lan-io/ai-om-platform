@@ -234,7 +234,7 @@
   border: 1px solid var(--invert-bg);
   background: var(--invert-bg);
   color: var(--invert-ink);
-  --hx: var(--hatch-paper);
+  --hx: var(--hatch-surface);
   transition: color 0.15s, background-color 0.15s, border-color 0.15s;
 }
 
@@ -809,9 +809,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 14px;
-  border-left: 2px solid var(--c);
-  margin-bottom: 1px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--line);
   font-size: 12px;
 }
 
