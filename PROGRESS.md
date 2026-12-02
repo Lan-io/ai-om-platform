@@ -25,6 +25,9 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **LAN-162** (In Progress, parent): cockpit renamed 夜巡 + `/wall` presentation mode + workbench fixes, split into
   sub-tickets (brand → wall → workbench; 拂晓简报 report title; LAN-163 gate). Specs: `docs/designs/yexun-*.md`,
   `PRODUCT.md` D6–D9, `DESIGN.md`. Display names only; `aion` identifiers unchanged. Next: brand sub-ticket.
+- **LAN-166** (Todo): workbench hardening. Overview layout mockup approved as its input:
+  `docs/designs/mockups/yexun-overview.html` (three-column brief, severity-sorted fleet grid, role filter chips).
+  Next: Antigravity slice plan after LAN-164 merges.
 - **Queued**: LAN-158 demo refresh + health check (Backlog). Phase 7 LAN-75–78 wait for Phase 6 & LAN-162.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)

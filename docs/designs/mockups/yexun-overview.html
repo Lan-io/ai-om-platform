@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>夜巡 · 总览排版稿（LAN-166 输入）</title>
+<!--
+  总览页排版稿。静态文件，直接用浏览器打开；不联网、不加载外部资源。
+  字体取仓库内子集（LAN-164 合并后可用）；缺失时回退系统宋体 / 黑体，排版关系不变。
+  右上角「稿件控件」只用于看稿：切换设备数量、数据状态和画布宽度，不属于产品界面。
+  数据为虚构示例，不对应任何真实设备。
+-->
+<style>
+@font-face { font-family: "Noto Serif SC"; src: url("../../../frontend/src/assets/fonts/NotoSerifSC-SemiBold-Subset.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Yexun Mono"; src: url("../../../frontend/src/assets/fonts/YexunMono-Regular-Subset.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Yexun Mono"; src: url("../../../frontend/src/assets/fonts/YexunMono-Medium-Subset.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+
+:root {
+  --font-display: "Noto Serif SC", "Songti SC", "SimSun", serif;
+  --font-sans: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
+  --font-mono: "Yexun Mono", "IBM Plex Mono", "Cascadia Mono", "Consolas", "SF Mono", monospace;
+
+  --bg-sunk: #040507; --bg: #08090c; --rail-bg: #0c0e13; --panel: #101217; --panel-2: #161920;
+  --ink: #f2f1ec; --ink-2: #c5c3ba; --ink-3: #92918a; --ink-4: #4b4f59;
+  --line: #21252d; --line-2: #313744; --line-strong: #4b5366;
+  --signal: #ff6a2b; --dawn: #f6c28b; --badge-ink: #08090c;
+
+  --st-critical: #ff453a; --st-failed: #e64d8c; --st-warning: #ff6a2b; --st-medium: #f0b429;
+  --st-parse: #a389f4; --st-info: #5494f7; --st-healthy: #2d8a61; --st-notrun: #686d78; --st-nodata: #313640;
+
+  /* spacing scale (4-based) */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px;
+  --rail-w: 56px; --rail-open: 216px; --top-h: 48px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 13px/1.55 var(--font-sans); -webkit-font-smoothing: antialiased; }
+.mono, .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.label { font: 11px/1.2 var(--font-mono); letter-spacing: 0.08em; color: var(--ink-3); text-transform: uppercase; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; }
+
+/* status colour lookup */
+[data-s="critical"], [data-s="P0"] { --c: var(--st-critical); }
+[data-s="collect_failed"] { --c: var(--st-failed); }
+[data-s="warning"], [data-s="P1"] { --c: var(--st-warning); }
+[data-s="P2"] { --c: var(--st-medium); }
+[data-s="parse_warning"] { --c: var(--st-parse); }
+[data-s="info"], [data-s="P3"] { --c: var(--st-info); }
+[data-s="healthy"] { --c: var(--st-healthy); }
+[data-s="not_run"] { --c: var(--st-notrun); }
+[data-s="no_data"] { --c: var(--st-nodata); }
+[data-s="unrated"] { --c: var(--ink-3); }
+
+/* ------------------------------------------------------------ mockup stage */
+#fit { position: relative; overflow: hidden; }
+#stage { transform-origin: 0 0; }
+
+/* ------------------------------------------------------------ shell */
+.app { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); min-height: 100vh; }
+.rail {
+  position: sticky; top: 0; height: 100vh; z-index: 10;
+  width: var(--rail-w); background: var(--rail-bg); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; overflow: hidden;
+  transition: width 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.rail:hover, .rail:focus-within { width: var(--rail-open); box-shadow: 12px 0 32px rgba(0,0,0,0.45); }
+.rail-brand { height: var(--top-h); display: flex; align-items: center; gap: 12px; padding: 0 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.rail-brand svg { flex: none; }
+.rail-brand .word { font: 900 17px/1 var(--font-display); letter-spacing: 0.14em; }
+.rail nav { display: grid; gap: 2px; padding: 10px 8px; }
+.rail nav a {
+  display: grid; grid-template-columns: 24px 1fr; align-items: center; gap: 14px;
+  height: 38px; padding: 0 8px; border-radius: 2px; white-space: nowrap; color: var(--ink-2);
+}
+.rail nav a .i { font: 500 12px var(--font-mono); color: var(--ink-3); text-align: center; }
+.rail nav a:hover { background: var(--panel-2); }
+.rail nav a[aria-current] { background: var(--panel-2); color: var(--ink); }
+.rail nav a[aria-current] .i { color: var(--signal); }
+.rail-foot { margin-top: auto; padding: 12px 14px; border-top: 1px solid var(--line); display: grid; gap: 6px; white-space: nowrap; }
+.rail-foot .row { display: flex; gap: 10px; align-items: center; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--ink-4)); flex: none; }
+
+.topbar {
+  position: sticky; top: 0; z-index: 5; height: var(--top-h);
+  display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s6);
+  background: rgba(8, 9, 12, 0.92); border-bottom: 1px solid var(--line); backdrop-filter: blur(6px);
+}
+.crumbs { flex: 1; display: flex; gap: 8px; color: var(--ink-3); }
+.crumbs b { color: var(--ink); font-weight: 500; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px;
+  border: 1px solid var(--line-2); background: var(--panel); border-radius: 2px; cursor: pointer; white-space: nowrap;
+}
+.btn:hover { border-color: var(--line-strong); }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+.kbd { font: 10px var(--font-mono); color: var(--ink-3); border: 1px solid var(--line-2); padding: 1px 5px; border-radius: 2px; }
+.date { font-family: var(--font-mono); }
+
+/* ------------------------------------------------------------ page */
+.page { padding: var(--s6) var(--s8) var(--s10); display: grid; gap: var(--s6); }
+
+.head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--s8); }
+.head .kicker { color: var(--ink-3); }
+.head .kicker b { color: var(--signal); font-weight: 500; }
+.head h1 { margin: 6px 0 0; font: 600 32px/1.15 var(--font-display); letter-spacing: 0.06em; }
+
+/* signature: the nightly patrol track */
+.track { display: grid; grid-template-columns: repeat(4, 112px); min-width: 0; position: relative; padding-top: 14px; }
+.track::before { content: ""; position: absolute; left: 8px; right: calc(25% - 8px); top: 18px; height: 1px; background: var(--line-2); }
+.track .done-line { position: absolute; left: 8px; top: 18px; height: 1px; background: var(--ink-2); }
+.stop { position: relative; display: grid; gap: 2px; padding-top: 14px; }
+.stop i { position: absolute; top: 0; left: 4px; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--ink-3); background: var(--bg); }
+.stop.done i { background: var(--ink-2); border-color: var(--ink-2); }
+.stop.miss i { border-color: var(--st-failed); }
+.stop.light i { left: 1px; top: -3px; width: 15px; height: 15px; border: 0; background: var(--signal); box-shadow: 0 0 0 4px rgba(255,106,43,0.16); }
+.stop .t { font: 500 12px var(--font-mono); color: var(--ink); }
+.stop .n { font-size: 12px; color: var(--ink-2); }
+.stop .r { font: 11px var(--font-mono); color: var(--ink-3); }
+.stop.miss .r { color: var(--st-failed); }
+
+/* ------------------------------------------------------------ brief band */
+.brief {
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr) minmax(250px, 0.72fr);
+  background: var(--panel); border: 1px solid var(--line-2);
+}
+.brief > section { padding: var(--s6); min-width: 0; display: flex; flex-direction: column; gap: var(--s4); }
+.brief > section + section { border-left: 1px solid var(--line); }
+.sect-hd { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 2px; font-size: 12px; white-space: nowrap; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); color: var(--c); }
+.pill.solid { background: var(--c); color: var(--badge-ink); border-color: var(--c); font-weight: 600; }
+.lede { margin: 0; font: 600 23px/1.55 var(--font-display); letter-spacing: 0.02em; max-width: 24em; }
+.lede .n { font: 500 25px var(--font-mono); color: var(--ink); padding: 0 1px; }
+.lede .n.warn { color: var(--st-warning); }
+.lede .n.fail { color: var(--st-failed); }
+.tail { margin: 0; color: var(--ink-2); max-width: 36em; }
+.cta { margin-top: auto; display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.cta .src { margin-left: auto; font: 11px var(--font-mono); color: var(--ink-3); }
+
+.todo { list-style: none; margin: 0; padding: 0; display: grid; }
+.todo li { display: grid; grid-template-columns: 30px minmax(0, 1.1fr) minmax(0, 1fr) auto; align-items: center; gap: var(--s3); padding: 10px 0; border-top: 1px solid var(--line); }
+.todo li:last-child { border-bottom: 1px solid var(--line); }
+.sev { display: inline-grid; place-items: center; width: 26px; height: 20px; border-radius: 2px; background: var(--c); color: var(--badge-ink); font: 600 11px var(--font-mono); }
+.host { min-width: 0; }
+.host b { display: block; font: 500 13px var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.host span { font: 11px var(--font-mono); color: var(--ink-3); }
+.prob { min-width: 0; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prob em { font-style: normal; color: var(--ink); }
+.age { font: 11px var(--font-mono); color: var(--ink-3); white-space: nowrap; }
+.age.new { color: var(--signal); }
+.more { display: flex; justify-content: space-between; color: var(--ink-3); font-size: 12px; }
+.more a { color: var(--ink); }
+.calm { display: grid; gap: var(--s2); padding: var(--s3) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.calm b { font: 600 18px var(--font-display); }
+.calm p { margin: 0; color: var(--ink-2); }
+
+.health .big { display: flex; align-items: baseline; gap: 6px; }
+.health .big b { font: 500 52px/1 var(--font-mono); letter-spacing: -0.02em; color: var(--tone, var(--ink)); }
+.health .big span { font: 16px var(--font-mono); color: var(--ink-3); }
+.health .sub { color: var(--ink-2); font-size: 12px; margin-top: -8px; }
+.spark { width: 100%; height: 56px; display: block; }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); padding-top: var(--s3); margin-top: auto; }
+.trio div { display: grid; gap: 4px; }
+.trio b { font: 500 20px var(--font-mono); }
+
+/* ------------------------------------------------------------ KPI strip */
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr); border: 1px solid var(--line); background: var(--panel); }
+.kpi { padding: var(--s4) var(--s5); display: grid; gap: var(--s2); align-content: start; min-width: 0; }
+.kpi + .kpi { border-left: 1px solid var(--line); }
+.kpi .v { display: flex; align-items: baseline; gap: 4px; }
+.kpi .v b { font: 500 28px/1.05 var(--font-mono); }
+.kpi .v span { color: var(--ink-3); font-size: 12px; }
+.kpi .v b.warn { color: var(--st-warning); }
+.cells { display: flex; gap: 2px; height: 8px; }
+.cells i { flex: 1; background: var(--c, var(--st-nodata)); }
+.kpi .foot { font: 11px var(--font-mono); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meter { display: grid; grid-template-columns: 34px 1fr 46px; align-items: center; gap: 8px; font: 11px var(--font-mono); color: var(--ink-3); }
+.meter .bar { height: 4px; background: var(--bg-sunk); }
+.meter .bar i { display: block; height: 100%; background: var(--ink-2); }
+.meter b { color: var(--ink); font-weight: 500; text-align: right; }
+.lamps { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.lamp { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
+.lamp b { margin-left: auto; font: 500 13px var(--font-mono); color: var(--ink-3); }
+.lamp.on { border-color: color-mix(in srgb, var(--c) 60%, transparent); color: var(--ink); }
+.lamp.on b { color: var(--c); }
+.lamp:not(.on) .dot { background: var(--ink-4); }
+
+/* ------------------------------------------------------------ section heads */
+.sec { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s4); margin-top: var(--s4); }
+.sec h2 { margin: 0; display: flex; align-items: baseline; gap: 10px; font: 600 20px var(--font-display); letter-spacing: 0.06em; }
+.sec h2 .label { letter-spacing: 0.12em; }
+.sec .idx { font: 500 12px var(--font-mono); color: var(--signal); }
+.distro { display: flex; height: 6px; min-width: 160px; max-width: 420px; justify-self: end; width: 100%; gap: 2px; }
+.distro i { background: var(--c); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; justify-content: flex-end; font-size: 12px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.legend i { width: 8px; height: 8px; background: var(--c); }
+.legend b { font: 500 12px var(--font-mono); color: var(--ink); }
+
+/* ------------------------------------------------------------ fleet board: one continuous grid */
+.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); gap: var(--s2); }
+.filters { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center; }
+.chip { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 1px solid var(--line-2); background: transparent; border-radius: 2px; cursor: pointer; color: var(--ink-2); }
+.chip b { font: 500 12px var(--font-mono); color: var(--ink); }
+.chip .mix { display: flex; gap: 2px; }
+.chip .mix i { width: 6px; height: 6px; background: var(--c); }
+.chip[aria-pressed="true"] { border-color: var(--ink-2); color: var(--ink); background: var(--panel-2); }
+.filters .hint { margin-left: auto; font-size: 12px; color: var(--ink-3); }
+.card .role { font: 11px var(--font-mono); color: var(--ink-3); margin-left: auto; }
+.card-hd .sev + .role, .card-hd .role { margin-left: 0; }
+.todo li.dim .sev { opacity: 0.85; }
+.todo li.dim .host b { color: var(--ink-2); }
+.card { display: grid; gap: 10px; padding: 14px; background: var(--panel); border: 1px solid var(--line); min-height: 150px; min-width: 0; }
+.card:hover { border-color: var(--line-strong); }
+.card.alert { border-color: color-mix(in srgb, var(--c) 55%, var(--line)); }
+.card-hd { display: flex; align-items: center; gap: 8px; }
+.card-hd .no { font: 500 11px var(--font-mono); color: var(--ink-3); }
+.card-hd .st { font-size: 12px; color: var(--c); }
+.card-hd .sev { margin-left: auto; }
+.card .name b { display: block; font: 500 14px var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .name span { font: 11px var(--font-mono); color: var(--ink-3); }
+.metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.metrics div { display: grid; gap: 2px; }
+.metrics b { font: 500 13px var(--font-mono); }
+.metrics b.hot { color: var(--st-medium); }
+.card .ft { display: flex; justify-content: space-between; font: 11px var(--font-mono); color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 8px; }
+.card .ft .bad { color: var(--st-info); }
+.card.void .metrics, .card.void .ft { opacity: 0.45; }
+
+/* ------------------------------------------------------------ trend row */
+.row2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: var(--s2); }
+.panel { background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; }
+.panel-hd { display: flex; justify-content: space-between; align-items: center; padding: 12px var(--s5); border-bottom: 1px solid var(--line); }
+.panel-hd b { font-weight: 600; }
+.panel-bd { padding: var(--s4) var(--s5); }
+.chart { width: 100%; height: 190px; display: block; }
+.delta { list-style: none; margin: 0; padding: 0; }
+.delta li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); align-items: center; }
+.delta .tag { font: 11px var(--font-mono); color: var(--ink-3); }
+.delta .tag.new { color: var(--signal); }
+.delta .tag.gone { color: var(--st-healthy); }
+.note { color: var(--ink-3); font-size: 12px; }
+.row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+.slots { display: grid; gap: 10px; }
+.slots .ln { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center; }
+.slots .cells { height: 10px; }
+.slots .ln b { font: 500 12px var(--font-mono); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
+.kv dt { color: var(--ink-3); font-size: 12px; }
+.kv dd { margin: 0; font: 12px var(--font-mono); color: var(--ink); text-align: right; }
+.kv dd.warn { color: var(--st-warning); }
+.recs { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s8); }
+.recs li { display: grid; grid-template-columns: 28px 1fr; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--ink-2); }
+.recs li span:first-child { font: 11px var(--font-mono); color: var(--ink-3); padding-top: 2px; }
+@media (max-width: 900px) { .recs { grid-template-columns: 1fr; } }
+
+/* ------------------------------------------------------------ mockup controls (not product UI) */
+.ctl {
+  position: fixed; right: 12px; bottom: 12px; z-index: 100; display: grid; gap: 8px;
+  padding: 10px 12px; background: #1b1e26; border: 1px dashed #5d6580; font: 12px var(--font-sans); color: var(--ink-2);
+}
+.ctl .t { font: 11px var(--font-mono); color: var(--ink-3); letter-spacing: 0.08em; cursor: pointer; }
+.ctl.min .g { display: none; }
+.ctl .g { display: flex; align-items: center; gap: 6px; }
+.ctl .g > span { width: 34px; color: var(--ink-3); }
+.ctl button { height: 24px; padding: 0 8px; background: transparent; border: 1px solid var(--line-2); border-radius: 2px; cursor: pointer; }
+.ctl button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+@media (max-width: 1180px) {
+  .brief { grid-template-columns: minmax(0, 1fr) minmax(250px, 0.6fr); }
+  .brief > .todo-col { grid-column: 1 / -1; grid-row: 2; border-left: 0; border-top: 1px solid var(--line); }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi + .kpi { border-left: 0; border-top: 1px solid var(--line); }
+  .row2, .row3 { grid-template-columns: 1fr; }
+  .head { grid-template-columns: 1fr; }
+}
+
+/* phone: rail becomes a bottom dock (LAN-166), every band stacks */
+@media (max-width: 640px) {
+  .app { grid-template-columns: 1fr; }
+  .rail { position: fixed; top: auto; bottom: 0; left: 0; right: 0; width: 100%; height: 56px; flex-direction: row; border-right: 0; border-top: 1px solid var(--line); }
+  .rail:hover, .rail:focus-within { width: 100%; box-shadow: none; }
+  .rail-brand, .rail-foot { display: none; }
+  .rail nav { grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; padding: 6px; }
+  .rail nav a { grid-template-columns: 1fr; justify-items: center; gap: 0; height: 44px; font-size: 11px; }
+  .page { padding: var(--s4) var(--s4) 88px; }
+  .topbar { padding: 0 var(--s4); gap: 6px; }
+  .topbar .btn:not(.date) { display: none; }
+  .track { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .stop .n { display: none; }
+  .brief { grid-template-columns: 1fr; }
+  .kpis { grid-template-columns: 1fr 1fr; }
+  .kpi:last-child { grid-column: 1 / -1; }
+  .kpi .foot { white-space: normal; }
+  .brief > section + section, .brief > .todo-col { border-left: 0; border-top: 1px solid var(--line); grid-column: auto; grid-row: auto; }
+  .lede { font-size: 19px; }
+  .todo li { grid-template-columns: 30px minmax(0, 1fr) auto; }
+  .todo .age { grid-column: 3; grid-row: 1; }
+  .todo .prob { grid-column: 2 / -1; grid-row: 2; }
+  .sec { grid-template-columns: 1fr; }
+  .distro, .legend { justify-self: start; justify-content: flex-start; }
+  .filters { flex-wrap: nowrap; overflow-x: auto; }
+  .filters .hint { display: none; }
+  .board { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div id="fit"><div id="stage"><div id="app"></div></div></div>
+
+<div class="ctl" role="group" aria-label="稿件控件">
+  <div class="t" title="点击收起 / 展开">稿件控件 · 非产品界面 ▾</div>
+  <div class="g"><span>设备</span><button data-k="size" data-v="small">6 台 演示</button><button data-k="size" data-v="large">22 台 生产</button></div>
+  <div class="g"><span>状态</span><button data-k="state" data-v="risk">有风险</button><button data-k="state" data-v="calm">无风险</button><button data-k="state" data-v="noreport">无简报</button></div>
+  <div class="g"><span>宽度</span><button data-k="w" data-v="1440">1440</button><button data-k="w" data-v="1920">1920</button><button data-k="w" data-v="390">390</button><button data-k="w" data-v="auto">自适应</button></div>
+</div>
+
+<script>
+const ROLE = { core: ["核心", "CORE"], aggregation: ["汇聚", "AGGREGATION"], border: ["边界", "BORDER"], access: ["接入", "ACCESS"], management: ["管理", "MANAGEMENT"] };
+const STATUS = {
+  critical: "严重 · P0", collect_failed: "采集失败", warning: "风险 · P1/P2", parse_warning: "解析待确认",
+  info: "提示 · P3", healthy: "正常", unrated: "已采集 · 未研判", not_run: "未运行",
+};
+const ORDER = ["critical", "collect_failed", "warning", "parse_warning", "info", "healthy", "unrated", "not_run"];
+
+function dev(no, host, ip, vendor, role, status, sev, m) {
+  return { no, host, ip, vendor, role, status, sev, ...(m || {}) };
+}
+const M = (cpu, mem, tmp, alm, up, total, ntp = true, cfg = "同") => ({ cpu, mem, tmp, alm, up, total, ntp, cfg });
+
+const SMALL = [
+  dev(0, "CORE-SW-01", "10.20.0.1", "Huawei", "core", "critical", "P0", M(41, 58, 46, 2, 46, 52)),
+  dev(1, "AGG-SW-01", "10.20.1.1", "H3C", "aggregation", "collect_failed", null, null),
+  dev(2, "AGG-SW-02", "10.20.1.2", "H3C", "aggregation", "warning", "P1", M(23, 47, 39, 1, 30, 48)),
+  dev(3, "ACC-3F-01", "10.20.3.11", "Huawei", "access", "info", "P3", M(12, 35, 37, 0, 21, 28, false)),
+  dev(4, "ACC-4F-01", "10.20.4.11", "Huawei", "access", "parse_warning", null, M(9, 31, null, null, 19, 28)),
+  dev(5, "FW-EDGE-01", "10.20.9.1", "DPtech", "border", "not_run", null, null),
+];
+
+function bigFleet() {
+  const out = [];
+  const spec = [
+    ["core", "CORE-SW-0", 2, "Huawei", "10.20.0."],
+    ["aggregation", "AGG-SW-0", 4, "H3C", "10.20.1."],
+    ["border", "FW-EDGE-0", 2, "DPtech", "10.20.9."],
+    ["access", "ACC-", 12, "Huawei", "10.20.3."],
+    ["management", "OOB-SW-0", 2, "H3C", "10.20.8."],
+  ];
+  /* card status follows the risk list below (worst severity per host), plus collection-only states */
+  const st = {
+    "CORE-SW-01": ["critical", "P0"], "AGG-SW-04": ["warning", "P1"], "ACC-7F-02": ["warning", "P1"],
+    "FW-EDGE-02": ["warning", "P2"], "ACC-3F-01": ["warning", "P2"], "ACC-6F-01": ["info", "P3"], "ACC-5F-02": ["info", "P3"],
+    "AGG-SW-03": ["collect_failed", null], "ACC-4F-01": ["parse_warning", null], "OOB-SW-02": ["not_run", null],
+  };
+  let no = 0;
+  for (const [role, pre, n, vendor, net] of spec) {
+    for (let i = 1; i <= n; i++) {
+      const host = role === "access" ? `${pre}${String(Math.ceil(i / 2) + 1)}F-0${((i - 1) % 2) + 1}` : `${pre}${i}`;
+      const [s, sev] = st[host] || ["healthy", null];
+      const m = s === "collect_failed" || s === "not_run" ? null
+        : M(8 + ((no * 17) % 62), 28 + ((no * 13) % 48), 34 + (no % 12), s === "critical" || s === "warning" ? 1 + (no % 2) : 0, 18 + (no % 9), 28 + (no % 3) * 12, sev !== "P3");
+      if (host === "FW-EDGE-02") m.cpu = 86;
+      out.push(dev(no, host, `${net}${i + (role === "access" ? 10 : 0)}`, vendor, role, s, sev, m));
+      no++;
+    }
+  }
+  return out;
+}
+const LARGE = bigFleet();
+
+const RISKS_SMALL = [
+  { sev: "P0", host: "CORE-SW-01", ip: "10.20.0.1", code: "电源故障", detail: "PWR2 状态 Abnormal", age: "新增", isNew: true },
+  { sev: "P1", host: "AGG-SW-02", ip: "10.20.1.2", code: "收光偏低", detail: "XGE1/0/49 −17.8 dBm", age: "持续 3 天" },
+  { sev: "P3", host: "ACC-3F-01", ip: "10.20.3.11", code: "NTP 未同步", detail: "时钟偏差 41 s", age: "持续 2 天" },
+];
+const RISKS_LARGE = [
+  { sev: "P0", host: "CORE-SW-01", ip: "10.20.0.1", code: "电源故障", detail: "PWR2 状态 Abnormal", age: "新增", isNew: true },
+  { sev: "P1", host: "AGG-SW-04", ip: "10.20.1.4", code: "收光偏低", detail: "XGE1/0/49 −17.8 dBm", age: "持续 3 天" },
+  { sev: "P1", host: "ACC-7F-02", ip: "10.20.3.22", code: "风扇故障", detail: "FAN1 转速 0 rpm", age: "新增", isNew: true },
+  { sev: "P2", host: "FW-EDGE-02", ip: "10.20.9.2", code: "CPU 高", detail: "近 5 分钟 86%", age: "新增", isNew: true },
+  { sev: "P2", host: "ACC-3F-01", ip: "10.20.3.11", code: "端口 Down", detail: "GE0/0/12 非计划 Down", age: "持续 5 天" },
+  { sev: "P3", host: "ACC-6F-01", ip: "", code: "NTP 未同步", detail: "时钟偏差 41 s", age: "持续 2 天" },
+  { sev: "P3", host: "ACC-5F-02", ip: "", code: "NTP 未同步", detail: "未配置 NTP 服务器", age: "持续 9 天" },
+];
+/* risk rows take the management address from the device list */
+for (const r of RISKS_LARGE) r.ip = (LARGE.find((d) => d.host === r.host) || {}).ip || r.ip;
+
+const state = { size: "small", state: "risk", w: "1440", role: "all" };
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function model() {
+  let devices = (state.size === "small" ? SMALL : LARGE).map((d) => ({ ...d }));
+  let risks = state.size === "small" ? RISKS_SMALL : RISKS_LARGE;
+  if (state.state === "calm") {
+    devices = devices.map((d) => (["critical", "warning"].includes(d.status) ? { ...d, status: "healthy", sev: null, alm: 0 } : d));
+    risks = risks.filter((r) => r.sev === "P3");
+  }
+  if (state.state === "noreport") {
+    /* no 拂晓简报: the cockpit does not grade risk on its own; only collection states remain */
+    devices = devices.map((d) => (["critical", "warning", "info", "healthy"].includes(d.status) ? { ...d, status: "unrated", sev: null } : d));
+    risks = [];
+  }
+  const count = (s) => devices.filter((d) => d.status === s).length;
+  const failed = count("collect_failed"), notRun = count("not_run");
+  const inspected = devices.length - notRun;
+  const evaluated = inspected - failed - count("parse_warning");
+  const p02 = new Set(risks.filter((r) => r.sev !== "P3").map((r) => r.host)).size;
+  const healthy = evaluated - p02;
+  const rate = evaluated ? Math.round((healthy / evaluated) * 100) : null;
+  return { devices, risks, failed, notRun, inspected, evaluated, p02, healthy, rate, report: state.state !== "noreport" };
+}
+
+/* deterministic 30-day health series ending at today's rate */
+function series(end) {
+  const pts = [];
+  let v = 88;
+  for (let i = 0; i < 30; i++) {
+    v += Math.sin(i * 1.7) * 3 + Math.cos(i * 0.6) * 2;
+    v = Math.max(55, Math.min(100, v));
+    pts.push(i === 29 ? end : i === 27 ? null : Math.round(v));
+  }
+  return pts;
+}
+const floor = (pts) => Math.min(40, Math.floor(Math.min(...pts.filter((v) => v !== null)) / 10) * 10 - 10);
+function path(pts, w, h, lo = floor(pts), hi = 100) {
+  let d = "", pen = false;
+  pts.forEach((p, i) => {
+    if (p === null) { pen = false; return; }
+    const x = (i / (pts.length - 1)) * w, y = h - ((p - lo) / (hi - lo)) * h;
+    d += `${pen ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+    pen = true;
+  });
+  return d;
+}
+
+function rail() {
+  const nav = [["00", "总览", true], ["01", "设备群"], ["02", "风险台账"], ["03", "历史时间线"], ["04", "采集作业"], ["05", "系统架构"]];
+  return `<aside class="rail" aria-label="主导航">
+    <div class="rail-brand">
+      <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><path d="M30.62 10.04A22 22 0 1 0 53.13 38.14A18 18 0 0 1 30.62 10.04Z" fill="#f2f1ec"/><circle cx="49.18" cy="18.26" r="5.5" fill="#ff6a2b"/></svg>
+      <span class="word">夜巡</span>
+    </div>
+    <nav>${nav.map(([i, n, on]) => `<a href="#"${on ? ' aria-current="page"' : ""}><span class="i">${i}</span><span>${n}</span></a>`).join("")}</nav>
+    <div class="rail-foot">
+      <div class="row"><span class="dot" data-s="healthy"></span><span class="label">READ-ONLY · NO MODEL</span></div>
+      <div class="row"><span class="dot"></span><span class="label">LOCAL 19:45:16</span></div>
+    </div>
+  </aside>`;
+}
+
+function topbar() {
+  return `<header class="topbar">
+    <nav class="crumbs"><span>夜巡</span><span>/</span><b>总览</b></nav>
+    <button class="btn" aria-label="前一日">‹</button>
+    <span class="btn date">2026-09-15 周二</span>
+    <button class="btn" aria-label="后一日">›</button>
+    <button class="btn">查找 <span class="kbd">Ctrl K</span></button>
+    <button class="btn">拂晓简报 ↓</button>
+    <button class="btn">登记表 ↓</button>
+  </header>`;
+}
+
+function head(m) {
+  const stops = [
+    ["02:30", "基础巡检", `${m.inspected - m.failed}/${m.devices.length}`],
+    ["03:30", "标准巡检", `${m.inspected - m.failed}/${m.devices.length}`],
+    ["04:00", "拂晓简报", m.report ? "04:02 生成" : "未生成"],
+    ["04:15", "登记表 · 索引", m.report ? "OK" : "等待简报"],
+  ];
+  const lastDone = m.report ? 3 : 1;
+  return `<div class="head">
+    <div>
+      <div class="kicker mono"><b>00 / 总览</b> · 2026-09-15 周二 · 规则引擎 · 只读</div>
+      <h1>全网态势</h1>
+    </div>
+    <div class="track" aria-label="夜间流水线">
+      <span class="done-line" style="width:calc(${lastDone} * 25%)"></span>
+      ${stops.map(([t, n, r], i) => {
+        const cls = i === lastDone ? "light" : i < lastDone ? "done" : !m.report && i === 2 ? "miss" : "";
+        return `<div class="stop ${cls}"><i></i><span class="t">${t}</span><span class="n">${n}</span><span class="r">${r}</span></div>`;
+      }).join("")}
+    </div>
+  </div>`;
+}
+
+function brief(m) {
+  if (!m.report) {
+    return `<div class="brief" style="grid-template-columns:minmax(0,1fr) minmax(250px,0.72fr)">
+      <section>
+        <div class="sect-hd"><span class="label">拂晓简报 · 未生成</span><div class="pills"><span class="pill" data-s="collect_failed">简报缺失</span></div></div>
+        <p class="lede">今日采集已落盘 <span class="n">${m.inspected - m.failed}</span> 台，拂晓简报尚未生成。</p>
+        <p class="tail">风险只由 04:00 拂晓简报研判；简报缺失时驾驶舱不自行推算风险等级，下方只展示采集落盘数据。</p>
+        <div class="cta"><button class="btn primary">查看采集作业 →</button><button class="btn">切到前一日</button><span class="src">规则引擎 · 不调用模型</span></div>
+      </section>
+      <section class="health">
+        <div class="sect-hd"><span class="label">健康设备率</span></div>
+        <div class="big"><b style="--tone:var(--ink-3)">—</b></div>
+        <div class="sub">无简报，不计算</div>
+        <div class="trio"><div><span class="label">采集成功</span><b>${m.inspected - m.failed}</b></div><div><span class="label">采集失败</span><b>${m.failed}</b></div><div><span class="label">未运行</span><b>${m.notRun}</b></div></div>
+      </section>
+    </div>`;
+  }
+  const top = m.risks.filter((r) => r.sev !== "P3").slice(0, 5);
+  const p3 = m.risks.filter((r) => r.sev === "P3");
+  const level = m.risks.some((r) => r.sev === "P0") ? ["critical", "严重"] : m.p02 ? ["warning", "关注"] : ["healthy", "正常"];
+  const tone = m.rate >= 90 ? "var(--st-healthy)" : m.rate >= 70 ? "var(--st-medium)" : "var(--st-warning)";
+  const pts = series(m.rate);
+  const lo = floor(pts), sy = (v) => 56 - ((v - lo) / (100 - lo)) * 56;
+  const todoRow = (r, dim = false) => `<li${dim ? ' class="dim"' : ""}>
+      <span class="sev" data-s="${r.sev}">${r.sev}</span>
+      <span class="host"><b>${esc(r.host)}</b><span>${r.ip}</span></span>
+      <span class="prob"><em>${r.code}</em> · ${esc(r.detail)}</span>
+      <span class="age${r.isNew ? " new" : ""}">${r.age}</span>
+    </li>`;
+  return `<div class="brief">
+    <section>
+      <div class="sect-hd">
+        <span class="label">拂晓简报 · 04:02</span>
+        <div class="pills"><span class="pill solid" data-s="${level[0]}">风险等级 ${level[1]}</span></div>
+      </div>
+      <p class="lede">今日巡检 <span class="n">${m.inspected}</span>/<span class="n">${m.devices.length}</span> 台，<span class="n fail">${m.failed}</span> 台采集失败，<span class="n">${m.notRun}</span> 台未运行。
+        规则研判 <span class="n ${m.p02 ? "warn" : ""}">${m.risks.length}</span> 条风险，涉及 <span class="n">${new Set(m.risks.map((r) => r.host)).size}</span> 台。</p>
+      <p class="tail">较前日新增 ${m.risks.filter((r) => r.isNew).length} 条、消失 2 条；健康设备率 ${m.rate}%（${m.healthy}/${m.evaluated} 台无 P0–P2）。</p>
+      <div class="cta"><button class="btn primary">查看风险台账 →</button><button class="btn">设备矩阵 ↓</button><span class="src">规则引擎 · 不调用模型</span></div>
+    </section>
+    <section class="todo-col">
+      <div class="sect-hd"><span class="label">今日需处理 · P0–P2</span><span class="label">${top.length} 条</span></div>
+      ${top.length
+        ? `<ol class="todo">${top.map(todoRow).join("")}${p3.slice(0, Math.max(0, 4 - top.length)).map((r) => todoRow(r, true)).join("")}</ol>`
+        : `<div class="calm"><b>今日无 P0–P2 风险</b><p>${p3.length ? `另有 ${p3.length} 条 P3 提示，不影响健康设备率。` : "也没有 P3 提示。"}较前日消失 2 条。</p></div>${p3.length ? `<ol class="todo">${p3.slice(0, 3).map((r) => todoRow(r, true)).join("")}</ol>` : ""}`}
+      <div class="more"><span>按严重度、再按新增排序${top.length > 4 ? "" : " · P3 仅补位显示"}</span><a href="#">全部 ${m.risks.length} 条 → 风险台账</a></div>
+    </section>
+    <section class="health">
+      <div class="sect-hd"><span class="label">健康设备率 · 30 日</span></div>
+      <div class="big" style="--tone:${tone}"><b>${m.rate}</b><span>%</span></div>
+      <div class="sub">${m.healthy}/${m.evaluated} 台无 P0–P2 风险</div>
+      <svg class="spark" viewBox="0 0 300 56" preserveAspectRatio="none" aria-label="30 日健康设备率">
+        <line x1="0" x2="300" y1="${sy(90)}" y2="${sy(90)}" stroke="#313744" stroke-dasharray="3 3"/>
+        <path d="${path(pts, 300, 56)}" fill="none" stroke="#c5c3ba" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+        <circle cx="300" cy="${sy(m.rate)}" r="3.5" fill="${tone}"/>
+      </svg>
+      <div class="trio">
+        <div><span class="label">较前日</span><b style="color:var(--st-critical)">−17 pt</b></div>
+        <div><span class="label">P0–P2 设备</span><b>${m.p02}</b></div>
+        <div><span class="label">风险条目</span><b>${m.risks.length}</b></div>
+      </div>
+    </section>
+  </div>`;
+}
+
+function kpis(m) {
+  const d = m.devices;
+  const live = d.filter((x) => x.cpu != null);
+  const avg = (k) => (live.length ? live.reduce((s, x) => s + x[k], 0) / live.length : 0);
+  const sevN = (s) => m.risks.filter((r) => r.sev === s).length;
+  const alarmDevs = d.filter((x) => x.alm > 0).length;
+  const hot = live.filter((x) => x.cpu >= 80 || x.mem >= 80).length;
+  const vendors = Object.entries(d.reduce((o, x) => ((o[x.vendor] = (o[x.vendor] || 0) + 1), o), {})).map(([v, n]) => `${v} ${n}`).join(" · ");
+  const lamp = (label, n, s) => `<div class="lamp${n ? " on" : ""}" data-s="${s}"><span class="dot" data-s="${s}"></span>${label}<b>${n}</b></div>`;
+  return `<div class="kpis">
+    <div class="kpi"><span class="label">巡检覆盖</span><div class="v"><b>${m.inspected}</b><span>/${d.length} 台</span></div>
+      <div class="cells">${d.map((x) => `<i data-s="${x.status}"></i>`).join("")}</div><div class="foot">${vendors}</div></div>
+    <div class="kpi"><span class="label">风险设备</span><div class="v"><b class="${m.p02 ? "warn" : ""}">${m.report ? m.p02 : "—"}</b><span>台 P0–P2</span></div>
+      <div class="cells">${["P0", "P1", "P2", "P3"].flatMap((s) => Array(sevN(s)).fill(`<i data-s="${s}"></i>`)).join("") || '<i></i>'}</div>
+      <div class="foot">P0 ${sevN("P0")} · P1 ${sevN("P1")} · P2 ${sevN("P2")} · P3 ${sevN("P3")}</div></div>
+    <div class="kpi"><span class="label">告警设备</span><div class="v"><b>${alarmDevs}</b><span>台</span></div>
+      <div class="cells">${d.map((x) => `<i ${x.alm > 0 ? 'data-s="warning"' : x.status === "parse_warning" ? 'data-s="parse_warning"' : ""}></i>`).join("")}</div>
+      <div class="foot">ACTIVE ${d.reduce((s, x) => s + (x.alm || 0), 0)} · 未评估 ${d.filter((x) => x.status === "parse_warning").length}</div></div>
+    <div class="kpi"><span class="label">资源超阈</span><div class="v"><b>${hot}</b><span>台 ≥ 80%</span></div>
+      <div class="meter"><span>CPU</span><span class="bar"><i style="width:${avg("cpu")}%"></i></span><b>${avg("cpu").toFixed(1)}%</b></div>
+      <div class="meter"><span>MEM</span><span class="bar"><i style="width:${avg("mem")}%"></i></span><b>${avg("mem").toFixed(1)}%</b></div></div>
+    <div class="kpi"><span class="label">信号</span><div class="lamps">
+      ${lamp("采集失败", m.failed, "collect_failed")}${lamp("NTP 未同步", d.filter((x) => x.ntp === false).length, "info")}
+      ${lamp("配置变更", state.size === "large" ? 2 : 0, "warning")}${lamp("解析待确认", d.filter((x) => x.status === "parse_warning").length, "parse_warning")}
+    </div></div>
+  </div>`;
+}
+
+function board(m) {
+  const counts = ORDER.map((s) => [s, m.devices.filter((d) => d.status === s).length]).filter(([, n]) => n);
+  const total = m.devices.length;
+  const groups = Object.keys(ROLE).map((r) => [r, m.devices.filter((d) => d.role === r)]).filter(([, l]) => l.length);
+  const shown = m.devices
+    .filter((d) => state.role === "all" || d.role === state.role)
+    .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || a.no - b.no);
+  const chip = (key, name, list) => `<button class="chip" data-role="${key}" aria-pressed="${state.role === key}">${name} <b>${list.length}</b><span class="mix">${list
+    .slice()
+    .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status))
+    .map((d) => `<i data-s="${d.status}"></i>`)
+    .join("")}</span></button>`;
+  const card = (d) => {
+    const v = d.cpu == null;
+    const val = (x, unit = "") => (x == null ? "—" : `${x}${unit}`);
+    return `<article class="card${d.sev && d.sev !== "P3" ? " alert" : ""}${v ? " void" : ""}" data-s="${d.status}">
+      <div class="card-hd"><span class="no">${String(d.no).padStart(2, "0")}</span><span class="st">${STATUS[d.status]}</span><span class="role" style="margin-left:auto">${ROLE[d.role][0]}</span>${d.sev ? `<span class="sev" data-s="${d.sev}">${d.sev}</span>` : ""}</div>
+      <div class="name"><b>${d.host}</b><span>${d.vendor} · ${d.ip}</span></div>
+      <div class="metrics">
+        <div><span class="label">CPU</span><b class="${d.cpu >= 80 ? "hot" : ""}">${val(d.cpu, "%")}</b></div>
+        <div><span class="label">MEM</span><b class="${d.mem >= 80 ? "hot" : ""}">${val(d.mem, "%")}</b></div>
+        <div><span class="label">TMP</span><b>${val(d.tmp, "°")}</b></div>
+        <div><span class="label">ALM</span><b>${val(d.alm)}</b></div>
+      </div>
+      <div class="ft"><span>IF ${v ? "—" : `${d.up}/${d.total}`}</span><span class="${d.ntp === false ? "bad" : ""}">NTP ${v ? "—" : d.ntp ? "OK" : "偏差"}</span><span>CFG ${v ? "—" : d.cfg}</span></div>
+    </article>`;
+  };
+  return `<div class="sec">
+      <h2><span class="idx">01</span>设备矩阵<span class="label">FLEET BOARD</span></h2>
+      <div class="distro" aria-label="状态分布">${counts.map(([s, n]) => `<i data-s="${s}" style="flex:${n}"></i>`).join("")}</div>
+      <div class="legend">${counts.map(([s, n]) => `<span data-s="${s}"><i></i>${STATUS[s]} <b>${n}</b></span>`).join("")}<span class="label">${total} 台</span></div>
+    </div>
+    <div class="filters" role="group" aria-label="按角色筛选">
+      ${chip("all", "全部", m.devices)}${groups.map(([r, l]) => chip(r, ROLE[r][0], l)).join("")}
+      <span class="hint">按严重度排序：P0 → 采集失败 → P1/P2 → 待确认 → P3 → 正常 → 未运行</span>
+    </div>
+    <div class="board">${shown.map(card).join("")}</div>`;
+}
+
+function trends(m) {
+  const pts = series(m.rate ?? 70);
+  const W = 800, H = 190;
+  const lo = floor(pts), y = (v) => H - ((v - lo) / (100 - lo)) * H;
+  return `<div class="sec"><h2><span class="idx">02</span>趋势与变化<span class="label">30-DAY</span></h2><span></span><span></span></div>
+  <div class="row2">
+    <div class="panel"><div class="panel-hd"><b>健康设备率 · 30 日</b><span class="label">点击曲线切换日期</span></div>
+      <div class="panel-bd"><svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="30 日健康设备率">
+        ${[lo + (100 - lo) / 3, lo + (2 * (100 - lo)) / 3, 100].map((v) => Math.round(v)).map((v) => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#21252d"/><text x="4" y="${Math.max(12, y(v) - 4)}" fill="#92918a" font-size="11" font-family="monospace">${v}</text>`).join("")}
+        <line x1="0" x2="${W}" y1="${y(90)}" y2="${y(90)}" stroke="#313744" stroke-dasharray="4 4"/>
+        <path d="${path(pts, W, H)}" fill="none" stroke="#c5c3ba" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+        <line x1="${(27 / 29) * W}" x2="${(27 / 29) * W}" y1="0" y2="${H}" stroke="#4b5366" stroke-dasharray="2 3"/>
+        <text x="${(27 / 29) * W - 6}" y="14" fill="#92918a" font-size="11" text-anchor="end">09-13 无数据</text>
+      </svg></div></div>
+    <div class="panel"><div class="panel-hd"><b>较前日变化</b><span class="label">vs 09-14</span></div>
+      <div class="panel-bd">${m.report ? `<ul class="delta">
+        ${m.risks.filter((r) => r.isNew).map((r) => `<li><span class="tag new">新增</span><span class="mono">${r.host}</span><span class="note">${r.code}</span></li>`).join("")}
+        <li><span class="tag gone">消失</span><span class="mono">ACC-5F-01</span><span class="note">端口 Down</span></li>
+        <li><span class="tag gone">消失</span><span class="mono">AGG-SW-01</span><span class="note">内存高</span></li>
+      </ul>` : `<p class="note">无拂晓简报，无法对比。</p>`}</div></div>
+  </div>`;
+}
+
+function lower(m) {
+  const big = state.size === "large";
+  const psu = big ? [41, 42] : [11, 12], fan = big ? [87, 88] : [23, 24];
+  const cells = (n, ok, s) => Array.from({ length: n }, (_, i) => `<i data-s="${i < ok ? "healthy" : s}"></i>`).join("");
+  const recs = m.report
+    ? [
+        "CORE-SW-01（10.20.0.1）PWR2 状态 Abnormal：现场检查电源模块与供电线路，必要时更换电源。",
+        `${big ? "AGG-SW-04（10.20.1.4）" : "AGG-SW-02（10.20.1.2）"}XGE1/0/49 收光 −17.8 dBm：清洁或更换光模块，复核对端发光。`,
+        ...(big ? ["ACC-7F-02（10.20.3.22）FAN1 转速 0 rpm：安排更换风扇模块。", "FW-EDGE-02（10.20.9.2）CPU 86%：核对会话数与策略命中，持续 3 天则提级。"] : []),
+        `${big ? "ACC-6F-01（10.20.3.19）" : "ACC-3F-01（10.20.3.11）"}NTP 未同步：核对 NTP 服务器可达与时区配置。`,
+      ]
+    : [];
+  return `<div class="sec"><h2><span class="idx">03</span>物理层与采集面<span class="label">PLANT &amp; PIPELINE</span></h2><span></span><span></span></div>
+  <div class="row3">
+    <div class="panel"><div class="panel-hd"><b>电源与风扇</b><span class="label">槽位在位 / 总数</span></div>
+      <div class="panel-bd slots">
+        <div class="ln"><span class="label">PSU</span><span class="cells">${cells(psu[1], psu[0], "critical")}</span><b>${psu[0]}/${psu[1]}</b></div>
+        <div class="ln"><span class="label">FAN</span><span class="cells">${cells(fan[1], fan[0], "warning")}</span><b>${fan[0]}/${fan[1]}</b></div>
+        <div class="ln"><span class="label">TEMP</span><span class="note">最高 46° · CORE-SW-01</span><b>46°</b></div>
+      </div></div>
+    <div class="panel"><div class="panel-hd"><b>配置备份</b><span class="label">BACKUP</span></div>
+      <div class="panel-bd"><dl class="kv">
+        <dt>已备份</dt><dd>${m.inspected - m.failed}/${m.devices.length} 台</dd>
+        <dt>较前日变更</dt><dd class="${big ? "warn" : ""}">${big ? "2 台 · AGG-SW-01、FW-EDGE-01" : "0 台"}</dd>
+        <dt>缺失</dt><dd>${m.failed} 台 · 采集失败</dd>
+        <dt>最近一次</dt><dd>02:41</dd>
+      </dl></div></div>
+    <div class="panel"><div class="panel-hd"><b>采集批次</b><a class="label" href="#">详情 →</a></div>
+      <div class="panel-bd"><dl class="kv">
+        <dt>02:30 基础巡检</dt><dd>${m.inspected - m.failed}/${m.devices.length} · 02:30–02:44</dd>
+        <dt>03:30 标准巡检</dt><dd>${m.inspected - m.failed}/${m.devices.length} · 03:30–03:52</dd>
+        <dt>命令成功</dt><dd>${big ? "1 236/1 240" : "334/336"}</dd>
+        <dt>原始输出</dt><dd>${big ? "38.2 MB" : "9.6 MB"}</dd>
+      </dl></div></div>
+  </div>
+  <div class="panel"><div class="panel-hd"><b>处置建议</b><span class="label">${recs.length} 条 · 来自拂晓简报</span></div>
+    <div class="panel-bd">${recs.length ? `<ol class="recs">${recs.map((r, i) => `<li><span>${String(i + 1).padStart(2, "0")}</span><span>${esc(r)}</span></li>`).join("")}</ol>` : `<p class="note">无拂晓简报，没有处置建议。</p>`}</div></div>`;
+}
+
+function render() {
+  const m = model();
+  $("#app").innerHTML = `<div class="app">${rail()}<div class="main">${topbar()}<main class="page">${head(m)}${brief(m)}${kpis(m)}${board(m)}${trends(m)}${lower(m)}</main></div></div>`;
+  document.querySelectorAll(".ctl button").forEach((b) => b.setAttribute("aria-pressed", String(state[b.dataset.k] === b.dataset.v)));
+  document.querySelectorAll(".chip[data-role]").forEach((b) => b.addEventListener("click", () => { state.role = b.dataset.role; render(); }));
+  fit();
+}
+
+function fit() {
+  const stage = $("#stage"), box = $("#fit");
+  if (state.w === "auto") {
+    stage.style.width = ""; stage.style.transform = ""; box.style.height = "";
+    return;
+  }
+  const W = Number(state.w), s = Math.min(1, window.innerWidth / W);
+  stage.style.width = `${W}px`;
+  stage.style.transform = s < 1 ? `scale(${s})` : "";
+  box.style.height = s < 1 ? `${stage.offsetHeight * s}px` : "";
+}
+
+document.querySelectorAll(".ctl button").forEach((b) => b.addEventListener("click", () => { state[b.dataset.k] = b.dataset.v; if (b.dataset.k === "size") state.role = "all"; render(); }));
+window.addEventListener("resize", fit);
+$(".ctl .t").addEventListener("click", () => $(".ctl").classList.toggle("min"));
+render();
+</script>
+</body>
+</html>
