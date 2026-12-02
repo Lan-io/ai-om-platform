@@ -16,7 +16,7 @@ export default function Risks() {
   const fleet = useResource<FleetPayload>(api.fleet(date));
   return (
     <Shell crumbs={[{ label: "风险台账" }]}>
-      {fleet.error ? <ErrorNote error={fleet.error} /> : !fleet.data ? <Loader /> : <Body fleet={fleet.data} />}
+      {fleet.error ? <ErrorNote error={fleet.error} onRetry={fleet.retry} /> : !fleet.data ? <Loader /> : <Body fleet={fleet.data} />}
     </Shell>
   );
 }

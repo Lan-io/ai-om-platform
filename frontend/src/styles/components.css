@@ -1,20 +1,46 @@
 /* ------------------------------------------------------------------ shell */
 
 .shell {
-  display: grid;
-  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  --rail-cur: var(--rail-w);
   min-height: var(--vh, 100vh);
+  padding-left: var(--rail-cur);
+  transition: padding-left 0.18s var(--ease);
+}
+
+.shell[data-pinned] {
+  --rail-cur: var(--rail-open);
+}
+
+.shell-boot {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
 }
 
 .rail {
-  position: sticky;
-  top: 0;
-  height: var(--vh, 100vh);
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--rail-cur);
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--line);
   background: var(--rail-bg);
-  z-index: 20;
+  z-index: 40;
+  overflow: hidden;
+  transition: width 0.18s var(--ease), box-shadow 0.18s var(--ease);
+}
+
+.rail:hover,
+.rail:focus-within {
+  width: var(--rail-open);
+  box-shadow: 12px 0 32px rgba(0, 0, 0, 0.45);
+  overflow-y: auto;
+}
+
+.shell[data-pinned] .rail {
+  width: var(--rail-open);
+  box-shadow: none;
+  overflow-y: auto;
 }
 
 .rail-brand {
@@ -23,12 +49,15 @@
   align-items: center;
   padding: 0 14px;
   border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  overflow: hidden;
+  flex: none;
 }
 
-.yexun-lockup {
+.rail .yexun-lockup {
   display: inline-flex;
   align-items: center;
-  min-width: 160px;
+  min-width: 0;
   color: var(--ink);
 }
 
@@ -87,24 +116,67 @@
 }
 
 
+.rail .yexun-lockup-word,
+.rail .yexun-lockup-sep,
+.rail .yexun-lockup-sub,
+.rail-group .label,
+.rail-link .name,
+.rail-link .en,
+.rail-group-keys {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.14s var(--ease);
+}
+
+.rail:hover .yexun-lockup-word,
+.rail:hover .yexun-lockup-sep,
+.rail:hover .yexun-lockup-sub,
+.rail:hover .rail-group .label,
+.rail:hover .rail-link .name,
+.rail:hover .rail-link .en,
+.rail:hover .rail-group-keys,
+.rail:focus-within .yexun-lockup-word,
+.rail:focus-within .yexun-lockup-sep,
+.rail:focus-within .yexun-lockup-sub,
+.rail:focus-within .rail-group .label,
+.rail:focus-within .rail-link .name,
+.rail:focus-within .rail-link .en,
+.rail:focus-within .rail-group-keys,
+.shell[data-pinned] .rail .yexun-lockup-word,
+.shell[data-pinned] .rail .yexun-lockup-sep,
+.shell[data-pinned] .rail .yexun-lockup-sub,
+.shell[data-pinned] .rail .rail-group .label,
+.shell[data-pinned] .rail .rail-link .name,
+.shell[data-pinned] .rail .rail-link .en,
+.shell[data-pinned] .rail .rail-group-keys {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
 .rail-group {
-  padding: 16px 10px 6px;
+  padding: 12px 8px 6px;
 }
 
 .rail-group .label {
-  padding: 0 8px 8px;
+  padding: 0 8px 6px;
   display: flex;
   justify-content: space-between;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .rail-link {
   position: relative;
   display: grid;
-  grid-template-columns: 28px 1fr auto;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
-  height: 34px;
-  padding: 0 8px;
+  height: 36px;
+  padding: 0 8px 0 0;
+  border-radius: 2px;
   color: var(--ink-2);
+  white-space: nowrap;
   transition: background 0.15s, color 0.15s;
 }
 
@@ -115,8 +187,9 @@
 
 .rail-link .idx {
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--ink-4);
+  font-size: 11px;
+  color: var(--ink-3);
+  text-align: center;
 }
 
 .rail-link .name {
@@ -138,7 +211,7 @@
 .rail-link.active::before {
   content: "";
   position: absolute;
-  left: -10px;
+  left: -8px;
   top: 8px;
   bottom: 8px;
   width: 3px;
@@ -152,9 +225,30 @@
 .rail-foot {
   margin-top: auto;
   border-top: 1px solid var(--line);
-  padding: 14px 18px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  white-space: nowrap;
+}
+
+.rail-foot-details {
   display: grid;
   gap: 6px;
+  padding: 0 6px;
+  opacity: 0;
+  visibility: hidden;
+  max-height: 0;
+  overflow: hidden;
+  transition: opacity 0.14s var(--ease), max-height 0.18s var(--ease);
+}
+
+.rail:hover .rail-foot-details,
+.rail:focus-within .rail-foot-details,
+.shell[data-pinned] .rail .rail-foot-details {
+  opacity: 1;
+  visibility: visible;
+  max-height: 180px;
+  margin-bottom: 10px;
 }
 
 .rail-foot .kv {
@@ -168,6 +262,68 @@
 .rail-foot .kv b {
   font-weight: 500;
   color: var(--ink-2);
+}
+
+.rail-foot-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 26px;
+}
+
+.rail-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-left: 1px;
+  background: var(--c, var(--st-healthy));
+  flex: none;
+}
+
+.rail-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0 4px;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+  background: var(--panel);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  flex: none;
+}
+
+.rail-pin:hover,
+.rail-pin:focus-visible {
+  border-color: var(--line-strong);
+  color: var(--ink);
+  background: var(--panel-2);
+}
+
+.rail-pin[aria-pressed="true"] {
+  border-color: var(--signal);
+  color: var(--signal);
+}
+
+.rail-pin-label {
+  display: none;
+}
+
+.rail:hover .rail-pin,
+.rail:focus-within .rail-pin,
+.shell[data-pinned] .rail .rail-pin {
+  padding: 0 8px;
+}
+
+.rail:hover .rail-pin-label,
+.rail:focus-within .rail-pin-label,
+.shell[data-pinned] .rail .rail-pin-label {
+  display: inline;
 }
 
 .main {
@@ -218,19 +374,6 @@
   flex-direction: column;
   gap: 18px;
   animation: rise 0.35s var(--ease) both;
-}
-
-/* Top ruler: decorative millimetre ticks under the bar. */
-.ruler {
-  height: 8px;
-  border-bottom: 1px solid var(--line);
-  background-image:
-    linear-gradient(to right, var(--line-2) 1px, transparent 1px),
-    linear-gradient(to right, var(--ink-4) 1px, transparent 1px);
-  background-size: 8px 4px, 80px 8px;
-  background-repeat: repeat-x;
-  background-position: 0 100%, 0 100%;
-  opacity: 0.8;
 }
 
 /* ---------------------------------------------------------------- headers */
@@ -402,8 +545,13 @@
 }
 
 @media (max-width: 900px) {
-  .shell { grid-template-columns: 1fr; }
-  .rail { position: static; height: auto; }
+  .shell,
+  .shell[data-pinned] {
+    padding-left: 0;
+  }
+  .rail {
+    display: none;
+  }
   .g-2, .g-3, .g-4 { grid-template-columns: 1fr; }
   .span-3, .span-4, .span-5, .span-6 { grid-column: span 12; }
 }
@@ -493,8 +641,9 @@
 
 .pill.solid {
   background: var(--c);
-  color: #fff;
+  color: var(--badge-ink);
   border-color: var(--c);
+  font-weight: 600;
 }
 
 .pill.solid::before {
@@ -510,16 +659,18 @@
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 600;
-  color: #fff;
+  color: var(--badge-ink);
   background: var(--c, var(--ink-4));
 }
 
-.sev[data-s="P1"],
-.sev[data-s="P2"],
-.pill.solid[data-s="warning"],
-.pill.solid[data-s="HIGH"],
-.pill.solid[data-s="MEDIUM"] {
-  color: #08090c;
+.sev:not([data-s]),
+.sev[data-s="not_run"],
+.sev[data-s="no_data"],
+.sev[data-s="none"],
+.pill.solid[data-s="not_run"],
+.pill.solid[data-s="no_data"],
+.pill.solid[data-s="none"] {
+  color: var(--ink);
 }
 
 .chip {
@@ -565,9 +716,7 @@
 
 /* Factory-style material: hairline border, 2px radius, colour-only transition.
    Hover inverts the surface and fades in a sliding 45deg hairline hatch. */
-.btn,
-.l-enter,
-.gate-enter {
+.btn {
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -575,9 +724,7 @@
   --hx: var(--hatch-ink);
 }
 
-.btn::before,
-.l-enter::before,
-.gate-enter::before {
+.btn::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -597,11 +744,7 @@
 }
 
 .btn:hover::before,
-.btn:focus-visible::before,
-.l-enter:hover::before,
-.l-enter:focus-visible::before,
-.gate-enter:hover::before,
-.gate-enter:focus-visible::before {
+.btn:focus-visible::before {
   opacity: 1;
   animation-play-state: running;
   transition-delay: 0.08s;
@@ -635,9 +778,7 @@
   color: var(--invert-ink);
 }
 
-.btn:focus-visible,
-.l-enter:focus-visible,
-.gate-enter:focus-visible {
+.btn:focus-visible {
   outline: 1px solid var(--ink);
   outline-offset: 3px;
 }

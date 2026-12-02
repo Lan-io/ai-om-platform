@@ -32,7 +32,7 @@ export default function Timeline() {
   return (
     <Shell crumbs={[{ label: "历史时间线" }]}>
       {tl.error ? (
-        <ErrorNote error={tl.error} />
+        <ErrorNote error={tl.error} onRetry={tl.retry} />
       ) : !data ? (
         <Loader />
       ) : (

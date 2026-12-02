@@ -45,7 +45,7 @@ export default function Device() {
             <Empty title="UNKNOWN DEVICE" hint={`${id} 不在设备清单，或 ${date} 无该设备记录`} />
           </div>
         ) : (
-          <ErrorNote error={err} />
+          <ErrorNote error={err} onRetry={dossier.retry} />
         )
       ) : !dossier.data ? (
         <Loader text={`读取 ${id} 档案`} />

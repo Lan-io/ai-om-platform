@@ -64,6 +64,7 @@
   --signal-ink: #08090c;
   --signal-soft: rgba(255, 106, 43, 0.14);
   --dawn: #f6c28b;
+  --badge-ink: #08090c;
 
   --st-critical: #ff453a;
   --st-failed: #e64d8c;
@@ -77,8 +78,9 @@
 
   --shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --rail-w: 232px;
-  --top-h: 52px;
+  --rail-w: 56px;
+  --rail-open: 216px;
+  --top-h: 48px;
   color-scheme: dark;
 }
 

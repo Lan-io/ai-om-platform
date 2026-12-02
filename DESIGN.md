@@ -116,14 +116,14 @@ Key characteristics:
 
 ### Semantic Status Roles
 
-- **Critical / P0** (`#ff453a`): Blocking faults and critical severity badges.
-- **Collection Failed** (`#e64d8c`): SSH or collection-stage failure distinct from device health faults.
-- **Warning / P1** (`#ff6a2b`): Hardware/environmental faults (`#08090c` dark ink on solid orange badge for `>=7.5:1` contrast).
-- **Medium / P2** (`#f0b429`): Resource or link degradations (`#08090c` dark ink on solid amber badge).
-- **Parse Warning / Unevaluated** (`#a389f4`): Unsupported or failed parser outputs (never conflated with healthy).
-- **Info / P3** (`#5494f7`): Advisory notices such as `ntp_unsync`.
-- **Silent Healthy** (`#2d8a61`): Low-glare nominal state so faults immediately dominate visual salience.
-- **Not Run / No Data** (`#686d78` / `#313640`): Unexecuted devices or missing collection dates.
+- **Critical / P0** (`#ff453a`): Blocking faults and critical severity badges (`#08090c` dark ink on solid badge, `5.84:1`).
+- **Collection Failed** (`#e64d8c`): SSH or collection-stage failure distinct from device health faults (`#08090c` dark ink on solid badge, `5.50:1`).
+- **Warning / P1** (`#ff6a2b`): Hardware/environmental faults (`#08090c` dark ink on solid orange badge, `6.97:1`).
+- **Medium / P2** (`#f0b429`): Resource or link degradations (`#08090c` dark ink on solid amber badge, `10.68:1`).
+- **Parse Warning / Unevaluated** (`#a389f4`): Unsupported or failed parser outputs (never conflated with healthy; `#08090c` dark ink on solid badge, `7.06:1`).
+- **Info / P3** (`#5494f7`): Advisory notices such as `ntp_unsync` (`#08090c` dark ink on solid badge, `6.60:1`).
+- **Silent Healthy** (`#2d8a61`): Low-glare nominal state so faults immediately dominate visual salience (`#08090c` dark ink on solid badge, `4.66:1` — smallest AA margin, do not darken `#2d8a61`).
+- **Not Run / No Data / Neutral Fallback** (`#686d78` / `#313640` / `--ink-4` `#4b4f59`): Unexecuted devices, missing collection dates, or `.sev` without `data-s`; low-luminance neutral solid badges keep `#f2f1ec` light ink (`not_run` `4.59:1`, `no_data`/`none` `10.72:1`, `--ink-4` `7.25:1`).
 
 ## Typography
 

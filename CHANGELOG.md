@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-166: 夜巡 workbench hardening (2026-12-02)
+
+- **Added** (`docs/designs/lan-166-workbench-plan.md`): 4-slice implementation plan and layout evaluation.
+- **Changed** (`client.ts`, `state.tsx`, `ui.tsx`, `Shell.tsx`, `App.tsx`, styles, `DESIGN.md`): eliminated
+  initial `/api/fleet` double-fetch waterfall (`latest ?? localToday()`), added `useResource.retry()` +
+  `ErrorNote` retry button, preserved non-`date` query params in `setDate()`, redirected `/` and `/home` to
+  `/deck` (removing `Gate.tsx`, `Landing.tsx`, `gate.css`), narrowed rail to `56px` with `216px` overlay/pin
+  (`yexun-rail-pinned`), removed CSS `zoom` and `RailChain`, enforced WCAG AA `#08090c` ink on semantic solid
+  badges (keeping `#f2f1ec` on `not_run`/`no_data`/fallback `.sev`), and cleared all `codex-grid-background` findings.
+- **Boundary**: frontend workbench shell/foundation only (Slice 1/4); no backend, risk-rule, `/wall`, or gate changes.
+
 ### LAN-166 input: overview layout mockup (2026-12-02)
 
 - **Added** (`docs/designs/mockups/yexun-overview.html`): static, offline layout mockup for `/deck` 总览 with

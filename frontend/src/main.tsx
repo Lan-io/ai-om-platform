@@ -5,7 +5,6 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/components.css";
 import "./styles/pages.css";
-import "./styles/gate.css";
 import "./styles/responsive.css";
 import "./styles/v3.css";
 import "./styles/arch.css";
