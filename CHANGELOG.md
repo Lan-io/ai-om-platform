@@ -7,6 +7,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-162: 夜巡 brand and presentation-mode specs (2026-12-02)
+
+- **Added** (`docs/designs/yexun-brand.md`, `docs/designs/assets/`): display name 夜巡 / 拂晓简报, mark geometry and
+  SVG paths, colour aliases, font roles. Display-only: `aion` package, env, cookie, task and file names unchanged.
+- **Added** (`docs/designs/yexun-wall.md`, `docs/designs/mockups/`): `/wall` spec — fixed 1920×1080 stage, five
+  manually paged scenes, `?scene=&lock=1` for multi-screen, field mapping to `/api/fleet` and `/api/timeline`,
+  information budgets, 4K/DPI acceptance. No backend change.
+- **Added** (`PRODUCT.md`, `DESIGN.md`): committed the LAN-162 product/design baselines with decisions D6–D9
+  (name, `/wall`, dark only, Noto Serif SC subset + IBM Plex Mono). `docs/designs/lan-162-upgrade-proposal.md`
+  kept as the audit input, marked partly superseded.
+- **Changed**: the uncommitted tactical draft was archived to branch `wip/lan-162-tactical` (not for merge).
+- **Verified**: docs only; markdown lint and pytest run locally.
+
 ### fix: post-audit cockpit, nginx CSP & test fixes (2026-11-29, no Linear ticket)
 
 - **Fixed** (`frontend/src/lib/status.ts`, `tests/test_cockpit_code_labels.py`): added missing backend risk/warning

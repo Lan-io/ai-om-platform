@@ -1,0 +1,386 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Reference mockup for LAN-162. Loads Google Fonts for preview only; the shipped cockpit must stay offline (CSP default-src self). -->
+<title>夜巡展示模式</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;900&display=swap">
+<style>
+/* Layout: a fixed 1920x1080 stage, scaled uniformly to the window and letterboxed; five scenes paged by keyboard or presenter clicker. Single dark look by choice. */
+:root{
+  color-scheme:dark;
+  --letterbox:#040506; --night:#08090c; --panel:#101217; --line:#1d2027; --ink:#f2f1ec; --mist:#92918a; --patrol:#ff6a2b; --dawn:#f6c28b;
+  --p0:#ff4d3d; --p1:#ff7a29; --p2:#f0b429; --p3:#5b95f0; --ok:#3fbf7f;
+  --f-mark:"Noto Serif SC","Songti SC","STSong",serif;
+  --f-body:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --f-data:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--letterbox);color:var(--ink)}
+body{font-family:var(--f-body)}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center center;background:var(--night);overflow:hidden;font-size:24px;line-height:1.45}
+.data{font-family:var(--f-data);font-variant-numeric:tabular-nums}
+
+/* chrome */
+.top{position:absolute;left:60px;right:60px;top:0;height:96px;display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--line)}
+.top .w{font-family:var(--f-mark);font-weight:900;font-size:32px;letter-spacing:.14em}
+.top .sep{width:1px;height:30px;background:var(--line);margin:0 6px}
+.top .scene-name{font-size:28px;letter-spacing:.08em}
+.top .meta{margin-left:auto;display:flex;gap:36px;font-size:24px;color:var(--mist)}
+.top .meta b{color:var(--ink);font-weight:500;margin-left:10px}
+.foot{position:absolute;left:60px;right:60px;bottom:0;height:72px;display:flex;align-items:center;gap:10px;border-top:1px solid var(--line)}
+.seg{display:flex;align-items:center;gap:10px;font-size:24px;color:var(--mist);background:none;border:0;padding:6px 14px 6px 0;cursor:pointer;font-family:inherit}
+.seg i{display:block;width:56px;height:4px;border-radius:2px;background:var(--line)}
+.seg.on{color:var(--ink)}
+.seg.on i{background:var(--patrol)}
+.seg:focus-visible{outline:2px solid var(--patrol);outline-offset:4px}
+.hint{margin-left:auto;font-size:24px;color:var(--mist)}
+.hint kbd{font-family:var(--f-data);font-size:22px;border:1px solid var(--line);border-radius:6px;padding:0 8px;margin:0 4px;color:var(--ink)}
+.locked .foot,.locked .hint{display:none}
+
+/* scenes */
+.scene{position:absolute;left:60px;right:60px;top:96px;bottom:72px;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s}
+.scene.on{opacity:1;visibility:visible;transition:opacity .35s ease}
+.locked .scene{bottom:0}
+.watermark{position:absolute;right:-120px;bottom:-200px;width:760px;height:760px;opacity:.045;pointer-events:none}
+
+/* overview */
+.kpis{position:absolute;left:0;right:0;top:64px;display:grid;grid-template-columns:repeat(3,1fr)}
+.kpi{padding:0 48px;border-left:1px solid var(--line);display:grid;gap:6px}
+.kpi:first-child{border-left:0;padding-left:0}
+.kpi .l{font-size:30px;color:var(--mist);letter-spacing:.1em}
+.kpi .n{font-family:var(--f-data);font-weight:500;font-size:220px;line-height:1;letter-spacing:-.02em}
+.kpi .s{font-size:28px;color:var(--mist)}
+.kpi .s b{color:var(--ink);font-weight:500}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:10px;vertical-align:middle;position:relative;top:-2px}
+.verdict{position:absolute;left:0;right:0;top:500px;font-family:var(--f-mark);font-weight:600;font-size:52px;letter-spacing:.04em;line-height:1.3}
+.verdict .hl{color:var(--p1)}
+.verdict .hl2{color:var(--p2)}
+.chain{position:absolute;left:0;right:0;bottom:56px;display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+.chain::before{content:"";position:absolute;left:9px;right:calc(25% - 9px);top:9px;height:2px;background:var(--line)}
+.step{position:relative;display:grid;gap:10px;padding-right:24px}
+.step .pt{width:20px;height:20px;border-radius:50%;background:var(--night);border:2px solid var(--mist);box-sizing:border-box;position:relative;z-index:1}
+.step.last .pt{background:var(--patrol);border-color:var(--patrol)}
+.step .t{font-family:var(--f-data);font-size:36px;font-weight:500}
+.step .d{font-size:26px;color:var(--mist)}
+
+/* fleet */
+.tiers{position:absolute;inset:28px 0 60px 0;display:grid;grid-template-rows:auto auto auto 1fr;gap:22px}
+.tier{display:grid;grid-template-columns:180px 1fr;gap:24px;align-items:stretch}
+.tier .name{display:grid;align-content:center;gap:2px;border-right:1px solid var(--line)}
+.tier .name b{font-family:var(--f-mark);font-weight:600;font-size:40px;letter-spacing:.1em;line-height:1.2}
+.tier .name span{font-size:24px;color:var(--mist)}
+.tiles{display:grid;grid-template-columns:repeat(7,1fr);gap:16px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;display:grid;gap:2px;align-content:start;position:relative;min-height:108px;box-sizing:border-box}
+.tile .nm{font-size:30px;font-weight:500;letter-spacing:.04em;line-height:1.2}
+.tile .md{font-size:24px;color:var(--mist);white-space:nowrap}
+.tile .st{position:absolute;right:16px;top:24px;display:flex}
+.tile .st i{width:14px;height:14px;border-radius:50%;display:block}
+.tile.p1{border-color:var(--p1);border-width:2px}
+.tile.p2{border-color:var(--p2);border-width:2px}
+.tile .why{font-size:24px;margin-top:4px;white-space:nowrap}
+.legend{position:absolute;right:0;bottom:0;display:flex;gap:30px;font-size:24px;color:var(--mist)}
+
+/* risks */
+.cards{position:absolute;left:0;right:0;top:48px;bottom:170px;display:grid;grid-template-columns:repeat(2,1fr);gap:32px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:40px 44px;display:grid;gap:18px;align-content:space-between;position:relative;overflow:hidden}
+.card.p1{border-color:var(--p1)}
+.card.p2{border-color:var(--p2)}
+.card .hd{display:flex;align-items:center;gap:20px}
+.lv{font-family:var(--f-data);font-weight:500;font-size:30px;padding:2px 16px;border-radius:8px;color:var(--night)}
+.lv.p1{background:var(--p1)}
+.lv.p2{background:var(--p2)}
+.card .dev{font-size:60px;font-weight:700;letter-spacing:.04em}
+.card .host{font-family:var(--f-data);font-size:24px;color:var(--mist)}
+.card .what{font-family:var(--f-mark);font-weight:600;font-size:52px;line-height:1.3}
+.card .ev{display:flex;gap:56px;font-size:26px;color:var(--mist)}
+.card .ev b{display:block;font-family:var(--f-data);font-weight:500;font-size:76px;color:var(--ink);line-height:1.15}
+.card .todo{border-top:1px solid var(--line);padding-top:24px;font-size:30px}
+.card .todo span{color:var(--mist);margin-right:12px}
+.p3row{position:absolute;left:0;right:0;bottom:36px;display:flex;align-items:center;gap:28px;font-size:28px;color:var(--mist);border-top:1px solid var(--line);padding-top:28px}
+.p3row b{color:var(--ink);font-weight:500}
+.chip{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:999px;padding:4px 20px;color:var(--ink)}
+
+/* trend */
+.trend-head{position:absolute;left:0;right:0;top:40px;display:flex;gap:80px;align-items:flex-end}
+.trend-head .big{font-family:var(--f-data);font-size:120px;font-weight:500;line-height:1}
+.trend-head .lab{font-size:28px;color:var(--mist)}
+.trend-head .side{display:grid;gap:4px}
+.trend-head .side b{font-family:var(--f-data);font-size:56px;font-weight:500;line-height:1.1}
+#chart{position:absolute;left:0;right:0;bottom:24px;width:1800px;height:620px}
+
+/* delivery */
+.night{position:absolute;left:0;right:0;top:60px;display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
+.job{display:grid;gap:14px;align-content:start;padding-top:28px;border-top:2px solid var(--line)}
+.job.last{border-top-color:var(--patrol)}
+.job .t{font-family:var(--f-data);font-size:64px;font-weight:500;line-height:1}
+.job .n{font-family:var(--f-mark);font-weight:600;font-size:40px;letter-spacing:.06em}
+.job .o{font-size:26px;color:var(--mist);line-height:1.5}
+.job .o code{font-family:var(--f-data);font-size:24px;color:var(--ink)}
+.promise{position:absolute;left:0;right:0;top:420px;display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.promise div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:30px 34px;display:grid;gap:8px}
+.promise b{font-size:36px;font-weight:700}
+.promise span{font-size:26px;color:var(--mist)}
+.sign{position:absolute;left:0;right:0;bottom:40px;display:flex;align-items:center;gap:26px}
+.sign .w{font-family:var(--f-mark);font-weight:900;font-size:72px;letter-spacing:.16em;line-height:1}
+.sign .s{font-family:var(--f-mark);font-weight:600;font-size:40px;letter-spacing:.1em;color:var(--mist)}
+.sign .s em{font-style:normal;color:var(--dawn)}
+
+/* overlays */
+.panel{position:absolute;z-index:20;background:rgba(10,11,14,.96);border:1px solid #2a2e36;border-radius:14px;padding:30px 36px;font-size:26px;line-height:1.55;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.panel h3{margin:0 0 14px;font-family:var(--f-mark);font-weight:600;font-size:34px;letter-spacing:.06em}
+.panel ul{margin:0;padding-left:1.1em;display:grid;gap:10px}
+.panel kbd{font-family:var(--f-data);font-size:24px;border:1px solid #2a2e36;border-radius:6px;padding:0 8px;color:var(--ink)}
+.panel code{font-family:var(--f-data);font-size:24px;color:var(--dawn)}
+#help{left:50%;top:50%;width:1160px;transform:translate(-50%,-50%)}
+#budget{right:60px;top:120px;width:640px;border-color:var(--patrol)}
+#budget h3{color:var(--patrol)}
+.sample{position:absolute;right:60px;bottom:84px;font-size:24px;color:#6f6e68;z-index:5}
+@media (prefers-reduced-motion:reduce){.scene,.scene.on{transition:none}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="moon" viewBox="0 0 64 64"><path d="M26.65 10.66A22 22 0 1 0 51.66 41.88A20 20 0 1 1 26.65 10.66Z"/></symbol>
+</defs></svg>
+
+<div id="stage" tabindex="-1">
+  <header class="top">
+    <svg width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><use href="#moon" style="fill:var(--ink)"/><circle cx="49.17" cy="18.25" r="4" style="fill:var(--patrol)"/></svg>
+    <span class="w">夜巡</span><span class="sep"></span><span class="scene-name" id="sceneName">今晚结论</span>
+    <span class="meta"><span style="color:#6f6e68">示意数据 · 演示化名</span><span>巡检日<b class="data">2026-12-02</b></span><span>拂晓简报<b class="data">04:00</b></span></span>
+  </header>
+
+  <!-- 1 overview -->
+  <section class="scene" data-id="overview" data-name="今晚结论">
+    <svg class="watermark" viewBox="0 0 64 64" aria-hidden="true"><use href="#moon" style="fill:var(--ink)"/></svg>
+    <div class="kpis">
+      <div class="kpi"><span class="l">今晚巡检</span><span class="n">22</span><span class="s">华为 <b>11</b>　新华三 <b>8</b>　迪普 <b>3</b></span></div>
+      <div class="kpi"><span class="l">健康设备</span><span class="n">20</span><span class="s"><i class="dot" style="background:var(--ok)"></i>健康率 <b class="data">91%</b></span></div>
+      <div class="kpi"><span class="l">需要处理</span><span class="n" style="color:var(--p1)">2</span><span class="s"><i class="dot" style="background:var(--p1)"></i>P1 <b>1</b>　<i class="dot" style="background:var(--p2)"></i>P2 <b>1</b></span></div>
+    </div>
+    <p class="verdict"><span class="hl">接入07 电源模块故障</span>，<span class="hl2">汇聚02 CPU 偏高</span>，<br>其余 20 台运行正常。</p>
+    <div class="chain">
+      <div class="step"><i class="pt"></i><span class="t">02:30</span><span class="d">基础巡检 22/22</span></div>
+      <div class="step"><i class="pt"></i><span class="t">03:30</span><span class="d">深度巡检 22/22</span></div>
+      <div class="step"><i class="pt"></i><span class="t">04:00</span><span class="d">拂晓简报生成</span></div>
+      <div class="step last"><i class="pt"></i><span class="t">04:15</span><span class="d">登记表与驾驶舱更新</span></div>
+    </div>
+  </section>
+
+  <!-- 2 fleet -->
+  <section class="scene" data-id="fleet" data-name="设备全景">
+    <div class="tiers" id="tiers"></div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--ok)"></i>正常</span>
+      <span><i class="dot" style="background:var(--p3)"></i>P3 提示（仍算健康）</span>
+      <span><i class="dot" style="background:var(--p2)"></i>P2</span>
+      <span><i class="dot" style="background:var(--p1)"></i>P1</span>
+      <span><i class="dot" style="background:var(--p0)"></i>P0</span>
+    </div>
+  </section>
+
+  <!-- 3 risks -->
+  <section class="scene" data-id="risks" data-name="需要处理">
+    <div class="cards">
+      <article class="card p1">
+        <div class="hd"><span class="lv p1">P1</span><span class="dev">接入07</span></div>
+        <span class="host">SITE-A-ACC-S5130-07 · 198.18.10.27 · 新华三</span>
+        <p class="what" style="margin:0">电源模块 PSU 2 故障</p>
+        <div class="ev"><span><b>1 / 2</b>电源在供电</span><span><b>Fault</b>PSU 2 状态</span></div>
+        <p class="todo" style="margin:0"><span>建议</span>到现场检查 PSU 2 的供电线和指示灯，必要时换模块。</p>
+      </article>
+      <article class="card p2">
+        <div class="hd"><span class="lv p2">P2</span><span class="dev">汇聚02</span></div>
+        <span class="host">SITE-A-AGG-S7706-02 · 198.18.10.6 · 华为</span>
+        <p class="what" style="margin:0">CPU 使用率 92%，超过 90% 线</p>
+        <div class="ev"><span><b>92%</b>CPU</span><span><b>+17</b>较昨日（百分点）</span><span><b>61%</b>内存</span></div>
+        <p class="todo" style="margin:0"><span>建议</span>登录设备查看 CPU 占用最高的任务和上联口流量。</p>
+      </article>
+    </div>
+    <div class="p3row">
+      <span>另有 <b>6</b> 条 P3 提示，不影响健康率</span>
+      <span class="chip"><i class="dot" style="background:var(--p3);margin:0"></i>接入半双工 3</span>
+      <span class="chip"><i class="dot" style="background:var(--p3);margin:0"></i>NTP 未同步 2</span>
+      <span class="chip"><i class="dot" style="background:var(--p3);margin:0"></i>CPU 80–90% 1</span>
+    </div>
+  </section>
+
+  <!-- 4 trend -->
+  <section class="scene" data-id="trend" data-name="最近 14 天">
+    <div class="trend-head">
+      <div><div class="lab">今日健康率</div><div class="big">91%</div></div>
+      <div class="side"><span class="lab">14 天平均</span><b>90%</b></div>
+      <div class="side"><span class="lab">14 天最低</span><b>86%</b></div>
+      <div class="side"><span class="lab">P0 天数</span><b>0</b></div>
+    </div>
+    <svg id="chart" viewBox="0 0 1800 620" role="img" aria-label="最近 14 天健康设备率与需处理设备数"></svg>
+  </section>
+
+  <!-- 5 delivery -->
+  <section class="scene" data-id="delivery" data-name="一夜的工作">
+    <svg class="watermark" viewBox="0 0 64 64" aria-hidden="true"><use href="#moon" style="fill:var(--ink)"/></svg>
+    <div class="night">
+      <div class="job"><span class="t">02:30</span><span class="n">基础巡检</span><span class="o">22 台设备，只读命令采集<br>原始输出与结构化数据同时落盘</span></div>
+      <div class="job"><span class="t">03:30</span><span class="n">深度巡检</span><span class="o">告警、环境、光模块、端口<br>配置备份 22/22</span></div>
+      <div class="job"><span class="t">04:00</span><span class="n">拂晓简报</span><span class="o">风险分级 P0–P3、健康设备率<br>处理建议带主机名和管理地址</span></div>
+      <div class="job last"><span class="t">04:15</span><span class="n">登记表与驾驶舱</span><span class="o">设备登记表更新<br>驾驶舱数据刷新，上班即可查看</span></div>
+    </div>
+    <div class="promise">
+      <div><b>只读</b><span>巡检账号只有查看权限，不改任何配置。</span></div>
+      <div><b>不调用模型</b><span>夜里跑的全是固定脚本，结果可复现。</span></div>
+      <div><b>数据留在本机</b><span>离线运行，不向外部推送任何数据。</span></div>
+    </div>
+    <div class="sign">
+      <svg width="96" height="96" viewBox="0 0 64 64" aria-hidden="true"><use href="#moon" style="fill:var(--ink)"/><circle cx="49.17" cy="18.25" r="4" style="fill:var(--patrol)"/></svg>
+      <span class="w">夜巡</span>
+      <span class="s">夜里它巡，<em>拂晓</em>你看。</span>
+    </div>
+  </section>
+
+  <footer class="foot" id="foot"></footer>
+
+  <div class="panel" id="help" hidden>
+    <h3>展示模式怎么用</h3>
+    <ul>
+      <li><kbd>→</kbd> <kbd>PgDn</kbd> <kbd>空格</kbd> 下一屏，<kbd>←</kbd> <kbd>PgUp</kbd> 上一屏。翻页笔发的就是 PgDn / PgUp，可以直接用。</li>
+      <li><kbd>1</kbd>–<kbd>5</kbd> 直接跳到某一屏，<kbd>F</kbd> 全屏，<kbd>B</kbd> 显示本屏的信息预算，<kbd>H</kbd> 关闭本说明。</li>
+      <li>任何分辨率都按 1920×1080 等比缩放，四周留黑边，不裁切、不变形，不会出现滚动条。</li>
+      <li>多屏投放：每块屏开一个窗口，用地址锁定一屏，例如 <code>/wall?scene=fleet&amp;lock=1</code>。锁定后不响应翻页，也不显示页脚。这个原型里用 <code>#fleet-lock</code> 演示。</li>
+      <li>不自动轮播。讲到哪一屏，由讲的人决定。</li>
+    </ul>
+  </div>
+  <div class="panel" id="budget" hidden><h3>信息预算</h3><div id="budgetBody"></div></div>
+</div>
+
+<script>
+(function(){
+  var stage=document.getElementById('stage');
+  var scenes=[].slice.call(document.querySelectorAll('.scene'));
+  var foot=document.getElementById('foot');
+  var nameEl=document.getElementById('sceneName');
+  var help=document.getElementById('help');
+  var budget=document.getElementById('budget');
+  var budgetBody=document.getElementById('budgetBody');
+  var BUDGET={
+    overview:['3 个数字、1 句结论、1 条时间线。','数字不小于 200px，结论一句说完；超过 40 个字就改写，不截断。','"需要处理"的颜色跟随当天最高等级。'],
+    fleet:['≤ 24 台：每台一块，显示短名、厂商型号、状态。','25–60 台：每台一格，只显示短名和状态点。','> 60 台：按层级汇总计数，异常设备单独列出。','短名 = 层级 + 序号；完整主机名只在工作台的设备抽屉里出现。'],
+    risks:['最多 4 张 P0–P2 卡片，按 P0→P2、主机名排序。','超出时显示前 4 张，并写"另有 N 条，见拂晓简报"。','P3 只给分类计数。建议必须带主机名和管理地址。'],
+    trend:['一张图，最多 30 天。','横轴日期全部显示；放不下时隔天显示，不旋转、不重叠。','只画健康设备率和需处理台数两组数。'],
+    delivery:['固定内容：日批四步的真实时间和产物，加三条运行原则。','这一屏也是预告片的结尾。']
+  };
+
+  // fleet data (illustrative, demo-style pseudonyms)
+  var H='华为',X='新华三',D='迪普';
+  var tiers=[
+    ['核心',[['核心01',H,'S12700E'],['核心02',H,'S12700E']]],
+    ['边界',[['防火墙01',D,'FW1000'],['防火墙02',D,'FW1000','p3','NTP 未同步'],['负载01',D,'ADX3000']]],
+    ['汇聚',[['汇聚01',X,'S10506'],['汇聚02',H,'S7706','p2','CPU 92%'],['汇聚03',X,'S10506'],['汇聚04',H,'S7706']]],
+    ['接入',[['接入01',H,'S5735'],['接入02',H,'S5735'],['接入03',H,'S5735','p3','半双工'],['接入04',H,'S5735'],['接入05',H,'S5735'],['接入06',H,'S5735','p3','CPU 84%'],['接入07',X,'S5130','p1','电源故障'],
+           ['接入08',X,'S5130','p3','半双工'],['接入09',X,'S5130'],['接入10',X,'S5130'],['接入11',X,'S5130','p3','半双工'],['接入12',X,'S5130','p3','NTP 未同步'],['接入13',H,'S5735']]]
+  ];
+  var ST={ok:['正常','var(--ok)'],p3:['P3','var(--p3)'],p2:['P2','var(--p2)'],p1:['P1','var(--p1)'],p0:['P0','var(--p0)']};
+  var tiersEl=document.getElementById('tiers');
+  tiers.forEach(function(t){
+    var row=document.createElement('div');row.className='tier';
+    var nm=document.createElement('div');nm.className='name';
+    nm.innerHTML='<b>'+t[0]+'</b><span>'+t[1].length+' 台</span>';
+    var tiles=document.createElement('div');tiles.className='tiles';
+    t[1].forEach(function(d){
+      var lv=d[3]||'ok',s=ST[lv];
+      var el=document.createElement('div');el.className='tile '+lv;
+      el.innerHTML='<span class="nm">'+d[0]+'</span><span class="md">'+d[1]+' '+d[2]+'</span>'+
+        (d[4]?'<span class="why" style="color:'+s[1]+'">'+s[0]+' · '+d[4]+'</span>':'')+
+        '<span class="st"><i style="background:'+s[1]+'"></i></span>';
+      tiles.appendChild(el);
+    });
+    row.appendChild(nm);row.appendChild(tiles);tiersEl.appendChild(row);
+  });
+
+  // trend chart
+  var days=['11-19','11-20','11-21','11-22','11-23','11-24','11-25','11-26','11-27','11-28','11-29','11-30','12-01','12-02'];
+  var healthy=[19,19,20,20,21,20,19,20,21,21,20,19,20,20];
+  var svg=document.getElementById('chart'),NS='http://www.w3.org/2000/svg';
+  function el(n,a,txt){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;svg.appendChild(e);return e;}
+  var L=110,R=1740,T=24,B=410,bT=460,bB=560;
+  var x=function(i){return L+(R-L)*i/(days.length-1);};
+  var y=function(r){return B-(B-T)*(r-80)/20;};
+  [80,85,90,95,100].forEach(function(v){
+    el('line',{x1:L,x2:R,y1:y(v),y2:y(v),stroke:'#1d2027','stroke-width':1.5});
+    el('text',{x:L-18,y:y(v)+8,'text-anchor':'end','font-size':24,fill:'#92918a','font-family':'IBM Plex Mono,monospace'},v+'%');
+  });
+  var pts=healthy.map(function(h,i){return [x(i),y(h/22*100)];});
+  var area='M'+pts[0][0]+' '+B+' '+pts.map(function(p){return 'L'+p[0]+' '+p[1];}).join(' ')+' L'+pts[pts.length-1][0]+' '+B+'Z';
+  var g=el('defs',{});
+  g.innerHTML='<linearGradient id="ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fbf7f" stop-opacity=".22"/><stop offset="1" stop-color="#3fbf7f" stop-opacity="0"/></linearGradient>';
+  el('path',{d:area,fill:'url(#ar)'});
+  el('path',{d:'M'+pts.map(function(p){return p[0]+' '+p[1];}).join(' L'),fill:'none',stroke:'#3fbf7f','stroke-width':4,'stroke-linejoin':'round'});
+  pts.forEach(function(p,i){var last=i===pts.length-1;el('circle',{cx:p[0],cy:p[1],r:last?10:6,fill:last?'#3fbf7f':'#08090c',stroke:'#3fbf7f','stroke-width':3});});
+  el('text',{x:pts[13][0]-16,y:pts[13][1]-22,'text-anchor':'end','font-size':28,fill:'#f2f1ec','font-family':'IBM Plex Mono,monospace'},'91%');
+  el('text',{x:L,y:440,'font-size':24,fill:'#92918a'},'需处理设备（有 P0–P2 的台数）');
+  var bw=46;
+  healthy.forEach(function(h,i){
+    var n=22-h,hgt=n*26;
+    el('rect',{x:x(i)-bw/2,y:bB-hgt,width:bw,height:hgt,rx:4,fill:i===13?'#ff7a29':'#3a3d45'});
+    el('text',{x:x(i),y:bB-hgt-10,'text-anchor':'middle','font-size':24,fill:i===13?'#f2f1ec':'#92918a','font-family':'IBM Plex Mono,monospace'},n);
+    el('text',{x:x(i),y:606,'text-anchor':'middle','font-size':24,fill:i===13?'#f2f1ec':'#92918a','font-family':'IBM Plex Mono,monospace'},days[i]);
+  });
+  el('line',{x1:L-30,x2:R+30,y1:bB,y2:bB,stroke:'#2a2e36','stroke-width':2});
+
+  // footer
+  scenes.forEach(function(s,i){
+    var b=document.createElement('button');b.className='seg';b.type='button';
+    b.innerHTML='<i></i>'+s.dataset.name;
+    b.addEventListener('click',function(ev){ev.stopPropagation();go(i);});
+    foot.appendChild(b);
+  });
+  var hint=document.createElement('span');hint.className='hint';
+  hint.innerHTML='<kbd>←</kbd><kbd>→</kbd> 翻页　<kbd>H</kbd> 说明　<kbd>B</kbd> 信息预算';
+  foot.appendChild(hint);
+
+  var cur=0,locked=false;
+  function renderBudget(){
+    var id=scenes[cur].dataset.id;
+    budgetBody.innerHTML='<ul>'+BUDGET[id].map(function(t){return '<li>'+t+'</li>';}).join('')+'</ul>';
+  }
+  function go(i,fromHash){
+    cur=(i+scenes.length)%scenes.length;
+    scenes.forEach(function(s,k){s.classList.toggle('on',k===cur);});
+    [].forEach.call(foot.querySelectorAll('.seg'),function(b,k){b.classList.toggle('on',k===cur);});
+    nameEl.textContent=scenes[cur].dataset.name;
+    renderBudget();
+    if(!fromHash){try{history.replaceState(null,'','#'+scenes[cur].dataset.id);}catch(e){}}
+  }
+  function fromHash(){
+    var h=(location.hash||'').replace('#','');
+    locked=/-lock$/.test(h);
+    stage.classList.toggle('locked',locked);
+    var id=h.replace(/-lock$/,'');
+    var idx=scenes.findIndex(function(s){return s.dataset.id===id;});
+    go(idx<0?0:idx,true);
+  }
+  function fit(){
+    var s=Math.min(window.innerWidth/1920,window.innerHeight/1080);
+    stage.style.transform='translate(-50%,-50%) scale('+s+')';
+  }
+  window.addEventListener('resize',fit);
+  window.addEventListener('hashchange',fromHash);
+  window.addEventListener('keydown',function(e){
+    var k=e.key;
+    if(k==='h'||k==='H'||k==='?'){help.hidden=!help.hidden;return;}
+    if(k==='b'||k==='B'){budget.hidden=!budget.hidden;return;}
+    if(k==='f'||k==='F'){var d=document.documentElement;try{if(document.fullscreenElement){document.exitFullscreen();}else if(d.requestFullscreen){d.requestFullscreen().catch(function(){});}}catch(err){}return;}
+    if(k==='Escape'){help.hidden=true;budget.hidden=true;return;}
+    if(locked)return;
+    if(k==='ArrowRight'||k==='PageDown'||k===' '){e.preventDefault();go(cur+1);}
+    else if(k==='ArrowLeft'||k==='PageUp'){e.preventDefault();go(cur-1);}
+    else if(/^[1-5]$/.test(k)){go(+k-1);}
+  });
+  stage.addEventListener('click',function(e){
+    if(locked||e.target.closest('.panel'))return;
+    var r=stage.getBoundingClientRect(),px=(e.clientX-r.left)/r.width;
+    if(px>2/3)go(cur+1);else if(px<1/3)go(cur-1);
+    stage.focus({preventScroll:true});
+  });
+  fit();fromHash();
+})();
+</script>

@@ -1,0 +1,484 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Reference mockup for LAN-162. Loads Google Fonts for preview only; the shipped cockpit must stay offline (CSP default-src self). -->
+<title>夜巡品牌规范</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;900&display=swap">
+<style>
+/* Layout: one long night-to-dawn scroll; the ground warms slightly toward the 拂晓 sections at the bottom. Single dark look by choice (the brand is night). */
+:root{
+  color-scheme:dark;
+  --night:#08090c; --panel:#101217; --line:#1d2027; --ink:#f2f1ec; --mist:#92918a; --patrol:#ff6a2b; --dawn:#f6c28b;
+  --paper:#f4f3ef; --paper-ink:#15161a; --paper-mist:#6b6a64; --paper-patrol:#d24c16;
+  --f-mark:"Noto Serif SC","Songti SC","STSong",serif;
+  --f-body:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --f-data:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+html{background:var(--night)}
+body{margin:0;background:linear-gradient(180deg,var(--night) 0%,var(--night) 62%,#141016 84%,#1d1410 100%);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.7;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1080px;margin:0 auto;padding-block:0 96px}
+h2{font-family:var(--f-mark);font-weight:600;font-size:clamp(22px,3vw,28px);letter-spacing:.06em;margin:0;text-wrap:balance}
+h3{font-size:15px;font-weight:500;margin:0;color:var(--ink)}
+p{margin:0}
+.muted{color:var(--mist)}
+.data{font-family:var(--f-data);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.eyebrow{font-family:var(--f-data);font-size:11.5px;letter-spacing:.24em;color:var(--mist);text-transform:uppercase}
+section{display:grid;gap:22px;padding-block:64px 0}
+section>header{display:grid;gap:8px;max-width:62ch}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;min-width:0}
+.box.paper{background:var(--paper);border-color:var(--paper);color:var(--paper-ink)}
+.box.paper .muted{color:var(--paper-mist)}
+.cap{font-size:13px;color:var(--mist);margin-top:12px}
+.paper .cap{color:var(--paper-mist)}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;padding-block:72px 24px;justify-items:start}
+.hero-mark{width:clamp(120px,22vw,180px);height:auto;display:block}
+.word{font-family:var(--f-mark);font-weight:900;font-size:clamp(64px,13vw,128px);line-height:1;letter-spacing:.14em;margin:0}
+.sub{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.sub .en{font-family:var(--f-data);font-size:13px;letter-spacing:.42em;color:var(--mist)}
+.sub .cn{font-size:16px;color:var(--mist);letter-spacing:.12em}
+.slogan{font-family:var(--f-mark);font-weight:600;font-size:clamp(22px,3.4vw,32px);letter-spacing:.1em}
+.slogan em{font-style:normal;color:var(--patrol)}
+.clock{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;font-family:var(--f-data);font-size:14px;color:var(--mist)}
+.clock b{color:var(--ink);font-weight:500;font-size:18px}
+.clock .rule{width:72px;height:1px;background:var(--line)}
+.replay{font:inherit;font-size:13px;color:var(--mist);background:transparent;border:1px solid var(--line);border-radius:99px;padding:5px 14px;cursor:pointer}
+.replay:hover,.replay:focus-visible{color:var(--ink);border-color:var(--patrol);outline:none}
+
+/* naming table */
+.names{display:grid;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.names>div{display:grid;grid-template-columns:minmax(110px,180px) minmax(0,1fr);gap:16px;padding:14px 18px;border-top:1px solid var(--line);background:var(--panel)}
+.names>div:first-child{border-top:0}
+.names dt{font-family:var(--f-mark);font-weight:600;font-size:17px;letter-spacing:.06em}
+.names dd{margin:0;color:var(--mist);font-size:14px}
+.names dd b{color:var(--ink);font-weight:500}
+code{font-family:var(--f-data);font-size:.88em;background:#171a20;border-radius:4px;padding:1px 5px;color:var(--ink)}
+
+/* construction */
+.stage{display:grid;place-items:center;aspect-ratio:1/1;max-width:100%}
+.stage svg{width:100%;height:100%;max-width:300px}
+.sizes{display:flex;flex-wrap:wrap;align-items:flex-end;gap:22px}
+.sizes figure{margin:0;display:grid;gap:8px;justify-items:center}
+.sizes figcaption{font-family:var(--f-data);font-size:11.5px;color:var(--mist)}
+
+/* lockups */
+.lock-h{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.lock-h .w{font-family:var(--f-mark);font-weight:900;font-size:40px;letter-spacing:.14em;line-height:1}
+.lock-h .t{display:grid;gap:4px;border-left:1px solid var(--line);padding-left:16px}
+.lock-h .t span:first-child{font-size:15px;letter-spacing:.14em}
+.lock-h .t span:last-child{font-family:var(--f-data);font-size:10.5px;letter-spacing:.38em;color:var(--mist)}
+.paper .lock-h .t{border-color:#d9d7d0}
+.paper .lock-h .t span:last-child{color:var(--paper-mist)}
+.lock-v{display:grid;justify-items:center;gap:10px;text-align:center}
+.lock-v .w{font-family:var(--f-mark);font-weight:900;font-size:44px;letter-spacing:.16em;line-height:1;padding-left:.16em}
+
+/* swatches */
+.sw{display:grid;gap:10px}
+.sw .chip{height:78px;border-radius:8px;border:1px solid var(--line)}
+.sw b{font-family:var(--f-mark);font-weight:600;font-size:16px;letter-spacing:.06em}
+.sw .meta{display:flex;justify-content:space-between;gap:8px;font-family:var(--f-data);font-size:12px;color:var(--mist)}
+.sw p{font-size:13px;color:var(--mist)}
+
+/* type specimens */
+.spec{display:grid;gap:6px}
+.spec .s{line-height:1.25}
+.spec .role{font-family:var(--f-data);font-size:11.5px;letter-spacing:.18em;color:var(--mist);text-transform:uppercase}
+
+/* rules */
+.rules{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.rules li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;font-size:14px}
+.rules li::before{content:"";width:8px;height:8px;border-radius:50%;margin-top:8px;background:var(--mist)}
+.rules.do li::before{background:var(--patrol)}
+.dont-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px}
+.dont{display:grid;gap:8px;justify-items:center;text-align:center;font-size:12.5px;color:var(--mist)}
+.dont .t{background:var(--panel);border:1px solid var(--line);border-radius:8px;width:100%;aspect-ratio:4/3;display:grid;place-items:center;position:relative}
+.dont .t::after{content:"";position:absolute;inset:14px;background:linear-gradient(to top right,transparent calc(50% - 1px),#ff6a2b88 50%,transparent calc(50% + 1px))}
+
+/* scenes */
+.scene{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--night)}
+.scene-label{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mist);background:var(--panel)}
+.scroll-x{overflow-x:auto}
+.wall{width:960px;aspect-ratio:16/9;display:grid;grid-template-rows:auto 1fr;background:var(--night)}
+.wall-top{display:flex;align-items:center;gap:14px;padding:18px 28px;border-bottom:1px solid var(--line)}
+.wall-top .w{font-family:var(--f-mark);font-weight:900;font-size:24px;letter-spacing:.14em}
+.wall-top .c{font-size:13px;color:var(--mist);letter-spacing:.1em}
+.wall-top .r{margin-left:auto;display:flex;gap:22px;font-family:var(--f-data);font-size:13px;color:var(--mist)}
+.wall-top .r b{color:var(--ink);font-weight:500}
+.wall-body{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:16px;padding:22px 28px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:18px;display:grid;align-content:space-between;background:var(--panel)}
+.kpi .n{font-family:var(--f-data);font-size:56px;line-height:1;font-weight:500}
+.kpi .l{font-size:14px;color:var(--mist);letter-spacing:.08em}
+.kpi.hot .n{color:var(--patrol)}
+.cover{width:960px;aspect-ratio:16/9;position:relative;background:radial-gradient(120% 90% at 50% 120%,#2a1a12 0%,#120f12 38%,var(--night) 70%);display:grid;place-items:center}
+.cover .in{display:grid;justify-items:center;gap:18px;text-align:center}
+.cover .w{font-family:var(--f-mark);font-weight:900;font-size:88px;letter-spacing:.18em;line-height:1;padding-left:.18em}
+.cover .s{font-family:var(--f-mark);font-weight:600;font-size:26px;letter-spacing:.12em}
+.cover .s em{font-style:normal;color:var(--patrol)}
+.cover .foot{position:absolute;left:36px;right:36px;bottom:26px;display:flex;justify-content:space-between;font-family:var(--f-data);font-size:13px;color:var(--mist);letter-spacing:.1em}
+.tabbar{display:flex;gap:2px;padding:10px 12px 0;background:#1b1d22}
+.tab{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:8px 8px 0 0;font-size:13px;color:#c9c8c2;background:#25282e;min-width:0}
+.tab.on{background:#32353c;color:var(--ink)}
+.tab span{white-space:nowrap}
+.addr{background:#32353c;padding:9px 16px;font-family:var(--f-data);font-size:12.5px;color:var(--mist)}
+.report{background:var(--paper);color:var(--paper-ink);padding:26px 30px;display:grid;gap:16px}
+.report .hd{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-bottom:2px solid var(--paper-patrol);padding-bottom:14px}
+.report .hd .w{font-family:var(--f-mark);font-weight:900;font-size:28px;letter-spacing:.12em}
+.report .hd .m{margin-left:auto;font-family:var(--f-data);font-size:13px;color:var(--paper-mist);text-align:right}
+.report .line{font-size:15px}
+.report .line b{color:var(--paper-patrol);font-weight:700}
+
+/* storyboard */
+.frames{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.frame{display:grid;gap:10px}
+.frame .pic{aspect-ratio:16/9;border-radius:8px;border:1px solid var(--line);background:var(--night);display:grid;place-items:center;overflow:hidden}
+.frame .tc{font-family:var(--f-data);font-size:12px;color:var(--patrol);letter-spacing:.1em}
+.frame p{font-size:13.5px;color:var(--mist)}
+.frame p b{color:var(--ink);font-weight:500}
+
+/* checklist */
+.todo{display:grid;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.todo>div{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 92px;gap:14px;padding:12px 16px;border-top:1px solid var(--line);background:var(--panel);font-size:14px;align-items:baseline}
+.todo>div:first-child{border-top:0;background:#0c0d11;font-size:12px;color:var(--mist);letter-spacing:.12em}
+.todo .st{font-size:12.5px;text-align:right}
+.todo .keep{color:var(--mist)}
+.todo .chg{color:var(--patrol)}
+@media (max-width:560px){
+  .names>div{grid-template-columns:minmax(0,1fr);gap:4px}
+  .todo>div{grid-template-columns:minmax(0,1fr) 72px}
+  .todo>div>:nth-child(2){grid-column:1/-1;order:3;color:var(--mist);font-size:13px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="moon" viewBox="0 0 64 64"><path d="M26.65 10.66A22 22 0 1 0 51.66 41.88A20 20 0 1 1 26.65 10.66Z"/></symbol>
+    <symbol id="moon-s" viewBox="0 0 64 64"><path d="M30.62 10.04A22 22 0 1 0 53.13 38.14A18 18 0 0 1 30.62 10.04Z"/></symbol>
+    <symbol id="sun" viewBox="0 0 64 64"><path d="M14 41A18 18 0 0 1 50 41Z"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+
+<div class="hero">
+  <svg class="hero-mark" viewBox="0 0 64 64" role="img" aria-label="夜巡标志">
+    <circle cx="32" cy="32" r="22" fill="none" stroke="#1d2027" stroke-width=".6" stroke-dasharray="1.2 2" id="orbit"/>
+    <use href="#moon" id="heroMoon" style="fill:var(--ink)"/>
+    <circle id="heroDot" cx="49.17" cy="18.25" r="4" style="fill:var(--patrol)"/>
+  </svg>
+  <h1 class="word">夜巡</h1>
+  <div class="sub"><span class="cn">网络巡检驾驶舱</span><span class="en">NIGHTWATCH</span></div>
+  <p class="slogan">夜里它巡，<em>拂晓</em>你看。</p>
+  <div class="clock">
+    <span><b>02:30</b>　夜巡出发</span><span class="rule"></span><span><b>04:00</b>　拂晓简报生成</span><span class="rule"></span><span><b>04:15</b>　驾驶舱更新</span>
+    <button class="replay" id="replay" type="button">重播标志动效</button>
+  </div>
+</div>
+
+<section>
+  <header>
+    <span class="eyebrow">01 · 命名</span>
+    <h2>一个故事，两个名字</h2>
+    <p class="muted">平台和日报共用一条时间线：02:30 开始巡检，04:00 出拂晓简报，04:15 驾驶舱更新完毕。名字只改界面上看得见的地方，内部标识一律不动。</p>
+  </header>
+  <dl class="names">
+    <div><dt>夜巡</dt><dd><b>平台名称。</b>界面、大屏、PPT、预告片的主名称。单独出现时只用这两个字。</dd></div>
+    <div><dt>夜巡 · 网络巡检驾驶舱</dt><dd><b>完整名称。</b>第一次出现、登录页、PPT 封面时使用，补上白天查询的用途，避免被理解成"只在夜里工作"。</dd></div>
+    <div><dt>拂晓简报</dt><dd><b>每日报告名称。</b>04:00 自动生成的巡检日报，04:15 随驾驶舱一起更新。界面里的"日报"入口和报告页眉都用这个名字。</dd></div>
+    <div><dt>NIGHTWATCH</dt><dd><b>英文辅助名。</b>只用作小字标注（字距加宽、全大写），不单独作为标题，不翻译"拂晓简报"。</dd></div>
+    <div><dt>不改的内部标识</dt><dd><code>src/aion/</code>、<code>AION_DATA_ROOT</code>、<code>aion_gate</code>、<code>AION-web-*</code> 计划任务、<code>aion-cockpit.service</code>、<code>reports/YYYY-MM-DD/</code> 下的文件名。</dd></div>
+  </dl>
+</section>
+
+<section>
+  <header>
+    <span class="eyebrow">02 · 标志</span>
+    <h2>一弯月，一盏巡灯</h2>
+    <p class="muted">月牙和巡灯共用一条轨道（半径 22）。月牙代表夜，橙色巡灯落在轨道上月牙缺口的位置，意思是巡检点正沿着轨道走，把这一圈补齐。</p>
+  </header>
+  <div class="grid g2">
+    <div class="box">
+      <div class="stage">
+        <svg viewBox="-4 -4 72 72" role="img" aria-label="标志构造图">
+          <g stroke="#1d2027" stroke-width=".25">
+            <path d="M0 0H64M0 8H64M0 16H64M0 24H64M0 32H64M0 40H64M0 48H64M0 56H64M0 64H64M0 0V64M8 0V64M16 0V64M24 0V64M32 0V64M40 0V64M48 0V64M56 0V64M64 0V64"/>
+          </g>
+          <use href="#moon" fill="#f2f1ec" opacity=".92"/>
+          <circle cx="32" cy="32" r="22" fill="none" stroke="#92918a" stroke-width=".35" stroke-dasharray="1 1.2"/>
+          <circle cx="39.02" cy="26.37" r="20" fill="none" stroke="#ff6a2b" stroke-width=".35" stroke-dasharray="1 1.2" opacity=".75"/>
+          <circle cx="49.17" cy="18.25" r="4" fill="#ff6a2b"/>
+          <circle cx="32" cy="32" r=".8" fill="#92918a"/><circle cx="39.02" cy="26.37" r=".8" fill="#ff6a2b"/>
+          <g font-family="IBM Plex Mono,monospace" font-size="2.6" fill="#92918a">
+            <text x="33.4" y="35">C1 r22</text><text x="40.3" y="30">C2 r20</text><text x="53.5" y="16.6" fill="#ff6a2b">巡灯 r4</text>
+          </g>
+        </svg>
+      </div>
+      <p class="cap">64 单位网格。外轮廓 C1：圆心 (32,32)，半径 22。切口 C2：圆心沿 −38.7° 方向偏移 9，半径 20，月牙最厚处 11。巡灯半径 4，圆心在 C1 上，同样位于 −38.7° 方向。</p>
+    </div>
+    <div class="grid" style="align-content:start">
+      <div class="box">
+        <h3>尺寸梯度</h3>
+        <div class="sizes" style="margin-top:16px">
+          <figure><svg width="96" height="96" viewBox="0 0 64 64"><use href="#moon" fill="#f2f1ec"/><circle cx="49.17" cy="18.25" r="4" fill="#ff6a2b"/></svg><figcaption>96 · 标准</figcaption></figure>
+          <figure><svg width="48" height="48" viewBox="0 0 64 64"><use href="#moon" fill="#f2f1ec"/><circle cx="49.17" cy="18.25" r="4" fill="#ff6a2b"/></svg><figcaption>48 · 大屏页眉</figcaption></figure>
+          <figure><svg width="32" height="32" viewBox="0 0 64 64"><use href="#moon-s" fill="#f2f1ec"/><circle cx="49.18" cy="18.26" r="5.5" fill="#ff6a2b"/></svg><figcaption>32 · 小号</figcaption></figure>
+          <figure><svg width="16" height="16" viewBox="0 0 64 64"><use href="#moon-s" fill="#f2f1ec"/><circle cx="49.18" cy="18.26" r="5.5" fill="#ff6a2b"/></svg><figcaption>16 · 小号</figcaption></figure>
+        </div>
+        <p class="cap">40px 以下换用小号：月牙加厚到 17，巡灯放大到 5.5，避免细尖角在小尺寸下糊掉。</p>
+      </div>
+      <div class="grid g2">
+        <div class="box" style="display:grid;place-items:center;gap:10px">
+          <svg width="72" height="72" viewBox="0 0 64 64"><use href="#moon" fill="#f2f1ec"/><circle cx="49.17" cy="18.25" r="4" fill="#ff6a2b"/></svg>
+          <span class="cap" style="margin:0">深底（默认）</span>
+        </div>
+        <div class="box paper" style="display:grid;place-items:center;gap:10px">
+          <svg width="72" height="72" viewBox="0 0 64 64"><use href="#moon" fill="#15161a"/><circle cx="49.17" cy="18.25" r="4" fill="#d24c16"/></svg>
+          <span class="cap" style="margin:0">浅底：巡灯加深为 #d24c16</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <header>
+    <span class="eyebrow">03 · 组合</span>
+    <h2>标志与字标</h2>
+    <p class="muted">字标用粗宋，字距 0.14em。汉字与标志的间距等于巡灯直径的 2 倍。</p>
+  </header>
+  <div class="grid g2">
+    <div class="box">
+      <div class="lock-h">
+        <svg width="56" height="56" viewBox="0 0 64 64"><use href="#moon" fill="#f2f1ec"/><circle cx="49.17" cy="18.25" r="4" fill="#ff6a2b"/></svg>
+        <span class="w">夜巡</span>
+        <span class="t"><span>网络巡检驾驶舱</span><span>NIGHTWATCH</span></span>
+      </div>
+      <p class="cap">横版：界面左上角、大屏页眉、报告页眉。最小宽度 160px，再小时只用标志。</p>
+    </div>
+    <div class="box paper">
+      <div class="lock-h">
+        <svg width="56" height="56" viewBox="0 0 64 64"><use href="#moon" fill="#15161a"/><circle cx="49.17" cy="18.25" r="4" fill="#d24c16"/></svg>
+        <span class="w">夜巡</span>
+        <span class="t"><span>网络巡检驾驶舱</span><span>NIGHTWATCH</span></span>
+      </div>
+      <p class="cap">浅底横版：打印件、浅色 PPT 模板。</p>
+    </div>
+    <div class="box">
+      <div class="lock-v">
+        <svg width="84" height="84" viewBox="0 0 64 64"><use href="#moon" fill="#f2f1ec"/><circle cx="49.17" cy="18.25" r="4" fill="#ff6a2b"/></svg>
+        <span class="w">夜巡</span>
+        <span class="muted" style="letter-spacing:.14em;font-size:14px">网络巡检驾驶舱</span>
+      </div>
+      <p class="cap" style="text-align:center">竖版：PPT 封面、预告片片尾、登录页。</p>
+    </div>
+    <div class="box">
+      <div class="lock-h">
+        <svg width="56" height="56" viewBox="0 0 64 64"><use href="#sun" fill="#f2f1ec"/><rect x="6" y="44" width="52" height="4" rx="2" fill="#ff6a2b"/><path d="M18 53H46M25 59H39" stroke="#92918a" stroke-width="2.5" stroke-linecap="round"/></svg>
+        <span class="w" style="font-size:34px">拂晓简报</span>
+      </div>
+      <p class="cap">拂晓简报子标志：同一半径体系，太阳从地平线升起，巡灯的橙色变成地平线。只用在日报相关的地方。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <header>
+    <span class="eyebrow">04 · 色彩</span>
+    <h2>夜色五种，晓光一种</h2>
+    <p class="muted">沿用驾驶舱现有的 Calibrated Obsidian 色板（见仓库 <code>DESIGN.md</code>），只是给每种颜色起了名字。晓光是新加的，只用在拂晓简报的场景。对比度按夜幕底色计算。</p>
+  </header>
+  <div class="grid g3">
+    <div class="sw"><div class="chip" style="background:var(--night)"></div><div class="meta"><b>夜幕</b><span>#08090C</span></div><p>页面底色。大屏、封面、预告片的黑场。</p></div>
+    <div class="sw"><div class="chip" style="background:var(--panel)"></div><div class="meta"><b>夜幕面</b><span>#101217</span></div><p>卡片和面板。和底色只差一档，靠细线分隔，不加阴影。</p></div>
+    <div class="sw"><div class="chip" style="background:var(--ink)"></div><div class="meta"><b>月白</b><span>#F2F1EC · 17.6:1</span></div><p>标志、标题、正文、关键数字。</p></div>
+    <div class="sw"><div class="chip" style="background:var(--mist)"></div><div class="meta"><b>雾灰</b><span>#92918A · 6.3:1</span></div><p>说明文字、坐标轴、英文辅助名。</p></div>
+    <div class="sw"><div class="chip" style="background:var(--patrol)"></div><div class="meta"><b>巡灯</b><span>#FF6A2B · 7.0:1</span></div><p>全场唯一强调色。一屏只点亮一处：巡灯、当前最需要看的那个数。</p></div>
+    <div class="sw"><div class="chip" style="background:var(--dawn)"></div><div class="meta"><b>晓光</b><span>#F6C28B · 12.3:1</span></div><p>只用于拂晓简报和预告片结尾的天亮时刻，不进驾驶舱日常界面。</p></div>
+  </div>
+  <p class="cap" style="margin-top:0">风险等级（P0–P3）的语义色不属于品牌色，继续按 <code>docs/reporting.md</code> 的定义使用，不要用巡灯橙代替 P0 红。</p>
+</section>
+
+<section>
+  <header>
+    <span class="eyebrow">05 · 字体</span>
+    <h2>宋体写名字，黑体写内容，等宽写数字</h2>
+  </header>
+  <div class="grid g3">
+    <div class="box spec"><span class="role">字标 · 标题</span><span class="s" style="font-family:var(--f-mark);font-weight:900;font-size:40px;letter-spacing:.14em">夜巡</span><span class="s" style="font-family:var(--f-mark);font-weight:600;font-size:20px;letter-spacing:.06em">拂晓简报 · 今日结论</span><p class="cap">思源宋体 Noto Serif SC，900 / 600。只用在品牌名、页面大标题、PPT 标题。</p></div>
+    <div class="box spec"><span class="role">正文 · 界面</span><span class="s" style="font-size:20px;font-weight:500">核心交换机 CPU 持续偏高</span><span class="s" style="font-size:15px;color:var(--mist)">建议排查上联口流量与 ARP 表项变化。</span><p class="cap">思源黑体 Noto Sans SC，400 / 500 / 700。驾驶舱、报告正文。</p></div>
+    <div class="box spec"><span class="role">数字 · 代码</span><span class="s data" style="font-size:36px;font-weight:500">22 / 04:15</span><span class="s data" style="font-size:14px;color:var(--mist)">10.12.0.1 · GE1/0/24 · 2026-12-02</span><p class="cap">IBM Plex Mono，等宽数字。设备地址、时间、计数、接口名。</p></div>
+  </div>
+  <p class="cap" style="margin-top:0">驾驶舱是离线的，不能加载在线字体。落地时把"夜巡""拂晓简报"字标转成 SVG 路径，界面里的字体子集化后放进 <code>frontend/src/assets/fonts/</code>。三款字体都是 OFL 授权，可以商用和内嵌。</p>
+</section>
+
+<section>
+  <header>
+    <span class="eyebrow">06 · 用法</span>
+    <h2>留白、最小尺寸与禁忌</h2>
+  </header>
+  <div class="grid g2">
+    <div class="box">
+      <h3>要这样用</h3>
+      <ul class="rules do" style="margin-top:14px">
+        <li>标志四周至少留出巡灯直径 2 倍的空白。</li>
+        <li>标志最小 16px（小号）；横版组合最小宽度 160px。</li>
+        <li>大屏（1920×1080）页眉：标志 48px，字标 24–28px，页眉高度不超过 72px，把空间留给数据。</li>
+        <li>一屏只有一个橙色焦点。标志里的巡灯已经占了一个，页面里的强调要克制。</li>
+        <li>深底优先。浅底时巡灯换成 #d24c16，月牙换成 #15161A。</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>不要这样用</h3>
+      <div class="dont-grid" style="margin-top:14px">
+        <div class="dont"><div class="t"><svg width="54" height="54" viewBox="0 0 64 64" style="transform:rotate(-60deg)"><use href="#moon" fill="#f2f1ec"/><circle cx="49.17" cy="18.25" r="4" fill="#ff6a2b"/></svg></div>旋转月牙</div>
+        <div class="dont"><div class="t"><svg width="54" height="54" viewBox="0 0 64 64"><defs><linearGradient id="bad" x1="0" x2="1"><stop offset="0" stop-color="#5b8cff"/><stop offset="1" stop-color="#c06bff"/></linearGradient></defs><use href="#moon" fill="url(#bad)"/><circle cx="49.17" cy="18.25" r="4" fill="#ff6a2b"/></svg></div>加渐变或发光</div>
+        <div class="dont"><div class="t"><svg width="54" height="54" viewBox="0 0 64 64"><use href="#moon" fill="#f2f1ec"/><circle cx="49.17" cy="18.25" r="4" fill="#2d8a61"/></svg></div>巡灯换色</div>
+        <div class="dont"><div class="t"><svg width="70" height="40" viewBox="0 0 64 64" preserveAspectRatio="none"><use href="#moon" fill="#f2f1ec"/><circle cx="49.17" cy="18.25" r="4" fill="#ff6a2b"/></svg></div>拉伸变形</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <header>
+    <span class="eyebrow">07 · 场景</span>
+    <h2>放到真实场合里看</h2>
+    <p class="muted">以下样稿按真实比例缩小，窄屏可左右滑动。数字是示意，正式样稿会用驾驶舱的脱敏演示数据。</p>
+  </header>
+
+  <div class="scene">
+    <div class="scene-label"><span>大屏 1920×1080 · 页眉与首屏</span><span class="data">50%</span></div>
+    <div class="scroll-x"><div class="wall">
+      <div class="wall-top">
+        <svg width="34" height="34" viewBox="0 0 64 64"><use href="#moon" fill="#f2f1ec"/><circle cx="49.17" cy="18.25" r="4" fill="#ff6a2b"/></svg>
+        <span class="w">夜巡</span><span class="c">网络巡检驾驶舱</span>
+        <span class="r"><span>巡检日 <b>2026-12-02</b></span><span>拂晓简报 <b>04:00</b></span></span>
+      </div>
+      <div class="wall-body">
+        <div class="kpi"><span class="l">今晚巡检设备</span><span class="n">22</span><span class="l">华为 · 新华三 · 迪普</span></div>
+        <div class="kpi"><span class="l">健康设备</span><span class="n">20</span><span class="l">健康率 91%</span></div>
+        <div class="kpi hot"><span class="l">需要处理</span><span class="n">2</span><span class="l">见拂晓简报第 1 节</span></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="grid g2">
+    <div class="scene">
+      <div class="scene-label"><span>PPT 封面 · 预告片片尾</span><span class="data">16:9</span></div>
+      <div class="scroll-x"><div class="cover">
+        <div class="in">
+          <svg width="96" height="96" viewBox="0 0 64 64"><use href="#moon" fill="#f2f1ec"/><circle cx="49.17" cy="18.25" r="4" fill="#ff6a2b"/></svg>
+          <span class="w">夜巡</span>
+          <span class="s">夜里它巡，<em>拂晓</em>你看。</span>
+        </div>
+        <div class="foot"><span>网络巡检驾驶舱</span><span>NIGHTWATCH · 2026</span></div>
+      </div></div>
+    </div>
+    <div class="grid" style="align-content:start">
+      <div class="scene">
+        <div class="scene-label"><span>浏览器标签 · favicon 16px</span></div>
+        <div class="tabbar">
+          <div class="tab on"><svg width="16" height="16" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#08090c"/><g transform="translate(4 4) scale(.875)"><use href="#moon-s" fill="#f2f1ec"/><circle cx="49.18" cy="18.26" r="5.5" fill="#ff6a2b"/></g></svg><span>夜巡 · 总览</span></div>
+          <div class="tab"><svg width="16" height="16" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#08090c"/><g transform="translate(4 4) scale(.875)"><use href="#moon-s" fill="#f2f1ec"/><circle cx="49.18" cy="18.26" r="5.5" fill="#ff6a2b"/></g></svg><span>拂晓简报 · 12-02</span></div>
+        </div>
+        <div class="addr">localhost/overview</div>
+      </div>
+      <div class="scene">
+        <div class="scene-label"><span>拂晓简报 · 报告页眉</span></div>
+        <div class="report">
+          <div class="hd">
+            <svg width="40" height="40" viewBox="0 0 64 64"><use href="#sun" fill="#15161a"/><rect x="6" y="44" width="52" height="4" rx="2" fill="#d24c16"/><path d="M18 53H46M25 59H39" stroke="#6b6a64" stroke-width="2.5" stroke-linecap="round"/></svg>
+            <span class="w">拂晓简报</span>
+            <span class="m">2026-12-02<br>04:00 生成 · 夜巡</span>
+          </div>
+          <p class="line">今晚巡检 22 台，<b>2 台需要处理</b>，其余运行正常。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <header>
+    <span class="eyebrow">08 · 预告片</span>
+    <h2>四个镜头讲完夜巡</h2>
+    <p class="muted">总长约 30 秒。画面里的时刻用的是平台真实的日批时间：02:30 基础巡检、03:30 深度巡检、04:00 日报、04:15 登记表与驾驶舱。</p>
+  </header>
+  <div class="frames">
+    <div class="frame">
+      <div class="pic"><svg width="70%" viewBox="0 0 160 90"><text x="80" y="52" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="18" fill="#f2f1ec">02:30</text><circle cx="80" cy="66" r="1.6" fill="#ff6a2b"/></svg></div>
+      <span class="tc">00:00 – 00:06</span>
+      <p><b>黑场，时钟跳到 02:30。</b>办公室灯灭了，一个橙点亮起。</p>
+    </div>
+    <div class="frame">
+      <div class="pic"><svg width="70%" viewBox="0 0 160 90"><circle cx="80" cy="45" r="26" fill="none" stroke="#92918a" stroke-width=".8" stroke-dasharray="2 3"/><circle cx="100.3" cy="28.7" r="4" fill="#ff6a2b"/><path d="M100.3 28.7A26 26 0 0 0 54.5 40" fill="none" stroke="#ff6a2b" stroke-width="1.4" opacity=".55"/></svg></div>
+      <span class="tc">00:06 – 00:14</span>
+      <p><b>巡灯沿轨道走一圈。</b>经过的地方，22 台设备依次点亮。</p>
+    </div>
+    <div class="frame">
+      <div class="pic"><svg width="70%" viewBox="0 0 160 90"><g transform="translate(51 16) scale(.9)"><use href="#moon" fill="#f2f1ec"/><circle cx="49.17" cy="18.25" r="4" fill="#ff6a2b"/></g></svg></div>
+      <span class="tc">00:14 – 00:20</span>
+      <p><b>轨道收拢成月牙，巡灯停在缺口上。</b>"夜巡"字标淡入。</p>
+    </div>
+    <div class="frame">
+      <div class="pic" style="background:radial-gradient(120% 90% at 50% 130%,#3a2416 0%,#120f12 45%,#08090c 75%)"><svg width="70%" viewBox="0 0 160 90"><path d="M58 60A22 22 0 0 1 102 60Z" fill="#f6c28b"/><rect x="30" y="62" width="100" height="3" rx="1.5" fill="#ff6a2b"/><text x="80" y="82" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="9" fill="#92918a">04:00</text></svg></div>
+      <span class="tc">00:20 – 00:30</span>
+      <p><b>月落日出，拂晓简报 04:00 生成，04:15 驾驶舱更新。</b>收在 Slogan "夜里它巡，拂晓你看。"</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <header>
+    <span class="eyebrow">09 · 落地</span>
+    <h2>改哪里，不改哪里</h2>
+    <p class="muted">只改显示层。这一步还没有动仓库，等展示模式的样稿确认后一起做。</p>
+  </header>
+  <div class="todo">
+    <div><span>位置</span><span>内容</span><span class="st">处理</span></div>
+    <div><span>页面标题 <code>frontend/index.html</code></span><span>夜巡 · 网络巡检驾驶舱</span><span class="st chg">改</span></div>
+    <div><span>favicon <code>frontend/public/favicon.svg</code></span><span>换成夜巡小号标志</span><span class="st chg">改</span></div>
+    <div><span>侧栏与页眉品牌区 <code>Shell.tsx</code></span><span>横版组合，字标用 SVG 路径</span><span class="st chg">改</span></div>
+    <div><span>日报 HTML 页眉与标题</span><span>拂晓简报 + 子标志</span><span class="st chg">改</span></div>
+    <div><span>演示门禁页</span><span>竖版组合</span><span class="st chg">改</span></div>
+    <div><span><code>reports/YYYY-MM-DD/</code> 文件名</span><span>daily_inspection.html 等保持原名</span><span class="st keep">不改</span></div>
+    <div><span>包名、环境变量、Cookie、计划任务、systemd</span><span><code>aion</code> 系列标识</span><span class="st keep">不改</span></div>
+  </div>
+</section>
+
+</div>
+
+<script>
+(function(){
+  var dot=document.getElementById('heroDot');
+  var moon=document.getElementById('heroMoon');
+  var btn=document.getElementById('replay');
+  var reduce=false;
+  try{reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){}
+  var NS='http://www.w3.org/2000/svg';
+  function play(){
+    if(reduce||!dot||!dot.animate&&!document.createElementNS)return;
+    var old=dot.querySelector('animateMotion');if(old)old.remove();
+    dot.setAttribute('cx','0');dot.setAttribute('cy','0');
+    var a=document.createElementNS(NS,'animateMotion');
+    a.setAttribute('dur','2.6s');a.setAttribute('fill','freeze');a.setAttribute('begin','indefinite');
+    a.setAttribute('calcMode','spline');a.setAttribute('keyTimes','0;1');a.setAttribute('keySplines','0.6 0 0.25 1');
+    a.setAttribute('path','M49.17 18.25A22 22 0 1 1 14.83 45.75A22 22 0 1 1 49.17 18.25');
+    dot.appendChild(a);
+    moon.style.transition='none';moon.style.opacity='0';
+    void moon.getBoundingClientRect();
+    moon.style.transition='opacity 1.4s ease 1.2s';moon.style.opacity='1';
+    try{a.beginElement();}catch(e){dot.setAttribute('cx','49.17');dot.setAttribute('cy','18.25');}
+  }
+  if(btn){btn.addEventListener('click',play);if(reduce)btn.hidden=true;}
+  play();
+})();
+</script>
