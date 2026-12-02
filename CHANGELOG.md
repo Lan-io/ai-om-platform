@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-166 input: overview layout mockup (2026-12-02)
+
+- **Added** (`docs/designs/mockups/yexun-overview.html`): static, offline layout mockup for `/deck` 总览 with
+  sample-data toggles (6 / 22 devices; risk / calm / no-report states) and canvas widths 1440 / 1920 / 390.
+  Brief band becomes conclusion · today's P0–P2 list (host + management address) · 30-day health rate; the fleet
+  board becomes one severity-sorted grid with role filter chips (no per-role rows); A3 outcome panel folds into the
+  board header; 56px rail with hover overlay; nightly-pipeline track as the page-head signature.
+- **Boundary**: docs only; no frontend code, no backend or risk-rule change. Sample data is fictional.
+- **Verified**: checked in the browser at 1440×900, 1920×1080 and 390×844 with no horizontal overflow and
+  0 console errors; markdown lint ok.
+
 ### LAN-164: 夜巡 brand & foundation (2026-12-02)
 
 - **Added** (`YexunMark.tsx`, `YexunWordmark.tsx`, `frontend/tools/`): `YexunMark` (40px standard/small variants),
