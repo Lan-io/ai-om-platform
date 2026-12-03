@@ -42,7 +42,7 @@ python scripts/build_demo_dataset.py --out D:\aion-demo --days 30
 | IPv6、MAC | `2001:db8::/32` 文档网段；本地管理 MAC |
 | 序列号 / ESN | `DEMO` + 散列 |
 | 清单账号、日志里 `user=` 一类账号，以及 `SSH user X (`、`User X logged out`、`-User=X-IPAddr=` 等日志句式里的登录名 | `operator` / `***` |
-| 日报页脚的单位署名（`©` 行）、带「电话 / 手机 / Tel」上下文的号码 | `© AION 演示环境 · 脱敏数据` / `***` |
+| 日报页脚的单位署名（`©` 行）、带「电话 / 手机 / Tel」上下文的号码 | `© 夜巡 演示环境 · 脱敏数据` / `***` |
 | 本机路径、`*_path` / `*_dir` 字段 | 删除或 `<path>` |
 | 接口描述、清单备注 | 置空 |
 | SSH 字段（`username` `ssh_key` `auth_method` `ssh_port`） | 删除 |
@@ -89,7 +89,7 @@ git archive --format=tar -o aion-demo-app.tar HEAD src scripts/serve_cockpit_api
 | 单元 | 监听 | 说明 |
 | --- | --- | --- |
 | `aion-cockpit.service` | `127.0.0.1:8766` | `AION_DATA_ROOT=/srv/aion-demo/current`，只读驾驶舱 |
-| `aion-gate.service` | `127.0.0.1:8767` | 门禁服务（`scripts/demo_gate.py serve`），nginx `auth_request` 目标 |
+| `aion-gate.service` | `127.0.0.1:8767` | 门禁服务（`scripts/demo_gate.py serve`，默认 `--mode demo`），nginx `auth_request` 目标 |
 
 两个单元都是 `ProtectSystem=strict`、无能力集、`IPAddressAllow=localhost`（不能主动外连）。
 用环境变量指定数据根（**不要用 `--root`**：它会把数据根同时当作程序根，找不到 `frontend/dist`）。

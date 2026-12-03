@@ -20,7 +20,9 @@ from aion.cockpit.deck import list_available_days, load_inventory_full  # noqa: 
 from aion.cockpit.read_model import load_inventory_meta  # noqa: E402
 from aion.demo import DEMO_MANIFEST, is_demo_root  # noqa: E402
 from aion.demo.sanitize import (  # noqa: E402
+    DEMO_OWNER_NOTICE,
     SanitizeError,
+    _OWNER_NOTICE,  # pyright: ignore[reportPrivateUsage]
     build_demo_dataset,
     build_plan,
     main,
@@ -265,8 +267,10 @@ class TestBuildDemoDataset(unittest.TestCase):
         self.assertIn("input 11295 packets; the user chose Y.", logs[8])
         html = (self.out / "reports" / DAY / "daily_inspection.html").read_text(encoding="utf-8")
         self.assertIn("last login operator", html)
+        self.assertEqual(DEMO_OWNER_NOTICE, "© 夜巡 演示环境 · 脱敏数据")
+        self.assertIsNotNone(_OWNER_NOTICE.fullmatch(DEMO_OWNER_NOTICE))
         # The footer line ends in a newline (CRLF on Windows), which must not leak into the match.
-        self.assertIn("<footer>© AION 演示环境 · 脱敏数据\n</footer>", html)
+        self.assertIn(f"<footer>{DEMO_OWNER_NOTICE}\n</footer>", html)
 
     def test_scan_flags_account_left_in_log_phrasing(self) -> None:
         # Learning and masking disabled: the leak scan alone must still refuse to publish.

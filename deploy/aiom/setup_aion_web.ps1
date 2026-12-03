@@ -99,7 +99,7 @@ try {
   $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
   $defs = @(
     @{N='AION-web-cockpit'; E=$py; A='scripts\serve_cockpit_api.py --port 8766'; W=$repo},
-    @{N='AION-web-gate';    E=$py; A="scripts\demo_gate.py --config $gate\gate.json --state $gate\state.json serve --port 8767"; W=$repo},
+    @{N='AION-web-gate';    E=$py; A="scripts\demo_gate.py --config $gate\gate.json --state $gate\state.json serve --port 8767 --mode prod"; W=$repo},
     @{N='AION-web-nginx';   E="$ng\nginx.exe"; A="-p $($ng -replace '\\','/')/"; W=$ng}
   )
   foreach ($d in $defs) {

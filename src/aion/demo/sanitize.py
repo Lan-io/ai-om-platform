@@ -109,7 +109,7 @@ _LOG_ACCOUNTS = (
 _ACCOUNT_PLACEHOLDERS = frozenset({"operator", "*", "**", "***"})
 # Owner notice in report footers ("© <organisation> ... 联系电话：...") names the real site (LAN-156).
 _OWNER_NOTICE = re.compile(r"(?:©|&copy;)[^<\r\n]*")
-DEMO_OWNER_NOTICE = "© AION 演示环境 · 脱敏数据"
+DEMO_OWNER_NOTICE = "© 夜巡 演示环境 · 脱敏数据"
 _PHONE_CTX = re.compile(r"(?i)((?:电话|手机|联系方式|tel|phone|mobile)\s*[:：]?\s*)(\+?\d[\d -]{5,18}\d)")
 _SERIAL_KV = re.compile(
     r"(?i)\b(serial(?:[ _-]?(?:number|no))?|esn|sn|bar[ _-]?code)(\s*[:=]\s*)([A-Za-z0-9][A-Za-z0-9-]{5,})"
