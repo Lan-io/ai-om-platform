@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-163: 夜巡 gate page & demo footer dual-mode alignment (2026-12-03)
+
+- **Added** (`src/aion/demo/gate.py`): `--mode {prod,demo}` CLI option on `serve` (default `demo` for cloud compatibility) with distinct `prod` (`内网生产环境 · 请输入门禁码`) and `demo` (`演示环境 · 脱敏数据 · 请输入门禁码`) subtitles; dark-only Calibrated Obsidian styling (`#08090c`/`#101217`/`#ff6a2b` focus ring), inline 夜巡 mark + synced `YEXUN_PATH` wordmark SVG, base64 SVG favicon, zero `<script>`, zero external requests, and generic lockout footer/message.
+- **Changed** (`deploy/aiom/setup_aion_web.ps1`, `deploy/aiom/nginx-aion-aiom.conf`, `src/aion/demo/sanitize.py`, `docs/ops-cloud-demo.md`, `docs/ops-migrate-gw-to-vm.md`): appended `--mode prod` to `AION-web-gate` (pure ASCII); replaced `@gate_down` 503 page with visitor-only 夜巡 dark HTML (zero `'`, `$`, `<script`, `AION-web`, or `docs/` paths, operator notes moved to nginx comments); updated `DEMO_OWNER_NOTICE` to `© 夜巡 演示环境 · 脱敏数据` and synced ops docs.
+- **Tests** (`tests/test_demo_gate.py`, `tests/test_demo_sanitize.py`): verified CLI `--mode` defaults/validation, strict `prod`/`demo` copy separation, zero `<script>` / external URLs / implementation detail leaks, locked 403 rendering, `YEXUN_PATH` sync with `YexunWordmark.tsx`, `@gate_down` & `setup_aion_web.ps1` assertions, and `DEMO_OWNER_NOTICE`.
+- **Boundary**: gate UI/mode, `deploy/aiom/`, sanitizer footer, and docs only; no changes to `aion_gate` cookie, `AION-web-*`/`aion-cockpit.service`, PBKDF2/lockout/session logic, `deploy/cloud-demo/aion-gate.service`, or `frontend/`.
+- **Verified**: `pytest` 694 passed (`tests/test_lan130_recovery.py` Windows-only ignored on macOS; 42 passed in `test_demo_gate.py` + `test_demo_sanitize.py`), `pyright` 0 errors, `lint_markdown.py` passed (25 files), Chrome DevTools verified `--mode prod` and `--mode demo` at 1920×1080 and 390×844 (0 `<script>`, 0 external requests, 0 overflows, strict copy separation).
+
 ### LAN-165: 夜巡 presentation mode `/wall` (2026-12-03)
 
 - **Added** (`frontend/src/wall/`, `App.tsx`, `state.tsx`): standalone `/wall` presentation route bypassing workbench `Shell` shortcuts, fixed 1920×1080 stage scaled with integer `left`/`top` and `transform-origin: 0 0` (zero `will-change`, zero bitmaps, 60px overscan safe area), five manually paged scenes (`overview`, `fleet`, `risks`, `trend`, `delivery`), URL `scene`/`lock`/`date` sync via `setSearchParams(..., { replace: true })`, presenter clicker/keyboard/window-third click navigation, `demo` badge + `演示不发布` chain state, blank loading / no-report / targeted `R` retry states, and rebuilt `frontend/dist`.

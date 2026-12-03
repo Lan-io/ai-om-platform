@@ -52,8 +52,8 @@ aiom 上驾驶舱作为常驻服务，地址 `https://172.16.18.246/`（不带�
 
 - 三个开机任务 `AION-web-nginx` / `AION-web-gate` / `AION-web-cockpit`，崩溃后每分钟重启。不是日批，不进 `AI-OM-*`。
 - 两个 Python 服务仍只绑 `127.0.0.1`；对外只有 nginx，防火墙只放 ZeroTier 网段与 `172.16.0.0/12`。
-- 门禁与云端演示是同一套代码（`src/aion/demo/gate.py`）：同一地址输错 2 次即锁定。配置与状态在 `C:\ProgramData\aion-gate\`。
-- 未设门禁码时门禁服务起不来，页面返回 503「驾驶舱暂不可用」说明页，`/api/*` 返回 503 JSON，即默认拒绝。
+- 门禁与云端演示是同一套代码（`src/aion/demo/gate.py`）：同一地址输错 2 次即锁定；`AION-web-gate` 显式传入 `--mode prod` 显示夜巡内网生产门禁页（云端默认 `demo`）。配置与状态在 `C:\ProgramData\aion-gate\`。
+- 未设门禁码时门禁服务起不来，页面返回 503「夜巡暂不可用」访客提示页，`/api/*` 返回 503 JSON，即默认拒绝；首次部署设置门禁码见下文命令。
 - 访问端导入 CA 时要选「登录」或「系统」钥匙串；选 iCloud 会报 `-25294`（找不到钥匙串）。
 - 证书：本机私有 CA（`C:\ProgramData\aiom-setup\ca\`，名称约束只允许本机 IP 与主机名）签发的服务器证书，825 天。到期前跑 `setup_aion_web.ps1 -RenewCert`。
 - 访问端信任一次 CA：把 `C:\aion-web\aion-local-ca.crt` 导入本机信任（macOS：钥匙串 → 系统 → 始终信任）。

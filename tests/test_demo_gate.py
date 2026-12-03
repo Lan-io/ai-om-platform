@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.client
 import io
 import json
+import re
 import sys
 import tempfile
 import threading
@@ -20,15 +21,19 @@ if str(_SRC) not in sys.path:
 
 from aion.demo.gate import (  # noqa: E402
     COOKIE_NAME,
+    DEFAULT_MODE,
     Gate,
     GateConfig,
     GateError,
     GateState,
     Policy,
+    _YEXUN_WORDMARK_PATH,  # pyright: ignore[reportPrivateUsage]
+    build_parser,
     hash_code,
     issue_session,
     main,
     read_cookie,
+    render_page,
     serve,
     session_valid,
     verify_code,
@@ -164,6 +169,17 @@ class TestPolicy(GateCase):
             code = main(["--config", str(self.config.parent / "missing.json"), "--state", str(self.state), "serve"])
         self.assertEqual(code, 2)
 
+    def test_serve_mode_cli_parsing_and_invalid_value(self) -> None:
+        parser = build_parser()
+        self.assertEqual(parser.parse_args(["serve"]).mode, DEFAULT_MODE)
+        self.assertEqual(DEFAULT_MODE, "demo")
+        self.assertEqual(parser.parse_args(["serve", "--mode", "prod"]).mode, "prod")
+        self.assertEqual(parser.parse_args(["serve", "--mode", "demo"]).mode, "demo")
+        with patch("sys.stderr", io.StringIO()):
+            self.assertEqual(main(["serve", "--mode", "invalid"]), 2)
+        with self.assertRaises(ValueError):
+            render_page(Policy(), mode="invalid")
+
 
 class TestHttp(GateCase):
     def setUp(self) -> None:
@@ -248,6 +264,117 @@ class TestSocketTimeout(GateCase):
             self.assertLessEqual(timeout, 30)
         finally:
             httpd.server_close()
+
+
+class TestGateModesAndTemplates(GateCase):
+    def _assert_safe_html(self, html_text: str) -> None:
+        lower = html_text.lower()
+        self.assertNotIn("<script", lower)
+        self.assertNotIn("http://", lower)
+        self.assertNotIn("https://", lower)
+        self.assertIsNone(re.search(r"""(?:href|src)\s*=\s*["']?(?:https?:|//|/assets/)""", lower))
+        self.assertIsNone(re.search(r"""url\(\s*["']?(?:https?:|//|/assets/)""", lower))
+        for secret_detail in ("pbkdf2", "300000", "127.0.0.1", "8767", "aion_gate"):
+            self.assertNotIn(secret_detail, lower)
+
+    def _http_get_gate(self, mode: str | None) -> tuple[int, str]:
+        httpd = serve(self.gate, 0, secure_cookie=False) if mode is None else serve(
+            self.gate, 0, secure_cookie=False, mode=mode
+        )
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=10)
+            conn.request("GET", "/_gate/", headers={"X-Real-IP": "198.51.100.42"})
+            resp = conn.getresponse()
+            body = resp.read().decode("utf-8")
+            conn.close()
+            return resp.status, body
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+    def test_demo_and_prod_copy_are_strictly_distinct(self) -> None:
+        status_default, demo_html = self._http_get_gate(None)
+        status_prod, prod_html = self._http_get_gate("prod")
+        self.assertEqual(status_default, 200)
+        self.assertEqual(status_prod, 200)
+
+        for page in (demo_html, prod_html):
+            self.assertIn("<title>夜巡 · 网络巡检驾驶舱</title>", page)
+            self.assertIn("网络巡检驾驶舱", page)
+            self.assertIn("NIGHTWATCH", page)
+            self.assertIn("多次输错将锁定当前网络地址，需联系管理员解锁。", page)
+            self.assertIn(_YEXUN_WORDMARK_PATH, page)
+            self.assertNotIn("AION · 访问验证", page)
+            self.assertNotIn("AION 网络运维驾驶舱", page)
+            self.assertNotIn("暂时锁定", page)
+            self._assert_safe_html(page)
+
+        self.assertIn("演示环境 · 脱敏数据 · 请输入门禁码", demo_html)
+        self.assertNotIn("内网生产环境", demo_html)
+        self.assertIn("内网生产环境 · 请输入门禁码", prod_html)
+        self.assertNotIn("演示环境", prod_html)
+        self.assertNotIn("脱敏", prod_html)
+
+    def test_rendered_states_hide_implementation_details(self) -> None:
+        for mode in ("demo", "prod"):
+            for status in (None, "wrong", "locked", "paused", "invalid"):
+                page = render_page(Policy(), status, remaining=1, mode=mode).decode("utf-8")
+                self._assert_safe_html(page)
+                if status == "locked":
+                    self.assertNotIn("<form", page.lower())
+                    self.assertNotIn('name="code"', page)
+                    self.assertIn("当前网络地址已被锁定，请联系管理员解锁。", page)
+
+    def test_locked_http_response_shows_only_generic_notice(self) -> None:
+        self.gate.login("203.0.113.7", "bad-1")
+        self.gate.login("203.0.113.7", "bad-2")
+        httpd = serve(self.gate, 0, secure_cookie=False, mode="prod")
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=10)
+            conn.request("GET", "/_gate/", headers={"X-Real-IP": "203.0.113.7"})
+            resp = conn.getresponse()
+            body = resp.read().decode("utf-8")
+            conn.close()
+            self.assertEqual(resp.status, 403)
+            self.assertNotIn("<form", body.lower())
+            self.assertNotIn('name="code"', body)
+            self.assertIn("当前网络地址已被锁定，请联系管理员解锁。", body)
+            self.assertNotIn("203.0.113.7", body)
+            self.assertNotIn("unlock", body.lower())
+            self._assert_safe_html(body)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+    def test_wordmark_path_matches_frontend_source(self) -> None:
+        tsx = (_ROOT / "frontend" / "src" / "components" / "YexunWordmark.tsx").read_text(encoding="utf-8")
+        match = re.search(r'const\s+YEXUN_PATH\s*=\s*"([^"]+)"', tsx)
+        self.assertIsNotNone(match)
+        assert match is not None
+        self.assertEqual(_YEXUN_WORDMARK_PATH, match.group(1))
+
+    def test_aiom_nginx_gate_down_and_setup_script(self) -> None:
+        conf = (_ROOT / "deploy" / "aiom" / "nginx-aion-aiom.conf").read_text(encoding="utf-8")
+        loc_match = re.search(r"location\s+@gate_down\s*\{(.*?)\}", conf, re.S)
+        self.assertIsNotNone(loc_match)
+        assert loc_match is not None
+        payload_match = re.search(r"return\s+503\s+'([^']*)'\s*;", loc_match.group(1), re.S)
+        self.assertIsNotNone(payload_match)
+        assert payload_match is not None
+        payload = payload_match.group(1)
+        self.assertIn("夜巡", payload)
+        self.assertNotIn("AION-web", payload)
+        self.assertNotIn("<script", payload.lower())
+        self.assertNotIn("docs/", payload)
+        self.assertNotIn("$", payload)
+
+        ps1 = (_ROOT / "deploy" / "aiom" / "setup_aion_web.ps1").read_text(encoding="utf-8")
+        gate_line = next((line for line in ps1.splitlines() if "AION-web-gate" in line and "demo_gate.py" in line), "")
+        self.assertIn("--mode prod", gate_line)
 
 
 if __name__ == "__main__":
