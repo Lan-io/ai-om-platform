@@ -36,11 +36,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.brief-lede em {
-  font-family: var(--font-num);
-  font-weight: 500;
-}
-
 .page-hd .sub {
   font-size: 10.5px;
   letter-spacing: 0.1em;
@@ -61,7 +56,7 @@
 /* ------------------------------------------------------- instrument kpis */
 
 .kpis-instr {
-  grid-template-columns: minmax(0, 1.25fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.15fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr);
 }
 
 .kpi-viz {
@@ -72,11 +67,11 @@
 .kpis-instr .kpi,
 .kpis-plant .kpi {
   gap: 6px;
-  padding-bottom: 14px;
+  padding-bottom: 12px;
 }
 
 .kpis-instr .kpi .v {
-  font-size: 34px;
+  font-size: 28px;
 }
 
 .kpi .s {

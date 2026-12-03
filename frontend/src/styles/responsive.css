@@ -80,11 +80,48 @@
   display: none;
 }
 
+/* =========================================================== ≤ 1360 */
+@media (max-width: 1360px) {
+  .ov-sec {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 10px;
+  }
+
+  .ov-legend {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
 /* =========================================================== ≤ 1280 */
 @media (max-width: 1280px) {
   .topbar .crumbs {
     min-width: 0;
     overflow: hidden;
+  }
+}
+
+/* =========================================================== ≤ 1180 */
+@media (max-width: 1180px) {
+  .ov-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .brief {
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 0.65fr);
+  }
+
+  .brief > .ov-todo-col {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .ov-row2,
+  .ov-row3 {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -402,6 +439,68 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   }
 
+  /* ---- overview responsive (LAN-166 Slice 2) */
+  .ov-track {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .brief,
+  .brief.ov-brief-noreport {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ov-brief-col {
+    padding: 16px;
+  }
+
+  .ov-brief-col + .ov-brief-col,
+  .brief > .ov-todo-col {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .ov-sec {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .ov-distro {
+    justify-self: start;
+    max-width: none;
+  }
+
+  .ov-filters-wrap::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 28px;
+    background: linear-gradient(to right, transparent, var(--bg));
+    pointer-events: none;
+  }
+
+  .ov-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-right: 28px;
+    scrollbar-width: none;
+  }
+
+  .ov-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ov-chip {
+    height: 36px;
+  }
+
+  .ov-hint {
+    display: none;
+  }
+
   /* ---- device dossier */
   .dev-hd {
     flex-wrap: wrap;
@@ -485,6 +584,50 @@
   .ru > :nth-child(5),
   .ru > :nth-child(6) {
     display: none;
+  }
+}
+
+/* =========================================================== ≤ 640 phone */
+@media (max-width: 640px) {
+  .ov-head h1 {
+    font-size: 26px;
+  }
+
+  .ov-stop .n {
+    display: none;
+  }
+
+  .ov-lede {
+    font-size: 18px;
+  }
+
+  .ov-lede .n {
+    font-size: 20px;
+  }
+
+  .ov-src {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .ov-todo li {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: 6px 8px;
+  }
+
+  .ov-todo-end {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .ov-todo-prob {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .ov-board,
+  .ov-board.ov-board-fit {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
