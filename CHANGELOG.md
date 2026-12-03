@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-165: 夜巡 presentation mode `/wall` (2026-12-03)
+
+- **Added** (`frontend/src/wall/`, `App.tsx`, `state.tsx`): standalone `/wall` presentation route bypassing workbench `Shell` shortcuts, fixed 1920×1080 stage scaled with integer `left`/`top` and `transform-origin: 0 0` (zero `will-change`, zero bitmaps, 60px overscan safe area), five manually paged scenes (`overview`, `fleet`, `risks`, `trend`, `delivery`), URL `scene`/`lock`/`date` sync via `setSearchParams(..., { replace: true })`, presenter clicker/keyboard/window-third click navigation, `demo` badge + `演示不发布` chain state, blank loading / no-report / targeted `R` retry states, and rebuilt `frontend/dist`.
+- **Changed** (`frontend/src/wall/FleetScene.tsx`, `RisksScene.tsx`, `docs/designs/yexun-wall.md`, `docs/ops-windows-cockpit.md`): runtime font-ready overflow fallbacks (Fleet density downgrade `cards -> compact -> summary`; Risks `problem -> codeLabel -> hide impact -> cap 2 cards`); corrected `yexun-wall.md` (`status === "healthy"` and `03:30 标准巡检`); documented clicker/multi-screen/overscan usage in `ops-windows-cockpit.md`.
+- **Tests** (`tests/test_cockpit_frontend.py`): added `/wall` and `/wall?scene=fleet&lock=1` `index.html` fallback assertions.
+- **Boundary**: frontend `/wall` and spec/ops docs only; no backend, risk-rule, `/deck/*`, `chain.ts`, or font subset changes.
+- **Verified**: font subset check (283 non-ASCII chars, 0 missing), `npm run build` 0 errors, `impeccable detect` (src + live `/wall`) 0 findings, `pytest` 688 passed (`test_lan130_recovery.py` Windows-only ignored on macOS), `pyright` 0 errors, `lint_markdown.py` 0 errors, Edge DevTools 1920×1080/2560×1440/3840×2160 (100% & 200%)/1366×768/1024×768 + 22/demo/36/72 datasets + lock/empty/retry states (0 overflows, 0 console errors, 0 external requests).
+
 ### LAN-166: 夜巡 workbench hardening (2026-12-02)
 
 - **Added** (`docs/designs/lan-166-workbench-plan.md`): 4-slice implementation plan and layout evaluation.

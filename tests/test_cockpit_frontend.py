@@ -78,6 +78,11 @@ class TestFrontendStaticHost(unittest.TestCase):
             spa = dispatch(root, "GET", "/day")
             self.assertEqual(spa.status, 200)
             self.assertIn(b"workbench", spa.body)
+            for wall_path in ("/wall", "/wall?scene=fleet&lock=1"):
+                wall = dispatch(root, "GET", wall_path)
+                self.assertEqual(wall.status, 200)
+                self.assertIn("text/html", wall.content_type)
+                self.assertIn(b"workbench", wall.body)
             asset = dispatch(root, "GET", "/assets/app.js")
             self.assertEqual(asset.status, 200)
             self.assertIn("javascript", asset.content_type)
@@ -169,6 +174,14 @@ class TestCommittedFrontendDist(unittest.TestCase):
         self.assertNotIn(b"AION", response.body)
         self.assertNotIn(b"AXION", response.body)
         self.assertNotIn(b"frontend_missing", response.body)
+
+    def test_repo_get_wall_returns_index_html(self) -> None:
+        index_bytes = (_ROOT / "frontend" / "dist" / "index.html").read_bytes()
+        for path in ("/wall", "/wall?scene=fleet&lock=1"):
+            response = dispatch(_ROOT, "GET", path)
+            self.assertEqual(response.status, 200, msg=path)
+            self.assertIn("text/html", response.content_type, msg=path)
+            self.assertEqual(response.body, index_bytes, msg=path)
 
     def test_dist_favicon_is_yexun_mark(self) -> None:
         favicon = _ROOT / "frontend" / "dist" / "favicon.svg"
