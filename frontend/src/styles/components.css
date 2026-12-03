@@ -31,7 +31,7 @@
 }
 
 .rail:hover,
-.rail:focus-within {
+.rail:has(:focus-visible) {
   width: var(--rail-open);
   box-shadow: 12px 0 32px rgba(0, 0, 0, 0.45);
   overflow-y: auto;
@@ -136,13 +136,13 @@
 .rail:hover .rail-link .name,
 .rail:hover .rail-link .en,
 .rail:hover .rail-group-keys,
-.rail:focus-within .yexun-lockup-word,
-.rail:focus-within .yexun-lockup-sep,
-.rail:focus-within .yexun-lockup-sub,
-.rail:focus-within .rail-group .label,
-.rail:focus-within .rail-link .name,
-.rail:focus-within .rail-link .en,
-.rail:focus-within .rail-group-keys,
+.rail:has(:focus-visible) .yexun-lockup-word,
+.rail:has(:focus-visible) .yexun-lockup-sep,
+.rail:has(:focus-visible) .yexun-lockup-sub,
+.rail:has(:focus-visible) .rail-group .label,
+.rail:has(:focus-visible) .rail-link .name,
+.rail:has(:focus-visible) .rail-link .en,
+.rail:has(:focus-visible) .rail-group-keys,
 .shell[data-pinned] .rail .yexun-lockup-word,
 .shell[data-pinned] .rail .yexun-lockup-sep,
 .shell[data-pinned] .rail .yexun-lockup-sub,
@@ -243,7 +243,7 @@
 }
 
 .rail:hover .rail-foot-details,
-.rail:focus-within .rail-foot-details,
+.rail:has(:focus-visible) .rail-foot-details,
 .shell[data-pinned] .rail .rail-foot-details {
   opacity: 1;
   visibility: visible;
@@ -277,7 +277,7 @@
   height: 7px;
   border-radius: 50%;
   margin-left: 1px;
-  background: var(--c, var(--st-healthy));
+  background: var(--c, var(--ink-3));
   flex: none;
 }
 
@@ -315,13 +315,13 @@
 }
 
 .rail:hover .rail-pin,
-.rail:focus-within .rail-pin,
+.rail:has(:focus-visible) .rail-pin,
 .shell[data-pinned] .rail .rail-pin {
   padding: 0 8px;
 }
 
 .rail:hover .rail-pin-label,
-.rail:focus-within .rail-pin-label,
+.rail:has(:focus-visible) .rail-pin-label,
 .shell[data-pinned] .rail .rail-pin-label {
   display: inline;
 }

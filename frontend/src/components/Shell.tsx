@@ -205,7 +205,7 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
           <div className="rail-foot-bar">
             <span
               className="rail-dot"
-              data-s={demo ? "warning" : "healthy"}
+              data-s={demo ? "warning" : undefined}
               title={demo ? "DEMO · 脱敏只读 · 无模型" : "READ-ONLY · NO MODEL"}
               aria-hidden
             />

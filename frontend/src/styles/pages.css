@@ -1077,7 +1077,7 @@
 .logline .lv-1,
 .logline .lv-2,
 .logline .lv-3 {
-  color: #fff;
+  color: var(--badge-ink);
   background: var(--st-critical);
   border-color: var(--st-critical);
 }
