@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-167: daily report display name 「拂晓简报」 (2026-12-03)
+
+- **Changed** (`src/aion/report/templates/daily_report.html`, `styles.css`, `renderer.py`, `docs/reporting.md`): renamed HTML `<title>` to `拂晓简报 · YYYY-MM-DD`, header eyebrow to `夜巡 · 只读巡检 · 未调用模型`, `<h1>` to `拂晓简报` with inline dark-bg Fuxiao SVG sub-mark (zero scripts/external links), footer sign-off `夜巡 · NIGHTWATCH` (without `©`, preserving existing `©` owner notice for demo sanitizer), debug `.md` heading to `# 拂晓简报（调试） {date}`, and noted the display name in `docs/reporting.md`.
+- **Tests** (`tests/test_daily_report.py`): updated old title assertions and added `test_fuxiao_brief_branding_and_filenames` locking title, header, sub-mark path, zero `<script>`, `©` copyright preservation, no-`©` sign-off line, `.md` title, and unchanged filenames (`daily_inspection.html` / `analysis.json`).
+- **Boundary**: display title/header/footer copy only; no changes to output filenames, `analysis.json`, risk/health rules, `registration.xlsx`, light-paper colors, `src/aion/demo/`, or `deploy/`.
+- **Verified**: `pytest` (macOS with `--ignore=tests/test_lan130_recovery.py`), `pyright` 0 errors, `lint_markdown.py` 0 errors, offline `generate_daily_report.py --date 2026-09-15` on copied `prod-22` + browser & A4 portrait PDF preview.
+
 ### LAN-163: 夜巡 gate page & demo footer dual-mode alignment (2026-12-03)
 
 - **Added** (`src/aion/demo/gate.py`): `--mode {prod,demo}` CLI option on `serve` (default `demo` for cloud compatibility) with distinct `prod` (`内网生产环境 · 请输入门禁码`) and `demo` (`演示环境 · 脱敏数据 · 请输入门禁码`) subtitles; dark-only Calibrated Obsidian styling (`#08090c`/`#101217`/`#ff6a2b` focus ring), inline 夜巡 mark + synced `YEXUN_PATH` wordmark SVG, base64 SVG favicon, zero `<script>`, zero external requests, and generic lockout footer/message.

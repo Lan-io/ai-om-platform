@@ -162,7 +162,7 @@ class TestDailyReportCli(unittest.TestCase):
             self.assertEqual(analysis["risk_level"], "LOW")
             self.assertFalse(analysis["profiles"]["basic"]["present"])
             self.assertFalse(analysis["profiles"]["standard"]["present"])
-            self.assertIn("每日网络巡检报告", html)
+            self.assertIn("拂晓简报", html)
             self.assertIn("未调用模型", html)
 
     def test_p0_p2_p3_and_html_uses_hostname(self) -> None:
@@ -193,7 +193,7 @@ class TestDailyReportCli(unittest.TestCase):
             self.assertIn("CORE-SW-1", html)
             self.assertIn("10.0.0.1", html)
             self.assertIn("ACC-SW-1", html)
-            self.assertIn("每日网络巡检报告", html)
+            self.assertIn("拂晓简报", html)
             self.assertNotIn("<th>device_id</th>", html.lower())
             self.assertNotIn("<th>设备ID</th>", html)
             self.assertIn("<th>主机名</th>", html)
@@ -1751,6 +1751,40 @@ class TestHealthyDeviceRate(unittest.TestCase):
         self.assertEqual(small["healthy_rate"], 50)
         self.assertEqual(large["healthy_rate"], small["healthy_rate"])
         self.assertEqual(large["healthy_devices"], 2 * small["healthy_devices"])
+
+    def test_fuxiao_brief_branding_and_filenames(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _mini_day(root, "2026-02-01")
+            outputs = generate_daily_report(
+                date(2026, 2, 1),
+                root=root,
+                generated_at=datetime(2026, 2, 1, 4, 0, 0),
+            )
+            self.assertEqual(outputs.html.name, "daily_inspection.html")
+            self.assertEqual(outputs.analysis.name, "analysis.json")
+            assert outputs.markdown is not None
+            self.assertEqual(outputs.markdown.name, "daily_inspection.md")
+
+            html = outputs.html.read_text(encoding="utf-8")
+            md = outputs.markdown.read_text(encoding="utf-8")
+
+            self.assertIn("<title>拂晓简报 · 2026-02-01</title>", html)
+            self.assertIn("<h1>拂晓简报</h1>", html)
+            self.assertIn("夜巡 · 只读巡检 · 未调用模型", html)
+            self.assertIn("M14 41A18 18 0 0 1 50 41Z", html)
+            self.assertNotIn("<script", html.lower())
+            self.assertNotIn("每日巡检报告", html)
+            self.assertNotIn("每日网络巡检报告", html)
+            self.assertIn("© 青岛市教育装备与信息技术中心", html)
+
+            sign_lines = [line for line in html.splitlines() if "NIGHTWATCH" in line]
+            self.assertEqual(len(sign_lines), 1)
+            self.assertIn("夜巡", sign_lines[0])
+            self.assertNotIn("©", sign_lines[0])
+            self.assertNotIn("&copy;", sign_lines[0].lower())
+
+            self.assertTrue(md.startswith("# 拂晓简报（调试） 2026-02-01\n"))
 
 
 if __name__ == "__main__":

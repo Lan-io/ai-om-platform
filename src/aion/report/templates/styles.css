@@ -52,8 +52,22 @@ body {
   border-radius: 6px;
 }
 
+.masthead-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+
+.masthead-mark {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  display: block;
+}
+
 .masthead .eyebrow {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
   letter-spacing: 0.14em;
   font-size: 11px;
   text-transform: uppercase;
@@ -61,10 +75,11 @@ body {
 }
 
 .masthead h1 {
-  margin: 0 0 8px;
+  margin: 0;
   font-size: 26px;
   font-weight: 650;
   letter-spacing: 0.02em;
+  line-height: 1.2;
 }
 
 .masthead .sub {
@@ -354,6 +369,18 @@ footer .copyright {
   letter-spacing: 0.02em;
 }
 
+footer .brand-sign {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+footer .brand-en {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
 @media print {
   body {
     background: #fff;
@@ -364,7 +391,7 @@ footer .copyright {
     padding: 0;
   }
 
-  .masthead {
+  .masthead, .masthead-mark {
     border-radius: 0;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
