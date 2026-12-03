@@ -27,9 +27,9 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
   `PRODUCT.md` D6–D9, `DESIGN.md`. Display names only; `aion` identifiers unchanged. LAN-164 (brand) done;
   next: LAN-166 workbench, then LAN-165 `/wall`.
 - **LAN-166** (In Progress): workbench hardening (`docs/designs/lan-166-workbench-plan.md`, 4-slice plan;
-  frontend `/deck/*` only, no backend/risk-rule/`/wall`/brand/gate changes). Slice 1 merged (`1d435ca`);
-  Slice 2 (PR 2/4: overview layout, unified `riskDeviceCount`, dormant overview telemetry) in review;
-  next: Slice 3 triage workbench (`Fleet`, `Risks`, shared `DeviceDrawer`).
+  frontend `/deck/*` only, no backend/risk-rule/`/wall`/brand/gate changes). Slice 1 & 2 merged (`5196a57`);
+  Slice 3 (PR 3/4: 9-column `Fleet`, semantic `Risks`, shared `DeviceDrawer`, URL sync, `Overview` review fixes) in review;
+  next: Slice 4 secondary pages (`Device`, `Timeline`, `Operations`, `Architecture`) & closeout.
 - **Queued**: LAN-158 demo refresh + health check (Backlog). Phase 7 LAN-75–78 wait for Phase 6 & LAN-162.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)

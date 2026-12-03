@@ -1,110 +1,4 @@
-/* =================================================================== rack */
-
-.rack {
-  border: 1.5px solid var(--ink);
-  background: var(--panel);
-  padding: 0 10px;
-}
-
-.rack-top {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 4px;
-  border-bottom: 1px solid var(--line-2);
-}
-
-.rack-body {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 8px 0;
-  background-image: repeating-linear-gradient(to bottom, transparent 0 29px, var(--line) 29px 30px);
-}
-
-.rack-row {
-  display: grid;
-  grid-template-columns: 22px 1fr;
-  align-items: center;
-  gap: 6px;
-}
-
-.ru-index {
-  font-size: 9.5px;
-  color: var(--ink-4);
-  text-align: right;
-}
-
-.ru {
-  display: grid;
-  grid-template-columns: 10px 10px 24px minmax(0, 1.4fr) minmax(0, 0.9fr) minmax(70px, 1fr) 34px 10px;
-  align-items: center;
-  gap: 8px;
-  height: 27px;
-  padding: 0 4px;
-  background: var(--bg-sunk);
-  border: 1px solid var(--line-2);
-  font-size: 11.5px;
-  animation: rise 0.4s var(--ease) both;
-  transition: border-color 0.15s, transform 0.15s;
-}
-
-.ru:hover {
-  border-color: var(--ink);
-  transform: translateX(2px);
-}
-
-.ru .led {
-  width: 6px;
-  height: 6px;
-  box-shadow: none;
-  background: var(--c);
-}
-
-.ru[data-s="healthy"] .led.blink {
-  animation-duration: 2.8s;
-}
-
-.ru-ear {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  align-items: center;
-}
-
-.ru-ear i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  border: 1px solid var(--ink-4);
-}
-
-.ru-no {
-  font-size: 10.5px;
-  color: var(--ink-3);
-}
-
-.ru-name {
-  font-weight: 500;
-}
-
-.ru-model {
-  font-size: 10px;
-  color: var(--ink-3);
-}
-
-.ru-sev {
-  justify-self: end;
-  font-size: 10px;
-}
-
-.rack-foot {
-  height: 10px;
-  border-top: 1px solid var(--line-2);
-  background-image: repeating-linear-gradient(90deg, var(--line-2) 0 2px, transparent 2px 6px);
-  background-size: 100% 4px;
-  background-repeat: no-repeat;
-  background-position: 0 3px;
-}
+/* =============================================================== portstrip */
 
 .portstrip {
   display: flex;
@@ -135,133 +29,6 @@
 
 .empty-strip {
   background: repeating-linear-gradient(90deg, var(--line) 0 2px, transparent 2px 4px);
-}
-
-/* ============================================================ tile board */
-
-.board {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.board-hd {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-
-.board-hd .rule {
-  flex: 1;
-  height: 1px;
-  background: var(--line);
-}
-
-.board-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
-  gap: 10px;
-}
-
-.tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 12px 10px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  transition: border-color 0.15s, transform 0.2s var(--ease), box-shadow 0.2s;
-  animation: rise 0.4s var(--ease) both;
-}
-
-.tile::before {
-  content: "";
-  height: 3px;
-  margin: 0 -12px;
-  background: var(--c);
-}
-
-.tile:hover {
-  border-color: var(--ink);
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.35);
-}
-
-.tile[data-s="healthy"]::before {
-  background: repeating-linear-gradient(90deg, var(--st-healthy) 0 6px, transparent 6px 9px);
-}
-
-.tile-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-top: 4px;
-}
-
-.tile-no {
-  font-size: 18px;
-  font-weight: 500;
-  letter-spacing: -0.03em;
-}
-
-.tile-status {
-  font-size: 11px;
-  color: color-mix(in srgb, var(--c) 80%, var(--ink));
-  margin-right: auto;
-}
-
-.tile-name {
-  font-weight: 600;
-  font-size: 12.5px;
-}
-
-.tile-model {
-  font-size: 10.5px;
-  color: var(--ink-3);
-  margin-top: -6px;
-}
-
-.tile-gauges {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  padding: 8px 0;
-  border-top: 1px dashed var(--line);
-  border-bottom: 1px dashed var(--line);
-}
-
-.mg {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.mg .label {
-  font-size: 9px;
-}
-
-.mg .num {
-  font-size: 13px;
-}
-
-.mg-bar {
-  height: 3px;
-  background: var(--bg-sunk);
-  position: relative;
-}
-
-.mg-bar i {
-  position: absolute;
-  inset: 0 auto 0 0;
-}
-
-.tile-foot {
-  display: flex;
-  justify-content: space-between;
-  font-size: 10px;
-  color: var(--ink-3);
 }
 
 /* ================================================================ matrix */
@@ -2281,4 +2048,245 @@
   font-style: normal;
   padding: 0 14px;
   color: var(--ink-4);
+}
+
+/* ============================================================ Slice 3: Fleet 9-col, Risks, Drawer triggers */
+
+.fleet-search,
+.risks-search {
+  width: min(300px, 100%);
+}
+
+.tbl.fleet-tbl {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.tbl.fleet-tbl th,
+.tbl.fleet-tbl td {
+  padding: 6px 8px;
+}
+
+.tbl tbody tr[data-selected] {
+  background: var(--panel-2);
+}
+
+.fleet-host-cell {
+  min-width: 0;
+}
+
+.fleet-host-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fleet-host-btn {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  color: var(--ink);
+}
+
+.fleet-host-btn:hover {
+  color: var(--signal);
+}
+
+.fleet-dossier-link {
+  flex: none;
+  font: 10px/1 var(--font-mono);
+  color: var(--ink-3);
+  padding: 2px 5px;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+}
+
+.fleet-dossier-link:hover,
+.fleet-dossier-link:focus-visible {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.fleet-st-cell {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.fleet-st-flags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fleet-risk-cell {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fleet-risk-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11.5px;
+}
+
+.fleet-risk-cell .sub.warn {
+  color: var(--st-warning);
+}
+
+.fleet-meter-cell {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.fleet-link-cell {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fleet-link-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.fleet-hw-cell {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.fleet-hw {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--ink-2);
+}
+
+.fleet-hw .warn {
+  color: var(--st-info);
+}
+
+.fleet-14d {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 2px;
+  height: 8px;
+}
+
+.fleet-14d-cell {
+  display: block;
+  background: var(--c, var(--st-nodata));
+  opacity: 0.85;
+}
+
+.fleet-14d-cell[data-s="healthy"] {
+  opacity: 0.55;
+}
+
+.fleet-14d-cell[data-s="no_data"] {
+  background: var(--bg-sunk);
+  border: 1px solid var(--line);
+}
+
+.fleet-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 10px;
+}
+
+.fleet-card {
+  min-height: 0;
+}
+
+.ov-card[data-selected] {
+  border-color: var(--signal);
+}
+
+.ov-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ov-card-trigger {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.ov-dossier-link {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  font: 10.5px/1 var(--font-mono);
+  color: var(--ink-3);
+  padding: 2px 5px;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+}
+
+.ov-dossier-link:hover,
+.ov-dossier-link:focus-visible {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.ov-row-trigger {
+  text-align: left;
+  width: 100%;
+}
+
+.risk-expand-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+
+.risk-expand-btn:hover b,
+.risk-dev-btn:hover {
+  color: var(--signal);
+}
+
+.risk-dev-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.risk-dev-btn {
+  min-width: 0;
+  text-align: left;
+}
+
+.risk-toggle-btn {
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+}
+
+.risk-toggle-btn:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+button.change-row,
+button.note-btn {
+  width: 100%;
+  text-align: left;
 }

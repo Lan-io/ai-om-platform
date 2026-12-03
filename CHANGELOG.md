@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   badges (keeping `#f2f1ec` on `not_run`/`no_data`/fallback `.sev`), and cleared all `codex-grid-background` findings.
 - **Boundary**: frontend workbench shell/foundation only (Slice 1/4); no backend, risk-rule, `/wall`, or gate changes.
 - **Changed (Slice 2/4 — `fleet.ts`, `Fleetviz.tsx`, `Overview.tsx`, styles)**: redesigned `/deck` overview (4-stop nightly track, 3-col brief / 2-col no-report collapse, severity-sorted `OverviewBoard` with URL `?role=` chips, folded A3 distro/legend, `CPU Δ`/`MEM Δ` toggle, and dormant card telemetry) and unified risk-device counts via `riskDeviceCount(fleet)`.
+- **Changed (Slice 3/4 — `DeviceDrawer.tsx`, `Fleet.tsx`, `Risks.tsx`, `Overview.tsx`, `Shell.tsx`, styles)**: added native `<dialog>` shared `DeviceDrawer` (`?inspect=`, `j`/`k`/`Esc`, 404/retry, neutral PSU, raw error `null`/`0` distinction, `unevaluated`/`clock_unreliable` focusable alerts, 14d trend), 9-column zero-overflow `Fleet` reusing cached 30d timeline for 14d micro-bars, semantic-colored `Risks` `R0` + keyboard-accessible `<button aria-expanded>` rows + full URL filter sync (`q`/`vendor`/`role`/`status`/`view`/`abn`/`tab`/`sev`/`code`/`inspect`), unified `Shell` `isEditableTarget` + `Esc` top-layer stack, and Slice 2 `Overview` review fixes.
 
 ### LAN-166 input: overview layout mockup (2026-12-02)
 

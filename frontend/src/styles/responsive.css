@@ -80,6 +80,20 @@
   display: none;
 }
 
+.msheet-dlg {
+  width: 100vw;
+  max-width: 100vw;
+  margin: auto 0 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+
+.msheet-dlg[open] {
+  display: flex;
+}
+
 /* =========================================================== ≤ 1360 */
 @media (max-width: 1360px) {
   .ov-sec {
@@ -275,16 +289,6 @@
     background: var(--signal);
   }
 
-  .msheet-veil {
-    position: fixed;
-    inset: 0;
-    z-index: 220;
-    display: flex;
-    align-items: flex-end;
-    background: color-mix(in srgb, var(--ink) 28%, transparent);
-    animation: fade-in 0.18s ease-out both;
-  }
-
   .msheet {
     width: 100%;
     display: flex;
@@ -422,11 +426,15 @@
     z-index: 2;
   }
 
-  .palette-veil {
-    align-items: stretch;
-    padding: 0;
+  .palette-dlg {
+    width: 100vw;
+    max-width: 100vw;
+    height: var(--vh, 100vh);
+    max-height: 100dvh;
+    margin: 0;
   }
 
+  .palette-dlg .palette,
   .palette {
     width: 100vw;
     max-height: none;
@@ -434,9 +442,24 @@
     border: 0;
   }
 
+  .dev-drawer {
+    width: 100vw;
+    max-width: 100vw;
+    margin: 0;
+  }
+
+  .drawer-sheet {
+    border-left: 0;
+  }
+
+  .filters .field {
+    width: 100%;
+    max-width: 100%;
+  }
+
   /* ---- fleet board / tiles */
-  .board-tiles {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  .fleet-cards {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* ---- overview responsive (LAN-166 Slice 2) */
@@ -574,16 +597,6 @@
 
   .runs-mini {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ru {
-    grid-template-columns: 10px 22px minmax(0, 1fr) 34px 6px;
-  }
-
-  .ru > :nth-child(1),
-  .ru > :nth-child(5),
-  .ru > :nth-child(6) {
-    display: none;
   }
 }
 

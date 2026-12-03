@@ -102,6 +102,12 @@ export function tempTone(temp: DeviceCard["temperature"]): "critical" | "warning
   return null;
 }
 
+export const TEMP_TONE_VAR: Record<"critical" | "warning" | "medium", string> = {
+  critical: "var(--st-critical)",
+  warning: "var(--st-warning)",
+  medium: "var(--st-medium)",
+};
+
 function tally(values: (string | undefined | null)[]): [string, number][] {
   const m = new Map<string, number>();
   values.forEach((v) => m.set(v ?? "—", (m.get(v ?? "—") ?? 0) + 1));
