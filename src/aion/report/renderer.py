@@ -268,7 +268,7 @@ def render_markdown(analysis: dict[str, Any]) -> str:
     date = analysis.get("date") or ""
     healthy = _healthy(analysis)
     lines = [
-        f"# 每日巡检报告（调试） {date}",
+        f"# 拂晓简报（调试） {date}",
         "",
         f"- 生成时间：{analysis.get('generated_at')}",
         f"- 健康设备率：{healthy['rate_text']}（{healthy['detail']}）"

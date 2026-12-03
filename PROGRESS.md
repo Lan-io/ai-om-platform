@@ -25,9 +25,9 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **LAN-162** (In Progress, parent): cockpit renamed 夜巡 + `/wall` presentation mode + workbench fixes, split into
   sub-tickets (brand → wall → workbench; 拂晓简报 report title; LAN-163 gate). Specs: `docs/designs/yexun-*.md`,
   `PRODUCT.md` D6–D9, `DESIGN.md`. Display names only; `aion` identifiers unchanged. LAN-164 (brand),
-  LAN-166 (workbench), LAN-165 (`/wall`) done; LAN-163 gate PR in review.
-- **LAN-163** (In Review): 夜巡 gate page (`--mode prod|demo`, dark inline SVG, zero `<script>`) + `aiom` 503/task alignment + sanitizer footer.
-  Boundary: `gate.py`, `sanitize.py`, `deploy/aiom/`, `test_demo_gate.py`, `test_demo_sanitize.py`, ops docs.
+  LAN-166 (workbench), LAN-165 (`/wall`), LAN-163 (gate) done; LAN-167 (拂晓简报) PR in review.
+- **LAN-167** (In Review): daily report display title renamed to 「拂晓简报」 (`daily_report.html`, `styles.css`, `renderer.py`, `docs/reporting.md`).
+  Boundary: display copy + inline Fuxiao SVG sub-mark + `夜巡 · NIGHTWATCH` footer line only; filenames, `analysis.json`, risk rules, and `demo/` untouched.
   Next: Claude review & merge.
 - **Queued**: LAN-158 demo refresh + health check (Backlog). Phase 7 LAN-75–78 wait for Phase 6 & LAN-162.
 
@@ -35,6 +35,7 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
+| LAN-163 | `1e25a38` | #139 | 夜巡 gate page `--mode prod/demo` (dark inline SVG, zero script), aiom 503 page + `--mode prod` task, sanitized footer `© 夜巡` |
 | LAN-165 | `f8946c7` | #137 | 夜巡 presentation mode `/wall`: fixed 1920×1080 5-scene stage, presenter/URL lock sync, runtime overflow guards |
 | LAN-166 | `4835a69` | #133–#136 | 夜巡 workbench hardening: 56px rail & zero-waterfall shell, overview redesign & unified risk counts, 9-col Fleet/Risks/DeviceDrawer, Device reorder & secondary page closeout |
 | LAN-164 | `97bffd3` | #131 | 夜巡 brand foundation: mark + SVG wordmarks, Noto Serif SC / Yexun Mono offline subsets, dark-only palette, 拂晓简报 copy |
