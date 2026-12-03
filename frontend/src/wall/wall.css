@@ -422,6 +422,10 @@
   grid-template-columns: repeat(7, 1fr);
 }
 
+.wall-tiles-cols-8 {
+  grid-template-columns: repeat(8, 1fr);
+}
+
 .wall-tiles-cols-10 {
   grid-template-columns: repeat(10, 1fr);
 }
@@ -463,6 +467,7 @@
 .wall-tile-why {
   font-size: 24px;
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 /* Summary tier (>60 devices or height overflow fallback) */
@@ -848,6 +853,7 @@
   border-radius: 12px;
   padding: 28px 32px;
   display: grid;
+  align-content: center;
   gap: 10px;
 }
 

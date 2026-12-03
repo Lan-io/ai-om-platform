@@ -100,6 +100,7 @@ export default function Wall() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key;
       const lower = k.toLowerCase();
 
@@ -140,7 +141,7 @@ export default function Wall() {
         if (e.repeat) return;
         e.preventDefault();
         goTo(sceneIndex - 1);
-      } else if (/^[1-5]$/.test(k) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      } else if (/^[1-5]$/.test(k)) {
         if (e.repeat) return;
         goTo(Number(k) - 1);
       }

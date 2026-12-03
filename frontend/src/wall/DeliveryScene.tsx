@@ -42,7 +42,7 @@ export function DeliveryScene({
         {DELIVERY_PRINCIPLES.map((p) => (
           <div key={p.title} className="wall-promise">
             <strong>{p.title}</strong>
-            <span>{p.body}</span>
+            {p.body ? <span>{p.body}</span> : null}
           </div>
         ))}
       </div>

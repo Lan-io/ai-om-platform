@@ -157,7 +157,7 @@ function FleetBoard({ model }: { model: FleetModel }) {
       ) : (
         <div className="wall-fleet-tiers" ref={tiersRef}>
           {model.tiers.map((tier) => {
-            const cols = density === "compact" ? 10 : tier.columns;
+            const cols = density === "compact" ? 8 : tier.columns;
             return (
               <div key={tier.key} className="wall-tier">
                 <div className="wall-tier-name">
@@ -184,6 +184,10 @@ function FleetBoard({ model }: { model: FleetModel }) {
                             </span>
                           ) : null}
                         </>
+                      ) : t.isAbnormal && t.reason ? (
+                        <span className="wall-tile-why" style={{ color: t.color }}>
+                          {t.reason}
+                        </span>
                       ) : null}
                     </div>
                   ))}

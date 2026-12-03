@@ -74,7 +74,7 @@ export function DeckProvider({ children }: { children: ReactNode }) {
     [date, latest, days.data, days.loading, days.error, days.retry, hasValidDateParam, dateReady, setDate, link, paletteOpen],
   );
 
-  const isWallRoute = location.pathname === "/wall";
+  const isWallRoute = location.pathname === "/wall" || location.pathname === "/wall/";
   let content = children;
   if (!isWallRoute && !validParam && days.loading) {
     content = (

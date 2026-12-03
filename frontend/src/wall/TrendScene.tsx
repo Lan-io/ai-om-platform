@@ -144,20 +144,10 @@ export function TrendScene({
         ))}
 
         {pts.map((p, i) => {
-          const cx = xOf(i);
           if (!p.hasAnalysis || p.healthyRate === null) {
-            return (
-              <circle
-                key={`gap-${p.date}`}
-                cx={cx}
-                cy={yOf(model.yMin)}
-                r={6}
-                fill="#08090c"
-                stroke="#686d78"
-                strokeWidth="2.5"
-              />
-            );
+            return null;
           }
+          const cx = xOf(i);
           const cy = yOf(p.healthyRate);
           const isCur = i === currentIdx;
           return (
@@ -166,9 +156,9 @@ export function TrendScene({
               cx={cx}
               cy={cy}
               r={isCur ? 10 : 6}
-              fill={isCur ? STATUS_COLOR.healthy : "#08090c"}
+              fill={STATUS_COLOR.healthy}
               stroke={STATUS_COLOR.healthy}
-              strokeWidth="3"
+              strokeWidth="2"
             />
           );
         })}
@@ -221,7 +211,26 @@ export function TrendScene({
                     {p.needAction}
                   </text>
                 </>
-              ) : null}
+              ) : !skipAlt ? (
+                <text
+                  x={cx}
+                  y={bB - 12}
+                  textAnchor="middle"
+                  fontSize="24"
+                  fill="#92918a"
+                >
+                  无简报
+                </text>
+              ) : (
+                <circle
+                  cx={cx}
+                  cy={bB - 18}
+                  r={5}
+                  fill="#08090c"
+                  stroke="#686d78"
+                  strokeWidth="2"
+                />
+              )}
 
               {showLabelAt(i) ? (
                 <text

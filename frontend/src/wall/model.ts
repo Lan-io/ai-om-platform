@@ -198,7 +198,13 @@ export function buildOverviewModel(
 
   // Verdict <= 40 chars without ellipsis truncation.
   const uniqueDevices = [...worstByDevice.values()];
-  const verdictSegments = buildVerdict(uniqueDevices, inspectedCount, healthyDevices, shortNames);
+  const verdictSegments = buildVerdict(
+    uniqueDevices,
+    inspectedCount,
+    healthyDevices,
+    needsAttentionCount,
+    shortNames,
+  );
 
   // Nightly chain via shared chain.ts; success ratio calculated here.
   const chain = nightlyChain(fleet, dayRow);
@@ -211,7 +217,7 @@ export function buildOverviewModel(
         ? stage.done || Boolean(fleet.day.exports?.registration_xlsx)
         : stage.done;
     const time = stage.actual ?? stage.at;
-    const planned = stage.key === "registry" ? !done : !stage.actual;
+    const planned = stage.key === "registry" ? true : !stage.actual;
     let label = stage.name;
     if (stage.key === "basic") {
       const r = ratioOf(fleet.runs?.basic ?? null);
@@ -256,14 +262,18 @@ function buildVerdict(
   devices: RiskRow[],
   inspectedCount: number,
   healthyDevices: number,
+  needsAttentionCount: number,
   shortNames: Map<string, string>,
 ): VerdictSegment[] {
-  if (devices.length === 0) {
+  if (needsAttentionCount === 0) {
     return [{ text: `${inspectedCount} 台全部健康。` }];
+  }
+  const tail = `，其余 ${healthyDevices} 台运行正常。`;
+  if (devices.length === 0) {
+    return [{ text: `有 ${needsAttentionCount} 台需要处理${tail}` }];
   }
   const nameOf = (r: RiskRow) => shortNames.get(r.device_id) ?? r.hostname ?? r.device_id;
   const colorOf = (r: RiskRow) => SEV_COLOR[(r.severity ?? "").toUpperCase()] ?? "var(--ink)";
-  const tail = `，其余 ${healthyDevices} 台运行正常。`;
 
   if (devices.length <= 2) {
     const fullSegs: VerdictSegment[] = [];
@@ -290,13 +300,13 @@ function buildVerdict(
     if (idx > 0) twoNames.push({ text: "、" });
     twoNames.push({ text: nameOf(r), color: colorOf(r) });
   });
-  twoNames.push({ text: ` 等 ${devices.length} 台需要处理${tail}` });
+  twoNames.push({ text: ` 等 ${needsAttentionCount} 台需要处理${tail}` });
   if (segmentLength(twoNames) <= 40) return twoNames;
 
   const first = devices[0];
   return [
     { text: nameOf(first), color: colorOf(first) },
-    { text: ` 等 ${devices.length} 台需要处理${tail}` },
+    { text: ` 等 ${needsAttentionCount} 台需要处理${tail}` },
   ];
 }
 
@@ -577,7 +587,7 @@ export function extractRiskEvidence(risk: RiskRow, card: DeviceCard | undefined)
   if (code === "cpu_critical" || code === "cpu_high" || code === "mem_critical" || code === "mem_high" || code === "memory_high") {
     const out: EvidenceMetric[] = [];
     if (typeof card.cpu === "number") out.push({ value: `${card.cpu}%`, label: "CPU" });
-    if (typeof card.cpu_delta === "number") out.push({ value: signed(card.cpu_delta, 0), label: "较昨日(百分点)" });
+    if (typeof card.cpu_delta === "number") out.push({ value: signed(card.cpu_delta, 0), label: "较昨日（百分点）" });
     if (typeof card.memory === "number") out.push({ value: `${card.memory}%`, label: "内存" });
     return out;
   }
@@ -703,8 +713,17 @@ export function buildTrendModel(
   const minRate = validRates.length ? Math.min(...validRates) : null;
 
   const yMin = minRate !== null && minRate < 80 ? Math.max(0, Math.floor(minRate / 10) * 10) : 80;
-  const step = (100 - yMin) / 4;
-  const yTicks = [0, 1, 2, 3, 4].map((i) => Math.round(yMin + step * i));
+  let yTicks: number[];
+  if (yMin < 80) {
+    const step = 100 - yMin > 60 ? 20 : 10;
+    yTicks = [];
+    for (let v = yMin; v <= 100; v += step) {
+      yTicks.push(v);
+    }
+    if (yTicks[yTicks.length - 1] !== 100) yTicks.push(100);
+  } else {
+    yTicks = [80, 85, 90, 95, 100];
+  }
 
   return {
     todayRate,
@@ -745,7 +764,7 @@ export function buildDeliverySteps(fleet: FleetPayload, dayRow: DayRow | undefin
         ? stage.done || Boolean(fleet.day.exports?.registration_xlsx)
         : stage.done;
     const time = stage.actual ?? stage.at;
-    const planned = stage.key === "registry" ? !done : !stage.actual;
+    const planned = stage.key === "registry" ? true : !stage.actual;
 
     if (stage.key === "basic") {
       return {
@@ -796,8 +815,8 @@ export function buildDeliverySteps(fleet: FleetPayload, dayRow: DayRow | undefin
   });
 }
 
-export const DELIVERY_PRINCIPLES = [
-  { title: "只读", body: "只读，不改任何配置。" },
-  { title: "不调用模型", body: "不调用模型，结果可复现。" },
-  { title: "数据留在本机", body: "数据留在本机。" },
-] as const;
+export const DELIVERY_PRINCIPLES: readonly { title: string; body: string | null }[] = [
+  { title: "只读", body: "不改任何配置。" },
+  { title: "不调用模型", body: "结果可复现。" },
+  { title: "数据留在本机", body: null },
+];
