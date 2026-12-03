@@ -121,67 +121,81 @@ function Body({ fleet }: { fleet: FleetPayload }) {
         <Kpi label="拂晓简报产物" value={[fleet.day.has_analysis, fleet.day.exports.daily_inspection_html, fleet.day.exports.registration_xlsx].filter(Boolean).length} unit="/3" sub="analysis · html · xlsx" />
       </div>
 
-      <SecHead idx="01" title="采集时序" en="COLLECTION GANTT" />
-      <Panel idx="G1" title="每台设备的会话窗口" meta={<span>悬停查看 · 点击进入档案</span>}>
-        <Gantt devices={fleet.devices} runs={runs} onPick={(id) => navigate(link(`/deck/device/${id}`))} />
-      </Panel>
+      <div className="ops-split">
+        <div className="ops-col">
+          <SecHead idx="01" title="采集时序" en="COLLECTION GANTT" />
+          <Panel idx="G1" title="每台设备的会话窗口" meta={<span>悬停查看 · 点击进入档案</span>}>
+            <Gantt devices={fleet.devices} runs={runs} onPick={(id) => navigate(link(`/deck/device/${id}`))} />
+          </Panel>
+        </div>
 
-      <SecHead idx="02" title="逐台执行明细" en="PER-DEVICE" />
+        <div className="ops-col">
+          <SecHead idx="02" title="落盘存档" en="ARCHIVE" />
+          <section className="panel">
+            <div className="tbl-wrap">
+              <table className="tbl compact ops-archive-tbl">
+                <thead>
+                  <tr>
+                    <th>日期</th>
+                    <th className="num">设备目录</th>
+                    <th>data/</th>
+                    <th>analysis.json</th>
+                    <th>拂晓简报 HTML</th>
+                    <th>登记表 XLSX</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {archive.map((d) => {
+                    const htmlWithheld = d.withheld_exports?.includes("daily_inspection.html") ?? false;
+                    const xlsxWithheld = d.withheld_exports?.includes("registration.xlsx") ?? false;
+                    return (
+                      <tr key={d.date} className="click" onClick={() => setDate(d.date)} style={d.date === date ? { background: "var(--signal-soft)" } : undefined}>
+                        <td className="mono">
+                          {d.date} <span className="muted">{weekday(d.date)}</span>
+                        </td>
+                        <td className="num">{d.device_count}</td>
+                        <td>{flag(d.data_present)}</td>
+                        <td>{flag(d.has_analysis)}</td>
+                        <td>
+                          {d.has_daily_inspection_html ? (
+                            <a className="mono" href={api.export("daily_inspection.html", d.date)} onClick={(e) => e.stopPropagation()}>
+                              下载 ↓
+                            </a>
+                          ) : htmlWithheld ? (
+                            <span className="mono muted">演示不发布</span>
+                          ) : (
+                            flag(false)
+                          )}
+                        </td>
+                        <td>
+                          {d.has_registration_xlsx ? (
+                            <a className="mono" href={api.export("registration.xlsx", d.date)} onClick={(e) => e.stopPropagation()}>
+                              下载 ↓
+                            </a>
+                          ) : xlsxWithheld ? (
+                            <span className="mono muted">演示不发布</span>
+                          ) : (
+                            flag(false)
+                          )}
+                        </td>
+                        <td className="mono muted">{d.date === date ? "● 当前" : "切换 →"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="label" style={{ padding: "8px 14px", borderTop: "1px solid var(--line)" }}>
+              显示最近 {archive.length} / {days.length} 个存档日 · 历史日只从已落盘数据重建，不重新采集
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <SecHead idx="03" title="逐台执行明细" en="PER-DEVICE" />
       <section className="panel">
         <DataTable rows={fleet.devices} columns={columns} rowKey={(d) => d.device_id} onRow={(d) => navigate(link(`/deck/device/${d.device_id}`))} />
-      </section>
-
-      <SecHead idx="03" title="落盘存档" en="ARCHIVE" />
-      <section className="panel">
-        <div className="tbl-wrap">
-          <table className="tbl compact">
-            <thead>
-              <tr>
-                <th>日期</th>
-                <th className="num">设备目录</th>
-                <th>data/</th>
-                <th>analysis.json</th>
-                <th>拂晓简报 HTML</th>
-                <th>登记表 XLSX</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {archive.map((d) => (
-                <tr key={d.date} className="click" onClick={() => setDate(d.date)} style={d.date === date ? { background: "var(--signal-soft)" } : undefined}>
-                  <td className="mono">
-                    {d.date} <span className="muted">{weekday(d.date)}</span>
-                  </td>
-                  <td className="num">{d.device_count}</td>
-                  <td>{flag(d.data_present)}</td>
-                  <td>{flag(d.has_analysis)}</td>
-                  <td>
-                    {d.has_daily_inspection_html ? (
-                      <a className="mono" href={api.export("daily_inspection.html", d.date)} onClick={(e) => e.stopPropagation()}>
-                        下载 ↓
-                      </a>
-                    ) : (
-                      flag(false)
-                    )}
-                  </td>
-                  <td>
-                    {d.has_registration_xlsx ? (
-                      <a className="mono" href={api.export("registration.xlsx", d.date)} onClick={(e) => e.stopPropagation()}>
-                        下载 ↓
-                      </a>
-                    ) : (
-                      flag(false)
-                    )}
-                  </td>
-                  <td className="mono muted">{d.date === date ? "● 当前" : "切换 →"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="label" style={{ padding: "8px 14px", borderTop: "1px solid var(--line)" }}>
-          显示最近 {archive.length} / {days.length} 个存档日 · 历史日只从已落盘数据重建，不重新采集
-        </div>
       </section>
       <div className="note" data-s="info">
         <b>只读</b>

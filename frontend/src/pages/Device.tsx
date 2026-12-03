@@ -1,4 +1,4 @@
-import { ReactNode, useMemo, useState } from "react";
+import { ReactNode, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, api, useResource } from "../api/client";
 import type { DevicePayload, DeviceTrendPayload, FleetPayload, MetaDetail, RiskRow, TempItem } from "../api/types";
@@ -6,20 +6,21 @@ import { Gauge, LineChart, Ring } from "../components/charts/Charts";
 import { useTip } from "../components/charts/hooks";
 import { Shell } from "../components/Shell";
 import { Empty, ErrorNote, Loader, Meter, Panel, Seg, Sev, StatusPill, loadTone } from "../components/ui";
+import { SEV_COLOR, TEMP_TONE_VAR, tempTone } from "../lib/fleet";
 import { bytes, devNo, kb, num, pct, shortDate, signed, uptimeShort, weekday } from "../lib/format";
-import { STATUS_LABEL, TREND_LABEL, asStatus, codeLabel, roleLabel, typeLabel } from "../lib/status";
+import { STATUS_LABEL, TREND_LABEL, asStatus, codeLabel, roleLabel, severityRank, typeLabel } from "../lib/status";
 import { useDeck } from "../state";
 
 const SECTIONS = [
-  ["id", "01", "身份铭牌"],
-  ["risk", "02", "风险与建议"],
+  ["risk", "01", "风险与建议"],
+  ["env", "02", "环境 · 电源风扇温度"],
   ["res", "03", "计算资源"],
-  ["env", "04", "环境 · 电源风扇温度"],
-  ["if", "05", "接口"],
-  ["log", "06", "告警与日志"],
-  ["clock", "07", "时钟 · NTP"],
-  ["stack", "08", "堆叠 / 高可用"],
-  ["cfg", "09", "配置备份"],
+  ["if", "04", "接口"],
+  ["log", "05", "告警与日志"],
+  ["clock", "06", "时钟 · NTP"],
+  ["stack", "07", "堆叠 / 高可用"],
+  ["cfg", "08", "配置备份"],
+  ["id", "09", "身份铭牌"],
   ["cmd", "10", "采集命令"],
 ] as const;
 
@@ -96,8 +97,9 @@ function Body({ d, trend, days, setDays, nav }: { d: DevicePayload; trend: Devic
             <StatusPill status={c.status} solid />
             {c.risk_level && <Sev level={c.risk_level} />}
             {typeof c.device_score === "number" && (
-              <span className="chip ink" title="100 − 本机风险扣分，最低 0（docs/reporting.md「计分」）">
-                设备分 <b className="num">{c.device_score}</b>
+              <span className="chip ink dev-score-chip" title="100 − 本机风险扣分，最低 0（docs/reporting.md「计分」）">
+                <span>设备分</span>
+                <b className="num">{c.device_score}</b>
               </span>
             )}
             <span className="chip">{c.vendor}</span>
@@ -140,62 +142,19 @@ function Body({ d, trend, days, setDays, nav }: { d: DevicePayload; trend: Devic
         </nav>
 
         <div className="dev-sections">
-          {/* 01 identity */}
-          <Section k="id">
-            <div className="grid g-12">
-              <Panel idx="01.A" title="铭牌" meta={<span>IDENTITY PLATE</span>} className="span-7 plate">
-                <dl className="kv-list">
-                  <dt>主机名</dt>
-                  <dd>{String(identity.hostname ?? c.hostname ?? "—")}</dd>
-                  <dt>型号</dt>
-                  <dd>{String(identity.model ?? "—")}</dd>
-                  <dt>软件版本</dt>
-                  <dd className="mono">{String(identity.software_version ?? "—")}</dd>
-                  {["comware_version", "vrp_version", "conplat_version", "software_release"].map((k) =>
-                    identity[k] ? (
-                      <Frag key={k}>
-                        <dt>{k.replace("_", " ")}</dt>
-                        <dd className="mono">{String(identity[k])}</dd>
-                      </Frag>
-                    ) : null,
-                  )}
-                  <dt>运行时长</dt>
-                  <dd>
-                    {String(identity.uptime ?? "—")} <span className="muted">（{uptimeShort(c.uptime_minutes)}）</span>
-                  </dd>
-                  <dt>主序列号</dt>
-                  <dd className="mono">{String(identity.serial_number ?? "—")}</dd>
-                </dl>
-              </Panel>
-              <Panel idx="01.B" title="资产登记" meta={<span>INVENTORY</span>} className="span-5">
-                <dl className="kv-list">
-                  <dt>设备编号</dt>
-                  <dd className="mono">{String(inv.id ?? c.device_id)}</dd>
-                  <dt>管理地址</dt>
-                  <dd className="mono">{String(inv.management_ip ?? "—")}</dd>
-                  <dt>站点</dt>
-                  <dd>{String(inv.site ?? "—")}</dd>
-                  <dt>类型 / 角色</dt>
-                  <dd>
-                    {typeLabel(String(inv.device_type ?? ""))} / {roleLabel(String(inv.role ?? ""))}
-                  </dd>
-                  <dt>启用</dt>
-                  <dd>{inv.enabled === false ? "否" : "是"}</dd>
-                  <dt>最近核验</dt>
-                  <dd className="mono">{String(inv.last_verified ?? "—")}</dd>
-                  <dt>备注</dt>
-                  <dd>{String(inv.notes || "—")}</dd>
-                </dl>
-              </Panel>
-              <SerialPanel identity={identity} />
-            </div>
-          </Section>
-
-          {/* 02 risk */}
+          {/* 01 risk */}
           <Section k="risk">
             <RiskBlock d={d} />
-            <Panel idx="02.E" title={`${days} 日设备分`} meta={<span>100 − 本机扣分</span>} style={{ marginTop: 14 }}>
+            <Panel idx="01.E" title={`${days} 日设备分`} meta={<span>100 − 本机扣分</span>} style={{ marginTop: 14 }}>
               <LineChart dates={dates} height={150} yMax={100} marker={date} onPick={setDate} series={[{ key: "ds", label: "设备分", color: "var(--ink)", values: pts.map((p) => p.device_score ?? null), area: true }]} />
+            </Panel>
+          </Section>
+
+          {/* 02 environment */}
+          <Section k="env">
+            <EnvBlock d={d} />
+            <Panel idx="02.D" title={`${days} 日最高温度`} meta={<span>°C</span>} style={{ marginTop: 14 }}>
+              <LineChart dates={dates} height={170} marker={date} onPick={setDate} unit="°C" series={[{ key: "t", label: "最高温度", color: "var(--signal)", values: pts.map((p) => p.temp_max), area: true }]} />
             </Panel>
           </Section>
 
@@ -267,18 +226,10 @@ function Body({ d, trend, days, setDays, nav }: { d: DevicePayload; trend: Devic
             </div>
           </Section>
 
-          {/* 04 environment */}
-          <Section k="env">
-            <EnvBlock d={d} />
-            <Panel idx="04.D" title={`${days} 日最高温度`} meta={<span>°C</span>} style={{ marginTop: 14 }}>
-              <LineChart dates={dates} height={170} marker={date} onPick={setDate} unit="°C" series={[{ key: "t", label: "最高温度", color: "var(--signal)", values: pts.map((p) => p.temp_max), area: true }]} />
-            </Panel>
-          </Section>
-
-          {/* 05 interfaces */}
+          {/* 04 interfaces */}
           <Section k="if">
             <IfBlock d={d} />
-            <Panel idx="05.C" title={`${days} 日接口 UP / DOWN`} meta={<span>COUNT</span>} style={{ marginTop: 14 }}>
+            <Panel idx="04.C" title={`${days} 日接口 UP / DOWN`} meta={<span>COUNT</span>} style={{ marginTop: 14 }}>
               <LineChart
                 dates={dates}
                 height={170}
@@ -292,10 +243,10 @@ function Body({ d, trend, days, setDays, nav }: { d: DevicePayload; trend: Devic
             </Panel>
           </Section>
 
-          {/* 06 logs */}
+          {/* 05 logs */}
           <Section k="log">
             <LogBlock d={d} />
-            <Panel idx="06.D" title={`${days} 日告警 / 日志`} meta={<span>COUNT</span>} style={{ marginTop: 14 }}>
+            <Panel idx="05.D" title={`${days} 日告警 / 日志`} meta={<span>COUNT</span>} style={{ marginTop: 14 }}>
               <LineChart
                 dates={dates}
                 height={170}
@@ -309,9 +260,9 @@ function Body({ d, trend, days, setDays, nav }: { d: DevicePayload; trend: Devic
             </Panel>
           </Section>
 
-          {/* 07 clock */}
+          {/* 06 clock */}
           <Section k="clock">
-            <Panel idx="07.A" title="设备时钟" meta={<span className="pill" data-s={d.clock?.ntp_synchronized === false ? "warning" : d.clock?.ntp_synchronized ? "healthy" : "no_data"}>{d.clock?.ntp_synchronized === false ? "NTP 未同步" : d.clock?.ntp_synchronized ? "NTP 已同步" : "NTP 未知"}</span>}>
+            <Panel idx="06.A" title="设备时钟" meta={<span className="pill" data-s={d.clock?.ntp_synchronized === false ? "warning" : d.clock?.ntp_synchronized ? "healthy" : "no_data"}>{d.clock?.ntp_synchronized === false ? "NTP 未同步" : d.clock?.ntp_synchronized ? "NTP 已同步" : "NTP 未知"}</span>}>
               {d.clock ? (
                 <div className="clockface">
                   <div>
@@ -328,7 +279,7 @@ function Body({ d, trend, days, setDays, nav }: { d: DevicePayload; trend: Devic
                   </div>
                   <div>
                     <span className="label">时钟可信</span>
-                    <b>{c.clock_unreliable ? "不可信" : c.clock_unreliable === false ? "可信" : "—"}</b>
+                    <b>{c.clock_unreliable ? <ClockUnreliableTag /> : c.clock_unreliable === false ? "可信" : "—"}</b>
                   </div>
                   <Inputs inputs={d.clock.inputs} />
                 </div>
@@ -338,15 +289,15 @@ function Body({ d, trend, days, setDays, nav }: { d: DevicePayload; trend: Devic
             </Panel>
           </Section>
 
-          {/* 08 stack */}
+          {/* 07 stack */}
           <Section k="stack">
             <StackBlock d={d} />
           </Section>
 
-          {/* 09 config */}
+          {/* 08 config */}
           <Section k="cfg">
             <div className="grid g-12">
-              <Panel idx="09.A" title="当日备份" meta={<span>BACKUP</span>} className="span-5">
+              <Panel idx="08.A" title="当日备份" meta={<span>BACKUP</span>} className="span-5">
                 <dl className="kv-list">
                   <dt>已采集</dt>
                   <dd>{d.config_backup?.collected ? "是" : "否"}</dd>
@@ -364,9 +315,60 @@ function Body({ d, trend, days, setDays, nav }: { d: DevicePayload; trend: Devic
                   配置正文含敏感信息，驾驶舱不展示；原文在采集机 backups/{date}/{c.device_id}.cfg。
                 </p>
               </Panel>
-              <Panel idx="09.B" title={`${days} 日配置体积`} meta={<span>BYTES · 跳变即变更</span>} className="span-7">
+              <Panel idx="08.B" title={`${days} 日配置体积`} meta={<span>BYTES · 跳变即变更</span>} className="span-7">
                 <LineChart dates={dates} height={160} marker={date} onPick={setDate} unit=" B" series={[{ key: "b", label: "配置体积", color: "var(--ink)", values: pts.map((p) => p.backup_bytes) }]} />
               </Panel>
+            </div>
+          </Section>
+
+          {/* 09 identity */}
+          <Section k="id">
+            <div className="grid g-12">
+              <Panel idx="09.A" title="铭牌" meta={<span>IDENTITY PLATE</span>} className="span-7 plate">
+                <dl className="kv-list">
+                  <dt>主机名</dt>
+                  <dd>{String(identity.hostname ?? c.hostname ?? "—")}</dd>
+                  <dt>型号</dt>
+                  <dd>{String(identity.model ?? "—")}</dd>
+                  <dt>软件版本</dt>
+                  <dd className="mono">{String(identity.software_version ?? "—")}</dd>
+                  {["comware_version", "vrp_version", "conplat_version", "software_release"].map((k) =>
+                    identity[k] ? (
+                      <Frag key={k}>
+                        <dt>{k.replace("_", " ")}</dt>
+                        <dd className="mono">{String(identity[k])}</dd>
+                      </Frag>
+                    ) : null,
+                  )}
+                  <dt>运行时长</dt>
+                  <dd>
+                    {String(identity.uptime ?? "—")} <span className="muted">（{uptimeShort(c.uptime_minutes)}）</span>
+                  </dd>
+                  <dt>主序列号</dt>
+                  <dd className="mono">{String(identity.serial_number ?? "—")}</dd>
+                </dl>
+              </Panel>
+              <Panel idx="09.B" title="资产登记" meta={<span>INVENTORY</span>} className="span-5">
+                <dl className="kv-list">
+                  <dt>设备编号</dt>
+                  <dd className="mono">{String(inv.id ?? c.device_id)}</dd>
+                  <dt>管理地址</dt>
+                  <dd className="mono">{String(inv.management_ip ?? "—")}</dd>
+                  <dt>站点</dt>
+                  <dd>{String(inv.site ?? "—")}</dd>
+                  <dt>类型 / 角色</dt>
+                  <dd>
+                    {typeLabel(String(inv.device_type ?? ""))} / {roleLabel(String(inv.role ?? ""))}
+                  </dd>
+                  <dt>启用</dt>
+                  <dd>{inv.enabled === false ? "否" : "是"}</dd>
+                  <dt>最近核验</dt>
+                  <dd className="mono">{String(inv.last_verified ?? "—")}</dd>
+                  <dt>备注</dt>
+                  <dd>{String(inv.notes || "—")}</dd>
+                </dl>
+              </Panel>
+              <SerialPanel identity={identity} />
             </div>
           </Section>
 
@@ -440,53 +442,42 @@ function StatusStrip({ pts, current, onPick }: { pts: DeviceTrendPayload["points
   );
 }
 
+function ClockUnreliableTag() {
+  return (
+    <span
+      tabIndex={0}
+      role="note"
+      className="ov-clk-tag"
+      aria-label="时钟不可靠（NTP 未对齐，不采信设备本地时间）"
+      title="时钟不可靠（NTP 未对齐，不采信设备本地时间）"
+      data-tip="时钟不可靠（NTP 未对齐，不采信设备本地时间）"
+    >
+      时钟不可靠
+    </span>
+  );
+}
+
 function SerialPanel({ identity }: { identity: Record<string, unknown> }) {
   const serials = (identity.serial_numbers as string[] | undefined) ?? [];
   const esns = (identity.esns as string[] | undefined) ?? [];
   if (!serials.length && !esns.length) return null;
   return (
-    <Panel idx="01.C" title="部件序列号" meta={<span>{serials.length + esns.length} 项</span>} className="span-12">
+    <Panel idx="09.C" title="部件序列号" meta={<span>{serials.length + esns.length} 项</span>} className="span-12">
       <div className="serials">
         {serials.map((sn, i) => (
           <span key={`s${i}`} className="serial">
             <span className="label">SN {String(i + 1).padStart(2, "0")}</span>
             <span className="mono">{sn}</span>
-            <Barcode text={sn} />
           </span>
         ))}
         {esns.map((sn, i) => (
           <span key={`e${i}`} className="serial">
             <span className="label">ESN {String(i + 1).padStart(2, "0")}</span>
             <span className="mono">{sn}</span>
-            <Barcode text={sn} />
           </span>
         ))}
       </div>
     </Panel>
-  );
-}
-
-/* Decorative barcode derived from the serial's characters (not a scannable code). */
-function Barcode({ text }: { text: string }) {
-  const bars = useMemo(() => {
-    const out: { x: number; w: number }[] = [];
-    let x = 0;
-    for (const ch of text) {
-      const v = ch.charCodeAt(0);
-      for (let b = 0; b < 3; b++) {
-        const w = ((v >> b) & 1) + 1;
-        if ((v + b) % 2 === 0) out.push({ x, w });
-        x += w + 1;
-      }
-    }
-    return { out, width: x };
-  }, [text]);
-  return (
-    <svg viewBox={`0 0 ${bars.width} 10`} preserveAspectRatio="none" height={14} width="100%" aria-hidden>
-      {bars.out.map((b, i) => (
-        <rect key={i} x={b.x} y={0} width={b.w} height={10} fill="currentColor" />
-      ))}
-    </svg>
   );
 }
 
@@ -498,7 +489,7 @@ function RiskBlock({ d }: { d: DevicePayload }) {
   const tr = an.trend;
   return (
     <div className="grid g-12">
-      <Panel idx="02.A" title="风险条目" meta={<span>{risks.length} 条 · 扣分 −{risks.reduce((a, r) => a + (r.deduction ?? 0), 0)}{typeof d.card.device_score === "number" ? ` · 设备分 ${d.card.device_score}` : ""}</span>} className="span-8" flush>
+      <Panel idx="01.A" title="风险条目" meta={<span>{risks.length} 条 · 扣分 −{risks.reduce((a, r) => a + (r.deduction ?? 0), 0)}{typeof d.card.device_score === "number" ? ` · 设备分 ${d.card.device_score}` : ""}</span>} className="span-8" flush>
         {risks.length ? (
           <div className="riskcards">
             {risks.map((r, i) => (
@@ -510,7 +501,7 @@ function RiskBlock({ d }: { d: DevicePayload }) {
         )}
       </Panel>
       <div className="span-4 col" style={{ gap: 14 }}>
-        <Panel idx="02.B" title="处置建议" meta={<span>RECOMMEND</span>}>
+        <Panel idx="01.B" title="处置建议" meta={<span>RECOMMEND</span>}>
           {an.recommendations?.length ? (
             <ol className="recs tight">
               {an.recommendations.map((r, i) => (
@@ -524,7 +515,7 @@ function RiskBlock({ d }: { d: DevicePayload }) {
             <span className="muted">无</span>
           )}
         </Panel>
-        <Panel idx="02.C" title="较前日" meta={<span>vs {tr?.previous_date ?? "—"}</span>}>
+        <Panel idx="01.C" title="较前日" meta={<span>vs {tr?.previous_date ?? "—"}</span>}>
           {tr?.available ? (
             <div className="col" style={{ gap: 6 }}>
               {(["new", "continuing", "resolved"] as const).map((k) => (
@@ -543,7 +534,7 @@ function RiskBlock({ d }: { d: DevicePayload }) {
           )}
         </Panel>
         {(an.parse_warnings?.length ?? 0) > 0 && (
-          <Panel idx="02.D" title="解析提示" meta={<Link to={link("/deck/risks")}>台账 →</Link>}>
+          <Panel idx="01.D" title="解析提示" meta={<Link to={link("/deck/risks")}>台账 →</Link>}>
             <div className="col" style={{ gap: 6 }}>
               {an.parse_warnings!.map((w, i) => (
                 <div key={i} className="note" data-s="parse_warning">
@@ -566,6 +557,7 @@ function RiskCard({ r }: { r: RiskRow }) {
         <Sev level={r.severity} />
         <b>{codeLabel(r.code)}</b>
         {r.trend && <span className="pill" data-s={r.trend}>{r.trend_label ?? TREND_LABEL[r.trend]}</span>}
+        {r.clock_unreliable && <ClockUnreliableTag />}
         <span className="grow" />
         {r.consecutive_days !== undefined && <span className="mono muted">{r.age_label ?? `${r.consecutive_days} 天`}</span>}
         {r.deduction !== undefined && <span className="mono">−{r.deduction}</span>}
@@ -597,28 +589,46 @@ function EnvBlock({ d }: { d: DevicePayload }) {
   const power = env.power?.items ?? [];
   const fans = env.fans?.items ?? [];
   const temps = env.temperature?.items ?? [];
+
+  const powerFaultRisks = (d.analysis.risks ?? []).filter((r) => r.code === "env_power_fault");
+  const powerFaultSev = [...powerFaultRisks].sort((x, y) => severityRank(x.severity) - severityRank(y.severity))[0]?.severity;
+  const powerFaultColor = powerFaultSev ? SEV_COLOR[powerFaultSev.toUpperCase()] : undefined;
+
+  const tempSummary = d.card.temperature;
+  const tTone = tempTone(tempSummary);
+  const tColor = tTone ? TEMP_TONE_VAR[tTone] : undefined;
+  const headroomPct = typeof tempSummary?.headroom_ratio === "number" ? Math.round(tempSummary.headroom_ratio * 100) : null;
+  const hottest = tempSummary?.hottest ?? null;
+
   return (
     <div className="col" style={{ gap: 14 }}>
       <div className="grid g-12">
-        <Panel idx="04.A" title="电源模块" meta={<span>在位 {env.power?.present ?? "—"} · 供电 {env.power?.supplying ?? "—"} · 槽位 {env.power?.count ?? "—"}</span>} className="span-6">
+        <Panel idx="02.A" title="电源模块" meta={<span>供电 {env.power?.supplying ?? d.card.power?.supplying ?? "—"} / 在位 {env.power?.present ?? d.card.power?.present ?? "—"} / 槽位 {env.power?.count ?? d.card.power?.count ?? "—"}</span>} className="span-6">
           {power.length ? (
             <div className="modules">
-              {power.map((p, i) => (
-                <div key={i} className="module" data-s={stateTone(p.state, p.online)}>
-                  <span className="label">{p.chassis !== null && p.chassis !== undefined ? `CH${p.chassis} · ` : ""}{p.id}</span>
-                  <b>{p.state ?? "—"}</b>
-                  <span className="mono muted">
-                    {p.online ?? ""} {p.mode && p.mode !== "-" ? `· ${p.mode}` : ""} {p.role ? `· ${p.role}` : ""}
-                  </span>
-                </div>
-              ))}
+              {power.map((p, i) => {
+                const isFaultRow = Boolean(powerFaultColor) && /fault|fail|abnormal/i.test(String(p.state ?? ""));
+                return (
+                  <div
+                    key={i}
+                    className="module module-neutral"
+                    style={isFaultRow ? { borderTopColor: powerFaultColor } : undefined}
+                  >
+                    <span className="label">{p.chassis !== null && p.chassis !== undefined ? `CH${p.chassis} · ` : ""}{p.id}</span>
+                    <b>{p.state ?? "—"}</b>
+                    <span className="mono muted">
+                      {p.online ?? ""} {p.mode && p.mode !== "-" ? `· ${p.mode}` : ""} {p.role ? `· ${p.role}` : ""}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <Empty title="NO PSU ROWS" />
           )}
           <Inputs inputs={env.inputs ? { power: env.inputs.power ?? [] } : undefined} />
         </Panel>
-        <Panel idx="04.B" title="风扇" meta={<span>在位 {env.fans?.present ?? "—"} · 槽位 {env.fans?.count ?? "—"}</span>} className="span-6">
+        <Panel idx="02.B" title="风扇" meta={<span>在位 {env.fans?.present ?? "—"} · 槽位 {env.fans?.count ?? "—"}</span>} className="span-6">
           {fans.length ? (
             <div className="modules">
               {fans.map((f, i) => (
@@ -638,7 +648,35 @@ function EnvBlock({ d }: { d: DevicePayload }) {
           <Inputs inputs={env.inputs ? { fans: env.inputs.fans ?? [] } : undefined} />
         </Panel>
       </div>
-      <Panel idx="04.C" title="温度传感器" meta={<span>{env.temperature?.count ?? temps.length} 个 · 最高 {num(env.temperature?.max_c)}°C · 异常 {env.temperature?.abnormal ?? 0}</span>}>
+      <Panel
+        idx="02.C"
+        title="温度传感器"
+        meta={
+          <span>
+            {env.temperature?.count ?? temps.length} 个 · 最高 {num(env.temperature?.max_c)}°C · 异常 {env.temperature?.abnormal ?? 0} ·{" "}
+            {headroomPct !== null ? `热裕度 ${headroomPct}%` : "温度上限未标"}
+          </span>
+        }
+      >
+        <div className="dev-temp-summary mono">
+          <span>
+            <span className="label">热裕度</span>{" "}
+            <b style={tColor ? { color: tColor } : undefined}>{headroomPct !== null ? `${headroomPct}%` : "温度上限未标"}</b>
+          </span>
+          <span>
+            <span className="label">最热点</span>{" "}
+            {hottest ? (
+              <span>
+                {hottest.chassis !== null && hottest.chassis !== undefined ? `CH${hottest.chassis} ` : ""}
+                {hottest.slot !== null && hottest.slot !== undefined ? `槽 ${hottest.slot} · ` : ""}
+                {hottest.sensor ?? "传感器"} · {num(hottest.current_c)}°C /{" "}
+                {typeof hottest.upper_c === "number" ? `${num(hottest.upper_c)}°C` : "温度上限未标"}
+              </span>
+            ) : (
+              <span className="muted">温度上限未标</span>
+            )}
+          </span>
+        </div>
         {temps.length ? <Thermals items={temps} /> : <Empty title="NO SENSOR ROWS" />}
         <Inputs inputs={env.inputs ? { temperature: env.inputs.temperature ?? [] } : undefined} />
       </Panel>
@@ -668,7 +706,12 @@ function Thermals({ items }: { items: TempItem[] }) {
                   </div>
                   <div>{t.sensor}</div>
                   <div className="row"><span>当前</span><b className="num">{num(cur)}°C</b></div>
-                  <div className="row"><span>下限 / 上限</span><b className="num">{num(t.lower_c)} / {num(t.upper_c)}°C</b></div>
+                  <div className="row">
+                    <span>下限 / 上限</span>
+                    <b className="num">
+                      {num(t.lower_c)} / {t.upper_c !== null && t.upper_c !== undefined ? `${num(t.upper_c)}°C` : "温度上限未标"}
+                    </b>
+                  </div>
                   <div className="row"><span>状态</span><b>{t.status ?? "—"}</b></div>
                 </div>,
               )
@@ -698,6 +741,16 @@ function ifRest(name: string | undefined, line: string | undefined): string {
   return name && text.startsWith(name) ? text.slice(name.length).trim() : text;
 }
 
+function renderErrVal(v: number | null | undefined) {
+  if (v === null || v === undefined) return <span className="muted">—（未上报）</span>;
+  if (v === 0) return <span className="num">0</span>;
+  return (
+    <span className="ov-err" title="物理端口原始误码计数，仅作遥测提示，不定 P 级、不扣分">
+      {num(v)}
+    </span>
+  );
+}
+
 function IfBlock({ d }: { d: DevicePayload }) {
   const [filter, setFilter] = useState("all");
   const t = d.interfaces?.totals;
@@ -705,7 +758,7 @@ function IfBlock({ d }: { d: DevicePayload }) {
   const sample = d.interfaces.sample.filter((r) => filter === "all" || r.state === filter);
   return (
     <div className="grid g-12">
-      <Panel idx="05.A" title="接口概况" meta={<span>TOTAL {t.total}</span>} className="span-4">
+      <Panel idx="04.A" title="接口概况" meta={<span>TOTAL {t.total}</span>} className="span-4">
         <div className="row" style={{ gap: 18, alignItems: "center" }}>
           <Ring
             size={130}
@@ -732,14 +785,17 @@ function IfBlock({ d }: { d: DevicePayload }) {
             <dt>OTHER</dt>
             <dd className="num">{t.other}</dd>
             <dt>IN ERR</dt>
-            <dd className="num">{t.error_in_sum === null || t.error_in_sum === undefined ? "—" : num(t.error_in_sum)}</dd>
+            <dd>{renderErrVal(t.error_in_sum)}</dd>
             <dt>OUT ERR</dt>
-            <dd className="num">{t.error_out_sum === null || t.error_out_sum === undefined ? "—" : num(t.error_out_sum)}</dd>
+            <dd>{renderErrVal(t.error_out_sum)}</dd>
           </dl>
+        </div>
+        <div className="dev-if-note muted">
+          端口误码为原始物理计数，仅作遥测提示，不定 P 级、不扣分
         </div>
       </Panel>
       <Panel
-        idx="05.B"
+        idx="04.B"
         title="接口样本"
         meta={
           <Seg<string>
@@ -798,13 +854,33 @@ function LogBlock({ d }: { d: DevicePayload }) {
   if (!al) return <Empty title="NO ALARM DATA" />;
   const events = al.events.filter((e) => !q || e.toLowerCase().includes(q.toLowerCase()));
   const lines = d.analysis.alarm_lines ?? [];
+  const hasParseWarn = Boolean(d.card.parse_warning || (d.analysis.parse_warnings?.length ?? 0) > 0);
+  const alarmUnconfirmed =
+    al.outcome === "unevaluated" ||
+    (hasParseWarn && (al.active_count === null || al.active_count === undefined));
+  const countText = al.active_count === null || al.active_count === undefined ? "未评估" : `${al.active_count} 条`;
+
   return (
     <div className="grid g-12">
-      <Panel idx="06.A" title="活跃告警" meta={<span>{al.active_count ?? 0} 条 · 最高 {al.max_severity ?? "—"}{al.outcome ? ` · ${al.outcome}` : ""}</span>} className="span-6" flush>
-        {al.outcome === "unevaluated" && (
+      <Panel
+        idx="05.A"
+        title="活跃告警"
+        meta={
+          <span className="row" style={{ gap: 6 }}>
+            {alarmUnconfirmed && <span className="pill" data-s="parse_warning">未评估 / 待核</span>}
+            <span>
+              {countText} · 最高 {al.max_severity ?? "—"}
+              {al.outcome ? ` · ${al.outcome}` : ""}
+            </span>
+          </span>
+        }
+        className="span-6"
+        flush
+      >
+        {alarmUnconfirmed && (
           <div className="note" data-s="parse_warning" style={{ margin: 12 }}>
-            <b>未评估</b>
-            <span>告警命令没有取得有效告警表（已确认不支持、执行失败或输出无法解析，原因见解析提示），活跃告警状态未评估，不得当作正常。</span>
+            <b>未评估 / 待核</b>
+            <span>告警命令未取得有效告警表或存在解析异常导致活跃告警数缺失（原因见解析提示），活跃告警状态未评估，不得当作正常。</span>
           </div>
         )}
         {al.active_sample.length ? (
@@ -813,6 +889,8 @@ function LogBlock({ d }: { d: DevicePayload }) {
               <div key={i}>{l}</div>
             ))}
           </div>
+        ) : alarmUnconfirmed ? (
+          <Empty title="未评估 / 待核" hint="活跃告警状态未确认，不得视为正常" />
         ) : (
           <Empty title="NO ACTIVE ALARM" />
         )}
@@ -824,7 +902,7 @@ function LogBlock({ d }: { d: DevicePayload }) {
           <span>FILTER <b className="mono">{al.time_filter ?? "—"}</b></span>
         </div>
       </Panel>
-      <Panel idx="06.B" title="拂晓简报告警判读" meta={<span>{lines.length} 条 alarm_lines</span>} className="span-6" flush>
+      <Panel idx="05.B" title="拂晓简报告警判读" meta={<span>{lines.length} 条 alarm_lines</span>} className="span-6" flush>
         {lines.length ? (
           <div className="col" style={{ gap: 0, maxHeight: 340, overflow: "auto" }}>
             {lines.map((r, i) => (
@@ -842,9 +920,14 @@ function LogBlock({ d }: { d: DevicePayload }) {
         )}
       </Panel>
       <Panel
-        idx="06.C"
+        idx="05.C"
         title="近期日志"
-        meta={<input className="field" style={{ height: 24, width: 200 }} placeholder="过滤日志…" value={q} onChange={(e) => setQ(e.target.value)} />}
+        meta={
+          <span className="row" style={{ gap: 8 }}>
+            {d.card.clock_unreliable && <ClockUnreliableTag />}
+            <input className="field" style={{ height: 24, width: 200 }} placeholder="过滤日志…" value={q} onChange={(e) => setQ(e.target.value)} />
+          </span>
+        }
         className="span-12"
         flush
       >
@@ -877,14 +960,14 @@ function StackBlock({ d }: { d: DevicePayload }) {
   const members = st?.members ?? [];
   if (!st || (!st.stack_type && !members.length)) {
     return (
-      <Panel idx="08.A" title="堆叠 / 高可用" meta={<span>STANDALONE</span>}>
+      <Panel idx="07.A" title="堆叠 / 高可用" meta={<span>STANDALONE</span>}>
         <Empty title="单机" hint="未发现堆叠、CSS、IRF 或 HA 成员" />
       </Panel>
     );
   }
   const keys = [...new Set(members.flatMap((m) => Object.keys(m)))];
   return (
-    <Panel idx="08.A" title={`${String(st.stack_type ?? "").toUpperCase()} 成员`} meta={<span>来源 {st.raw_source ?? "—"} · {members.length} 成员</span>}>
+    <Panel idx="07.A" title={`${String(st.stack_type ?? "").toUpperCase()} 成员`} meta={<span>来源 {st.raw_source ?? "—"} · {members.length} 成员</span>}>
       <div className="members">
         {members.map((m, i) => (
           <div key={i} className="member" data-role={String(m.role ?? "").toLowerCase()}>

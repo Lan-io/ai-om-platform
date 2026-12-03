@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, useResource } from "../api/client";
 import type { TimelinePayload } from "../api/types";
 import { Columns, LineChart } from "../components/charts/Charts";
@@ -10,9 +11,24 @@ import { num } from "../lib/format";
 import { STATUS_LABEL, STATUS_ORDER } from "../lib/status";
 import { useDeck } from "../state";
 
+const VALID_DAYS = [14, 30, 60, 90] as const;
+const DEFAULT_DAYS = 30;
+
 export default function Timeline() {
   const { date, setDate } = useDeck();
-  const [days, setDays] = useState(30);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const parsedDays = Number(searchParams.get("days"));
+  const days = (VALID_DAYS as readonly number[]).includes(parsedDays) ? parsedDays : DEFAULT_DAYS;
+  const setParam = useCallback(
+    (key: string, value: string, fallback = "") => {
+      const next = new URLSearchParams(searchParams);
+      if (!value || value === fallback) next.delete(key);
+      else next.set(key, value);
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
+  const setDays = useCallback((n: number) => setParam("days", String(n), String(DEFAULT_DAYS)), [setParam]);
   const tl = useResource<TimelinePayload>(api.timeline(date, days));
   const data = tl.data;
   const s = data?.series ?? [];
@@ -39,7 +55,7 @@ export default function Timeline() {
         <div className="page">
           <PageHead code={`03 / TIMELINE · ${dates[0]} → ${data.end}`} title="历史时间线" sub={<span className="mono">CLICK ANY POINT → THAT DAY</span>}>
             <Seg<number>
-              options={[14, 30, 60, 90].map((n) => ({ key: n, label: `${n} 天` }))}
+              options={VALID_DAYS.map((n) => ({ key: n, label: `${n} 天` }))}
               value={days}
               onChange={setDays}
             />
@@ -52,6 +68,23 @@ export default function Timeline() {
             <Kpi label="采集失败设备日" value={num(withA.reduce((a, p) => a + (p.counts?.fail_devices ?? 0), 0))} sub="fail_devices 求和" />
           </div>
 
+          <SecHead idx="01" title="设备 × 日期 状态矩阵" en="STATUS MATRIX">
+            <div className="legend">
+              {STATUS_ORDER.map((st) => (
+                <span key={st}>
+                  <i className="sq" style={{ background: STATUS_COLOR[st] }} />
+                  {STATUS_LABEL[st]}
+                </span>
+              ))}
+            </div>
+          </SecHead>
+          <section className="panel">
+            <div className="panel-bd">
+              <StatusMatrix matrix={data.matrix} current={date} compact={days > 30} />
+            </div>
+          </section>
+
+          <SecHead idx="02" title="历史趋势" en="METRICS" />
           <div className="grid g-12">
             <Panel idx="T1" title="健康设备率" meta={<span>无 P0–P2 设备占比</span>} className="span-6">
               <LineChart dates={dates} height={210} yMax={100} unit="%" marker={date} onPick={setDate} series={[{ key: "h", label: "健康设备率", color: "var(--ink)", values: s.map((p) => p.healthy_rate ?? null), area: true }]} />
@@ -64,7 +97,7 @@ export default function Timeline() {
                 onPick={setDate}
                 unit=" 台"
                 series={[
-                  { key: "risk", label: "风险设备", color: "var(--st-warning)", values: s.map((p) => (p.has_analysis ? p.counts?.risk_devices ?? 0 : null)) },
+                  { key: "risk", label: "已巡检风险设备", color: "var(--st-warning)", values: s.map((p) => (p.has_analysis ? p.counts?.risk_devices ?? 0 : null)) },
                   { key: "alarm", label: "告警设备", color: "var(--ink)", values: s.map((p) => (p.has_analysis ? p.counts?.alarm_devices ?? 0 : null)), dashed: true },
                   { key: "pw", label: "解析待确认", color: "var(--st-parse)", values: s.map((p) => (p.has_analysis ? p.counts?.parse_warning_devices ?? 0 : null)) },
                 ]}
@@ -128,22 +161,6 @@ export default function Timeline() {
               />
             </Panel>
           </div>
-
-          <SecHead idx="01" title="设备 × 日期 状态矩阵" en="STATUS MATRIX">
-            <div className="legend">
-              {STATUS_ORDER.map((st) => (
-                <span key={st}>
-                  <i className="sq" style={{ background: STATUS_COLOR[st] }} />
-                  {STATUS_LABEL[st]}
-                </span>
-              ))}
-            </div>
-          </SecHead>
-          <section className="panel">
-            <div className="panel-bd">
-              <StatusMatrix matrix={data.matrix} current={date} compact={days > 30} />
-            </div>
-          </section>
         </div>
       )}
     </Shell>

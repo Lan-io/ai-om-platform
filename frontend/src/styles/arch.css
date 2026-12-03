@@ -3,6 +3,20 @@
    Blueprint map: SVG nodes and edges; packets move on one rAF loop.
    ================================================================ */
 
+.arch-page {
+  padding-top: 14px;
+  padding-bottom: 24px;
+  gap: 12px;
+}
+
+.arch-page .page-hd {
+  padding-bottom: 10px;
+}
+
+.arch-page .page-hd h1 {
+  font-size: 26px;
+}
+
 .arch-principle {
   display: inline-flex;
   align-items: center;
@@ -59,7 +73,7 @@
 
 .arch-phasebar {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) auto;
+  grid-template-columns: 210px minmax(0, 1fr) auto;
   align-items: stretch;
   border-bottom: 1px solid var(--line);
 }
@@ -68,8 +82,8 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
-  padding: 12px 18px;
+  gap: 1px;
+  padding: 8px 14px;
   border-right: 1px solid var(--line);
   background: var(--invert-bg);
   color: var(--invert-ink);
@@ -80,7 +94,7 @@
 }
 
 .arch-clock-v {
-  font-size: 40px;
+  font-size: clamp(24px, 2.2vw, 34px);
   line-height: 1;
   color: var(--signal);
   animation: clock-flip 0.45s var(--ease);
@@ -122,8 +136,8 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 3px;
-  padding: 10px 14px;
+  gap: 2px;
+  padding: 7px 10px;
   text-align: left;
   color: var(--ink-3);
   overflow: hidden;
@@ -137,7 +151,7 @@
 
 .arch-phases button .num {
   font-family: var(--font-num);
-  font-size: 17px;
+  font-size: 15px;
   color: inherit;
 }
 
@@ -202,15 +216,18 @@
 /* ---------------------------------------------------------------- map */
 
 .arch-scroll {
+  display: flex;
+  justify-content: center;
   overflow-x: auto;
   overflow-y: hidden;
 }
 
 .arch-map {
   display: block;
-  width: 100%;
-  min-width: 980px;
-  height: auto;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 1440 / 680;
+  height: clamp(340px, calc(100vh - 360px), 660px);
   font-family: var(--font-mono);
   user-select: none;
 }
@@ -484,7 +501,7 @@
 }
 
 .arch-detail > * {
-  padding: 16px 20px;
+  padding: 12px 18px;
 }
 
 .ad-id {
@@ -502,7 +519,7 @@
 
 .ad-id h3 {
   margin: 2px 0 4px;
-  font-size: 26px;
+  font-size: 22px;
   line-height: 1.1;
 }
 
@@ -517,14 +534,14 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 10px;
+  gap: 6px;
   border-right: 1px solid var(--line);
 }
 
 .ad-role p {
   margin: 0;
-  font-size: 13.5px;
-  line-height: 1.65;
+  font-size: 13px;
+  line-height: 1.5;
   color: var(--ink);
 }
 
@@ -547,7 +564,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   align-content: center;
-  gap: 12px 18px;
+  gap: 8px 16px;
 }
 
 .ad-facts div {
@@ -561,7 +578,7 @@
 .ad-facts dd {
   margin: 0;
   font-family: var(--font-num);
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 500;
   line-height: 1.1;
   color: var(--ink);
@@ -596,6 +613,18 @@
 }
 
 @media (max-width: 900px) {
+  .arch-scroll {
+    display: block;
+  }
+
+  .arch-map {
+    width: 980px;
+    min-width: 980px;
+    max-width: none;
+    height: auto;
+    aspect-ratio: auto;
+  }
+
   .arch-phases {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

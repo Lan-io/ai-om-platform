@@ -664,7 +664,7 @@ function Body({
       </div>
 
       <OverviewBoard
-        cards={fleet.devices}
+        cards={filteredCards}
         role={activeRole}
         hasAnalysis={a !== null}
         inspectId={inspectId}
