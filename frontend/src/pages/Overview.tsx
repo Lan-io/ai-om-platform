@@ -1,18 +1,19 @@
-import { useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, useResource } from "../api/client";
-import type { FleetPayload, RiskRow, TimelinePayload } from "../api/types";
-import { Columns, Gauge, HBars, LineChart, StackBar } from "../components/charts/Charts";
-import { TileBoard } from "../components/Fleetviz";
+import type { DayRow, DeviceCard, FleetPayload, RiskRow, TimelinePayload } from "../api/types";
+import { Columns, HBars, LineChart } from "../components/charts/Charts";
+import { OverviewBoard } from "../components/Fleetviz";
 import { Shell } from "../components/Shell";
-import { CellBar, Empty, ErrorNote, Kpi, Loader, MiniMeters, MiniStack, PageHead, Panel, SecHead, Sev, StatusPill, loadTone } from "../components/ui";
-import { OUTCOME_COLOR, SEV_COLOR, STATUS_COLOR, fleetTotals } from "../lib/fleet";
-import { bytes, devNo, duration, num, pct, signed, timeOf, weekday } from "../lib/format";
-import { DAY_RISK_LABEL, STATUS_LABEL, STATUS_ORDER, asStatus, codeLabel, dayRiskTone } from "../lib/status";
+import { CellBar, Empty, ErrorNote, Kpi, Loader, MiniMeters, MiniStack, Panel, Seg, Sev, loadTone } from "../components/ui";
+import { nightlyChain } from "../lib/chain";
+import { SEV_COLOR, STATUS_COLOR, fleetTotals, riskDeviceCount } from "../lib/fleet";
+import { bytes, duration, num, pct, signed, timeOf, weekday } from "../lib/format";
+import { DAY_RISK_LABEL, STATUS_LABEL, STATUS_ORDER, asStatus, codeLabel, dayRiskTone, roleLabel, severityRank, statusRank } from "../lib/status";
 import { useDeck } from "../state";
 
 export default function Overview() {
-  const { date, link, setDate } = useDeck();
+  const { date, days, dayRow, link, setDate } = useDeck();
   const fleet = useResource<FleetPayload>(api.fleet(date));
   const timeline = useResource<TimelinePayload>(api.timeline(date, 30));
   const navigate = useNavigate();
@@ -24,7 +25,16 @@ export default function Overview() {
       ) : !fleet.data ? (
         <Loader />
       ) : (
-        <Body fleet={fleet.data} timeline={timeline.data} date={date} link={link} setDate={setDate} navigate={navigate} />
+        <Body
+          fleet={fleet.data}
+          timeline={timeline.data}
+          date={date}
+          days={days}
+          dayRow={dayRow}
+          link={link}
+          setDate={setDate}
+          navigate={navigate}
+        />
       )}
     </Shell>
   );
@@ -34,6 +44,8 @@ function Body({
   fleet,
   timeline,
   date,
+  days,
+  dayRow,
   link,
   setDate,
   navigate,
@@ -41,12 +53,20 @@ function Body({
   fleet: FleetPayload;
   timeline: TimelinePayload | null;
   date: string;
+  days: DayRow[];
+  dayRow: DayRow | undefined;
   link: (p: string, d?: string) => string;
   setDate: (d: string) => void;
   navigate: (to: string) => void;
 }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [deltaMetric, setDeltaMetric] = useState<"cpu" | "mem">("cpu");
+
   const a = fleet.analysis;
   const t = useMemo(() => fleetTotals(fleet), [fleet]);
+  const riskDevCount = useMemo(() => riskDeviceCount(fleet), [fleet]);
+  const deviceMap = useMemo(() => new Map(fleet.devices.map((d) => [d.device_id, d])), [fleet.devices]);
+
   const series = timeline?.series ?? [];
   const dates = series.map((s) => s.date);
   const rate = a?.healthy_rate ?? null;
@@ -54,299 +74,785 @@ function Body({
   const healthDelta = rate !== null && prevRate !== null ? rate - prevRate : null;
   const inspectedN = a?.inspected_count ?? fleet.day.counts.inspected ?? null;
   const healthyN = a?.healthy_devices ?? null;
-  const tone = dayRiskTone(a?.risk_level);
-  const toneVar = { critical: "var(--st-critical)", high: "var(--st-warning)", medium: "var(--st-medium)", low: "var(--st-healthy)", none: "var(--ink)" }[tone] ?? "var(--ink)";
+  const rateTone =
+    rate === null
+      ? "var(--ink-3)"
+      : rate >= 90
+        ? "var(--st-healthy)"
+        : rate >= 70
+          ? "var(--st-medium)"
+          : "var(--st-warning)";
+  const dayTone = dayRiskTone(a?.risk_level);
+  const ledeTone =
+    dayTone === "critical" || dayTone === "high"
+      ? "warn"
+      : dayTone === "medium"
+        ? "warn"
+        : "";
+
   const c = a?.counts ?? {};
   const sev: Record<string, number> = {};
   (a?.charts?.severity ?? []).forEach((s) => (sev[s.key] = s.value ?? 0));
   const noData = !fleet.day.data_present && !fleet.day.reports_present;
 
+  // Validate ?role= against actual roles present in this fleet.
+  const rawRole = searchParams.get("role");
+  const validRoleKeys = new Set(t.roleCounts.map(([r]) => r));
+  const activeRole = rawRole && validRoleKeys.has(rawRole) ? rawRole : "all";
+  const setRole = (next: string) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === "all") {
+      nextParams.delete("role");
+    } else {
+      nextParams.set("role", next);
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
+
   if (noData) {
     return (
       <div className="page">
-        <PageHead code={`00 / OVERVIEW · ${date}`} title="全网态势" sub="该日没有 data/ 或 reports/ 落盘数据" />
+        <header className="ov-head">
+          <div>
+            <div className="ov-kicker mono">
+              <b>00 / 总览</b> · {date} {weekday(date)} · 规则引擎 · 只读
+            </div>
+            <h1>全网态势</h1>
+          </div>
+        </header>
         <Empty title="NO DATA FOR THIS DAY" hint="用顶部日期选择器切换到有巡检数据的日期" />
       </div>
     );
   }
 
+  const totalDevs = fleet.day.counts.inventory_total ?? fleet.devices.length;
+  const inspectedCount = a ? (a.inspected_count ?? fleet.day.counts.inspected ?? 0) : (fleet.day.counts.inspected ?? fleet.day.counts.attempted ?? 0);
+  const failedCount = a?.counts?.fail_devices ?? fleet.day.counts.failed ?? t.statusCounts.collect_failed ?? 0;
+  const notRunCount = fleet.day.counts.not_run ?? t.statusCounts.not_run ?? 0;
+  const collectedOk = fleet.devices.filter((d) => d.data_present && d.status !== "collect_failed").length;
+
+  // Previous day for no-report shortcut CTA
+  const prevAvailableDay = days.find((d) => d.date < date && (d.has_analysis || d.data_present))?.date ?? null;
+
+  // 4-stop nightly patrol track
+  const stages = nightlyChain(fleet, dayRow);
+  const lastDone = stages.reduce((acc, s, i) => (s.done ? i : acc), -1);
+  const hasCollectionData = Boolean(fleet.day.data_present || fleet.runs.basic || fleet.runs.standard);
+  const reportMissed = hasCollectionData && a === null;
+  const trackLabel = (key: string, name: string) => (key === "registry" ? "登记表 · 索引" : name);
+  const trackResult = (s: ReturnType<typeof nightlyChain>[number]) => {
+    if (s.key === "basic" || s.key === "standard") {
+      return s.done ? (s.ratio ?? s.actual ?? "完成") : "未运行";
+    }
+    if (s.key === "report") {
+      if (s.done) return s.actual ? `${s.actual} 生成` : "已生成";
+      return reportMissed ? "未生成" : "等待采集";
+    }
+    return s.note ?? (s.done ? "OK" : a === null ? "等待简报" : "未生成");
+  };
+
+  // Enrich and sort risks for "今日需处理"
+  const continuingDays = new Map<string, number>();
+  for (const row of a?.trend?.continuing ?? []) {
+    if (row.device_id && row.code && typeof row.consecutive_days === "number") {
+      continuingDays.set(`${row.device_id}::${row.code}`, row.consecutive_days);
+    }
+  }
+  const allRisks = [...(a?.risks ?? [])].sort((x, y) => {
+    const sr = severityRank(x.severity) - severityRank(y.severity);
+    if (sr !== 0) return sr;
+    const xn = x.trend === "new" ? 0 : 1;
+    const yn = y.trend === "new" ? 0 : 1;
+    if (xn !== yn) return xn - yn;
+    const xd = x.consecutive_days ?? continuingDays.get(`${x.device_id}::${x.code ?? ""}`) ?? 0;
+    const yd = y.consecutive_days ?? continuingDays.get(`${y.device_id}::${y.code ?? ""}`) ?? 0;
+    if (xd !== yd) return yd - xd;
+    return x.device_id.localeCompare(y.device_id);
+  });
+  const p02Risks = allRisks.filter((r) => ["P0", "P1", "P2"].includes((r.severity ?? "").toUpperCase()));
+  const p3Risks = allRisks.filter((r) => (r.severity ?? "").toUpperCase() === "P3");
+  const primaryTodo = p02Risks.slice(0, 5);
+  const fillerTodo = p02Risks.length > 0 ? p3Risks.slice(0, Math.max(0, 4 - primaryTodo.length)) : [];
+  const calmP3 = p02Risks.length === 0 ? p3Risks.slice(0, 3) : [];
+  const trendCounts = a?.trend?.available ? a.trend.counts : undefined;
+
+  // 30-day sparkline points (strict null for missing-report days)
+  const sparkPts = series.map((s) => (typeof s.healthy_rate === "number" ? s.healthy_rate : null));
+  const sparkNums = sparkPts.filter((v): v is number => v !== null);
+  const sparkLo = sparkNums.length ? Math.max(0, Math.min(70, Math.floor(Math.min(...sparkNums) / 10) * 10 - 10)) : 40;
+  const sparkSy = (v: number) => 56 - ((v - sparkLo) / (100 - sparkLo || 1)) * 52 - 2;
+  const sparkPath = buildSparkPath(sparkPts, 292, sparkSy, 4);
+  const markerIdx = dates.indexOf(date);
+  const dotIdx: number =
+    markerIdx >= 0 && sparkPts[markerIdx] !== null
+      ? markerIdx
+      : sparkPts.reduce<number>((acc, v, i) => (v !== null ? i : acc), -1);
+
+  // Fleet matrix status distribution (non-zero in STATUS_ORDER)
+  const statusEntries = STATUS_ORDER.map((s) => [s, t.statusCounts[s] ?? 0] as const).filter(([, n]) => n > 0);
+  const registrationWithheld = dayRow?.withheld_exports?.includes("registration.xlsx") ?? false;
+
+  // Resource delta rows (CPU Δ or MEM Δ)
+  const resourceRows = [...(a?.trend?.resources ?? [])]
+    .filter((r) => (deltaMetric === "cpu" ? typeof r.cpu_delta === "number" : typeof r.memory_delta === "number"))
+    .sort((x, y) => {
+      const xd = Math.abs((deltaMetric === "cpu" ? x.cpu_delta : x.memory_delta) ?? 0);
+      const yd = Math.abs((deltaMetric === "cpu" ? y.cpu_delta : y.memory_delta) ?? 0);
+      return yd - xd;
+    })
+    .slice(0, 6);
+  const maxResourceDelta = Math.max(
+    10,
+    ...resourceRows.map((r) => Math.abs((deltaMetric === "cpu" ? r.cpu_delta : r.memory_delta) ?? 0)),
+  );
+
+  const hottestCard = t.headroomHot ?? t.tempHot;
+  const hottestHeadroom = hottestCard?.temperature?.headroom_ratio;
+  const continuingRows = a?.trend?.continuing ?? [];
+
   return (
     <div className="page">
-      <PageHead
-        code={`00 / OVERVIEW · ${date} ${weekday(date)}`}
-        title="全网态势"
-        sub={
-          <span className="mono">
-            {a ? `REPORT ${timeOf(a.generated_at)} · RULE ENGINE · READ-ONLY` : "NO ANALYSIS · 仅展示采集落盘数据"}
-          </span>
-        }
-      >
-        <StatusPill status={fleet.day.day_status} solid />
-        {a?.risk_level && (
-          <span className="pill solid" data-s={a.risk_level}>
-            风险等级 {DAY_RISK_LABEL[a.risk_level] ?? a.risk_level}
-          </span>
-        )}
-      </PageHead>
-
-      <section className="brief" aria-label="今日结论">
-        <div className="brief-copy">
-          <div className="brief-kicker mono">
-            <span className="brief-dot" aria-hidden />
-            DAILY BRIEF · {date} {weekday(date)}
+      {/* Page Head + 4-stop nightly track */}
+      <header className="ov-head">
+        <div>
+          <div className="ov-kicker mono">
+            <b>00 / 总览</b> · {date} {weekday(date)} · 规则引擎 · 只读
           </div>
-          <Brief fleet={fleet} healthDelta={healthDelta} />
-          <div className="brief-cta">
-            <Link className="btn ink" to={link("/deck/risks")}>
-              查看风险台账 →
-            </Link>
-            <a className="btn" href="#fleet-board">
-              设备矩阵 ↓
-            </a>
-            <span className="brief-src mono">规则引擎 · 不调用模型 · 只读</span>
-          </div>
+          <h1>全网态势</h1>
         </div>
-        <div className="brief-gauge">
-          <Gauge
-            value={rate}
-            unit="%"
-            label="HEALTHY DEVICES"
-            tone={toneVar}
-            sub={healthyN !== null && inspectedN ? `${healthyN}/${inspectedN} 台无 P0–P2 风险` : undefined}
+        <Link to={link("/deck/ops")} className="ov-track" aria-label="夜间流水线，查看采集作业">
+          <span
+            className="ov-done-line"
+            style={{ width: lastDone > 0 ? `calc(${lastDone} * 25%)` : "0" }}
+            aria-hidden="true"
           />
-          <div className="gauge-foot">
-            <div>
-              <span className="label">较前日</span>
-              <b className="num" style={{ color: healthDelta === null ? undefined : healthDelta < 0 ? "var(--st-critical)" : "var(--st-healthy)" }}>
-                {healthDelta === null ? "—" : `${signed(healthDelta, 0)} pt`}
-              </b>
-            </div>
-            <div>
-              <span className="label">P0–P2 设备</span>
-              <b className="num">{healthyN !== null && inspectedN !== null ? inspectedN - healthyN : "—"}</b>
-            </div>
-            <div>
-              <span className="label">风险条目</span>
-              <b className="num">{a?.risks?.length ?? "—"}</b>
-            </div>
-          </div>
-        </div>
-      </section>
+          {stages.map((s, i) => {
+            const missed = s.key === "report" && reportMissed;
+            const cls = missed ? "miss" : i === lastDone ? "light" : s.done ? "done" : "";
+            return (
+              <div key={s.key} className={`ov-stop ${cls}`}>
+                <i aria-hidden="true" />
+                <span className="t">{s.at}</span>
+                <span className="n">{trackLabel(s.key, s.name)}</span>
+                <span className="r">{trackResult(s)}</span>
+              </div>
+            );
+          })}
+        </Link>
+      </header>
 
-      <div className="grid g-12">
-        <div className="span-12 col" style={{ gap: 14 }}>
-          <div className="kpis kpis-instr">
-            <Kpi
-              label="巡检覆盖 COVERAGE"
-              value={fleet.day.counts.inspected ?? "—"}
-              unit={`/${fleet.day.counts.inventory_total ?? "—"}`}
-              to={link("/deck/fleet")}
-              viz={
-                <CellBar
-                  title="每格一台设备，颜色为当日状态"
-                  cells={fleet.devices.map((d) => ({
-                    key: d.device_id,
-                    color: STATUS_COLOR[asStatus(d.status)],
-                    title: `${d.hostname ?? d.device_id} · ${STATUS_LABEL[asStatus(d.status)]}`,
-                  }))}
-                />
-              }
-              sub={<span className="mono">{t.vendors.map(([v, n]) => `${v} ${n}`).join(" · ")}</span>}
-            />
-            <Kpi
-              label="风险设备 AT RISK"
-              value={c.risk_devices ?? fleet.day.counts.risk_total ?? "—"}
-              unit=" 台"
-              status={(c.risk_devices ?? 0) > 0 ? "warning" : undefined}
-              to={link("/deck/risks")}
-              viz={<MiniStack segments={["P0", "P1", "P2", "P3"].map((k) => ({ key: k, label: k, value: sev[k] ?? 0, color: SEV_COLOR[k] }))} />}
-            />
-            <Kpi
-              label="告警设备 ALARMS"
-              value={c.alarm_devices ?? t.alarmDevices}
-              unit=" 台"
-              status={t.alarmUnevaluated > 0 && !(c.alarm_devices ?? t.alarmDevices) ? "parse_warning" : undefined}
-              viz={
-                <CellBar
-                  title="每格一台设备：橙 = 有活跃告警，紫 = 告警未评估"
-                  cells={fleet.devices.map((d) => ({
-                    key: d.device_id,
-                    color:
-                      (d.alarms?.active_count ?? 0) > 0
-                        ? "var(--st-warning)"
-                        : d.alarms?.outcome === "unevaluated"
-                          ? "var(--st-parse)"
-                          : "var(--st-nodata)",
-                    title: `${d.hostname ?? d.device_id} · ${d.alarms?.active_count ?? 0} 条`,
-                  }))}
-                />
-              }
-              sub={<span className="mono">ACTIVE {t.alarmsActive}{t.alarmUnevaluated ? ` · 未评估 ${t.alarmUnevaluated}` : ""}</span>}
-            />
-            <Kpi
-              label="资源 LOAD"
-              value={c.resource_high ?? 0}
-              unit=" 超阈"
-              status={(c.resource_high ?? 0) > 0 ? "warning" : undefined}
-              viz={
-                <MiniMeters
-                  rows={[
-                    { key: "cpu", label: "CPU", value: t.avgCpu, tone: loadTone(t.avgCpu), text: pct(t.avgCpu, 1) },
-                    { key: "mem", label: "MEM", value: t.avgMem, tone: loadTone(t.avgMem), text: pct(t.avgMem, 1) },
-                  ]}
-                />
-              }
-            />
-            <div className="kpi kpi-lamps">
-              <span className="label">信号 SIGNALS</span>
-              <Lamp label="采集失败" n={c.fail_devices ?? fleet.day.counts.failed ?? 0} s="collect_failed" to={link("/deck/ops")} />
-              <Lamp label="NTP 未同步" n={c.ntp_unsync ?? t.ntpUnsync.length} s="info" />
-              <Lamp label="配置变更" n={c.backup_changed ?? t.backupChanged.length} s="warning" />
-              <Lamp label="解析待确认" n={c.parse_warning_devices ?? 0} s="parse_warning" />
+      {/* Brief Band: 3-col with analysis, 2-col without analysis */}
+      {a ? (
+        <section className="brief" aria-label="拂晓简报与今日待办">
+          <div className="ov-brief-col">
+            <div className="ov-sect-hd">
+              <span className="label">拂晓简报 · {timeOf(a.generated_at).slice(0, 5)}</span>
+              {a.risk_level && (
+                <div className="pills">
+                  <span className="pill solid" data-s={a.risk_level}>
+                    风险等级 {DAY_RISK_LABEL[a.risk_level] ?? a.risk_level}
+                  </span>
+                </div>
+              )}
+            </div>
+            <p className="ov-lede">
+              今日巡检 <span className="n">{inspectedCount}</span>/<span className="n">{totalDevs}</span> 台
+              {failedCount > 0 ? (
+                <>
+                  ，<span className="n fail">{failedCount}</span> 台采集失败
+                </>
+              ) : inspectedCount >= totalDevs && totalDevs > 0 ? (
+                "，全部完成采集"
+              ) : null}
+              {notRunCount > 0 && (
+                <>
+                  ，<span className="n">{notRunCount}</span> 台未运行
+                </>
+              )}
+              。规则研判{" "}
+              <span className={`n${ledeTone ? ` ${ledeTone}` : ""}`}>{allRisks.length}</span> 条风险，涉及{" "}
+              <span className="n">{riskDevCount ?? "—"}</span> 台。
+            </p>
+            <p className="ov-tail">
+              {trendCounts ? (
+                <>
+                  较前日新增 {trendCounts.new ?? 0} 条、消失 {trendCounts.resolved ?? 0} 条；
+                </>
+              ) : (
+                "缺少前一日拂晓简报，无法对比；"
+              )}
+              健康设备率 {rate === null ? "—" : `${rate}%`}
+              {healthyN !== null && inspectedN !== null ? `（${healthyN}/${inspectedN} 台无 P0–P2）` : ""}。
+            </p>
+            <div className="ov-cta">
+              <Link className="btn ink" to={link("/deck/risks")}>
+                查看风险台账 →
+              </Link>
+              <a className="btn" href="#fleet-board">
+                设备矩阵 ↓
+              </a>
+              <span className="ov-src">规则引擎 · 不调用模型</span>
             </div>
           </div>
-            <Panel idx="A3" title="设备结论" meta={<span>OUTCOME</span>}>
-              {a ? (
-                <StackBar segments={(a.charts?.outcome ?? []).map((s) => ({ key: s.key, label: s.label, value: s.value, color: OUTCOME_COLOR[s.key] ?? "var(--ink-3)" }))} />
-              ) : (
-                <Empty title="NO ANALYSIS" hint="该日无拂晓简报" />
+
+          <div className="ov-brief-col ov-todo-col">
+            <div className="ov-sect-hd">
+              <span className="label">今日需处理 · P0–P2</span>
+              <span className="label">{p02Risks.length} 条</span>
+            </div>
+            {p02Risks.length > 0 ? (
+              <ol className="ov-todo">
+                {primaryTodo.map((r, i) => (
+                  <TodoRow
+                    key={`${r.device_id}-${r.code ?? i}-${i}`}
+                    row={r}
+                    device={deviceMap.get(r.device_id)}
+                    continuingDays={continuingDays}
+                    link={link}
+                  />
+                ))}
+                {fillerTodo.map((r, i) => (
+                  <TodoRow
+                    key={`p3-${r.device_id}-${r.code ?? i}-${i}`}
+                    row={r}
+                    device={deviceMap.get(r.device_id)}
+                    continuingDays={continuingDays}
+                    link={link}
+                    dim
+                  />
+                ))}
+              </ol>
+            ) : (
+              <>
+                <div className="ov-calm">
+                  <b>今日无 P0–P2 风险</b>
+                  <p>
+                    {p3Risks.length ? `另有 ${p3Risks.length} 条 P3 提示，不影响健康设备率。` : "也没有 P3 提示。"}
+                    {trendCounts ? `较前日消失 ${trendCounts.resolved ?? 0} 条。` : ""}
+                  </p>
+                </div>
+                {calmP3.length > 0 && (
+                  <ol className="ov-todo">
+                    {calmP3.map((r, i) => (
+                      <TodoRow
+                        key={`calm-${r.device_id}-${r.code ?? i}-${i}`}
+                        row={r}
+                        device={deviceMap.get(r.device_id)}
+                        continuingDays={continuingDays}
+                        link={link}
+                        dim
+                      />
+                    ))}
+                  </ol>
+                )}
+              </>
+            )}
+            <div className="ov-more">
+              <span>
+                按严重度、再按新增排序
+                {p02Risks.length > 0 && p02Risks.length < 4 && fillerTodo.length > 0 ? " · P3 仅补位显示" : ""}
+              </span>
+              <Link to={link("/deck/risks")}>全部 {allRisks.length} 条 → 风险台账</Link>
+            </div>
+          </div>
+
+          <div className="ov-brief-col ov-health">
+            <div className="ov-sect-hd">
+              <span className="label">健康设备率 · 30 日</span>
+            </div>
+            <div className="ov-big" style={{ ["--tone" as string]: rateTone }}>
+              <b>{rate ?? "—"}</b>
+              {rate !== null && <span>%</span>}
+            </div>
+            <div className="ov-sub">
+              {healthyN !== null && inspectedN !== null ? `${healthyN}/${inspectedN} 台无 P0–P2 风险` : "未巡检，不计算"}
+            </div>
+            <svg className="ov-spark" viewBox="0 0 300 56" preserveAspectRatio="none" aria-label="30 日健康设备率">
+              <line x1="0" x2="300" y1={sparkSy(90)} y2={sparkSy(90)} stroke="#313744" strokeDasharray="3 3" />
+              {sparkPath.segments.map((d, i) => (
+                <path key={i} d={d} fill="none" stroke="#c5c3ba" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+              ))}
+              {sparkPath.isolated.map(([ix, iy], i) => (
+                <circle key={i} cx={ix} cy={iy} r="2" fill="#c5c3ba" />
+              ))}
+              {dotIdx >= 0 && sparkPts[dotIdx] !== null && (
+                <circle
+                  cx={sparkPts.length > 1 ? 4 + (dotIdx / (sparkPts.length - 1)) * 292 : 150}
+                  cy={sparkSy(sparkPts[dotIdx] as number)}
+                  r="3.5"
+                  fill={rateTone}
+                />
               )}
-            </Panel>
+            </svg>
+            <div className="ov-trio">
+              <div>
+                <span className="label">较前日</span>
+                <b
+                  className="num"
+                  style={{
+                    color:
+                      healthDelta === null
+                        ? "var(--ink-3)"
+                        : healthDelta < 0
+                          ? "var(--st-critical)"
+                          : healthDelta > 0
+                            ? "var(--st-healthy)"
+                            : "var(--ink)",
+                  }}
+                >
+                  {healthDelta === null ? "—" : `${signed(healthDelta, 0)} pt`}
+                </b>
+              </div>
+              <div>
+                <span className="label">已巡检中 P0–P2</span>
+                <b className="num">{healthyN !== null && inspectedN !== null ? inspectedN - healthyN : "—"}</b>
+              </div>
+              <div>
+                <span className="label">风险条目</span>
+                <b className="num">{a.risks?.length ?? "—"}</b>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section className="brief ov-brief-noreport" aria-label="采集状态与健康设备率">
+          <div className="ov-brief-col">
+            <div className="ov-sect-hd">
+              <span className="label">拂晓简报 · 未生成</span>
+              <span className="pill" data-s="collect_failed">
+                简报缺失
+              </span>
+            </div>
+            <p className="ov-lede">
+              今日采集已落盘 <span className="n">{collectedOk}</span> 台，拂晓简报尚未生成。
+            </p>
+            <p className="ov-tail">
+              风险只由 04:00 拂晓简报研判；简报缺失时驾驶舱不自行推算风险等级，下方仅展示采集落盘数据。
+            </p>
+            <div className="ov-cta">
+              <Link className="btn ink" to={link("/deck/ops")}>
+                查看采集作业 →
+              </Link>
+              {prevAvailableDay && (
+                <button type="button" className="btn" onClick={() => setDate(prevAvailableDay)}>
+                  切到前一日 ({prevAvailableDay})
+                </button>
+              )}
+              <span className="ov-src">规则引擎 · 不调用模型</span>
+            </div>
+          </div>
+
+          <div className="ov-brief-col ov-health">
+            <div className="ov-sect-hd">
+              <span className="label">健康设备率</span>
+            </div>
+            <div className="ov-big" style={{ ["--tone" as string]: "var(--ink-3)" }}>
+              <b>—</b>
+            </div>
+            <div className="ov-sub">无简报，不计算</div>
+            <div className="ov-trio">
+              <div>
+                <span className="label">采集成功</span>
+                <b className="num">{collectedOk}</b>
+              </div>
+              <div>
+                <span className="label">采集失败</span>
+                <b className="num" style={{ color: failedCount > 0 ? "var(--st-failed)" : undefined }}>
+                  {failedCount}
+                </b>
+              </div>
+              <div>
+                <span className="label">未运行</span>
+                <b className="num">{notRunCount}</b>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 5-Cell KPI Strip */}
+      <div className="kpis kpis-instr">
+        <Kpi
+          label="巡检覆盖 COVERAGE"
+          value={a ? (a.inspected_count ?? fleet.day.counts.inspected ?? "—") : (fleet.day.counts.inspected ?? fleet.day.counts.attempted ?? collectedOk)}
+          unit={`/${totalDevs} 台`}
+          to={link("/deck/fleet")}
+          viz={
+            <CellBar
+              title="每格一台设备，颜色为当日状态"
+              cells={fleet.devices.map((d) => ({
+                key: d.device_id,
+                color: STATUS_COLOR[asStatus(d.status)],
+                title: `${d.hostname ?? d.device_id} · ${STATUS_LABEL[asStatus(d.status)]}`,
+              }))}
+            />
+          }
+          sub={<span className="mono ellipsis">{t.vendors.map(([v, n]) => `${v} ${n}`).join(" · ")}</span>}
+        />
+        <Kpi
+          label="风险设备 AT RISK"
+          value={riskDevCount ?? "—"}
+          unit={a ? " 台" : undefined}
+          status={(riskDevCount ?? 0) > 0 ? "warning" : undefined}
+          to={link("/deck/risks")}
+          viz={
+            a ? (
+              <MiniStack segments={["P0", "P1", "P2", "P3"].map((k) => ({ key: k, label: k, value: sev[k] ?? 0, color: SEV_COLOR[k] }))} />
+            ) : (
+              <span className="ov-empty-bar" title="无简报，不研判风险" />
+            )
+          }
+          sub={!a ? <span className="mono">无简报 · 不研判</span> : undefined}
+        />
+        <Kpi
+          label="告警设备 ALARMS"
+          value={a ? (c.alarm_devices ?? t.alarmDevices) : t.alarmDevices}
+          unit=" 台"
+          status={t.alarmUnevaluated > 0 && !(a ? (c.alarm_devices ?? t.alarmDevices) : t.alarmDevices) ? "parse_warning" : undefined}
+          viz={
+            <CellBar
+              title="每格一台设备：橙 = 有活跃告警，紫 = 告警未评估"
+              cells={fleet.devices.map((d) => ({
+                key: d.device_id,
+                color:
+                  (d.alarms?.active_count ?? 0) > 0
+                    ? "var(--st-warning)"
+                    : d.alarms?.outcome === "unevaluated"
+                      ? "var(--st-parse)"
+                      : "var(--st-nodata)",
+                title: `${d.hostname ?? d.device_id} · ${
+                  d.alarms?.outcome === "unevaluated" ? "未评估" : `${d.alarms?.active_count ?? 0} 条`
+                }`,
+              }))}
+            />
+          }
+          sub={
+            <span className="mono ellipsis">
+              ACTIVE {t.alarmsActive}
+              {t.alarmUnevaluated ? ` · 未评估 ${t.alarmUnevaluated}` : ""}
+            </span>
+          }
+        />
+        <Kpi
+          label="资源超阈 LOAD"
+          value={a ? (c.resource_high ?? "—") : t.resourceHighMeasured}
+          unit=" 台 ≥80%"
+          status={a && (c.resource_high ?? 0) > 0 ? "warning" : undefined}
+          viz={
+            <MiniMeters
+              rows={[
+                { key: "cpu", label: "CPU", value: t.avgCpu, tone: loadTone(t.avgCpu), text: pct(t.avgCpu, 1) },
+                { key: "mem", label: "MEM", value: t.avgMem, tone: loadTone(t.avgMem), text: pct(t.avgMem, 1) },
+              ]}
+            />
+          }
+          sub={!a ? <span className="mono">采集实测 · 不定级</span> : undefined}
+        />
+        <div className="kpi kpi-lamps">
+          <span className="label">信号 SIGNALS</span>
+          <Lamp label="采集失败" n={failedCount} s="collect_failed" to={link("/deck/ops")} />
+          <Lamp label="NTP 未同步" n={a ? (c.ntp_unsync ?? t.ntpUnsync.length) : t.ntpUnsync.length} s="info" />
+          <Lamp label="配置变更" n={a ? (c.backup_changed ?? t.backupChanged.length) : t.backupChanged.length} s="warning" />
+          <Lamp
+            label="解析待确认"
+            n={a ? (c.parse_warning_devices ?? t.parseWarningDevices) : t.parseWarningDevices}
+            s="parse_warning"
+          />
         </div>
       </div>
 
+      {/* 01 Fleet Board: continuous severity grid + role filter chips */}
       <span id="fleet-board" className="anchor" aria-hidden />
-      <SecHead idx="01" title="设备矩阵" en="FLEET BOARD">
-        <div className="legend">
-          {STATUS_ORDER.filter((s) => t.statusCounts[s]).map((s) => (
-            <span key={s}>
-              <i className="sq" style={{ background: STATUS_COLOR[s] }} />
-              {STATUS_LABEL[s]} <b className="num">{t.statusCounts[s]}</b>
-            </span>
+      <div className="ov-sec">
+        <h2>
+          <span className="idx">01</span>
+          设备矩阵
+          <span className="label">FLEET BOARD</span>
+        </h2>
+        <div className="ov-distro" aria-label="状态分布">
+          {statusEntries.map(([s, n]) => (
+            <i key={s} data-s={s} style={{ flex: n }} title={`${STATUS_LABEL[s]} ${n} 台`} />
           ))}
         </div>
-      </SecHead>
-      <TileBoard cards={fleet.devices} />
+        <div className="ov-legend">
+          {statusEntries.map(([s, n]) => (
+            <span key={s} data-s={s}>
+              <i aria-hidden="true" />
+              {STATUS_LABEL[s]} <b className="num">{n}</b>
+            </span>
+          ))}
+          <span className="label">{fleet.devices.length} 台</span>
+        </div>
+      </div>
 
-      <SecHead idx="02" title="趋势与变化" en="30-DAY TRAJECTORY" />
-      <div className="grid g-12">
-        <Panel idx="B1" title="健康设备率 · 30 日" meta={<span>无 P0–P2 设备占比 · 点击曲线切换日期</span>} className="span-8">
+      <div className="ov-filters-wrap">
+        <div className="ov-filters" role="group" aria-label="按角色筛选">
+          <RoleChip
+            label="全部"
+            cards={fleet.devices}
+            pressed={activeRole === "all"}
+            onClick={() => setRole("all")}
+          />
+          {t.roleCounts.map(([role, count]) => (
+            <RoleChip
+              key={role}
+              label={roleLabel(role)}
+              count={count}
+              cards={fleet.devices.filter((d) => d.role === role)}
+              pressed={activeRole === role}
+              onClick={() => setRole(role)}
+            />
+          ))}
+          <span className="ov-hint">按严重度排序：P0 → 采集失败 → P1/P2 → 待确认 → P3 → 正常 → 未运行</span>
+        </div>
+      </div>
+
+      <OverviewBoard cards={fleet.devices} role={activeRole} hasAnalysis={a !== null} />
+
+      {/* 02 Trend & Day-over-day Changes */}
+      <div className="ov-sec">
+        <h2>
+          <span className="idx">02</span>
+          趋势与变化
+          <span className="label">30-DAY TRAJECTORY</span>
+        </h2>
+        <span />
+        <span />
+      </div>
+      <div className="ov-row2">
+        <Panel idx="B1" title="健康设备率 · 30 日" meta={<span>无 P0–P2 设备占比 · 点击曲线切换日期</span>}>
           {timeline ? (
             <div className="col" style={{ gap: 10 }}>
               <LineChart
                 dates={dates}
-                height={200}
+                height={190}
                 yMax={100}
                 unit="%"
+                thresholds={[{ value: 90, label: "90%", color: "var(--line-strong)" }]}
                 marker={date}
                 onPick={setDate}
-                series={[{ key: "h", label: "健康设备率", color: "var(--ink)", values: series.map((s) => s.healthy_rate ?? null), area: true }]}
+                series={[
+                  {
+                    key: "h",
+                    label: "健康设备率",
+                    color: "var(--ink)",
+                    values: series.map((s) => (typeof s.healthy_rate === "number" ? s.healthy_rate : null)),
+                    area: true,
+                  },
+                ]}
               />
               <Columns
                 dates={dates}
-                height={110}
+                height={104}
                 marker={date}
                 onPick={setDate}
                 stacks={["P0", "P1", "P2", "P3"].map((k) => ({ key: k, label: k, color: SEV_COLOR[k] }))}
-                values={Object.fromEntries(["P0", "P1", "P2", "P3"].map((k) => [k, series.map((s) => (s.has_analysis ? s.severity?.[k] ?? 0 : null))]))}
+                values={Object.fromEntries(
+                  ["P0", "P1", "P2", "P3"].map((k) => [
+                    k,
+                    series.map((s) => (s.has_analysis ? (s.severity?.[k] ?? 0) : null)),
+                  ]),
+                )}
               />
             </div>
           ) : (
-            <div className="skeleton" style={{ height: 320 }} />
+            <div className="skeleton" style={{ height: 304 }} />
           )}
         </Panel>
-        <Panel idx="B2" title="较前日变化" meta={<span>vs {a?.trend?.previous_date ?? "—"}</span>} className="span-4 fit" flush>
-          {a?.trend?.available ? (
-            <div className="delta">
-              <div className="delta-head">
-                <DeltaCount label="新增" s="new" n={a.trend.counts?.new ?? 0} />
-                <DeltaCount label="持续" s="continuing" n={a.trend.counts?.continuing ?? 0} />
-                <DeltaCount label="消失" s="resolved" n={a.trend.counts?.resolved ?? 0} />
+
+        <div className="col" style={{ gap: 12, minWidth: 0 }}>
+          <Panel idx="B2" title="较前日变化" meta={<span>vs {a?.trend?.previous_date ?? "—"}</span>} flush>
+            {a?.trend?.available ? (
+              <div className="delta" style={{ maxHeight: 220 }}>
+                <div className="delta-head">
+                  <DeltaCount label="新增" s="new" n={a.trend.counts?.new ?? 0} />
+                  <DeltaCount label="持续" s="continuing" n={a.trend.counts?.continuing ?? continuingRows.length} />
+                  <DeltaCount label="消失" s="resolved" n={a.trend.counts?.resolved ?? 0} />
+                </div>
+                <div className="delta-bar" aria-hidden>
+                  {(["new", "continuing", "resolved"] as const).map((k) => (
+                    <i key={k} data-s={k} style={{ flex: a.trend?.counts?.[k] ?? 0 }} />
+                  ))}
+                </div>
+                <DeltaList title="新增" rows={a.trend.new ?? []} s="new" link={link} />
+                <DeltaList title="今日消失" rows={a.trend.resolved ?? []} s="resolved" link={link} />
+                {continuingRows.length > 0 && (
+                  <DeltaList title="持续中" rows={continuingRows.slice(0, 4)} s="continuing" link={link} />
+                )}
               </div>
-              <div className="delta-bar" aria-hidden>
-                {(["new", "continuing", "resolved"] as const).map((k) => (
-                  <i key={k} data-s={k} style={{ flex: a.trend?.counts?.[k] ?? 0 }} />
-                ))}
+            ) : (
+              <div className="ov-empty-note">
+                <b>无前日基线</b>
+                <span>{a ? "缺少前一日拂晓简报，无法对比。" : "无拂晓简报，无法对比。"}</span>
               </div>
-              <DeltaList title="新增" rows={a.trend.new ?? []} s="new" link={link} />
-              <DeltaList title="今日消失" rows={a.trend.resolved ?? []} s="resolved" link={link} />
+            )}
+          </Panel>
+
+          <Panel
+            idx="B3"
+            title="资源变化最大"
+            meta={
+              <Seg
+                options={[
+                  { key: "cpu", label: "CPU Δ" },
+                  { key: "mem", label: "MEM Δ" },
+                ]}
+                value={deltaMetric}
+                onChange={setDeltaMetric}
+              />
+            }
+          >
+            {a?.trend?.available && resourceRows.length > 0 ? (
+              <HBars
+                max={maxResourceDelta}
+                unit="%"
+                onPick={(id) => navigate(link(`/deck/device/${id}`))}
+                rows={resourceRows.map((r) => {
+                  const delta = deltaMetric === "cpu" ? r.cpu_delta : r.memory_delta;
+                  const prev = deltaMetric === "cpu" ? r.cpu_previous : r.memory_previous;
+                  const cur = deltaMetric === "cpu" ? r.cpu : r.memory;
+                  return {
+                    key: r.device_id,
+                    label: r.hostname ?? r.device_id,
+                    sub: `${num(prev)}→${num(cur)}%`,
+                    value: delta !== null && delta !== undefined ? Math.round(Math.abs(delta) * 10) / 10 : null,
+                    tone: (delta ?? 0) > 0 ? "var(--signal)" : "var(--st-healthy)",
+                  };
+                })}
+              />
+            ) : (
+              <div className="ov-empty-note" style={{ padding: "10px 0" }}>
+                <b>无前日基线</b>
+                <span>{a ? "缺少前一日资源对比数据。" : "无拂晓简报，暂无资源环比。"}</span>
+              </div>
+            )}
+          </Panel>
+        </div>
+      </div>
+
+      {/* 03 Plant & Pipeline: 3-column summary */}
+      <div className="ov-sec">
+        <h2>
+          <span className="idx">03</span>
+          物理层与采集面
+          <span className="label">PLANT &amp; PIPELINE</span>
+        </h2>
+        <span />
+        <span />
+      </div>
+      <div className="ov-row3">
+        <Panel idx="C1" title="电源与风扇" meta={<span>槽位在位 / 总数</span>}>
+          <div className="ov-slots">
+            <div className="ov-slot-ln">
+              <span className="label">PSU</span>
+              <CellBar
+                title={`供电 ${t.psuSupplyingKnown > 0 ? t.psuSupplying : "—"}/${t.psuPresent} · 在位 ${t.psuPresent}/${t.psuCount}`}
+                cells={Array.from({ length: Math.max(t.psuCount, 0) }, (_, i) => ({
+                  key: `p${i}`,
+                  color: i < t.psuPresent ? "var(--st-healthy)" : "var(--st-nodata)",
+                }))}
+              />
+              <b className="num">
+                供电 {t.psuSupplyingKnown > 0 ? t.psuSupplying : "—"}/{t.psuPresent || t.psuCount}
+              </b>
             </div>
-          ) : (
-            <Empty title="NO BASELINE" hint="缺少前一日拂晓简报，无法对比" />
-          )}
+            <div className="ov-slot-ln">
+              <span className="label">FAN</span>
+              <CellBar
+                title={`在位 ${t.fanPresent}/${t.fanCount}`}
+                cells={Array.from({ length: Math.max(t.fanCount, 0) }, (_, i) => ({
+                  key: `f${i}`,
+                  color: i < t.fanPresent ? "var(--st-healthy)" : "var(--st-nodata)",
+                }))}
+              />
+              <b className="num">
+                {t.fanPresent}/{t.fanCount}
+              </b>
+            </div>
+            <div className="ov-slot-ln">
+              <span className="label">TEMP</span>
+              <span className="note ellipsis" style={{ padding: 0, border: 0, background: "transparent", fontSize: 12 }}>
+                {hottestCard
+                  ? `最高 ${t.tempMax ?? "—"}° · ${hottestCard.hostname ?? hottestCard.device_id}${
+                      typeof hottestHeadroom === "number" ? ` (${Math.round(hottestHeadroom * 100)}% 上限)` : ""
+                    }`
+                  : "无温度传感器数据"}
+              </span>
+              <b className="num">{t.tempMax !== null ? `${t.tempMax}°` : "—"}</b>
+            </div>
+            <div className="ov-slot-ln">
+              <span className="label">ERR</span>
+              <span className="note ellipsis" style={{ padding: 0, border: 0, background: "transparent", fontSize: 12 }}>
+                {t.errReportedDevices === 0
+                  ? "未上报端口误码字段"
+                  : t.errAffectedDevices > 0
+                    ? `${t.errAffectedDevices} 台有原始误码（不定级）`
+                    : `${t.errReportedDevices} 台已上报 · 0 误码`}
+              </span>
+              <b
+                className="num"
+                style={{ color: t.errAffectedDevices > 0 ? "var(--st-medium)" : undefined }}
+              >
+                {t.errReportedDevices === 0 ? "—" : num((t.errInTotal ?? 0) + (t.errOutTotal ?? 0))}
+              </b>
+            </div>
+          </div>
+        </Panel>
+
+        <Panel idx="C2" title="配置备份" meta={<span>BACKUP</span>}>
+          <dl className="ov-kv">
+            <dt>已备份</dt>
+            <dd>
+              {t.backupCollected}/{totalDevs} 台 · {bytes(t.backupBytes)}
+            </dd>
+            <dt>较前日变更</dt>
+            <dd className={t.backupChanged.length > 0 ? "warn" : undefined}>
+              {t.backupChanged.length === 0
+                ? "0 台"
+                : `${t.backupChanged.length} 台 · ${t.backupChanged.map((d) => d.hostname ?? d.device_id).join("、")}`}
+            </dd>
+            <dt>简报摘要</dt>
+            <dd title={a?.backup_summary || undefined}>{a?.backup_summary || "无拂晓简报备份摘要"}</dd>
+            {registrationWithheld && (
+              <>
+                <dt>登记表导出</dt>
+                <dd>演示不发布</dd>
+              </>
+            )}
+          </dl>
+        </Panel>
+
+        <Panel idx="C3" title="采集批次" meta={<Link to={link("/deck/ops")}>详情 →</Link>}>
+          <dl className="ov-kv">
+            <dt>02:30 基础巡检</dt>
+            <dd>
+              {fleet.runs.basic
+                ? `${fleet.runs.basic.succeeded_count ?? 0}/${fleet.runs.basic.eligible_count ?? 0} · ${timeOf(fleet.runs.basic.started_at).slice(0, 5)}–${timeOf(fleet.runs.basic.finished_at).slice(0, 5)} (${duration(fleet.runs.basic.duration_s)})`
+                : "未运行"}
+            </dd>
+            <dt>03:30 标准巡检</dt>
+            <dd>
+              {fleet.runs.standard
+                ? `${fleet.runs.standard.succeeded_count ?? 0}/${fleet.runs.standard.eligible_count ?? 0} · ${timeOf(fleet.runs.standard.started_at).slice(0, 5)}–${timeOf(fleet.runs.standard.finished_at).slice(0, 5)} (${duration(fleet.runs.standard.duration_s)})`
+                : "未运行"}
+            </dd>
+            <dt>命令成功</dt>
+            <dd>
+              {num(t.cmdOk)}/{num(t.cmdTotal)}
+            </dd>
+            <dt>原始输出</dt>
+            <dd>{bytes(t.rawBytes)}</dd>
+          </dl>
         </Panel>
       </div>
 
-      <div className="grid g-12">
-        <Panel idx="B3" title="CPU 占用 Top 10" meta={<span>阈值 80 / 90</span>} className="span-4">
-          <HBars
-            thresholds={[80, 90]}
-            onPick={(id) => navigate(link(`/deck/device/${id}`))}
-            rows={(a?.top_cpu ?? []).map((r) => ({ key: r.device_id, label: r.hostname ?? r.device_id, value: r.value ?? null, tone: loadTone(r.value) }))}
-          />
-        </Panel>
-        <Panel idx="B4" title="内存占用 Top 10" meta={<span>阈值 80 / 90</span>} className="span-4">
-          <HBars
-            thresholds={[80, 90]}
-            onPick={(id) => navigate(link(`/deck/device/${id}`))}
-            rows={(a?.top_memory ?? []).map((r) => ({ key: r.device_id, label: r.hostname ?? r.device_id, value: r.value ?? null, tone: loadTone(r.value) }))}
-          />
-        </Panel>
-        <Panel idx="B5" title="资源变化最大" meta={<span>CPU Δ vs 前日</span>} className="span-4">
-          <HBars
-            max={Math.max(10, ...(a?.trend?.resources ?? []).map((r) => Math.abs(r.cpu_delta ?? 0)))}
-            unit=""
-            onPick={(id) => navigate(link(`/deck/device/${id}`))}
-            rows={[...(a?.trend?.resources ?? [])]
-              .sort((x, y) => Math.abs(y.cpu_delta ?? 0) - Math.abs(x.cpu_delta ?? 0))
-              .slice(0, 10)
-              .map((r) => ({
-                key: r.device_id,
-                label: r.hostname ?? r.device_id,
-                sub: `${num(r.cpu_previous)}→${num(r.cpu)}%`,
-                value: Math.abs(r.cpu_delta ?? 0),
-                tone: (r.cpu_delta ?? 0) > 0 ? "var(--signal)" : "var(--st-healthy)",
-              }))}
-          />
-        </Panel>
-      </div>
-
-      <SecHead idx="03" title="物理层与采集面" en="PLANT & PIPELINE" />
-      <div className="kpis kpis-plant">
-        <Kpi
-          label="接口 UP"
-          value={num(t.ifUp)}
-          unit={`/${num(t.ifTotal)}`}
-          viz={<MiniStack segments={[
-            { key: "up", label: "UP", value: t.ifUp, color: "var(--st-healthy)" },
-            { key: "down", label: "DOWN", value: t.ifDown, color: "var(--ink-3)" },
-            { key: "adm", label: "ADM", value: t.ifAdmin, color: "var(--ink-4)" },
-          ]} />}
-        />
-        <Kpi
-          label="电源 PSU"
-          value={t.psuPresent}
-          unit={`/${t.psuCount}`}
-          viz={<CellBar title="每格一个电源槽位" cells={Array.from({ length: t.psuCount }, (_, i) => ({ key: `p${i}`, color: i < t.psuPresent ? "var(--st-healthy)" : "var(--st-nodata)" }))} />}
-        />
-        <Kpi
-          label="风扇 FAN"
-          value={t.fanPresent}
-          unit={`/${t.fanCount}`}
-          viz={<CellBar title="每格一个风扇槽位" cells={Array.from({ length: t.fanCount }, (_, i) => ({ key: `f${i}`, color: i < t.fanPresent ? "var(--st-healthy)" : "var(--st-nodata)" }))} />}
-        />
-        <Kpi label="温度 TEMP" value={t.tempMax ?? "—"} unit={t.tempMax !== null ? "°C 最高" : undefined} sub={<span className="mono">{t.sensors} SENSORS{t.tempHot ? ` · ${devNo(t.tempHot.device_id)}` : ""}</span>} />
-        <Kpi label="日志 24H" value={num(t.logs24h)} sub={<span className="mono">TRAP {num(t.traps)} · STACK {t.stacks}</span>} />
-        <Kpi
-          label="命令 CMD"
-          value={t.cmdOk}
-          unit={`/${t.cmdTotal}`}
-          to={link("/deck/ops")}
-          viz={<MiniMeters rows={[{ key: "ok", label: "OK", value: t.cmdOk, max: t.cmdTotal || 1, tone: "var(--st-healthy)", text: bytes(t.rawBytes) }]} />}
-        />
-      </div>
-
-      <Panel idx="C1" title="处置建议" meta={<span>{a?.recommendations?.length ?? 0} 条 · 来自拂晓简报</span>} flush>
+      {/* Recommendations: full-width 2-col panel */}
+      <Panel
+        idx="C4"
+        title="处置建议"
+        meta={<span>{a ? `${a.recommendations?.length ?? 0} 条 · 来自拂晓简报` : "无拂晓简报"}</span>}
+        flush
+      >
         {a?.recommendations?.length ? (
           <ol className="recs recs-2col">
             {a.recommendations.map((r, i) => (
@@ -357,41 +863,13 @@ function Body({
             ))}
           </ol>
         ) : (
-          <Empty title="NO ACTION" hint="今日无处置建议" />
+          <div className="ov-empty-note">
+            <b>{a ? "今日无处置建议" : "无拂晓简报，没有处置建议"}</b>
+            <span>{a ? "规则引擎未生成需人工处置的建议。" : "仅 04:00 拂晓简报生成处置建议。"}</span>
+          </div>
         )}
       </Panel>
-      <div className="grid g-2">
-          <Panel idx="C2" title="配置备份" meta={<span>BACKUP</span>}>
-            <p style={{ fontSize: 12.5, lineHeight: 1.7 }}>{a?.backup_summary || "无拂晓简报备份摘要"}</p>
-            {t.backupChanged.length > 0 && (
-              <div className="col" style={{ marginTop: 10, gap: 6 }}>
-                {t.backupChanged.map((d) => (
-                  <Link key={d.device_id} to={link(`/deck/device/${d.device_id}`)} className="note" data-s="warning">
-                    <b className="mono">{d.device_id}</b>
-                    <span className="grow">{d.hostname}</span>
-                    <span className="muted">{d.backup.change_summary || d.backup.label}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </Panel>
-          <Panel idx="C3" title="采集批次" meta={<Link to={link("/deck/ops")}>详情 →</Link>}>
-            <div className="runs-mini">
-              {(["basic", "standard"] as const).map((k) => {
-                const r = fleet.runs[k];
-                return (
-                  <div key={k}>
-                    <span className="label">{k.toUpperCase()}</span>
-                    <b className="num">{r ? `${timeOf(r.started_at)} → ${timeOf(r.finished_at)}` : "未运行"}</b>
-                    <span className="muted">
-                      {r ? `${r.succeeded_count}/${r.eligible_count} 成功 · 失败 ${r.failed_count} · ${duration(r.duration_s)}` : "—"}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </Panel>
-      </div>
+
       {a?.clock_unreliable_note && (
         <div className="note" data-s="info">
           <b>时钟</b>
@@ -402,84 +880,116 @@ function Body({
   );
 }
 
-/**
- * Plain-language summary of the day, built only from fields already on the page:
- * collection counts, analysis risks by severity, the day-over-day trend and the
- * healthy-device rate. No inference beyond those numbers.
- */
-function Brief({ fleet, healthDelta }: { fleet: FleetPayload; healthDelta: number | null }) {
-  const a = fleet.analysis;
-  const counts = fleet.day.counts;
-  const total = counts.inventory_total ?? fleet.devices.length;
-  const inspected = counts.inspected ?? 0;
-  const failed = a?.counts?.fail_devices ?? counts.failed ?? 0;
-  const notRun = counts.not_run ?? 0;
-  const sev: Record<string, number> = {};
-  (a?.charts?.severity ?? []).forEach((s) => (sev[s.key] = s.value ?? 0));
-  const levels = (["P0", "P1", "P2", "P3"] as const).filter((k) => (sev[k] ?? 0) > 0);
-  const levelName: Record<string, string> = { P0: "严重", P1: "高", P2: "中", P3: "提示" };
-  const riskTotal = a?.risks?.length ?? 0;
-  const riskDevices = a?.counts?.risk_devices ?? 0;
-  const urgent = (sev.P0 ?? 0) + (sev.P1 ?? 0);
-  const trend = a?.trend?.available ? a.trend.counts : undefined;
+function buildSparkPath(
+  values: (number | null)[],
+  width: number,
+  sy: (v: number) => number,
+  padX = 0,
+): { segments: string[]; isolated: [number, number][] } {
+  const segments: string[] = [];
+  const isolated: [number, number][] = [];
+  let cur = "";
+  let runLen = 0;
+  let lastPt: [number, number] | null = null;
+  const n = values.length;
+  values.forEach((v, i) => {
+    if (v === null) {
+      if (runLen === 1 && lastPt) isolated.push(lastPt);
+      else if (cur) segments.push(cur);
+      cur = "";
+      runLen = 0;
+      lastPt = null;
+      return;
+    }
+    const px = n > 1 ? padX + (i / (n - 1)) * width : padX + width / 2;
+    const py = sy(v);
+    lastPt = [px, py];
+    cur += `${cur ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`;
+    runLen += 1;
+  });
+  if (runLen === 1 && lastPt) isolated.push(lastPt);
+  else if (cur) segments.push(cur);
+  return { segments, isolated };
+}
+
+function TodoRow({
+  row,
+  device,
+  continuingDays,
+  link,
+  dim,
+}: {
+  row: RiskRow;
+  device: DeviceCard | undefined;
+  continuingDays: Map<string, number>;
+  link: (p: string, d?: string) => string;
+  dim?: boolean;
+}) {
+  const host = row.hostname ?? device?.hostname ?? row.device_id;
+  const ip = row.management_ip ?? device?.management_ip ?? "";
+  const days = row.consecutive_days ?? continuingDays.get(`${row.device_id}::${row.code ?? ""}`);
+  const isNew = row.trend === "new";
+  const ageText = isNew ? "新增" : typeof days === "number" && days > 0 ? `持续 ${days} 天` : row.trend_label ?? "当日";
+  const clockWarn = Boolean(row.clock_unreliable ?? device?.clock_unreliable);
 
   return (
-    <div className="brief-lede">
-      <p>
-        今日巡检 <em>{inspected}</em>
-        <small>/{total}</small> 台设备
-        {failed > 0 ? (
-          <>
-            ，<em className="bad">{failed}</em> 台采集失败
-          </>
-        ) : inspected >= total && total > 0 ? (
-          "，全部完成采集"
-        ) : null}
-        {notRun > 0 && (
-          <>
-            ，<em>{notRun}</em> 台未运行
-          </>
-        )}
-        。
-      </p>
-      {!a ? (
-        <p className="muted">该日尚无拂晓简报，以下只展示采集落盘数据，不做风险研判。</p>
-      ) : riskTotal === 0 ? (
-        <p>规则研判未发现风险。</p>
-      ) : (
-        <p>
-          规则研判发现 <em className={urgent ? "bad" : "warn"}>{riskTotal}</em> 条风险，涉及 <em>{riskDevices}</em> 台设备
-          {urgent > 0 && (
-            <>
-              ，其中 <em className="bad">{urgent}</em> 条需优先处理
-            </>
-          )}
-          。
-          <span className="brief-levels">
-            {levels.map((k) => (
-              <span key={k} className="brief-level" data-s={k}>
-                <i aria-hidden />
-                {k} {levelName[k]} <b className="num">{sev[k]}</b>
-              </span>
-            ))}
+    <li className={dim ? "dim" : undefined}>
+      <Sev level={row.severity} />
+      <Link to={link(`/deck/device/${row.device_id}`)} className="ov-todo-host ov-row-link" title={`${host}${ip ? ` (${ip})` : ""}`}>
+        <b>{host}</b>
+        <span>{ip || row.device_id}</span>
+      </Link>
+      <span className="ov-todo-prob" title={`${codeLabel(row.code)} · ${row.problem ?? ""}`}>
+        <em>{codeLabel(row.code)}</em>
+        {row.problem ? ` · ${row.problem}` : ""}
+      </span>
+      <span className="ov-todo-end">
+        {clockWarn && (
+          <span
+            tabIndex={0}
+            role="note"
+            className="ov-clk-tag"
+            aria-label="时钟不可靠（NTP 未对齐，不采信设备时间）"
+            title="时钟不可靠（NTP 未对齐，不采信设备时间）"
+            data-tip="时钟不可靠（NTP 未对齐，不采信设备时间）"
+          >
+            时钟!
           </span>
-        </p>
-      )}
-      {a && (
-        <p className="brief-tail">
-          {trend ? (
-            <>
-              较前一日新增 <em>{trend.new ?? 0}</em> 条、消失 <em className="good">{trend.resolved ?? 0}</em> 条；
-            </>
-          ) : (
-            "缺少前一日拂晓简报，无法对比；"
-          )}
-          健康设备率 <em>{a.healthy_rate === null || a.healthy_rate === undefined ? "—" : `${a.healthy_rate}%`}</em>
-          {typeof a.healthy_devices === "number" && <small>（{a.healthy_devices}/{a.inspected_count ?? inspected} 台{healthDelta !== null ? `，较前日 ${signed(healthDelta, 0)} pt` : ""}）</small>}，风险等级
-          {DAY_RISK_LABEL[a.risk_level ?? ""] ?? a.risk_level ?? "—"}。
-        </p>
-      )}
-    </div>
+        )}
+        <span className={`ov-age${isNew ? " new" : ""}`}>{ageText}</span>
+      </span>
+    </li>
+  );
+}
+
+function RoleChip({
+  label,
+  count,
+  cards,
+  pressed,
+  onClick,
+}: {
+  label: string;
+  count?: number;
+  cards: DeviceCard[];
+  pressed: boolean;
+  onClick: () => void;
+}) {
+  const total = count ?? cards.length;
+  const sorted = useMemo(
+    () => [...cards].sort((a, b) => statusRank(a.status) - statusRank(b.status)),
+    [cards],
+  );
+  return (
+    <button type="button" className="ov-chip" aria-pressed={pressed} onClick={onClick}>
+      <span>{label}</span>
+      <b className="num">{total}</b>
+      <span className="mix" aria-hidden="true">
+        {sorted.map((d) => (
+          <i key={d.device_id} data-s={asStatus(d.status)} />
+        ))}
+      </span>
+    </button>
   );
 }
 
@@ -517,7 +1027,7 @@ function DeltaList({ title, rows, s, link }: { title: string; rows: RiskRow[]; s
   if (!rows.length) return null;
   return (
     <div className="delta-list">
-      <div className="label" style={{ padding: "8px 14px 4px" }}>
+      <div className="label" style={{ padding: "6px 14px 3px" }}>
         {title} · {rows.length}
       </div>
       {rows.map((r, i) => (
@@ -525,7 +1035,7 @@ function DeltaList({ title, rows, s, link }: { title: string; rows: RiskRow[]; s
           <Sev level={r.severity} />
           <span className="ellipsis grow">
             <b>{codeLabel(r.code)}</b> <span className="muted">{r.port ?? ""}</span>
-            <span className="sub ellipsis">{r.hostname}</span>
+            <span className="sub ellipsis">{r.hostname ?? r.device_id}</span>
           </span>
         </Link>
       ))}
