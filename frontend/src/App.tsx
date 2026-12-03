@@ -11,6 +11,7 @@ const Timeline = lazy(() => import("./pages/Timeline"));
 const Operations = lazy(() => import("./pages/Operations"));
 const Device = lazy(() => import("./pages/Device"));
 const Architecture = lazy(() => import("./pages/Architecture"));
+const Wall = lazy(() => import("./wall/Wall"));
 
 function RedirectToDeck() {
   const location = useLocation();
@@ -32,20 +33,35 @@ export default function App() {
   return (
     <BrowserRouter basename={ROUTER_BASENAME}>
       <DeckProvider>
-        <Suspense fallback={<Loader text="加载模块" />}>
-          <Routes>
-            <Route path="/" element={<RedirectToDeck />} />
-            <Route path="/home" element={<RedirectToDeck />} />
-            <Route path="/deck" element={<Overview />} />
-            <Route path="/deck/fleet" element={<Fleet />} />
-            <Route path="/deck/risks" element={<Risks />} />
-            <Route path="/deck/timeline" element={<Timeline />} />
-            <Route path="/deck/ops" element={<Operations />} />
-            <Route path="/deck/device/:id" element={<Device />} />
-            <Route path="/deck/arch" element={<Architecture />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Suspense>
+        <Routes>
+          <Route
+            path="/wall"
+            element={
+              <Suspense fallback={<div style={{ position: "fixed", inset: 0, background: "var(--bg-sunk)" }} />}>
+                <Wall />
+              </Suspense>
+            }
+          />
+          <Route
+            path="*"
+            element={
+              <Suspense fallback={<Loader text="加载模块" />}>
+                <Routes>
+                  <Route path="/" element={<RedirectToDeck />} />
+                  <Route path="/home" element={<RedirectToDeck />} />
+                  <Route path="/deck" element={<Overview />} />
+                  <Route path="/deck/fleet" element={<Fleet />} />
+                  <Route path="/deck/risks" element={<Risks />} />
+                  <Route path="/deck/timeline" element={<Timeline />} />
+                  <Route path="/deck/ops" element={<Operations />} />
+                  <Route path="/deck/device/:id" element={<Device />} />
+                  <Route path="/deck/arch" element={<Architecture />} />
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </Suspense>
+            }
+          />
+        </Routes>
       </DeckProvider>
     </BrowserRouter>
   );

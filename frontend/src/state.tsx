@@ -1,6 +1,6 @@
 import { ReactNode, createContext, useCallback, useContext, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { api, useResource } from "./api/client";
+import { ApiError, api, useResource } from "./api/client";
 import type { Dataset, DayRow, DaysPayload } from "./api/types";
 import { ErrorNote, Loader } from "./components/ui";
 
@@ -10,6 +10,10 @@ interface Deck {
   dataset: Dataset;
   days: DayRow[];
   daysLoading: boolean;
+  daysError: ApiError | Error | null;
+  retryDays: () => void;
+  hasValidDateParam: boolean;
+  dateReady: boolean;
   dayRow: DayRow | undefined;
   setDate: (date: string) => void;
   link: (path: string, date?: string) => string;
@@ -34,6 +38,8 @@ export function DeckProvider({ children }: { children: ReactNode }) {
 
   const rawParam = params.get("date");
   const validParam = rawParam && /^\d{4}-\d{2}-\d{2}$/.test(rawParam) ? rawParam : null;
+  const hasValidDateParam = validParam !== null;
+  const dateReady = hasValidDateParam || (!days.loading && !days.error);
   const latest = days.data?.latest ?? null;
   const date = validParam ?? latest ?? localToday();
 
@@ -55,23 +61,28 @@ export function DeckProvider({ children }: { children: ReactNode }) {
       dataset: days.data?.dataset ?? { mode: "local", sanitized: false },
       days: days.data?.days ?? [],
       daysLoading: days.loading,
+      daysError: days.error,
+      retryDays: days.retry,
+      hasValidDateParam,
+      dateReady,
       dayRow: days.data?.days.find((d) => d.date === date),
       setDate,
       link,
       paletteOpen,
       setPaletteOpen,
     }),
-    [date, latest, days.data, days.loading, setDate, link, paletteOpen],
+    [date, latest, days.data, days.loading, days.error, days.retry, hasValidDateParam, dateReady, setDate, link, paletteOpen],
   );
 
+  const isWallRoute = location.pathname === "/wall";
   let content = children;
-  if (!validParam && days.loading) {
+  if (!isWallRoute && !validParam && days.loading) {
     content = (
       <div className="shell-boot">
         <Loader text="读取巡检日期索引" />
       </div>
     );
-  } else if (!validParam && days.error && !days.data) {
+  } else if (!isWallRoute && !validParam && days.error && !days.data) {
     content = (
       <div className="shell-boot">
         <ErrorNote error={days.error} onRetry={days.retry} />

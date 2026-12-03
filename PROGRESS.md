@@ -25,14 +25,17 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **LAN-162** (In Progress, parent): cockpit renamed 夜巡 + `/wall` presentation mode + workbench fixes, split into
   sub-tickets (brand → wall → workbench; 拂晓简报 report title; LAN-163 gate). Specs: `docs/designs/yexun-*.md`,
   `PRODUCT.md` D6–D9, `DESIGN.md`. Display names only; `aion` identifiers unchanged. LAN-164 (brand) done;
-  LAN-166 workbench done; next: LAN-165 `/wall`.
+  LAN-166 workbench done; LAN-165 `/wall` PR in review; next: LAN-163 gate.
+- **LAN-165** (In Review): `/wall` presentation mode (1920×1080 stage, 5 manual scenes, `?scene=&lock=1`, zero backend changes).
+  Boundary: `frontend/src/wall/`, `App.tsx`, `state.tsx`, `docs/designs/yexun-wall.md` (2 fixes), `docs/ops-windows-cockpit.md`, tests, dist.
+  Next: Claude review & merge.
 - **Queued**: LAN-158 demo refresh + health check (Backlog). Phase 7 LAN-75–78 wait for Phase 6 & LAN-162.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
-| LAN-166 | — | #133–#136 | 夜巡 workbench hardening: 56px rail & zero-waterfall shell, overview redesign & unified risk counts, 9-col Fleet/Risks/DeviceDrawer, Device reorder & secondary page closeout |
+| LAN-166 | `4835a69` | #133–#136 | 夜巡 workbench hardening: 56px rail & zero-waterfall shell, overview redesign & unified risk counts, 9-col Fleet/Risks/DeviceDrawer, Device reorder & secondary page closeout |
 | LAN-164 | `97bffd3` | #131 | 夜巡 brand foundation: mark + SVG wordmarks, Noto Serif SC / Yexun Mono offline subsets, dark-only palette, 拂晓简报 copy |
 | fix (audit) | `75a16ec` | #123 | Cockpit `CODE_LABEL` sync + regression test, nginx `proxy_hide_header` dedup, Device/Gantt/Chart fixes, `test_data_root` macOS fix |
 | security | — | #121 | 2026-11-20 review fixes: backup-summary secret redaction, `bar_svg` escaping, per-device `legacy_algorithms` |
