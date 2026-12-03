@@ -32,7 +32,7 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
-| LAN-166 | — | #133–#TBD | 夜巡 workbench hardening: 56px rail & zero-waterfall shell, overview redesign & unified risk counts, 9-col Fleet/Risks/DeviceDrawer, Device reorder & secondary page closeout |
+| LAN-166 | — | #133–#136 | 夜巡 workbench hardening: 56px rail & zero-waterfall shell, overview redesign & unified risk counts, 9-col Fleet/Risks/DeviceDrawer, Device reorder & secondary page closeout |
 | LAN-164 | `97bffd3` | #131 | 夜巡 brand foundation: mark + SVG wordmarks, Noto Serif SC / Yexun Mono offline subsets, dark-only palette, 拂晓简报 copy |
 | fix (audit) | `75a16ec` | #123 | Cockpit `CODE_LABEL` sync + regression test, nginx `proxy_hide_header` dedup, Device/Gantt/Chart fixes, `test_data_root` macOS fix |
 | security | — | #121 | 2026-11-20 review fixes: backup-summary secret redaction, `bar_svg` escaping, per-device `legacy_algorithms` |
