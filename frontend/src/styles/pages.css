@@ -2282,3 +2282,244 @@
   padding: 0 14px;
   color: var(--ink-4);
 }
+
+/* ============================================================ Slice 3: Fleet 9-col, Risks, Drawer triggers */
+
+.fleet-search,
+.risks-search {
+  width: min(300px, 100%);
+}
+
+.tbl.fleet-tbl {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.tbl.fleet-tbl th,
+.tbl.fleet-tbl td {
+  padding: 6px 8px;
+}
+
+.tbl tbody tr[data-selected] {
+  background: var(--panel-2);
+}
+
+.fleet-host-cell {
+  min-width: 0;
+}
+
+.fleet-host-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fleet-host-btn {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  color: var(--ink);
+}
+
+.fleet-host-btn:hover {
+  color: var(--signal);
+}
+
+.fleet-dossier-link {
+  flex: none;
+  font: 10px/1 var(--font-mono);
+  color: var(--ink-3);
+  padding: 2px 5px;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+}
+
+.fleet-dossier-link:hover,
+.fleet-dossier-link:focus-visible {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.fleet-st-cell {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.fleet-st-flags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fleet-risk-cell {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fleet-risk-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11.5px;
+}
+
+.fleet-risk-cell .sub.warn {
+  color: var(--st-warning);
+}
+
+.fleet-meter-cell {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.fleet-link-cell {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fleet-link-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.fleet-hw-cell {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.fleet-hw {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--ink-2);
+}
+
+.fleet-hw .warn {
+  color: var(--st-info);
+}
+
+.fleet-14d {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 2px;
+  height: 8px;
+}
+
+.fleet-14d-cell {
+  display: block;
+  background: var(--c, var(--st-nodata));
+  opacity: 0.85;
+}
+
+.fleet-14d-cell[data-s="healthy"] {
+  opacity: 0.55;
+}
+
+.fleet-14d-cell[data-s="no_data"] {
+  background: var(--bg-sunk);
+  border: 1px solid var(--line);
+}
+
+.fleet-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 10px;
+}
+
+.fleet-card {
+  min-height: 0;
+}
+
+.ov-card[data-selected] {
+  border-color: var(--signal);
+}
+
+.ov-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ov-card-trigger {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.ov-dossier-link {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  font: 10.5px/1 var(--font-mono);
+  color: var(--ink-3);
+  padding: 2px 5px;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+}
+
+.ov-dossier-link:hover,
+.ov-dossier-link:focus-visible {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.ov-row-trigger {
+  text-align: left;
+  width: 100%;
+}
+
+.risk-expand-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+
+.risk-expand-btn:hover b,
+.risk-dev-btn:hover {
+  color: var(--signal);
+}
+
+.risk-dev-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.risk-dev-btn {
+  min-width: 0;
+  text-align: left;
+}
+
+.risk-toggle-btn {
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+}
+
+.risk-toggle-btn:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+button.change-row,
+button.note-btn {
+  width: 100%;
+  text-align: left;
+}

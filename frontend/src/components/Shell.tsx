@@ -10,6 +10,15 @@ import { YexunLockup, YexunMark } from "./YexunMark";
 
 const RAIL_PINNED_KEY = "yexun-rail-pinned";
 
+export function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (target.isContentEditable) return true;
+  const ce = target.getAttribute("contenteditable");
+  return ce === "" || ce === "true" || ce === "plaintext-only";
+}
+
 export const MODULES = [
   { idx: "00", path: "/deck", name: "总览", short: "总览", en: "OVERVIEW", end: true },
   { idx: "01", path: "/deck/fleet", name: "设备群", short: "设备", en: "FLEET" },
@@ -100,9 +109,42 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
   const deck = useDeck();
   const { link, date, setPaletteOpen, dayRow, dataset } = deck;
   const [sheet, setSheet] = useState(false);
+  const sheetRef = useRef<HTMLDialogElement>(null);
   const [pinned, setPinned] = useState<boolean>(readPinned);
   const location = useLocation();
   useEffect(() => setSheet(false), [location.pathname, location.search]);
+
+  useEffect(() => {
+    const dlg = sheetRef.current;
+    if (!dlg) return;
+    if (sheet) {
+      if (!dlg.open) dlg.showModal();
+    } else if (dlg.open) {
+      dlg.close();
+    }
+  }, [sheet]);
+
+  useEffect(() => {
+    const dlg = sheetRef.current;
+    if (!dlg || "closedBy" in HTMLDialogElement.prototype) return;
+    let pressedOutside = false;
+    const isOutside = (e: PointerEvent) => {
+      const r = dlg.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    const onDown = (e: PointerEvent) => {
+      pressedOutside = isOutside(e);
+    };
+    const onUp = (e: PointerEvent) => {
+      if (pressedOutside && isOutside(e)) dlg.close();
+    };
+    dlg.addEventListener("pointerdown", onDown);
+    dlg.addEventListener("pointerup", onUp);
+    return () => {
+      dlg.removeEventListener("pointerdown", onDown);
+      dlg.removeEventListener("pointerup", onUp);
+    };
+  }, []);
   const demo = dataset.mode === "demo";
   const xlsxWithheld = dayRow?.withheld_exports?.includes("registration.xlsx") ?? false;
   // The device dossier lives under the fleet module.
@@ -132,27 +174,41 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const typing =
-        target &&
-        (target.tagName === "INPUT" || target.tagName === "SELECT" || target.tagName === "TEXTAREA" || target.isContentEditable);
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen(true);
         return;
       }
-      if (e.key === "Escape" && sheet) {
-        setSheet(false);
+      if (e.key === "Escape") {
+        if (deck.paletteOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setPaletteOpen(false);
+          return;
+        }
+        if (sheet) {
+          e.preventDefault();
+          e.stopPropagation();
+          setSheet(false);
+          return;
+        }
         return;
       }
-      if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "[" && older) deck.setDate(older.date);
-      if (e.key === "]" && newer) deck.setDate(newer.date);
+      if (deck.paletteOpen || sheet) return;
+      if (isEditableTarget(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "[" && older) {
+        deck.setDate(older.date);
+        return;
+      }
+      if (e.key === "]" && newer) {
+        deck.setDate(newer.date);
+        return;
+      }
       const m = MODULES[Number(e.key)];
       if (/^[0-5]$/.test(e.key) && m) navigate(link(m.path));
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [older, newer, deck, link, navigate, setPaletteOpen, sheet]);
 
   const clock = now.toLocaleTimeString("zh-CN", { hour12: false });
@@ -335,9 +391,22 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
           </NavLink>
         ))}
       </nav>
-      {sheet && (
-        <div className="msheet-veil" onClick={() => setSheet(false)}>
-          <div className="msheet" role="dialog" aria-label="更多" onClick={(e) => e.stopPropagation()}>
+      <dialog
+        ref={sheetRef}
+        className="msheet-dlg"
+        aria-label="更多"
+        onCancel={(e) => {
+          e.preventDefault();
+          setSheet(false);
+        }}
+        onClose={() => {
+          if (sheetRef.current) sheetRef.current.returnValue = "";
+          setSheet(false);
+        }}
+        {...({ closedby: "any" } as Record<string, unknown>)}
+      >
+        {sheet && (
+          <div className="msheet">
             <div className="msheet-grip" aria-hidden />
             <div className="label msheet-hd">
               <span>更多 · MORE</span>
@@ -347,7 +416,7 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
               返回总览
             </Link>
             {date !== deck.latest && deck.latest && (
-              <button className="btn" onClick={() => deck.setDate(deck.latest!)}>
+              <button type="button" className="btn" onClick={() => deck.setDate(deck.latest!)}>
                 跳到最新巡检日 · {deck.latest}
               </button>
             )}
@@ -357,12 +426,12 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
             <a className="btn" href={api.export("registration.xlsx", date)} data-off={dayRow?.has_registration_xlsx ? undefined : ""}>
               {xlsxWithheld ? "登记表 · 演示环境不发布" : "下载登记表 xlsx"}
             </a>
-            <button className="btn ink" onClick={() => setSheet(false)}>
+            <button type="button" className="btn ink" onClick={() => setSheet(false)}>
               关闭
             </button>
           </div>
-        </div>
-      )}
+        )}
+      </dialog>
       <Palette />
     </div>
   );
@@ -375,15 +444,43 @@ function Palette() {
   const [cursor, setCursor] = useState(0);
   const navigate = useNavigate();
   const location = useLocation();
+  const dlgRef = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    const dlg = dlgRef.current;
+    if (!dlg) return;
     if (paletteOpen) {
+      if (!dlg.open) dlg.showModal();
       setQ("");
       setCursor(0);
       window.setTimeout(() => input.current?.focus(), 10);
+    } else if (dlg.open) {
+      dlg.close();
     }
   }, [paletteOpen]);
+
+  useEffect(() => {
+    const dlg = dlgRef.current;
+    if (!dlg || "closedBy" in HTMLDialogElement.prototype) return;
+    let pressedOutside = false;
+    const isOutside = (e: PointerEvent) => {
+      const r = dlg.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    const onDown = (e: PointerEvent) => {
+      pressedOutside = isOutside(e);
+    };
+    const onUp = (e: PointerEvent) => {
+      if (pressedOutside && isOutside(e)) dlg.close();
+    };
+    dlg.addEventListener("pointerdown", onDown);
+    dlg.addEventListener("pointerup", onUp);
+    return () => {
+      dlg.removeEventListener("pointerdown", onDown);
+      dlg.removeEventListener("pointerup", onUp);
+    };
+  }, []);
 
   useEffect(() => setPaletteOpen(false), [location.pathname, setPaletteOpen]);
 
@@ -403,64 +500,82 @@ function Palette() {
     return all.filter((it) => `${it.title} ${it.sub}`.toLowerCase().includes(needle));
   }, [fleet.data, q, link]);
 
-  if (!paletteOpen) return null;
   const go = (i: number) => {
     const it = items[i];
     if (it) navigate(it.to);
     setPaletteOpen(false);
   };
   return (
-    <div className="palette-veil" onMouseDown={() => setPaletteOpen(false)}>
-      <div className="palette" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="查找">
-        <input
-          ref={input}
-          value={q}
-          placeholder="输入主机名、IP、设备编号或模块…"
-          onChange={(e) => {
-            setQ(e.target.value);
-            setCursor(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setPaletteOpen(false);
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setCursor((c) => Math.min(items.length - 1, c + 1));
-            }
-            if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setCursor((c) => Math.max(0, c - 1));
-            }
-            if (e.key === "Enter") go(cursor);
-          }}
-        />
-        <ul>
-          {items.map((it, i) => (
-            <li key={it.kind + it.key} className={i === cursor ? "on" : ""} onMouseEnter={() => setCursor(i)} onClick={() => go(i)}>
-              <span className="mono label">{it.kind === "page" ? "PAGE" : devNo(it.key)}</span>
-              <span className="ellipsis">
-                {it.title}
-                <span className="muted" style={{ marginLeft: 8, fontSize: 11 }}>
-                  {it.sub}
+    <dialog
+      ref={dlgRef}
+      className="palette-dlg"
+      aria-label="查找"
+      onCancel={(e) => {
+        e.preventDefault();
+        setPaletteOpen(false);
+      }}
+      onClose={() => {
+        if (dlgRef.current) dlgRef.current.returnValue = "";
+        setPaletteOpen(false);
+      }}
+      {...({ closedby: "any" } as Record<string, unknown>)}
+    >
+      {paletteOpen && (
+        <div className="palette">
+          <input
+            ref={input}
+            value={q}
+            placeholder="输入主机名、IP、设备编号或模块…"
+            onChange={(e) => {
+              setQ(e.target.value);
+              setCursor(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setPaletteOpen(false);
+              }
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setCursor((c) => Math.min(items.length - 1, c + 1));
+              }
+              if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setCursor((c) => Math.max(0, c - 1));
+              }
+              if (e.key === "Enter") go(cursor);
+            }}
+          />
+          <ul>
+            {items.map((it, i) => (
+              <li key={it.kind + it.key} className={i === cursor ? "on" : ""} onMouseEnter={() => setCursor(i)} onClick={() => go(i)}>
+                <span className="mono label">{it.kind === "page" ? "PAGE" : devNo(it.key)}</span>
+                <span className="ellipsis">
+                  {it.title}
+                  <span className="muted" style={{ marginLeft: 8, fontSize: 11 }}>
+                    {it.sub}
+                  </span>
                 </span>
-              </span>
-              {it.status ? (
-                <span className="pill" data-s={asStatus(it.status)}>
-                  {STATUS_LABEL[asStatus(it.status)]}
-                </span>
-              ) : (
-                <span />
-              )}
-            </li>
-          ))}
-          {items.length === 0 && <li className="muted">没有匹配项</li>}
-        </ul>
-        <div className="foot">
-          <span><i className="kbd">↑</i><i className="kbd">↓</i> 选择</span>
-          <span><i className="kbd">Enter</i> 打开</span>
-          <span><i className="kbd">Esc</i> 关闭</span>
-          <span style={{ marginLeft: "auto" }} className="mono">{date}</span>
+                {it.status ? (
+                  <span className="pill" data-s={asStatus(it.status)}>
+                    {STATUS_LABEL[asStatus(it.status)]}
+                  </span>
+                ) : (
+                  <span />
+                )}
+              </li>
+            ))}
+            {items.length === 0 && <li className="muted">没有匹配项</li>}
+          </ul>
+          <div className="foot">
+            <span><i className="kbd">↑</i><i className="kbd">↓</i> 选择</span>
+            <span><i className="kbd">Enter</i> 打开</span>
+            <span><i className="kbd">Esc</i> 关闭</span>
+            <span style={{ marginLeft: "auto" }} className="mono">{date}</span>
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+    </dialog>
   );
 }

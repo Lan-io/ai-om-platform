@@ -1,14 +1,14 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, useResource } from "../api/client";
 import type { DayRow, DeviceCard, FleetPayload, RiskRow, TimelinePayload } from "../api/types";
 import { Columns, HBars, LineChart } from "../components/charts/Charts";
-import { OverviewBoard } from "../components/Fleetviz";
+import { DeviceDrawer } from "../components/DeviceDrawer";
 import { Shell } from "../components/Shell";
 import { CellBar, Empty, ErrorNote, Kpi, Loader, MiniMeters, MiniStack, Panel, Seg, Sev, loadTone } from "../components/ui";
 import { nightlyChain } from "../lib/chain";
-import { SEV_COLOR, STATUS_COLOR, fleetTotals, riskDeviceCount } from "../lib/fleet";
-import { bytes, duration, num, pct, signed, timeOf, weekday } from "../lib/format";
+import { SEV_COLOR, STATUS_COLOR, fleetTotals, interfaceErrorSum, riskDeviceCount, tempTone } from "../lib/fleet";
+import { alarmText, bytes, devNo, duration, num, pct, signed, timeOf, weekday } from "../lib/format";
 import { DAY_RISK_LABEL, STATUS_LABEL, STATUS_ORDER, asStatus, codeLabel, dayRiskTone, roleLabel, severityRank, statusRank } from "../lib/status";
 import { useDeck } from "../state";
 
@@ -61,11 +61,36 @@ function Body({
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [deltaMetric, setDeltaMetric] = useState<"cpu" | "mem">("cpu");
+  const inspectId = searchParams.get("inspect");
+
+  const openInspect = useCallback(
+    (id: string) => {
+      const next = new URLSearchParams(searchParams);
+      next.set("inspect", id);
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
+
+  const closeInspect = useCallback(() => {
+    if (!searchParams.has("inspect")) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("inspect");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const a = fleet.analysis;
   const t = useMemo(() => fleetTotals(fleet), [fleet]);
   const riskDevCount = useMemo(() => riskDeviceCount(fleet), [fleet]);
+  const riskRowCount = Array.isArray(a?.risks) ? a.risks.length : null;
   const deviceMap = useMemo(() => new Map(fleet.devices.map((d) => [d.device_id, d])), [fleet.devices]);
+
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const isToday = date === todayIso;
+  const dayWord = isToday ? "今日" : "当日";
+  const pastReportCutoff =
+    date < todayIso || (isToday && (now.getHours() > 4 || (now.getHours() === 4 && now.getMinutes() >= 15)));
 
   const series = timeline?.series ?? [];
   const dates = series.map((s) => s.date);
@@ -109,6 +134,25 @@ function Body({
     setSearchParams(nextParams, { replace: true });
   };
 
+  const sortedAllCards = useMemo(
+    () =>
+      [...fleet.devices].sort(
+        (x, y) => statusRank(x.status) - statusRank(y.status) || x.device_id.localeCompare(y.device_id),
+      ),
+    [fleet.devices],
+  );
+  const filteredCards = useMemo(
+    () => (activeRole === "all" ? sortedAllCards : sortedAllCards.filter((d) => d.role === activeRole)),
+    [sortedAllCards, activeRole],
+  );
+  const orderedIds = useMemo(() => {
+    const filteredIds = filteredCards.map((d) => d.device_id);
+    if (inspectId && !filteredIds.includes(inspectId)) {
+      return sortedAllCards.map((d) => d.device_id);
+    }
+    return filteredIds;
+  }, [filteredCards, sortedAllCards, inspectId]);
+
   if (noData) {
     return (
       <div className="page">
@@ -121,6 +165,13 @@ function Body({
           </div>
         </header>
         <Empty title="NO DATA FOR THIS DAY" hint="用顶部日期选择器切换到有巡检数据的日期" />
+        <DeviceDrawer
+          deviceId={inspectId}
+          orderedIds={orderedIds}
+          cards={fleet.devices}
+          onSelect={openInspect}
+          onClose={closeInspect}
+        />
       </div>
     );
   }
@@ -138,7 +189,7 @@ function Body({
   const stages = nightlyChain(fleet, dayRow);
   const lastDone = stages.reduce((acc, s, i) => (s.done ? i : acc), -1);
   const hasCollectionData = Boolean(fleet.day.data_present || fleet.runs.basic || fleet.runs.standard);
-  const reportMissed = hasCollectionData && a === null;
+  const reportMissed = hasCollectionData && a === null && pastReportCutoff;
   const trackLabel = (key: string, name: string) => (key === "registry" ? "登记表 · 索引" : name);
   const trackResult = (s: ReturnType<typeof nightlyChain>[number]) => {
     if (s.key === "basic" || s.key === "standard") {
@@ -146,7 +197,8 @@ function Body({
     }
     if (s.key === "report") {
       if (s.done) return s.actual ? `${s.actual} 生成` : "已生成";
-      return reportMissed ? "未生成" : "等待采集";
+      if (!hasCollectionData) return "等待采集";
+      return pastReportCutoff ? "未生成" : "等待生成";
     }
     return s.note ?? (s.done ? "OK" : a === null ? "等待简报" : "未生成");
   };
@@ -243,7 +295,7 @@ function Body({
 
       {/* Brief Band: 3-col with analysis, 2-col without analysis */}
       {a ? (
-        <section className="brief" aria-label="拂晓简报与今日待办">
+        <section className="brief" aria-label={`拂晓简报与${dayWord}待办`}>
           <div className="ov-brief-col">
             <div className="ov-sect-hd">
               <span className="label">拂晓简报 · {timeOf(a.generated_at).slice(0, 5)}</span>
@@ -256,7 +308,7 @@ function Body({
               )}
             </div>
             <p className="ov-lede">
-              今日巡检 <span className="n">{inspectedCount}</span>/<span className="n">{totalDevs}</span> 台
+              {dayWord}巡检 <span className="n">{inspectedCount}</span>/<span className="n">{totalDevs}</span> 台
               {failedCount > 0 ? (
                 <>
                   ，<span className="n fail">{failedCount}</span> 台采集失败
@@ -270,7 +322,7 @@ function Body({
                 </>
               )}
               。规则研判{" "}
-              <span className={`n${ledeTone ? ` ${ledeTone}` : ""}`}>{allRisks.length}</span> 条风险，涉及{" "}
+              <span className={`n${ledeTone ? ` ${ledeTone}` : ""}`}>{riskRowCount ?? "—"}</span> 条风险，涉及{" "}
               <span className="n">{riskDevCount ?? "—"}</span> 台。
             </p>
             <p className="ov-tail">
@@ -297,8 +349,8 @@ function Body({
 
           <div className="ov-brief-col ov-todo-col">
             <div className="ov-sect-hd">
-              <span className="label">今日需处理 · P0–P2</span>
-              <span className="label">{p02Risks.length} 条</span>
+              <span className="label">{dayWord}需处理 · P0–P2</span>
+              <span className="label">{riskRowCount !== null ? `${p02Risks.length} 条` : "—"}</span>
             </div>
             {p02Risks.length > 0 ? (
               <ol className="ov-todo">
@@ -308,7 +360,8 @@ function Body({
                     row={r}
                     device={deviceMap.get(r.device_id)}
                     continuingDays={continuingDays}
-                    link={link}
+                    dayWord={dayWord}
+                    onInspect={openInspect}
                   />
                 ))}
                 {fillerTodo.map((r, i) => (
@@ -317,7 +370,8 @@ function Body({
                     row={r}
                     device={deviceMap.get(r.device_id)}
                     continuingDays={continuingDays}
-                    link={link}
+                    dayWord={dayWord}
+                    onInspect={openInspect}
                     dim
                   />
                 ))}
@@ -325,7 +379,7 @@ function Body({
             ) : (
               <>
                 <div className="ov-calm">
-                  <b>今日无 P0–P2 风险</b>
+                  <b>{dayWord}无 P0–P2 风险</b>
                   <p>
                     {p3Risks.length ? `另有 ${p3Risks.length} 条 P3 提示，不影响健康设备率。` : "也没有 P3 提示。"}
                     {trendCounts ? `较前日消失 ${trendCounts.resolved ?? 0} 条。` : ""}
@@ -339,7 +393,8 @@ function Body({
                         row={r}
                         device={deviceMap.get(r.device_id)}
                         continuingDays={continuingDays}
-                        link={link}
+                        dayWord={dayWord}
+                        onInspect={openInspect}
                         dim
                       />
                     ))}
@@ -352,7 +407,7 @@ function Body({
                 按严重度、再按新增排序
                 {p02Risks.length > 0 && p02Risks.length < 4 && fillerTodo.length > 0 ? " · P3 仅补位显示" : ""}
               </span>
-              <Link to={link("/deck/risks")}>全部 {allRisks.length} 条 → 风险台账</Link>
+              <Link to={link("/deck/risks")}>全部 {riskRowCount ?? "—"} 条 → 风险台账</Link>
             </div>
           </div>
 
@@ -368,12 +423,12 @@ function Body({
               {healthyN !== null && inspectedN !== null ? `${healthyN}/${inspectedN} 台无 P0–P2 风险` : "未巡检，不计算"}
             </div>
             <svg className="ov-spark" viewBox="0 0 300 56" preserveAspectRatio="none" aria-label="30 日健康设备率">
-              <line x1="0" x2="300" y1={sparkSy(90)} y2={sparkSy(90)} stroke="#313744" strokeDasharray="3 3" />
+              <line x1="0" x2="300" y1={sparkSy(90)} y2={sparkSy(90)} stroke="var(--line-2)" strokeDasharray="3 3" />
               {sparkPath.segments.map((d, i) => (
-                <path key={i} d={d} fill="none" stroke="#c5c3ba" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+                <path key={i} d={d} fill="none" stroke="var(--ink-2)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
               ))}
               {sparkPath.isolated.map(([ix, iy], i) => (
-                <circle key={i} cx={ix} cy={iy} r="2" fill="#c5c3ba" />
+                <circle key={i} cx={ix} cy={iy} r="2" fill="var(--ink-2)" />
               ))}
               {dotIdx >= 0 && sparkPts[dotIdx] !== null && (
                 <circle
@@ -409,7 +464,7 @@ function Body({
               </div>
               <div>
                 <span className="label">风险条目</span>
-                <b className="num">{a.risks?.length ?? "—"}</b>
+                <b className="num">{riskRowCount ?? "—"}</b>
               </div>
             </div>
           </div>
@@ -418,13 +473,13 @@ function Body({
         <section className="brief ov-brief-noreport" aria-label="采集状态与健康设备率">
           <div className="ov-brief-col">
             <div className="ov-sect-hd">
-              <span className="label">拂晓简报 · 未生成</span>
-              <span className="pill" data-s="collect_failed">
-                简报缺失
+              <span className="label">{pastReportCutoff ? "拂晓简报 · 未生成" : "拂晓简报 · 等待生成"}</span>
+              <span className="pill" data-s={pastReportCutoff ? "collect_failed" : "not_run"}>
+                {pastReportCutoff ? "简报缺失" : "等待生成"}
               </span>
             </div>
             <p className="ov-lede">
-              今日采集已落盘 <span className="n">{collectedOk}</span> 台，拂晓简报尚未生成。
+              {dayWord}采集已落盘 <span className="n">{collectedOk}</span> 台，拂晓简报尚未生成。
             </p>
             <p className="ov-tail">
               风险只由 04:00 拂晓简报研判；简报缺失时驾驶舱不自行推算风险等级，下方仅展示采集落盘数据。
@@ -536,7 +591,7 @@ function Body({
         <Kpi
           label="资源超阈 LOAD"
           value={a ? (c.resource_high ?? "—") : t.resourceHighMeasured}
-          unit=" 台 ≥80%"
+          unit=" 台"
           status={a && (c.resource_high ?? 0) > 0 ? "warning" : undefined}
           viz={
             <MiniMeters
@@ -607,7 +662,14 @@ function Body({
         </div>
       </div>
 
-      <OverviewBoard cards={fleet.devices} role={activeRole} hasAnalysis={a !== null} />
+      <OverviewBoard
+        cards={filteredCards}
+        role={activeRole}
+        hasAnalysis={a !== null}
+        inspectId={inspectId}
+        onInspect={openInspect}
+        link={link}
+      />
 
       {/* 02 Trend & Day-over-day Changes */}
       <div className="ov-sec">
@@ -675,7 +737,7 @@ function Body({
                   ))}
                 </div>
                 <DeltaList title="新增" rows={a.trend.new ?? []} s="new" link={link} />
-                <DeltaList title="今日消失" rows={a.trend.resolved ?? []} s="resolved" link={link} />
+                <DeltaList title={`${dayWord}消失`} rows={a.trend.resolved ?? []} s="resolved" link={link} />
                 {continuingRows.length > 0 && (
                   <DeltaList title="持续中" rows={continuingRows.slice(0, 4)} s="continuing" link={link} />
                 )}
@@ -864,7 +926,7 @@ function Body({
           </ol>
         ) : (
           <div className="ov-empty-note">
-            <b>{a ? "今日无处置建议" : "无拂晓简报，没有处置建议"}</b>
+            <b>{a ? `${dayWord}无处置建议` : "无拂晓简报，没有处置建议"}</b>
             <span>{a ? "规则引擎未生成需人工处置的建议。" : "仅 04:00 拂晓简报生成处置建议。"}</span>
           </div>
         )}
@@ -876,6 +938,14 @@ function Body({
           <span>{a.clock_unreliable_note}</span>
         </div>
       )}
+
+      <DeviceDrawer
+        deviceId={inspectId}
+        orderedIds={orderedIds}
+        cards={fleet.devices}
+        onSelect={openInspect}
+        onClose={closeInspect}
+      />
     </div>
   );
 }
@@ -916,29 +986,36 @@ function TodoRow({
   row,
   device,
   continuingDays,
-  link,
+  dayWord,
+  onInspect,
   dim,
 }: {
   row: RiskRow;
   device: DeviceCard | undefined;
   continuingDays: Map<string, number>;
-  link: (p: string, d?: string) => string;
+  dayWord: string;
+  onInspect: (id: string) => void;
   dim?: boolean;
 }) {
   const host = row.hostname ?? device?.hostname ?? row.device_id;
   const ip = row.management_ip ?? device?.management_ip ?? "";
   const days = row.consecutive_days ?? continuingDays.get(`${row.device_id}::${row.code ?? ""}`);
   const isNew = row.trend === "new";
-  const ageText = isNew ? "新增" : typeof days === "number" && days > 0 ? `持续 ${days} 天` : row.trend_label ?? "当日";
+  const ageText = isNew ? "新增" : typeof days === "number" && days > 0 ? `持续 ${days} 天` : row.trend_label ?? dayWord;
   const clockWarn = Boolean(row.clock_unreliable ?? device?.clock_unreliable);
 
   return (
     <li className={dim ? "dim" : undefined}>
       <Sev level={row.severity} />
-      <Link to={link(`/deck/device/${row.device_id}`)} className="ov-todo-host ov-row-link" title={`${host}${ip ? ` (${ip})` : ""}`}>
+      <button
+        type="button"
+        onClick={() => onInspect(row.device_id)}
+        className="ov-todo-host ov-row-link ov-row-trigger"
+        title={`${host}${ip ? ` (${ip})` : ""}`}
+      >
         <b>{host}</b>
         <span>{ip || row.device_id}</span>
-      </Link>
+      </button>
       <span className="ov-todo-prob" title={`${codeLabel(row.code)} · ${row.problem ?? ""}`}>
         <em>{codeLabel(row.code)}</em>
         {row.problem ? ` · ${row.problem}` : ""}
@@ -959,6 +1036,183 @@ function TodoRow({
         <span className={`ov-age${isNew ? " new" : ""}`}>{ageText}</span>
       </span>
     </li>
+  );
+}
+
+const TEMP_TONE_VAR: Record<"critical" | "warning" | "medium", string> = {
+  critical: "var(--st-critical)",
+  warning: "var(--st-warning)",
+  medium: "var(--st-medium)",
+};
+
+function OverviewBoard({
+  cards,
+  role,
+  hasAnalysis,
+  inspectId,
+  onInspect,
+  link,
+}: {
+  cards: DeviceCard[];
+  role: string;
+  hasAnalysis: boolean;
+  inspectId: string | null;
+  onInspect: (id: string) => void;
+  link: (p: string, d?: string) => string;
+}) {
+  const useAutoFit = cards.length >= 4 && cards.length <= 6 && role === "all";
+  return (
+    <div className={useAutoFit ? "ov-board ov-board-fit" : "ov-board"}>
+      {cards.map((c) => (
+        <OverviewCard
+          key={c.device_id}
+          card={c}
+          hasAnalysis={hasAnalysis}
+          selected={c.device_id === inspectId}
+          onInspect={onInspect}
+          link={link}
+        />
+      ))}
+    </div>
+  );
+}
+
+function OverviewCard({
+  card,
+  hasAnalysis,
+  selected,
+  onInspect,
+  link,
+}: {
+  card: DeviceCard;
+  hasAnalysis: boolean;
+  selected: boolean;
+  onInspect: (id: string) => void;
+  link: (p: string, d?: string) => string;
+}) {
+  const s = asStatus(card.status);
+  const voided = !card.data_present || s === "collect_failed" || s === "not_run" || s === "no_data";
+  const alert = hasAnalysis && Boolean(card.risk_level) && card.risk_level !== "P3";
+  const t = card.temperature;
+  const tTone = tempTone(t);
+  const tColor = tTone ? TEMP_TONE_VAR[tTone] : undefined;
+  const tTitle =
+    typeof t?.headroom_ratio === "number"
+      ? `热裕度 ${Math.round(t.headroom_ratio * 100)}%${t.hottest?.sensor ? ` · ${t.hottest.sensor} (${t.hottest.current_c ?? "—"}°/${t.hottest.upper_c ?? "—"}°)` : ""}`
+      : typeof t?.max_c === "number"
+        ? "温度上限未标"
+        : undefined;
+
+  const isUnevaluated = card.alarms?.outcome === "unevaluated";
+  const isParseWarnNoAlarm = card.parse_warning && (card.alarms?.active_count === null || card.alarms?.active_count === undefined);
+  const almVal = isUnevaluated ? "N/E" : isParseWarnNoAlarm ? "待核" : alarmText(card.alarms);
+  const almColor =
+    isUnevaluated || isParseWarnNoAlarm
+      ? "var(--st-parse)"
+      : (card.alarms?.active_count ?? 0) > 0
+        ? "var(--st-warning)"
+        : undefined;
+  const almTitle = isUnevaluated
+    ? "活跃告警未评估（原因见解析提示），不得当作正常"
+    : isParseWarnNoAlarm
+      ? "存在解析警告，告警状态待确认，不得当作正常"
+      : undefined;
+
+  const errSum = interfaceErrorSum(card.interfaces);
+  const stackMembers = card.stack?.members ?? 0;
+  const stackTag = stackMembers > 1 ? `${(card.stack?.type ?? "STK").toUpperCase()}×${stackMembers}` : null;
+  const host = card.hostname ?? card.device_id;
+
+  return (
+    <article className={`ov-card${alert ? " alert" : ""}${voided ? " void" : ""}`} data-s={s} data-selected={selected || undefined}>
+      <div className="ov-card-hd">
+        <span className="ov-no">{devNo(card.device_id)}</span>
+        <span className="ov-st ellipsis">{STATUS_LABEL[s]}</span>
+        <span className="ov-hd-meta">
+          <span className="ov-role">{roleLabel(card.role)}</span>
+          {stackTag && (
+            <span className="ov-stk" title={`堆叠成员 ${stackMembers}`}>
+              {stackTag}
+            </span>
+          )}
+          {hasAnalysis && card.risk_level && <Sev level={card.risk_level} />}
+        </span>
+      </div>
+      <div className="ov-name">
+        <div className="ov-name-row">
+          <button
+            type="button"
+            className="ov-card-link ov-card-trigger ellipsis"
+            onClick={() => onInspect(card.device_id)}
+            title={host}
+          >
+            {host}
+          </button>
+          <Link to={link(`/deck/device/${card.device_id}`)} className="ov-dossier-link" title="打开完整设备档案">
+            档案
+          </Link>
+        </div>
+        <span className="ellipsis">
+          {card.vendor ?? "—"} · {card.management_ip ?? "—"}
+        </span>
+      </div>
+      <div className="ov-metrics">
+        <div>
+          <span className="label">CPU</span>
+          <b className="num" style={{ color: typeof card.cpu === "number" && card.cpu >= 80 ? loadTone(card.cpu) : undefined }}>
+            {pct(card.cpu)}
+          </b>
+        </div>
+        <div>
+          <span className="label">MEM</span>
+          <b className="num" style={{ color: typeof card.memory === "number" && card.memory >= 80 ? loadTone(card.memory) : undefined }}>
+            {pct(card.memory)}
+          </b>
+        </div>
+        <div>
+          <span className="label">TMP</span>
+          <b className="num" style={{ color: tColor }} title={tTitle}>
+            {t?.max_c === null || t?.max_c === undefined ? "—" : `${num(t.max_c)}°`}
+          </b>
+        </div>
+        <div>
+          <span className="label">ALM</span>
+          <b className="num" style={{ color: almColor }} title={almTitle}>
+            {almVal}
+          </b>
+        </div>
+      </div>
+      <div className="ov-ft">
+        <span className="ov-ft-if">
+          <span>IF {voided || !card.interfaces ? "—" : `${card.interfaces.up ?? "—"}/${card.interfaces.total ?? "—"}`}</span>
+          {errSum !== null && errSum > 0 && (
+            <span className="ov-err" title={`物理端口原始误码合计 ${num(errSum)}（仅作遥测提示，不定 P 级、不扣分）`}>
+              ERR {num(errSum)}
+            </span>
+          )}
+        </span>
+        <span className={`ov-ft-ntp${card.ntp_synchronized === false ? " bad" : ""}`}>
+          <span>
+            {voided ? "NTP —" : card.ntp_synchronized === false ? "NTP 偏差" : card.ntp_synchronized ? "NTP OK" : "NTP —"}
+          </span>
+          {card.clock_unreliable === true && (
+            <span
+              tabIndex={0}
+              role="note"
+              className="ov-clk-tag"
+              aria-label="时钟不可靠（NTP 未对齐，不采信设备时间）"
+              title="时钟不可靠（NTP 未对齐，不采信设备时间）"
+              data-tip="时钟不可靠（NTP 未对齐，不采信设备时间）"
+            >
+              时钟!
+            </span>
+          )}
+        </span>
+        <span className={card.backup.status === "changed" ? "chg" : undefined}>
+          {voided ? "CFG —" : card.backup.status === "changed" ? "CFG 变更" : card.backup.collected ? "CFG 同" : "CFG —"}
+        </span>
+      </div>
+    </article>
   );
 }
 
