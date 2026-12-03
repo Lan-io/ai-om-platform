@@ -22,7 +22,7 @@ import {
   segLengths,
 } from "../lib/archmap";
 import { nightlyChain } from "../lib/chain";
-import { type FleetTotals, fleetTotals } from "../lib/fleet";
+import { type FleetTotals, fleetTotals, riskDeviceCount } from "../lib/fleet";
 import { bytes, duration, num, timeOf } from "../lib/format";
 import { DAY_RISK_LABEL } from "../lib/status";
 import { useDeck } from "../state";
@@ -527,12 +527,14 @@ function nodeFacts(id: string, fleet: FleetPayload | null, t: FleetTotals | null
         ["风险", `${a?.risks?.length ?? dash}`],
         ["建议", `${a?.recommendations?.length ?? dash}`],
       ];
-    case "analysis":
+    case "analysis": {
+      const riskDevs = fleet ? riskDeviceCount(fleet) : null;
       return [
         ["健康设备率", typeof a?.healthy_rate === "number" ? `${a.healthy_rate}%` : dash],
         ["等级", a?.risk_level ? DAY_RISK_LABEL[a.risk_level] ?? a.risk_level : dash],
-        ["风险设备", `${a?.counts?.risk_devices ?? dash}`],
+        ["风险设备", riskDevs !== null ? `${riskDevs}` : dash],
       ];
+    }
     case "registration":
       return [["今日", deck.dayRow?.has_registration_xlsx ? "已生成" : deck.dayRow?.withheld_exports?.includes("registration.xlsx") ? "演示不发布" : "未生成"]];
     case "index":

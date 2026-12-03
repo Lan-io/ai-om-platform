@@ -115,6 +115,12 @@
   }
 }
 
+@media (max-width: 1279px) {
+  .ops-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* =========================================================== ≤ 1180 */
 @media (max-width: 1180px) {
   .ov-head {
@@ -587,7 +593,9 @@
   }
 
   .gantt-hd,
-  .gantt-row {
+  .gantt-row,
+  .ops-split .gantt-hd,
+  .ops-split .gantt-row {
     grid-template-columns: 112px 1fr 48px;
   }
 

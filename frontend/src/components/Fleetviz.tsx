@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import type { DeviceCard, TimelinePayload } from "../api/types";
 import { TEMP_TONE_VAR, interfaceErrorSum, tempTone } from "../lib/fleet";
 import { alarmText, devNo, num, pct, shortDate, weekday } from "../lib/format";
-import { STATUS_LABEL, asStatus, roleLabel, statusRank } from "../lib/status";
+import { STATUS_LABEL, asStatus, roleLabel } from "../lib/status";
 import { useTip } from "./charts/hooks";
 import { Sev, loadTone } from "./ui";
 import { useDeck } from "../state";
@@ -72,12 +72,15 @@ export function StatusMatrix({ matrix, current, compact }: { matrix: TimelinePay
                         <span>{STATUS_LABEL[s]}</span>
                         <b className="mono">{cell.risk_level ?? ""}</b>
                       </div>
+                      <div className="row">
+                        <span>{typeof cell.device_score === "number" ? `设备分 ${cell.device_score}` : "分数未评估"}</span>
+                      </div>
                       {cell.parse_warning && <div className="label">含解析提示</div>}
                     </div>,
                   )
                 }
                 onMouseLeave={tip.hide}
-                aria-label={`${dev.device_id} ${cell.date} ${STATUS_LABEL[s]}`}
+                aria-label={`${dev.device_id} ${cell.date} ${STATUS_LABEL[s]}${typeof cell.device_score === "number" ? ` 设备分 ${cell.device_score}` : " 分数未评估"}`}
               />
             );
           })}
@@ -102,14 +105,10 @@ export function OverviewBoard({
   inspectId: string | null;
   onInspect: (id: string) => void;
 }) {
-  const filtered = role === "all" ? cards : cards.filter((c) => c.role === role);
-  const sorted = [...filtered].sort(
-    (a, b) => statusRank(a.status) - statusRank(b.status) || a.device_id.localeCompare(b.device_id),
-  );
-  const useAutoFit = sorted.length >= 4 && sorted.length <= 6 && role === "all";
+  const useAutoFit = cards.length >= 4 && cards.length <= 6 && role === "all";
   return (
     <div className={useAutoFit ? "ov-board ov-board-fit" : "ov-board"}>
-      {sorted.map((c) => (
+      {cards.map((c) => (
         <OverviewCard
           key={c.device_id}
           card={c}
