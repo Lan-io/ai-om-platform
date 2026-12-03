@@ -6,7 +6,7 @@ import { DeviceDrawer } from "../components/DeviceDrawer";
 import { PortStrip } from "../components/Fleetviz";
 import { Shell } from "../components/Shell";
 import { Empty, ErrorNote, Loader, Meter, PageHead, Seg, Sev, StatusPill, loadTone } from "../components/ui";
-import { interfaceErrorSum, tempTone } from "../lib/fleet";
+import { TEMP_TONE_VAR, interfaceErrorSum, tempTone } from "../lib/fleet";
 import { devNo, num, pct, signed } from "../lib/format";
 import { STATUS_LABEL, STATUS_ORDER, asStatus, codeLabel, roleLabel, severityRank, statusRank } from "../lib/status";
 import { useDeck } from "../state";
@@ -22,12 +22,6 @@ interface FleetCol {
   sort?: (d: DeviceCard) => number | string | null | undefined;
   render: (d: DeviceCard, cells14: MatrixCell[]) => ReactNode;
 }
-
-const TEMP_TONE_VAR: Record<"critical" | "warning" | "medium", string> = {
-  critical: "var(--st-critical)",
-  warning: "var(--st-warning)",
-  medium: "var(--st-medium)",
-};
 
 export default function Fleet() {
   const { date, link } = useDeck();

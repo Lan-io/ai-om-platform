@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, api, useResource } from "../api/client";
 import type { DeviceCard, DevicePayload, DeviceTrendPayload } from "../api/types";
-import { interfaceErrorSum, tempTone } from "../lib/fleet";
+import { TEMP_TONE_VAR, interfaceErrorSum, tempTone } from "../lib/fleet";
 import { alarmText, bytes, devNo, num, pct, shortDate, signed, uptimeShort } from "../lib/format";
 import { STATUS_LABEL, asStatus, codeLabel, roleLabel, typeLabel } from "../lib/status";
 import { useDeck } from "../state";
@@ -10,12 +10,6 @@ import { Sparkline } from "./charts/Charts";
 import { PortStrip } from "./Fleetviz";
 import { isEditableTarget } from "./Shell";
 import { Empty, ErrorNote, Loader, Meter, Sev, StatusPill, loadTone } from "./ui";
-
-const TEMP_TONE_VAR: Record<"critical" | "warning" | "medium", string> = {
-  critical: "var(--st-critical)",
-  warning: "var(--st-warning)",
-  medium: "var(--st-medium)",
-};
 
 export function DeviceDrawer({
   deviceId,

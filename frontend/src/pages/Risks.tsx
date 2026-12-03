@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, useResource } from "../api/client";
 import type { FleetPayload, ParseWarning, RiskRow } from "../api/types";
@@ -6,20 +6,18 @@ import { StackBar } from "../components/charts/Charts";
 import { DeviceDrawer } from "../components/DeviceDrawer";
 import { Shell } from "../components/Shell";
 import { Empty, ErrorNote, Kpi, Loader, PageHead, Panel, Sev, Tabs } from "../components/ui";
+import { SEV_COLOR } from "../lib/fleet";
 import { devNo, timeOf } from "../lib/format";
 import { SEVERITY_ORDER, TREND_LABEL, codeLabel, roleLabel, severityRank } from "../lib/status";
 import { useDeck } from "../state";
 
 type Tab = "risks" | "alarms" | "change" | "parse";
+type KeyedRiskRow = RiskRow & { _key: string };
 
 const VALID_TABS: readonly Tab[] = ["risks", "alarms", "change", "parse"];
 
-function riskCodeColor(code: string): string {
-  if (code.startsWith("env_")) return "var(--st-warning)";
-  if (code.startsWith("cpu_") || code.startsWith("mem") || code.startsWith("temp")) return "var(--st-medium)";
-  if (code.startsWith("alarm_")) return "var(--st-critical)";
+function codeSegmentColor(code: string, worstSev: string): string {
   if (code === "collect_fail") return "var(--st-failed)";
-  if (code.startsWith("ntp_") || code.startsWith("backup_")) return "var(--st-info)";
   if (
     code.endsWith("_unparsed") ||
     code.startsWith("json_") ||
@@ -29,7 +27,7 @@ function riskCodeColor(code: string): string {
   ) {
     return "var(--st-parse)";
   }
-  return "var(--ink-3)";
+  return SEV_COLOR[worstSev] ?? "var(--ink-3)";
 }
 
 export default function Risks() {
@@ -80,21 +78,37 @@ function Body({ fleet }: { fleet: FleetPayload }) {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  const risks = useMemo(
+  const risks = useMemo<KeyedRiskRow[]>(
     () =>
-      [...(a?.risks ?? [])].sort(
-        (x, y) => severityRank(x.severity) - severityRank(y.severity) || (y.consecutive_days ?? 0) - (x.consecutive_days ?? 0),
-      ),
+      [...(a?.risks ?? [])]
+        .sort(
+          (x, y) => severityRank(x.severity) - severityRank(y.severity) || (y.consecutive_days ?? 0) - (x.consecutive_days ?? 0),
+        )
+        .map((r, idx) => ({ ...r, _key: `${r.device_id}::${r.code ?? ""}::${idx}` })),
     [a],
   );
 
   const codes = useMemo(() => {
-    const m = new Map<string, number>();
-    risks.forEach((r) => {
+    const m = new Map<string, { count: number; worst: string }>();
+    for (const r of risks) {
       const k = r.code ?? "—";
-      m.set(k, (m.get(k) ?? 0) + 1);
-    });
-    return [...m.entries()].sort((x, y) => y[1] - x[1]);
+      const sevKey = (r.severity ?? "P3").toUpperCase();
+      const cur = m.get(k);
+      if (!cur) {
+        m.set(k, { count: 1, worst: sevKey });
+      } else {
+        m.set(k, {
+          count: cur.count + 1,
+          worst: severityRank(sevKey) < severityRank(cur.worst) ? sevKey : cur.worst,
+        });
+      }
+    }
+    return [...m.entries()].sort(
+      (x, y) =>
+        severityRank(x[1].worst) - severityRank(y[1].worst) ||
+        y[1].count - x[1].count ||
+        x[0].localeCompare(y[0]),
+    );
   }, [risks]);
 
   const filtered = useMemo(() => {
@@ -169,13 +183,13 @@ function Body({ fleet }: { fleet: FleetPayload }) {
         />
       </div>
 
-      <Panel idx="R0" title="风险构成" meta={<span>BY CODE · SEMANTIC</span>}>
+      <Panel idx="R0" title="风险构成" meta={<span>BY CODE · 按最高级别着色</span>}>
         <StackBar
-          segments={codes.map(([k, n]) => ({
+          segments={codes.map(([k, info]) => ({
             key: k,
             label: codeLabel(k),
-            value: n,
-            color: riskCodeColor(k),
+            value: info.count,
+            color: codeSegmentColor(k, info.worst),
           }))}
         />
       </Panel>
@@ -223,9 +237,9 @@ function Body({ fleet }: { fleet: FleetPayload }) {
               </div>
               <select className="field" value={code} onChange={(e) => setParam("code", e.target.value, "all")} aria-label="风险类型">
                 <option value="all">全部类型</option>
-                {codes.map(([k, n]) => (
+                {codes.map(([k, info]) => (
                   <option key={k} value={k}>
-                    {codeLabel(k)} ({n})
+                    {codeLabel(k)} ({info.count})
                   </option>
                 ))}
               </select>
@@ -233,7 +247,14 @@ function Body({ fleet }: { fleet: FleetPayload }) {
                 {filtered.length} / {risks.length}
               </span>
             </div>
-            <RiskLedger rows={filtered} maxAge={maxAge} link={link} inspectId={inspectId} onInspect={openInspect} />
+            <RiskLedger
+              rows={filtered}
+              filterKey={`${sev}|${code}|${q}`}
+              maxAge={maxAge}
+              link={link}
+              inspectId={inspectId}
+              onInspect={openInspect}
+            />
           </>
         )}
         {tab === "alarms" && <AlarmLines rows={a.alarm_lines ?? []} link={link} onInspect={openInspect} />}
@@ -260,18 +281,24 @@ function Body({ fleet }: { fleet: FleetPayload }) {
 
 function RiskLedger({
   rows,
+  filterKey,
   maxAge,
   link,
   inspectId,
   onInspect,
 }: {
-  rows: RiskRow[];
+  rows: KeyedRiskRow[];
+  filterKey: string;
   maxAge: number;
   link: (p: string) => string;
   inspectId: string | null;
   onInspect: (id: string) => void;
 }) {
-  const [open, setOpen] = useState<number | null>(null);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  useEffect(() => {
+    setOpenKey(null);
+  }, [filterKey]);
+
   if (!rows.length) return <Empty title="NO RISK" hint="当前筛选无风险条目" />;
   return (
     <div className="tbl-wrap">
@@ -288,11 +315,11 @@ function RiskLedger({
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => {
-            const isOpen = open === i;
-            const detailId = `risk-detail-${i}`;
+          {rows.map((r) => {
+            const isOpen = openKey === r._key;
+            const detailId = `risk-detail-${r._key.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
             return (
-              <Fragment key={`${r.device_id}-${r.code ?? ""}-${i}`}>
+              <Fragment key={r._key}>
                 <tr data-selected={r.device_id === inspectId || undefined}>
                   <td>
                     <Sev level={r.severity} />
@@ -303,7 +330,7 @@ function RiskLedger({
                       className="risk-expand-btn"
                       aria-expanded={isOpen}
                       aria-controls={detailId}
-                      onClick={() => setOpen(isOpen ? null : i)}
+                      onClick={() => setOpenKey(isOpen ? null : r._key)}
                     >
                       <b>{codeLabel(r.code)}</b>
                       <span className="sub">{r.problem}</span>
@@ -352,7 +379,7 @@ function RiskLedger({
                       aria-expanded={isOpen}
                       aria-controls={detailId}
                       aria-label={isOpen ? "收起详情" : "展开详情"}
-                      onClick={() => setOpen(isOpen ? null : i)}
+                      onClick={() => setOpenKey(isOpen ? null : r._key)}
                     >
                       {isOpen ? "−" : "+"}
                     </button>

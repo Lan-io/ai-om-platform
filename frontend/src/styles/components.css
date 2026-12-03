@@ -1240,18 +1240,6 @@
 
 /* --------------------------------------------------------------- palette */
 
-.palette-veil {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  background: color-mix(in srgb, var(--bg) 55%, transparent);
-  backdrop-filter: blur(3px);
-  display: flex;
-  justify-content: center;
-  padding-top: 12vh;
-  animation: rise 0.15s var(--ease);
-}
-
 .palette {
   width: min(640px, 92vw);
   max-height: 64vh;

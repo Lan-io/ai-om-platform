@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import type { DeviceCard, TimelinePayload } from "../api/types";
-import { interfaceErrorSum, tempTone } from "../lib/fleet";
+import { TEMP_TONE_VAR, interfaceErrorSum, tempTone } from "../lib/fleet";
 import { alarmText, devNo, num, pct, shortDate, weekday } from "../lib/format";
 import { STATUS_LABEL, asStatus, roleLabel, statusRank } from "../lib/status";
 import { useTip } from "./charts/hooks";
@@ -25,154 +25,6 @@ export function PortStrip({ card, slots = 48 }: { card: DeviceCard; slots?: numb
     <div className="portstrip" aria-label={`接口 ${i.up}/${i.total} up`}>
       {cells.map((c, k) => (
         <i key={k} className={`p-${c}`} />
-      ))}
-    </div>
-  );
-}
-
-export function RackUnit({ card, index }: { card: DeviceCard; index: number }) {
-  const { link } = useDeck();
-  const s = asStatus(card.status);
-  return (
-    <Link to={link(`/deck/device/${card.device_id}`)} className="ru" data-s={s} style={{ animationDelay: `${index * 40}ms` }}>
-      <span className="ru-ear">
-        <i />
-        <i />
-      </span>
-      <span className="led blink" />
-      <span className="ru-no mono">{devNo(card.device_id)}</span>
-      <span className="ru-name ellipsis">{card.hostname}</span>
-      <span className="ru-model mono ellipsis">{card.vendor} {card.model}</span>
-      <PortStrip card={card} slots={32} />
-      <span className="ru-sev">{card.risk_level ? <Sev level={card.risk_level} /> : <span className="mono muted">OK</span>}</span>
-      <span className="ru-ear">
-        <i />
-        <i />
-      </span>
-    </Link>
-  );
-}
-
-export function Rack({ cards, title }: { cards: DeviceCard[]; title: string }) {
-  return (
-    <div className="rack">
-      <div className="rack-top">
-        <span className="label">{title}</span>
-        <span className="label">{cards.length}U</span>
-      </div>
-      <div className="rack-body">
-        {cards.map((c, i) => (
-          <div key={c.device_id} className="rack-row">
-            <span className="ru-index mono">{String(i + 1).padStart(2, "0")}</span>
-            <RackUnit card={c} index={i} />
-          </div>
-        ))}
-      </div>
-      <div className="rack-foot" />
-    </div>
-  );
-}
-
-/* Patch-panel board: one tile per device, grouped by role. */
-export function DeviceTile({ card }: { card: DeviceCard }) {
-  const { link } = useDeck();
-  const s = asStatus(card.status);
-  const t = card.temperature;
-  return (
-    <Link to={link(`/deck/device/${card.device_id}`)} className="tile" data-s={s}>
-      <div className="tile-top">
-        <span className="mono tile-no">{devNo(card.device_id)}</span>
-        <span className="tile-status">{STATUS_LABEL[s]}</span>
-        {card.risk_level && <Sev level={card.risk_level} />}
-      </div>
-      <div className="tile-name ellipsis" title={card.hostname}>
-        {card.hostname}
-      </div>
-      <div className="tile-model mono ellipsis">
-        {card.vendor} · {card.model} · {card.management_ip}
-      </div>
-      <div className="tile-gauges">
-        <MiniGauge label="CPU" value={card.cpu} />
-        <MiniGauge label="MEM" value={card.memory} />
-        <div className="mg">
-          <span className="label">TMP</span>
-          <span className="num">{t?.max_c === null || t?.max_c === undefined ? "—" : `${num(t.max_c)}°`}</span>
-        </div>
-        <div className="mg">
-          <span className="label">ALM</span>
-          <span
-            className="num"
-            title={card.alarms?.outcome === "unevaluated" ? "活跃告警未评估（原因见解析提示），不得当作正常" : undefined}
-            style={{ color: card.alarms?.outcome === "unevaluated" ? "var(--st-parse)" : card.alarms?.active_count ? "var(--signal)" : undefined }}
-          >
-            {alarmText(card.alarms)}
-          </span>
-        </div>
-      </div>
-      <PortStrip card={card} />
-      <div className="tile-foot mono">
-        <span>
-          IF {card.interfaces?.up ?? "—"}/{card.interfaces?.total ?? "—"}
-        </span>
-        <span>{card.ntp_synchronized === false ? "NTP ✕" : card.ntp_synchronized ? "NTP ✓" : "NTP —"}</span>
-        <span className={card.backup.status === "changed" ? "signal" : ""}>
-          CFG {card.backup.status === "changed" ? "Δ" : card.backup.collected ? "✓" : "—"}
-        </span>
-      </div>
-    </Link>
-  );
-}
-
-function MiniGauge({ label, value }: { label: string; value: number | null | undefined }) {
-  return (
-    <div className="mg">
-      <span className="label">{label}</span>
-      <span className="num" style={{ color: value !== null && value !== undefined && value >= 80 ? loadTone(value) : undefined }}>
-        {pct(value)}
-      </span>
-      <span className="mg-bar">
-        <i style={{ width: `${Math.min(100, value ?? 0)}%`, background: loadTone(value) }} />
-      </span>
-    </div>
-  );
-}
-
-const ROLE_ORDER = ["core", "border", "aggregation", "access"];
-
-export function groupByRole(cards: DeviceCard[]): { role: string; cards: DeviceCard[] }[] {
-  const map = new Map<string, DeviceCard[]>();
-  for (const c of cards) {
-    const key = c.role ?? "other";
-    map.set(key, [...(map.get(key) ?? []), c]);
-  }
-  return [...map.entries()]
-    .sort((a, b) => {
-      const ia = ROLE_ORDER.indexOf(a[0]);
-      const ib = ROLE_ORDER.indexOf(b[0]);
-      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-    })
-    .map(([role, list]) => ({ role, cards: list }));
-}
-
-export function TileBoard({ cards }: { cards: DeviceCard[] }) {
-  return (
-    <div className="board">
-      {groupByRole(cards).map((g) => (
-        <div key={g.role} className="board-group">
-          <div className="board-hd">
-            <span className="label">{roleLabel(g.role)}</span>
-            <span className="label">{g.role.toUpperCase()}</span>
-            <span className="rule" />
-            <span className="mono muted" style={{ fontSize: 10.5 }}>
-              ×{g.cards.length}
-            </span>
-          </div>
-          <div className="board-tiles">
-            {g.cards.map((c) => (
-              <DeviceTile key={c.device_id} card={c} />
-            ))}
-          </div>
-        </div>
       ))}
     </div>
   );
@@ -236,15 +88,19 @@ export function StatusMatrix({ matrix, current, compact }: { matrix: TimelinePay
   );
 }
 
-/* Overview continuous severity-sorted fleet grid (LAN-166 Slice 2). */
+/* Overview continuous severity-sorted fleet grid (LAN-166 Slice 2/3). */
 export function OverviewBoard({
   cards,
   role,
   hasAnalysis,
+  inspectId,
+  onInspect,
 }: {
   cards: DeviceCard[];
   role: string;
   hasAnalysis: boolean;
+  inspectId: string | null;
+  onInspect: (id: string) => void;
 }) {
   const filtered = role === "all" ? cards : cards.filter((c) => c.role === role);
   const sorted = [...filtered].sort(
@@ -254,19 +110,29 @@ export function OverviewBoard({
   return (
     <div className={useAutoFit ? "ov-board ov-board-fit" : "ov-board"}>
       {sorted.map((c) => (
-        <OverviewCard key={c.device_id} card={c} hasAnalysis={hasAnalysis} />
+        <OverviewCard
+          key={c.device_id}
+          card={c}
+          hasAnalysis={hasAnalysis}
+          selected={c.device_id === inspectId}
+          onInspect={onInspect}
+        />
       ))}
     </div>
   );
 }
 
-const TEMP_TONE_VAR: Record<"critical" | "warning" | "medium", string> = {
-  critical: "var(--st-critical)",
-  warning: "var(--st-warning)",
-  medium: "var(--st-medium)",
-};
-
-export function OverviewCard({ card, hasAnalysis }: { card: DeviceCard; hasAnalysis: boolean }) {
+export function OverviewCard({
+  card,
+  hasAnalysis,
+  selected,
+  onInspect,
+}: {
+  card: DeviceCard;
+  hasAnalysis: boolean;
+  selected: boolean;
+  onInspect: (id: string) => void;
+}) {
   const { link } = useDeck();
   const s = asStatus(card.status);
   const voided = !card.data_present || s === "collect_failed" || s === "not_run" || s === "no_data";
@@ -302,7 +168,7 @@ export function OverviewCard({ card, hasAnalysis }: { card: DeviceCard; hasAnaly
   const host = card.hostname ?? card.device_id;
 
   return (
-    <article className={`ov-card${alert ? " alert" : ""}${voided ? " void" : ""}`} data-s={s}>
+    <article className={`ov-card${alert ? " alert" : ""}${voided ? " void" : ""}`} data-s={s} data-selected={selected || undefined}>
       <div className="ov-card-hd">
         <span className="ov-no">{devNo(card.device_id)}</span>
         <span className="ov-st ellipsis">{STATUS_LABEL[s]}</span>
@@ -317,9 +183,19 @@ export function OverviewCard({ card, hasAnalysis }: { card: DeviceCard; hasAnaly
         </span>
       </div>
       <div className="ov-name">
-        <Link to={link(`/deck/device/${card.device_id}`)} className="ov-card-link ellipsis" title={host}>
-          {host}
-        </Link>
+        <div className="ov-name-row">
+          <button
+            type="button"
+            className="ov-card-link ov-card-trigger ellipsis"
+            onClick={() => onInspect(card.device_id)}
+            title={host}
+          >
+            {host}
+          </button>
+          <Link to={link(`/deck/device/${card.device_id}`)} className="ov-dossier-link" title="打开完整设备档案">
+            档案
+          </Link>
+        </div>
         <span className="ellipsis">
           {card.vendor ?? "—"} · {card.management_ip ?? "—"}
         </span>

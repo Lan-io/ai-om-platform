@@ -289,16 +289,6 @@
     background: var(--signal);
   }
 
-  .msheet-veil {
-    position: fixed;
-    inset: 0;
-    z-index: 220;
-    display: flex;
-    align-items: flex-end;
-    background: color-mix(in srgb, var(--ink) 28%, transparent);
-    animation: fade-in 0.18s ease-out both;
-  }
-
   .msheet {
     width: 100%;
     display: flex;
@@ -468,10 +458,6 @@
   }
 
   /* ---- fleet board / tiles */
-  .board-tiles {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  }
-
   .fleet-cards {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -611,16 +597,6 @@
 
   .runs-mini {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ru {
-    grid-template-columns: 10px 22px minmax(0, 1fr) 34px 6px;
-  }
-
-  .ru > :nth-child(1),
-  .ru > :nth-child(5),
-  .ru > :nth-child(6) {
-    display: none;
   }
 }
 
