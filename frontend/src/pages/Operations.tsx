@@ -18,7 +18,7 @@ export default function Operations() {
   const fleet = useResource<FleetPayload>(api.fleet(date));
   return (
     <Shell crumbs={[{ label: "采集作业" }]}>
-      {fleet.error ? <ErrorNote error={fleet.error} /> : !fleet.data ? <Loader /> : <Body fleet={fleet.data} />}
+      {fleet.error ? <ErrorNote error={fleet.error} onRetry={fleet.retry} /> : !fleet.data ? <Loader /> : <Body fleet={fleet.data} />}
     </Shell>
   );
 }

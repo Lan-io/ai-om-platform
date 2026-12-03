@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export class ApiError extends Error {
   constructor(
@@ -36,10 +36,22 @@ export interface Resource<T> {
   data: T | null;
   error: ApiError | Error | null;
   loading: boolean;
+  retry: () => void;
 }
 
 export function useResource<T>(url: string | null): Resource<T> {
-  const [state, setState] = useState<Resource<T>>({ data: null, error: null, loading: !!url });
+  const [nonce, setNonce] = useState(0);
+  const [state, setState] = useState<{ data: T | null; error: ApiError | Error | null; loading: boolean }>({
+    data: null,
+    error: null,
+    loading: !!url,
+  });
+
+  const retry = useCallback(() => {
+    if (url) cache.delete(url);
+    setNonce((n) => n + 1);
+  }, [url]);
+
   useEffect(() => {
     if (!url) {
       setState({ data: null, error: null, loading: false });
@@ -54,8 +66,9 @@ export function useResource<T>(url: string | null): Resource<T> {
     return () => {
       alive = false;
     };
-  }, [url]);
-  return state;
+  }, [url, nonce]);
+
+  return { ...state, retry };
 }
 
 // Deploy prefix. "/" on the collector; a sub-path build (AION_BASE=/aion/) puts the

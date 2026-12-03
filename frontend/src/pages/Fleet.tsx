@@ -218,7 +218,7 @@ export default function Fleet() {
   return (
     <Shell crumbs={[{ label: "设备群" }]}>
       {fleet.error ? (
-        <ErrorNote error={fleet.error} />
+        <ErrorNote error={fleet.error} onRetry={fleet.retry} />
       ) : !fleet.data ? (
         <Loader />
       ) : (

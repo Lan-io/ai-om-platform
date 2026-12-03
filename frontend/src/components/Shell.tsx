@@ -2,12 +2,13 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { api, useResource } from "../api/client";
 import type { FleetPayload } from "../api/types";
-import { nightlyChain } from "../lib/chain";
 import { devNo, weekday } from "../lib/format";
 import { STATUS_LABEL, asStatus } from "../lib/status";
 import { useDeck } from "../state";
 import { DatasetBadge } from "./ui";
 import { YexunLockup, YexunMark } from "./YexunMark";
+
+const RAIL_PINNED_KEY = "yexun-rail-pinned";
 
 export const MODULES = [
   { idx: "00", path: "/deck", name: "总览", short: "总览", en: "OVERVIEW", end: true },
@@ -68,6 +69,16 @@ function TabGlyph({ i }: { i: number }) {
   );
 }
 
+function PinGlyph({ pinned }: { pinned: boolean }) {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+      <rect x="2" y="2.5" width="12" height="11" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <line x1="6" y1="2.5" x2="6" y2="13.5" stroke="currentColor" strokeWidth="1.3" />
+      {pinned && <rect x="2" y="2.5" width="4" height="11" fill="currentColor" opacity="0.55" />}
+    </svg>
+  );
+}
+
 function useClock() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -77,10 +88,19 @@ function useClock() {
   return now;
 }
 
+function readPinned(): boolean {
+  try {
+    return window.localStorage.getItem(RAIL_PINNED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { label: string; to?: string }[] }) {
   const deck = useDeck();
   const { link, date, setPaletteOpen, dayRow, dataset } = deck;
   const [sheet, setSheet] = useState(false);
+  const [pinned, setPinned] = useState<boolean>(readPinned);
   const location = useLocation();
   useEffect(() => setSheet(false), [location.pathname, location.search]);
   const demo = dataset.mode === "demo";
@@ -97,13 +117,32 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
   const older = pos >= 0 ? dataDays[pos + 1] : undefined;
   const newer = pos > 0 ? dataDays[pos - 1] : undefined;
 
+  const togglePinned = () => {
+    setPinned((prev) => {
+      const next = !prev;
+      try {
+        if (next) window.localStorage.setItem(RAIL_PINNED_KEY, "1");
+        else window.localStorage.removeItem(RAIL_PINNED_KEY);
+      } catch {
+        // Ignore storage errors under restricted browser modes.
+      }
+      return next;
+    });
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const typing = target && (target.tagName === "INPUT" || target.tagName === "SELECT" || target.tagName === "TEXTAREA");
+      const typing =
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "SELECT" || target.tagName === "TEXTAREA" || target.isContentEditable);
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen(true);
+        return;
+      }
+      if (e.key === "Escape" && sheet) {
+        setSheet(false);
         return;
       }
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -114,14 +153,14 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [older, newer, deck, link, navigate, setPaletteOpen]);
+  }, [older, newer, deck, link, navigate, setPaletteOpen, sheet]);
 
   const clock = now.toLocaleTimeString("zh-CN", { hour12: false });
 
   return (
-    <div className="shell">
-      <aside className="rail">
-        <Link to={link("/home")} className="rail-brand" title="返回首页">
+    <div className="shell" data-pinned={pinned || undefined}>
+      <aside className="rail" aria-label="主导航">
+        <Link to={link("/deck")} className="rail-brand" title="夜巡 · 返回总览" aria-label="夜巡 · 返回总览">
           <YexunLockup compact />
         </Link>
         <nav className="rail-group">
@@ -130,14 +169,21 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
             <span>MODULES</span>
           </div>
           {MODULES.map((m) => (
-            <NavLink key={m.path} to={link(m.path)} end={m.end} className={({ isActive }) => `rail-link ${isActive ? "active" : ""}`}>
+            <NavLink
+              key={m.path}
+              to={link(m.path)}
+              end={m.end}
+              title={`${m.idx} ${m.name}`}
+              aria-label={`${m.idx} ${m.name}`}
+              className={({ isActive }) => `rail-link ${isActive ? "active" : ""}`}
+            >
               <span className="idx">{m.idx}</span>
               <span className="name">{m.name}</span>
               <span className="en">{m.en}</span>
             </NavLink>
           ))}
         </nav>
-        <div className="rail-group">
+        <div className="rail-group rail-group-keys">
           <div className="label">
             <span>快捷</span>
             <span>KEYS</span>
@@ -148,19 +194,39 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
             <span><i className="kbd">0</i>–<i className="kbd">5</i> 切换模块</span>
           </div>
         </div>
-        <RailChain />
         <div className="rail-foot">
-          {demo && <DatasetBadge block />}
-          <div className="kv"><span>MODE</span><b>READ-ONLY</b></div>
-          <div className="kv"><span>DATA</span><b>{demo ? "SANITIZED" : "LOCAL"}</b></div>
-          <div className="kv"><span>MODEL</span><b>NONE</b></div>
-          <div className="kv"><span>LOCAL</span><b className="num">{clock}</b></div>
+          <div className="rail-foot-details">
+            {demo && <DatasetBadge block />}
+            <div className="kv"><span>MODE</span><b>READ-ONLY</b></div>
+            <div className="kv"><span>DATA</span><b>{demo ? "SANITIZED" : "LOCAL"}</b></div>
+            <div className="kv"><span>MODEL</span><b>NONE</b></div>
+            <div className="kv"><span>LOCAL</span><b className="num">{clock}</b></div>
+          </div>
+          <div className="rail-foot-bar">
+            <span
+              className="rail-dot"
+              data-s={demo ? "warning" : undefined}
+              title={demo ? "DEMO · 脱敏只读 · 无模型" : "READ-ONLY · NO MODEL"}
+              aria-hidden
+            />
+            <button
+              type="button"
+              className="rail-pin"
+              aria-pressed={pinned}
+              aria-label={pinned ? "取消锁定侧栏" : "锁定展开侧栏"}
+              title={pinned ? "取消锁定侧栏" : "锁定展开侧栏"}
+              onClick={togglePinned}
+            >
+              <PinGlyph pinned={pinned} />
+              <span className="rail-pin-label">{pinned ? "已锁定" : "锁定侧栏"}</span>
+            </button>
+          </div>
         </div>
       </aside>
       <div className="main">
         <header className="topbar">
           <nav className="crumbs grow">
-            <Link to={link("/home")}>夜巡</Link>
+            <Link to={link("/deck")}>夜巡</Link>
             {crumbs.map((c, i) => (
               <span key={i} className="row" style={{ gap: 8 }}>
                 <span className="sep">/</span>
@@ -214,7 +280,7 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
           </a>
         </header>
         <header className="mtop">
-          <Link to={link("/home")} className="mtop-brand" aria-label="返回首页">
+          <Link to={link("/deck")} className="mtop-brand" aria-label="返回总览">
             <YexunMark size={24} />
           </Link>
           <div className="mtop-title">
@@ -254,7 +320,6 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
             ›
           </button>
         </div>
-        <div className="ruler" />
         {demo && (
           <div className="demo-strip">
             <DatasetBadge />
@@ -278,8 +343,8 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
               <span>更多 · MORE</span>
               <span className="mono">{date}</span>
             </div>
-            <Link className="btn" to={link("/home")}>
-              返回首页
+            <Link className="btn" to={link("/deck")}>
+              返回总览
             </Link>
             {date !== deck.latest && deck.latest && (
               <button className="btn" onClick={() => deck.setDate(deck.latest!)}>
@@ -300,32 +365,6 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
       )}
       <Palette />
     </div>
-  );
-}
-
-/** Nightly chain for the selected day, drawn as a vertical bus with a travelling packet. */
-function RailChain() {
-  const { date, dayRow, link } = useDeck();
-  const fleet = useResource<FleetPayload>(api.fleet(date));
-  const stages = nightlyChain(fleet.data, dayRow);
-  const done = stages.filter((s) => s.done).length;
-  return (
-    <Link to={link("/deck/ops")} className="rail-chain" title="每日流水线 · 打开采集作业">
-      <div className="label rail-chain-hd">
-        <span>夜间流水线</span>
-        <span className="num">{fleet.data ? `${done}/4` : "—"}</span>
-      </div>
-      <ol className="rc-list" data-live={done > 0 || undefined}>
-        {stages.map((s) => (
-          <li key={s.key} data-done={s.done || undefined}>
-            <i className="rc-node" aria-hidden />
-            <span className="rc-at num">{s.actual ?? s.at}</span>
-            <span className="rc-name">{s.name}</span>
-            <span className="rc-k mono">{s.ratio ?? (s.note ? "WITHHELD" : s.done ? "OK" : "—")}</span>
-          </li>
-        ))}
-      </ol>
-    </Link>
   );
 }
 

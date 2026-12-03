@@ -20,7 +20,7 @@ export default function Overview() {
   return (
     <Shell crumbs={[{ label: "总览" }]}>
       {fleet.error ? (
-        <ErrorNote error={fleet.error} />
+        <ErrorNote error={fleet.error} onRetry={fleet.retry} />
       ) : !fleet.data ? (
         <Loader />
       ) : (

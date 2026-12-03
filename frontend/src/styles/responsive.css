@@ -9,38 +9,11 @@
 
 :root {
   --content-max: 1760px;
-  --z: 1;
   --vh: 100vh;
   --tabbar-h: 58px;
 }
 
-/* ---- wide screens: proportional zoom keeps density and type size sane.
-   Media queries see the real viewport; 100vh is divided back through --vh. */
-@media (min-width: 2200px) {
-  :root {
-    --z: 1.2;
-    --vh: calc(100vh / 1.2);
-    zoom: 1.2;
-  }
-}
-
-@media (min-width: 3000px) {
-  :root {
-    --z: 1.5;
-    --vh: calc(100vh / 1.5);
-    zoom: 1.5;
-  }
-}
-
 .page {
-  width: 100%;
-  max-width: var(--content-max);
-  margin-inline: auto;
-}
-
-.l-hero,
-.l-how,
-.l-spec {
   width: 100%;
   max-width: var(--content-max);
   margin-inline: auto;
@@ -502,73 +475,6 @@
 
   .runs-mini {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* ---- home */
-  .l-top {
-    padding: 0 14px;
-  }
-
-  .l-top {
-    grid-template-columns: auto 1fr auto;
-    gap: 10px;
-  }
-
-  .l-top .l-sys:not(.l-sys-demo),
-  .l-top .l-brand .label,
-  .l-top .l-local {
-    display: none;
-  }
-
-  .l-top .l-sys-demo {
-    justify-self: start;
-  }
-
-  .l-top .l-sys-demo .ds-badge span {
-    display: none;
-  }
-
-  .l-en i {
-    padding: 0 8px;
-  }
-
-  .l-hero {
-    padding: 28px 14px 24px;
-    gap: 28px;
-  }
-
-  .l-title {
-    padding-left: 16px;
-  }
-
-  .l-en {
-    line-height: 1.8;
-  }
-
-  .l-cta {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .l-enter {
-    min-width: 0;
-    width: 100%;
-  }
-
-  .l-cta .btn {
-    justify-content: center;
-  }
-
-  .l-hint {
-    display: none;
-  }
-
-  .l-pipe {
-    margin: 0 0 28px;
-  }
-
-  .l-spec {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .ru {

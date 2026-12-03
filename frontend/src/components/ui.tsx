@@ -152,11 +152,16 @@ export function Loader({ text = "读取本地索引" }: { text?: string }) {
   );
 }
 
-export function ErrorNote({ error }: { error: Error }) {
+export function ErrorNote({ error, onRetry }: { error: Error; onRetry?: () => void }) {
   return (
-    <div className="note" data-s="critical" style={{ margin: 22 }}>
+    <div className="note" data-s="critical" style={{ margin: 22, alignItems: "center" }}>
       <b>读取失败</b>
-      <span className="mono">{error.message}</span>
+      <span className="mono grow">{error.message}</span>
+      {onRetry && (
+        <button type="button" className="btn" onClick={onRetry}>
+          重试
+        </button>
+      )}
     </div>
   );
 }
