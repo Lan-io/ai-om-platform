@@ -598,6 +598,8 @@ function EnvBlock({ d }: { d: DevicePayload }) {
   const tTone = tempTone(tempSummary);
   const tColor = tTone ? TEMP_TONE_VAR[tTone] : undefined;
   const headroomPct = typeof tempSummary?.headroom_ratio === "number" ? Math.round(tempSummary.headroom_ratio * 100) : null;
+  const hasTemp = typeof tempSummary?.max_c === "number" || typeof env.temperature?.max_c === "number";
+  const tempFallback = hasTemp ? "温度上限未标" : "—";
   const hottest = tempSummary?.hottest ?? null;
 
   return (
@@ -654,14 +656,20 @@ function EnvBlock({ d }: { d: DevicePayload }) {
         meta={
           <span>
             {env.temperature?.count ?? temps.length} 个 · 最高 {num(env.temperature?.max_c)}°C · 异常 {env.temperature?.abnormal ?? 0} ·{" "}
-            {headroomPct !== null ? `热裕度 ${headroomPct}%` : "温度上限未标"}
+            {headroomPct !== null ? `热裕度 ${headroomPct}%` : tempFallback}
           </span>
         }
       >
         <div className="dev-temp-summary mono">
           <span>
             <span className="label">热裕度</span>{" "}
-            <b style={tColor ? { color: tColor } : undefined}>{headroomPct !== null ? `${headroomPct}%` : "温度上限未标"}</b>
+            {headroomPct !== null ? (
+              <b style={tColor ? { color: tColor } : undefined}>{headroomPct}%</b>
+            ) : hasTemp ? (
+              <b>温度上限未标</b>
+            ) : (
+              <span className="muted">—</span>
+            )}
           </span>
           <span>
             <span className="label">最热点</span>{" "}
@@ -673,7 +681,7 @@ function EnvBlock({ d }: { d: DevicePayload }) {
                 {typeof hottest.upper_c === "number" ? `${num(hottest.upper_c)}°C` : "温度上限未标"}
               </span>
             ) : (
-              <span className="muted">温度上限未标</span>
+              <span className="muted">{tempFallback}</span>
             )}
           </span>
         </div>
