@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### docs: LAN-171 + LAN-170 #153 rollout to aiom and the cloud demo (2026-12-04)
+
+- **Merged**: #153 (`ec54b4b`), then `main` merged into #155 (PROGRESS conflict only; full `pytest` / `pyright` / lint on the merge, CI green on `f037fda`), #155 (`1e486ee`). LAN-171 Done; LAN-168 back to In Progress.
+- **aiom**: new `nginx-aion-aiom.conf` passed `nginx -t` on aiom before rollout; `git push aiom main` (`9f8fa18` → `1e486ee`), `setup_aion_web.ps1` exit 0. Gate page 200, 16,064 bytes, 0 `<script>`, 0 URLs, prod copy + 「夜巡」 + `© 夜巡`, phase `ph-night` at 22:2x, no runtime info; one CSP header; unauthenticated `/api/*` 401; `gate.json` sha256 unchanged; `index.html` = repo blob; `backups/` ACL kept, `raw/` closed. `/api/backups` without `?month=` now P50 65 ms (was ~330 ms in-process).
+- **Cloud**: `publish_demo.py --with-app` → batch `20261204-222445`, self-check passed, `gate.json` unchanged; demo gate page 16,074 bytes with the demo copy, 0 `<script>`.
+- **Ops**: ZeroTier to aiom was down; reached aiom via gw on the office LAN with strict host-key checking (`HostKeyAlias`) and `--aiom-host`; a test login probe from 127.0.0.1 was cleared with `demo_gate.py unlock`.
+- **Docs**: `PROGRESS.md` (LAN-171 → §2, LAN-168 awaiting owner login, pitfall line), `docs/ops-cloud-demo.md` rollout line.
+
 ### LAN-171 Stage 2: 夜巡 login page rebuild — direction A 巡轨 (2026-12-04)
 
 - **Changed** (`src/aion/demo/gate.py`): gate page rewritten as one self-contained document (inline CSS/SVG, base64 `data:` images, zero script): hero mark with orbit track, trail and halo; 2.6s entrance (plain visits only, not error re-renders); slow idle loops; keyframes animate only `transform`/`opacity`; `prefers-reduced-motion` lands on the static end state; no card, raised input strip, grain texture, horizon light; footer `© 夜巡`.
