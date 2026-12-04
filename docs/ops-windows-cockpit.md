@@ -183,7 +183,7 @@ npm run build
 ## 禁止
 
 - 禁止绑定 `0.0.0.0` 或增加 `--host`
-- 禁止暴露 `raw/`、`backups/`、`data/`、`reports/` 目录给浏览器。唯一例外（LAN-170）：`/export/backup/<日>/<设备id>.cfg` 按原样返回单个配置备份（不解析、不建索引、清单外设备与路径穿越一律 404、演示数据根关闭），每次下载在 stderr 记一行 `backup-download time=… device=… date=… ip=… bytes=…`（不含正文）
+- 禁止暴露 `raw/`、`backups/`、`data/`、`reports/` 目录给浏览器。唯一例外（LAN-170）：`/export/backup/<日>/<设备id>.cfg` 按原样返回单个配置备份（不解析、不建索引、清单外设备与路径穿越一律 404、演示数据根关闭），每次下载在 stderr 记一行 `backup-download time=… device=… date=… ip=… bytes=…`（不含正文；`ip` 取自 nginx 传入的 `X-Real-IP`，直连 8766 的本机进程可以伪造，只作参考）。边界：`127.0.0.1:8766` 本身不鉴权，门禁只在 nginx 的 `auth_request`；本机任何能登录的账户都可直连 8766 下载配置，所以采集机上不得增加可登录的普通账户
 - 禁止运行时调用 Node / npm、禁止采集、禁止调用模型
 - 禁止把 `node_modules/`、`raw/`、`data/`、`logs/`、`backups/` 提交进 Git。`frontend/dist` **要**随仓库走（LAN-79）
 - 禁止复活 `run_cockpit.py` / `127.0.0.1:8765` / NOC 一屏
