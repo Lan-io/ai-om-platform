@@ -22,6 +22,12 @@ export function fetchJson<T>(url: string): Promise<T> {
     if (!res.ok) {
       cache.delete(url);
       const code = body && typeof body.error === "string" ? body.error : "http_error";
+      // Behind the access gate (aiom / cloud demo), nginx answers 401 {"error":"unauthorized"}
+      // once the 8-hour session expires or the code is changed. Go back to the gate page
+      // instead of showing a data error. The local cockpit API never returns 401.
+      if (res.status === 401 && code === "unauthorized") {
+        window.location.assign(`${import.meta.env.BASE_URL}_gate/`);
+      }
       const message = body && typeof body.message === "string" ? body.message : res.statusText;
       throw new ApiError(res.status, code, message);
     }

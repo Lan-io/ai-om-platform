@@ -19,12 +19,13 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **LAN-111** (In Progress): daily tasks must not leave a console window that Enter could rerun.
   Reproduce with a fake `AI-OM-TEST-*` task only, then hide the window in the four registration
   snippets; exit codes and logs unchanged. Registered production tasks are not touched in this ticket.
+  Audit 2026-12-04: aiom tasks use Password logon (non-interactive, no console window); owner to close or re-scope.
 - **ops (no ticket yet)**: collector move gw → aiom (Windows Server 2022 VM). Cut over 2026-11-24 (phase C):
   gw's four tasks Disabled (kept online for rollback, reachable via `ssh gw` → `ssh aiom`); aiom tasks enabled under non-admin `aiomsvc`. Cockpit on
   `https://172.16.18.246/` behind the gate. Runbook: `docs/ops-migrate-gw-to-vm.md`. Next: phase D decision (gw retire).
 - **LAN-158** (In Progress): cloud demo and aiom cockpit keep only the latest version. aiom upgraded to `18c33b9` +
-  `setup_aion_web.ps1` rerun (2026-12-04). Code: `scripts/publish_demo.py`, health-check timer, v3 templates removed.
-  Next: merge, `publish_demo.py --with-app --migrate-app-dir`, retire `:8443` v3, install the health check.
+  `setup_aion_web.ps1` rerun (2026-12-04). Code merged (`0caa7c9`, #140). Owner reset both gate codes 2026-12-04, so
+  stage C compares `gate.json` against the new hash. Next: `publish_demo.py --with-app --migrate-app-dir`, retire `:8443` v3, health check.
 - **Queued**: Phase 7 LAN-75–78 wait for Phase 6.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)
@@ -130,4 +131,5 @@ These hold until an explicit owner decision changes them.
   workbench in LAN-155; open a ticket if a skill for the new pages is wanted.
 - Demo: `registration.xlsx` is withheld (binary, not sanitized); a sanitized workbook needs openpyxl
   rewriting and its own ticket. Tile board on very wide screens still groups by role row.
+- Cloud host (shared with `aqunta-demo`): 108 pending Ubuntu security updates on 2026-12-04, 47 days uptime; patch + reboot needs an owner window.
 - Security review 2026-11-20 (accepted / open): `react-router-dom` 6.30.6 backslash open-redirect advisories need v7 (major bump, own ticket); per-device `legacy_algorithms: false` needs one approved single-device real check before any inventory flip.

@@ -284,6 +284,13 @@ def _no_date(commands: list[list[str]]) -> None:
         raise AssertionError(flat)
 
 
+# The pipeline lock is a Windows kernel32 share-mode lock (aion.recovery.lock) and the wrappers are
+# PowerShell 5.1: these suites only run on Windows (CI is windows-latest). On a macOS / Linux dev
+# machine they skip instead of failing, so a plain `pytest tests` is green there too.
+_WINDOWS_ONLY = unittest.skipUnless(sys.platform == "win32", "Windows-only: kernel32 lock / PowerShell wrappers")
+
+
+@_WINDOWS_ONLY
 class TestLocks(unittest.TestCase):
     def test_second_open_fails_and_same_object_does_not_wait(self) -> None:
         root = Path(tempfile.mkdtemp())
@@ -486,6 +493,7 @@ class TestStateMachine(unittest.TestCase):
         self.assertEqual(decision.reason, "exit_summary_conflict")
 
 
+@_WINDOWS_ONLY
 class TestUnreadableLogs(unittest.TestCase):
     """P1: a stage log that exists but cannot be read is never an empty log."""
 
@@ -611,6 +619,7 @@ def _chain_runner(root: Path, clock: FakeClock, calls: list[list[list[str]]]):
     return runner
 
 
+@_WINDOWS_ONLY
 class TestCoordinator(unittest.TestCase):
     def _runner(self, root: Path, clock: FakeClock, calls: list[list[list[str]]]):
         return _chain_runner(root, clock, calls)
@@ -928,6 +937,7 @@ class TestCoordinator(unittest.TestCase):
         self.assertIn("run_check", coordinator_mod.__dict__)
 
 
+@_WINDOWS_ONLY
 class TestLiveOpenStart(unittest.TestCase):
     """P1: an open start under a held pipeline lock is live, not an orphan."""
 
@@ -1018,6 +1028,7 @@ class TestLiveOpenStart(unittest.TestCase):
         self.assertIn("skip=lock reason=stage_running stage=basic", recovery)
 
 
+@_WINDOWS_ONLY
 class TestDateBoundaryAfterLock(unittest.TestCase):
     """P2: the frozen business day is re-validated after the pipeline lock."""
 
@@ -1059,6 +1070,7 @@ class TestDateBoundaryAfterLock(unittest.TestCase):
         self.assertFalse((root / "logs" / "recovery-2026-10-17.log").exists())
 
 
+@_WINDOWS_ONLY
 class TestWatchBudget(unittest.TestCase):
     """P1: an exhausted budget with pending stages must not fake success."""
 
@@ -1222,6 +1234,7 @@ class TestWatchBudget(unittest.TestCase):
         held.release()
 
 
+@_WINDOWS_ONLY
 class TestStageOutputLog(unittest.TestCase):
     """P2: recovery runs persist stage stdout/stderr outside the marker log."""
 
@@ -1336,6 +1349,7 @@ def _source_wrapper_fingerprints(day: str) -> dict[str, str | None]:
     return {str(path): _sha256_file(path) for path in paths}
 
 
+@_WINDOWS_ONLY
 class TestWrappers(unittest.TestCase):
     def test_wrappers_lock_before_start_and_do_not_pass_date(self) -> None:
         scripts = _ROOT / "scripts"
