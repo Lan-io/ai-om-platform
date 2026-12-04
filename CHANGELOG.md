@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-171 Stage 1: gate/login page & mark redesign — design proposal (2026-12-04)
+
+- **Added** (`docs/designs/yexun-login.md`): design note — constraint mapping (CSP, exact `/_gate/` path, form contract, verbatim mode/notice copy, no runtime info), three mark directions (A 巡轨 keeps the geometry and adds rounded tips, an orbit track and a hero-only halo — recommended; B 落月 adds a horizon; C 轨环 a full orbit ring) with 64-grid / ≤32px / lockups, transform/opacity-only motion (2.6s entrance, slow idle loops, reduced-motion = static end state), four clock-only time phases (night / patrol 02:30–04:00 / dawn 04:00 / day), page layering without a card, states, texture options, size budget (~17KB measured), stage-2 checklist and cockpit extension ideas.
+- **Added** (`docs/designs/mockups/yexun-login.html`): zero-script, no-external-resource mockup — live recommended page at real size with `:target` phase switching, mark boards, looping motion previews, phase comparison, 10 artboards (1440 / 1920 / 375 × prod / demo, wrong, locked), texture swatches.
+- **Changed** (`DESIGN.md`): proposed ambient tokens `ambient-night` / `ambient-dawn` / `ambient-day` / `skyline-day` (gate page only).
+- **Decided**: owner picked direction A 巡轨 (2026-12-04).
+- **Open for owner**: halo exception to the brand "no glow" rule; ticket says locked shows remaining minutes but code locks until `unlock` (kept as code); 429 is nginx's own page; cloud host time zone.
+- **Boundary**: design only — `src/aion/demo/gate.py`, `frontend/`, nginx templates, tests untouched.
+- **Verified**: `lint_markdown.py`; mockup in the built-in browser at 1440×900 and 375×812: 0 `<script>`, 0 resource loads, no non-fragment `href`/`src`, no layout overflow at 375.
+
 ### docs: LAN-170 rollout to aiom and the cloud demo (2026-12-04)
 
 - **aiom**: `git push aiom main` (`ac1fb28` → `9f8fa18`), `setup_aion_web.ps1` rerun (exit 0). `backups/` now lists `aionweb:(OI)(CI)(RX)`; `raw/` has no `aionweb`; `gate.json` sha256 unchanged; gate `--mode prod`; unauthenticated `/api/*` and `/export/backup/...` 401; served `index.html` = repo blob. No `requirements.txt` / index change, so no pip install or index rebuild.

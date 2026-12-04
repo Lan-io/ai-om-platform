@@ -23,8 +23,10 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **ops (no ticket yet)**: collector move gw → aiom (Windows Server 2022 VM). Cut over 2026-11-24 (phase C):
   gw's four tasks Disabled (kept online for rollback, reachable via `ssh gw` → `ssh aiom`); aiom tasks enabled under non-admin `aiomsvc`. Cockpit on
   `https://172.16.18.246/` behind the gate. Runbook: `docs/ops-migrate-gw-to-vm.md`. Next: phase D decision (gw retire).
-- **Queued**: LAN-171 (登录页重构 + 标志动效) is the last LAN-168 child; republish with `publish_demo.py --with-app` after merge.
-  LAN-170 follow-up #153 (cheap `/api/backups` default month) awaits owner review.
+- **LAN-171** (In Progress, part of LAN-168): gate/login page rebuild + mark redesign with 夜巡 → 拂晓 time phases. Stage 1 (design only):
+  `docs/designs/yexun-login.md` + zero-script `mockups/yexun-login.html`, 3 mark directions, 4 phases, 10 artboards. Owner picked **A 巡轨** (2026-12-04).
+  Next: stage 2 (`gate.py`, mark assets, 503 page) per design note §9, after the open items in §11 are settled. Republish with `publish_demo.py --with-app` after each LAN-168 merge.
+- **Queued**: LAN-170 follow-up #153 (cheap `/api/backups` default month) awaits owner review.
 - **Queued**: Phase 7 LAN-75–78 wait for Phase 6.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)
