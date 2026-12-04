@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### fix (audit): gate-expiry redirect, cross-platform recovery tests (2026-12-04)
+
+- **Fixed** (`frontend/src/api/client.ts`, `frontend/dist`): an open cockpit tab behind the access gate (aiom, cloud demo) showed a data error after the 8-hour session expired or the code was changed; a 401 `{"error":"unauthorized"}` from nginx now returns the browser to `/_gate/`. The local cockpit API never answers 401, so the offline workbench is unchanged.
+- **Fixed** (`tests/test_lan130_recovery.py`): the kernel32 lock / PowerShell wrapper suites skip off Windows instead of failing 33 tests, so `pytest tests` is green on the macOS dev machine; CI (windows-latest) still runs them all.
+- **Docs**: `AGENTS.md` Commands notes the macOS interpreter path; `PROGRESS.md` records the LAN-158 merge, the owner's gate-code reset, LAN-111 status after the aiom move and pending cloud security updates.
+- **Boundary**: no API, gate, nginx or data change; no device access.
+- **Verified**: `pytest tests` (macOS, no ignore) green, `pyright` 0 errors, `lint_markdown.py`, `npm run build` (tsc + vite).
+
 ### LAN-158: one-command cloud demo publish, `:8443` v3 retired, daily health check (2026-12-04)
 
 - **Added** (`scripts/publish_demo.py`, `src/aion/demo/publish.py`): dev-machine publish: aiom builds the sanitized dataset (`--rerender-reports`, leak -> exit 3), only the sanitized tarball comes back (aiom temp removed), local byte recheck against the repo inventory's identifying fields, `--with-app` `git archive` (clean tree + HEAD on `origin/main`), cloud `/opt/aion/releases/<stamp>` + `/srv/aion-demo/<stamp>` with atomic `ln -sfn` + `mv -T` switches, one-time `--migrate-app-dir`, `aion-demo` site / unit sync with backup and `nginx -t` restore, self-check (demo mode + `last_day`, demo gate copy, public 401, single CSP, `index.html`, `gate.json` sha256), rollback on failure (nothing deleted), then list-and-delete of older releases / batches / backups. 02:30–04:30 refused without `--force-window`. One ControlMaster connection per host (cloud port 22 is ufw `LIMIT`); stdlib + system `ssh` / `scp` only. Exit 0 / 2 / 3 / 4.

@@ -92,6 +92,7 @@
 - 类型检查：`.venv/Scripts/python.exe -m pyright src scripts tests`
 - Markdown：`.venv/Scripts/python.exe scripts/lint_markdown.py`（CI 阻断；不限行长，标题和列表前后留空行）
 - 只用 `.venv/Scripts/python.exe`，不用裸 `python` / `pip`（本机系统 Python 版本不是 3.11）。
+- macOS / Linux 开发机的解释器是 `.venv/bin/python`；Windows 专属测试（kernel32 锁、PowerShell 包装脚本）在那里自动跳过，全量由 CI（windows-latest）覆盖。
 - 独立 worktree 没有 `.venv`：用主目录的解释器，pyright 加
   `--pythonpath <主目录>/.venv/Scripts/python.exe`；不要在 worktree 里另建 venv 或链接。
 - `scripts/*.ps1` 按任务计划程序的方式验证：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File ...`（5.1）。
