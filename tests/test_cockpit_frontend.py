@@ -183,6 +183,23 @@ class TestCommittedFrontendDist(unittest.TestCase):
             self.assertIn("text/html", response.content_type, msg=path)
             self.assertEqual(response.body, index_bytes, msg=path)
 
+    def test_repo_backups_route_falls_back_to_index_html(self) -> None:
+        # LAN-170: /deck/backups is an SPA route; /export/backup/... is never the SPA.
+        index_bytes = (_ROOT / "frontend" / "dist" / "index.html").read_bytes()
+        for path in ("/deck/backups", "/deck/backups?month=2026-12&changed=1"):
+            response = dispatch(_ROOT, "GET", path)
+            self.assertEqual(response.status, 200, msg=path)
+            self.assertEqual(response.body, index_bytes, msg=path)
+        response = dispatch(_ROOT, "GET", "/export/backup/2026-12-01/no-such-device.cfg")
+        self.assertEqual(response.status, 404)
+        self.assertIn("application/json", response.content_type)
+
+    def test_dist_ships_backups_module(self) -> None:
+        assets = _ROOT / "frontend" / "dist" / "assets"
+        text = "".join(p.read_text(encoding="utf-8") for p in sorted(assets.glob("*.js")))
+        for needle in ("/deck/backups", "配置备份", "BACKUPS", "api/backups?month=", "export/backup/"):
+            self.assertIn(needle, text, msg=needle)
+
     def test_dist_favicon_is_yexun_mark(self) -> None:
         favicon = _ROOT / "frontend" / "dist" / "favicon.svg"
         self.assertTrue(favicon.is_file(), "frontend/dist/favicon.svg must ship in the repo")

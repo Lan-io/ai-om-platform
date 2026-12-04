@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, useResource } from "../api/client";
 import type { FleetPayload } from "../api/types";
 import { YexunMark } from "../components/YexunMark";
-import { Shell } from "../components/Shell";
+import { MODULES, Shell } from "../components/Shell";
 import { PageHead } from "../components/ui";
 import {
   BAND_Y,
@@ -59,7 +59,7 @@ export default function Architecture() {
   return (
     <Shell crumbs={[{ label: "系统架构" }]}>
       <div className="page arch-page">
-        <PageHead code={`05 / ARCHITECTURE · ${NODES.length} COMPONENTS · ${EDGES.length} PATHS`} title="系统架构">
+        <PageHead code={`06 / ARCHITECTURE · ${NODES.length} COMPONENTS · ${EDGES.length} PATHS`} title="系统架构">
           <span className="arch-principle">READ-ONLY</span>
           <span className="arch-principle">OFFLINE</span>
           <span className="arch-principle">NO MODEL AT RUNTIME</span>
@@ -551,7 +551,7 @@ function nodeFacts(id: string, fleet: FleetPayload | null, t: FleetTotals | null
       ];
     case "spa":
       return [
-        ["模块", "6"],
+        ["模块", String(MODULES.length)],
         ["运行时", "NO NODE"],
       ];
     case "demo":

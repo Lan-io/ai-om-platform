@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-170 Slice 2: 05 配置备份 page (2026-12-04)
+
+- **Added** (`frontend/src/pages/Backups.tsx`, `components/BackupCalendar.tsx`, `lib/backups.ts`, `styles/backups.css`): `/deck/backups` — own `?month=` (`DatePicker mode="month"`, default = month of the top-bar date) and `?changed=1` filter; KPI row; `role="grid"` device × day calendar with sticky device column (number, hostname → device page, vendor / model, `本月变更 N 次 · 最近 MM-DD`), weekend-dim and today-dot headers, column hover highlight.
+- **Encoding**: analysis change = orange square + dark ◆; bytes-only change = orange outline; unchanged = translucent moonlight squares joined by 2px version-band links whose tone alternates after each change; first = outline; missing = dashed red + slash; none = faint dot. Hovering / focusing a change outlines its rollback candidate (`previous_date`) and the tip says `回退候选：MM-DD`. One-shot column fade-in (≤400ms) and change glow (600ms); all motion off under `prefers-reduced-motion`; `forced-colors` styles.
+- **Interaction**: downloadable squares are native `<a href download>` to `/export/backup/<day>/<id>.cfg`; demo squares are buttons that only show 「演示环境不提供配置下载」; roving tabindex with arrows / Home / End, Enter downloads; `aria-label` like 「dev-05 12月3日 有变更 下载」.
+- **Changed**: `Shell.tsx` `MODULES` inserts `05 配置备份 / BACKUPS`, 系统架构 → `06` (digit keys, palette, rail legend follow `MODULES`); phone tab bar 7 columns with a new glyph; `Architecture.tsx` header `06 / ARCHITECTURE`, module count from `MODULES.length`; `Device.tsx` backup note links to the new page; `docs/ops-windows-cockpit.md` module list and `0`–`6`.
+- **Boundary**: no new dependency, no API change, `frontend/dist` rebuilt and committed.
+- **Verified**: `node --test frontend/tests/backups.test.mjs` (9) + calendar tests, `npm run build`, `pytest tests` 768 passed / 35 Windows-only skipped, `pyright` 0 errors, markdown lint; browser on temp local + demo roots: 1440×900 fits 30/31 columns with no scroll, 375×812 grid-only horizontal scroll (page width = viewport), keyboard nav, downloaded bytes sha256 = file, demo has no links and `/export/backup` 404.
+
 ### LAN-170 Slice 1: config-backup calendar API & single-file download (2026-12-04)
 
 - **Added** (`src/aion/cockpit/backups.py`, `api.py`): `GET /api/backups?month=YYYY-MM` — one row per inventory device (inventory order, no credential/path fields), one cell per day with `status` (`changed`/`unchanged`/`first`/`missing`/`none`), `basis` (`analysis` from `inspected[].backup_status` via the sqlite projection or `analysis.json`; `bytes` when the day has no analysis), `previous_date`, `bytes`, `delta_bytes`, `change_summary` (re-run through `redact_change_summary`), `downloadable`; per device `month_changes` / `last_change` (up to the requested month end; before the month from the index only). Default month = latest inspected day; bad month → 400.

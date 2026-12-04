@@ -8,6 +8,7 @@ import "./styles/pages.css";
 import "./styles/responsive.css";
 import "./styles/v3.css";
 import "./styles/arch.css";
+import "./styles/backups.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

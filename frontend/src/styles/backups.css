@@ -1,0 +1,449 @@
+/* 05 配置备份 (LAN-170): device × day calendar. Colour + shape double-encode every state. */
+
+.bk-page {
+  --bk-dev-w: 236px;
+  --bk-col-min: 24px;
+  --bk-sq: 18px;
+  --bk-band-0: rgba(242, 241, 236, 0.13);
+  --bk-band-0-line: rgba(242, 241, 236, 0.2);
+  --bk-band-1: rgba(242, 241, 236, 0.24);
+  --bk-band-1-line: rgba(242, 241, 236, 0.32);
+}
+
+.bk-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bk-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bk-toggle-box {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--line-strong);
+}
+
+.bk-toggle.on {
+  border-color: var(--signal);
+  color: var(--ink);
+}
+
+.bk-toggle.on .bk-toggle-box {
+  border-color: var(--signal);
+  background: var(--signal);
+  box-shadow: inset 0 0 0 2px var(--panel);
+}
+
+/* ------------------------------------------------------------------ grid */
+
+.bk-panel {
+  padding: 0;
+  min-width: 0;
+}
+
+.bk-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.bk-grid {
+  --bk-cols: var(--bk-dev-w) repeat(var(--days), minmax(var(--bk-col-min), 1fr));
+  min-width: calc(var(--bk-dev-w) + var(--days) * (var(--bk-col-min) + 1px));
+}
+
+.bk-row {
+  display: grid;
+  grid-template-columns: var(--bk-cols);
+  border-bottom: 1px solid var(--line);
+}
+
+.bk-row:last-child {
+  border-bottom: 0;
+}
+
+.bk-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--panel);
+  border-bottom-color: var(--line-2);
+}
+
+.bk-dev {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 7px 12px 7px 10px;
+  background: var(--panel);
+  border-right: 1px solid var(--line-2);
+}
+
+.bk-dev-h {
+  display: flex;
+  align-items: center;
+}
+
+.bk-no {
+  color: var(--ink-4);
+  font-size: 11px;
+}
+
+.bk-dev-main {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.bk-host {
+  color: var(--ink);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.bk-host:hover,
+.bk-host:focus-visible {
+  color: var(--signal);
+}
+
+.bk-model {
+  color: var(--ink-3);
+  font-size: 11px;
+}
+
+.bk-chg {
+  color: var(--ink-3);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+}
+
+.bk-chg.signal {
+  color: var(--signal);
+}
+
+.bk-day {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  color: var(--ink-2);
+  font-family: var(--font-num);
+  font-size: 11px;
+}
+
+.bk-day.wkend {
+  color: var(--ink-4);
+}
+
+.bk-day.today::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--signal);
+}
+
+.bk-td {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+}
+
+.bk-day.colhov,
+.bk-td.colhov {
+  background: rgba(242, 241, 236, 0.045);
+}
+
+/* Version band: 2px link between neighbouring unchanged days, same tone as the squares. */
+.bk-td.ll::before,
+.bk-td.lr::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--bk-band-line, var(--bk-band-0-line));
+}
+
+/* Stop at the square's edge: the squares are translucent, a line through them would show. */
+.bk-td.ll::before {
+  left: 0;
+  right: calc(50% + var(--bk-sq) / 2);
+}
+
+.bk-td.lr::after {
+  left: calc(50% + var(--bk-sq) / 2);
+  right: 0;
+}
+
+.bk-td[data-band="1"] {
+  --bk-band-line: var(--bk-band-1-line);
+}
+
+/* ---------------------------------------------------------------- squares */
+
+.bk-sq {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--bk-sq);
+  height: var(--bk-sq);
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: transform 120ms var(--ease), box-shadow 120ms var(--ease);
+  animation: bk-in 160ms var(--ease) both;
+  animation-delay: calc(var(--col, 0) * 8ms);
+}
+
+.bk-sq.s-changed {
+  background: var(--signal);
+  border-color: var(--signal);
+  animation:
+    bk-in 160ms var(--ease) both,
+    bk-lit 600ms ease-in-out 1;
+  animation-delay: calc(var(--col, 0) * 8ms), 440ms;
+}
+
+.bk-sq.s-changed.weak {
+  background: transparent;
+  border: 1.5px solid var(--signal);
+}
+
+.bk-dia {
+  fill: var(--signal-ink);
+}
+
+.bk-sq.s-unchanged {
+  background: var(--bk-band-0);
+  border-color: var(--bk-band-0-line);
+}
+
+[data-band="1"] > .bk-sq.s-unchanged,
+.bk-sq.s-unchanged[data-band="1"] {
+  background: var(--bk-band-1);
+  border-color: var(--bk-band-1-line);
+}
+
+.bk-sq.s-first {
+  border-color: rgba(242, 241, 236, 0.44);
+}
+
+.bk-sq.s-missing {
+  border: 1px dashed rgba(255, 69, 58, 0.72);
+  overflow: hidden;
+}
+
+.bk-sq.s-missing::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  bottom: 18%;
+  width: 1.5px;
+  margin-left: -0.75px;
+  background: var(--st-critical);
+  transform: rotate(45deg);
+}
+
+.bk-sq.s-none {
+  cursor: default;
+}
+
+.bk-sq.s-none::after {
+  content: "";
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--ink-4);
+}
+
+.bk-sq:not(.s-none):hover,
+.bk-sq:not(.s-none):focus-visible {
+  transform: scale(1.15);
+  box-shadow:
+    0 0 0 1px var(--signal),
+    0 0 10px rgba(255, 106, 43, 0.45);
+}
+
+.bk-sq:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+.bk-sq.s-none:focus-visible {
+  outline-color: var(--ink-3);
+}
+
+/* Rollback candidate: last day of the previous version while a change is hovered or focused. */
+.bk-td[data-rollback="1"] > .bk-sq {
+  outline: 1.5px solid var(--dawn);
+  outline-offset: 3px;
+}
+
+@keyframes bk-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bk-lit {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 106, 43, 0);
+  }
+
+  45% {
+    box-shadow: 0 0 12px 3px rgba(255, 106, 43, 0.75);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 106, 43, 0);
+  }
+}
+
+/* ---------------------------------------------------------------- legend / tip */
+
+.bk-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.bk-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bk-legend .bk-sq {
+  width: 12px;
+  height: 12px;
+  cursor: default;
+  animation: none;
+}
+
+.bk-legend .bk-dia {
+  width: 6px;
+  height: 6px;
+}
+
+.bk-legend-band {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+}
+
+.bk-legend-band .bk-sq + .bk-sq {
+  margin-left: 4px;
+}
+
+.bk-tip {
+  display: grid;
+  gap: 2px;
+  max-width: 300px;
+}
+
+.bk-tip .crit {
+  color: var(--st-critical);
+}
+
+.bk-tip-sum {
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  word-break: break-all;
+}
+
+/* ---------------------------------------------------------------- responsive */
+
+@media (max-width: 900px) {
+  .bk-page {
+    --bk-dev-w: 144px;
+  }
+
+  .bk-dev {
+    grid-template-columns: 20px minmax(0, 1fr);
+    padding: 6px 8px;
+  }
+
+  .bk-model,
+  .bk-chg-l {
+    display: none;
+  }
+
+  .bk-chg {
+    white-space: nowrap;
+  }
+
+  .bk-controls {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-sq,
+  .bk-sq.s-changed {
+    animation: none;
+    transition: none;
+  }
+
+  .bk-sq:not(.s-none):hover,
+  .bk-sq:not(.s-none):focus-visible {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .bk-sq {
+    border: 1px solid ButtonText;
+  }
+
+  .bk-sq.s-changed {
+    background: Highlight;
+    border-color: Highlight;
+  }
+
+  .bk-sq.s-changed.weak {
+    background: Canvas;
+    border: 2px solid Highlight;
+  }
+
+  .bk-sq.s-missing {
+    border-style: dashed;
+  }
+
+  .bk-sq.s-none {
+    border-color: transparent;
+  }
+
+  .bk-td.ll::before,
+  .bk-td.lr::after {
+    background: ButtonText;
+  }
+}
