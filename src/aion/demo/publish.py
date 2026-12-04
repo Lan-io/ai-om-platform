@@ -123,7 +123,7 @@ class SshExecutor:
 
     @property
     def control_path(self) -> str:
-        return f"{self.control_dir}/%C"
+        return f"{self.control_dir.as_posix()}/%C"
 
     def options(self) -> list[str]:
         return [
