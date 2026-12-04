@@ -12,3 +12,6 @@
 *.jpg   binary
 *.ico   binary
 *.sqlite binary
+
+# Shell scripts run on Linux (cloud demo): always LF, also in a Windows checkout.
+*.sh text eol=lf

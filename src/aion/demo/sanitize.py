@@ -14,9 +14,14 @@ are kept as recorded, so the demo shows real results, only de-identified.
 
 The replacement map is keyed by a random salt per run and is never written anywhere.
 
+``--rerender-reports`` (LAN-158) renders each day's ``daily_inspection.html`` from its sanitized
+``analysis.json`` with the current report template (then sanitizes the page again), so old days
+show the current report design. A day whose analysis no longer fits the renderer keeps the
+sanitized original HTML and is listed as a ``[warn]`` line. The source ``reports/`` is never written.
+
 Usage::
 
-    python scripts/build_demo_dataset.py --out D:\\aion-demo [--source ROOT] [--days 30 | --all-days]
+    python scripts/build_demo_dataset.py --out D:\\aion-demo [--source ROOT] [--days 30 | --all-days] [--rerender-reports]
 
 Exit codes: 0 written and verified / 2 bad arguments / 3 leak found (output removed).
 """
@@ -24,6 +29,7 @@ Exit codes: 0 written and verified / 2 bad arguments / 3 leak found (output remo
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import hmac
 import ipaddress
@@ -35,7 +41,7 @@ import sys
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from aion.analysis.backup_continuity import redact_change_summary
 from aion.demo import DEMO_MANIFEST
@@ -134,6 +140,10 @@ class Plan:
     ip6_map: dict[str, str] = field(default_factory=dict)
     mac_map: dict[str, str] = field(default_factory=dict)
     used_ips: set[str] = field(default_factory=set)
+    # Pseudonyms already handed out (normalized), so they map to themselves.
+    _pseudo_serials: set[str] = field(default_factory=set)
+    _pseudo_ip6: set[str] = field(default_factory=set)
+    _pseudo_macs: set[str] = field(default_factory=set)
     _host_re: re.Pattern[str] | None = None
     _serial_re: re.Pattern[str] | None = None
     _site_res: list[tuple[re.Pattern[str], str]] = field(default_factory=list)
@@ -174,15 +184,21 @@ class Plan:
 
     # ------------------------------------------------------------ pseudonyms
 
+    # A pseudonym maps to itself, so a second sanitize_text pass over already-sanitized text
+    # (LAN-158 re-rendered reports) neither re-maps nor "learns" demo values as originals.
+
     def serial(self, value: str) -> str:
         got = self.serial_map.get(value)
+        if got is None and value in self._pseudo_serials:
+            return value
         if got is None:
             got = "DEMO" + self.digest("sn", value, 16).upper()
             self.serial_map[value] = got
+            self._pseudo_serials.add(got)
         return got
 
     def ipv4(self, value: str) -> str:
-        if _keep_ipv4(value):
+        if _keep_ipv4(value) or value in self.used_ips:
             return value
         got = self.ip_map.get(value)
         if got is not None:
@@ -202,15 +218,21 @@ class Plan:
 
     def ipv6(self, value: str) -> str:
         got = self.ip6_map.get(value)
+        if got is None and value.lower() in self._pseudo_ip6:
+            return value
         if got is None:
             h = self.digest("ip6", value, 8)
             got = f"2001:db8::{h[:4]}:{h[4:]}"
             self.ip6_map[value] = got
+            self._pseudo_ip6.add(got.lower())
         return got
 
     def mac(self, value: str, style: str) -> str:
         key = re.sub(r"[^0-9a-f]", "", value.lower())
+        if value not in self.mac_map and key in self._pseudo_macs:
+            return value
         h = "02" + self.digest("mac", key, 10)
+        self._pseudo_macs.add(h)
         if style == "dash":
             out = f"{h[0:4]}-{h[4:8]}-{h[8:12]}"
         elif style == "dot":
@@ -472,6 +494,10 @@ class BuildReport:
     device_count: int
     files_written: int
     leaks: list[str]
+    # LAN-158 --rerender-reports: days rendered with the current template, and days that
+    # fell back to the sanitized original HTML (day, reason).
+    rerendered: list[str] = field(default_factory=lambda: [])
+    rerender_fallback: list[tuple[str, str]] = field(default_factory=lambda: [])
 
 
 def _load_json(path: Path) -> Any:
@@ -526,6 +552,7 @@ def build_demo_dataset(
     salt: bytes | None = None,
     rebuild_index: bool = True,
     now: datetime | None = None,
+    rerender_reports: bool = False,
 ) -> BuildReport:
     _check_paths(source, out)
     inventory_raw = _load_json(source / "docs" / "device-inventory.json")
@@ -562,16 +589,32 @@ def build_demo_dataset(
 
     out.mkdir(parents=True, exist_ok=True)
     written = 0
+    rerendered: list[str] = []
+    fallback: list[tuple[str, str]] = []
     try:
         _write_json(out / "docs" / "device-inventory.json", sanitize_inventory(inventory, plan))
         written += 1
+        sanitized_analysis: dict[str, Any] = {}
         for rel, payload, device_id in loaded:
-            _write_json(out / rel, sanitize_json(payload, plan, device_id))
+            clean = sanitize_json(payload, plan, device_id)
+            _write_json(out / rel, clean)
             written += 1
+            parts = rel.parts
+            if len(parts) == 3 and parts[0] == "reports" and parts[2] == "analysis.json":
+                sanitized_analysis[parts[1]] = clean
         for day in chosen:
             html = source / "reports" / day / "daily_inspection.html"
+            target = out / "reports" / day / "daily_inspection.html"
+            if rerender_reports and day in sanitized_analysis:
+                rendered, reason = _rerender_report(sanitized_analysis[day], plan)
+                if rendered is not None:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_text(rendered, encoding="utf-8")
+                    written += 1
+                    rerendered.append(day)
+                    continue
+                fallback.append((day, reason))
             if html.is_file():
-                target = out / "reports" / day / "daily_inspection.html"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(sanitize_text(html.read_text(encoding="utf-8"), plan), encoding="utf-8")
                 written += 1
@@ -606,7 +649,34 @@ def build_demo_dataset(
             "Measurements and results are as recorded. No collection runs in this deployment.",
         },
     )
-    return BuildReport(out=out, days=chosen, device_count=len(inventory), files_written=written + 1, leaks=[])
+    return BuildReport(
+        out=out,
+        days=chosen,
+        device_count=len(inventory),
+        files_written=written + 1,
+        leaks=[],
+        rerendered=rerendered,
+        rerender_fallback=fallback,
+    )
+
+
+def _rerender_report(analysis: Any, plan: Plan) -> tuple[str | None, str]:
+    """Render a day's report HTML with the current template from its sanitized analysis.
+
+    Returns ``(html, "")`` or ``(None, reason)`` when the analysis does not fit the current
+    renderer (older field layout); the caller then publishes the sanitized original HTML.
+    The rendered page goes through ``sanitize_text`` again: the template's own footer carries
+    the owner notice and contact number.
+    """
+    if not isinstance(analysis, dict):
+        return None, "analysis.json is not an object"
+    from aion.report.renderer import render_html
+
+    try:
+        html = render_html(copy.deepcopy(cast(dict[str, Any], analysis)))
+    except Exception as exc:  # noqa: BLE001 - any template/shape error means "use the original"
+        return None, f"{type(exc).__name__}: {exc}"[:200]
+    return sanitize_text(html, plan), ""
 
 
 def _wipe(out: Path) -> None:
@@ -681,6 +751,12 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--days", type=int, default=30, help="Most recent N day folders (default 30)")
     group.add_argument("--all-days", action="store_true", help="Every day folder in the source")
     parser.add_argument("--salt", default=None, help="Hex salt for a reproducible map (default: random)")
+    parser.add_argument(
+        "--rerender-reports",
+        action="store_true",
+        help="Render each day's daily_inspection.html from its sanitized analysis.json with the current "
+        "template (falls back to the sanitized original HTML when a day's analysis does not fit)",
+    )
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:
@@ -705,7 +781,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         report = build_demo_dataset(
-            source, args.out, days=None if args.all_days else args.days, salt=salt
+            source,
+            args.out,
+            days=None if args.all_days else args.days,
+            salt=salt,
+            rerender_reports=args.rerender_reports,
         )
     except SanitizeError as exc:
         print(f"[error] {exc}", file=sys.stderr)
@@ -718,5 +798,9 @@ def main(argv: list[str] | None = None) -> int:
     span = f"{report.days[0]} → {report.days[-1]}" if report.days else "no days"
     print(f"[ok] demo root {report.out} · {len(report.days)} day(s) {span} · {report.device_count} device(s)")
     print(f"[ok] {report.files_written} file(s) written, cockpit index rebuilt, leak scan clean")
+    if args.rerender_reports:
+        print(f"[ok] {len(report.rerendered)} report(s) rendered with the current template")
+        for day, reason in report.rerender_fallback:
+            print(f"[warn] {day}: kept the sanitized original report HTML ({reason})")
     print("[ok] serve with AION_DATA_ROOT pointing here; see docs/ops-cloud-demo.md")
     return 0

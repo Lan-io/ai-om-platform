@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-158: one-command cloud demo publish, `:8443` v3 retired, daily health check (2026-12-04)
+
+- **Added** (`scripts/publish_demo.py`, `src/aion/demo/publish.py`): dev-machine publish: aiom builds the sanitized dataset (`--rerender-reports`, leak -> exit 3), only the sanitized tarball comes back (aiom temp removed), local byte recheck against the repo inventory's identifying fields, `--with-app` `git archive` (clean tree + HEAD on `origin/main`), cloud `/opt/aion/releases/<stamp>` + `/srv/aion-demo/<stamp>` with atomic `ln -sfn` + `mv -T` switches, one-time `--migrate-app-dir`, `aion-demo` site / unit sync with backup and `nginx -t` restore, self-check (demo mode + `last_day`, demo gate copy, public 401, single CSP, `index.html`, `gate.json` sha256), rollback on failure (nothing deleted), then list-and-delete of older releases / batches / backups. 02:30–04:30 refused without `--force-window`. One ControlMaster connection per host (cloud port 22 is ufw `LIMIT`); stdlib + system `ssh` / `scp` only. Exit 0 / 2 / 3 / 4.
+- **Added** (`deploy/cloud-demo/aion-healthcheck.{service,timer,sh}`): daily `DynamicUser` check of this project only (cockpit / gate / nginx / fail2ban active, 443 certificate < 3 days, `/_gate/` 200, unauthenticated `/api/days` 401); journald only, unit fails on alert.
+- **Added** (`src/aion/demo/sanitize.py`, `build_demo_dataset.py --rerender-reports`): re-render each day's `daily_inspection.html` from the sanitized `analysis.json` with the current template, sanitize again; days that do not fit keep the sanitized original and print `[warn]`. Pseudonyms (demo IPv4 / IPv6 / MAC / serial) now map to themselves, so a second `sanitize_text` pass does not re-map them.
+- **Removed** (`deploy/cloud-demo/`): `aion-cockpit-v3.service`, `nginx-aion-demo-v3.conf`; fail2ban `aion-gate` back to `port = http,https`. `.gitattributes`: `*.sh` always LF.
+- **Docs**: `ops-cloud-demo.md` (publish usage, health check, aiom first step, restart-after-switch fact, shared-host rule; parallel preview section removed), `ops-migrate-gw-to-vm.md` (cockpit upgrade steps).
+- **Boundary**: no gate code / cookie / lockout change, `gate.json` only hashed; production `reports/` never written; no collection.
+- **Verified**: `pytest` (macOS, `--ignore=tests/test_lan130_recovery.py`), `pyright` 0 errors, `lint_markdown.py`; read-only aiom trial on the real last 30 days: 30/30 reports re-rendered, aiom leak scan and local recheck clean, temp dirs removed.
+
 ### LAN-167: daily report display name 「拂晓简报」 (2026-12-03)
 
 - **Changed** (`src/aion/report/templates/daily_report.html`, `styles.css`, `renderer.py`, `docs/reporting.md`): renamed HTML `<title>` to `拂晓简报 · YYYY-MM-DD`, header eyebrow to `夜巡 · 只读巡检 · 未调用模型`, `<h1>` to `拂晓简报` with inline dark-bg Fuxiao SVG sub-mark (zero scripts/external links), footer sign-off `夜巡 · NIGHTWATCH` (without `©`, preserving existing `©` owner notice for demo sanitizer), debug `.md` heading to `# 拂晓简报（调试） {date}`, and noted the display name in `docs/reporting.md`.

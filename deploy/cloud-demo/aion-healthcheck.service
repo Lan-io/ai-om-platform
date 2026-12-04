@@ -1,0 +1,43 @@
+# /etc/systemd/system/aion-healthcheck.service  (LAN-158 cloud demo daily health check)
+# Read-only checks of this project's services only; output to journald, exit 1 on any alert.
+# Script ships with the program package: /opt/aion/app/deploy/cloud-demo/aion-healthcheck.sh.
+[Unit]
+Description=AION cloud demo health check (journald only)
+After=network-online.target nginx.service
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+Environment=AION_HC_CERT_DAYS=3
+ExecStart=/bin/bash /opt/aion/app/deploy/cloud-demo/aion-healthcheck.sh
+TimeoutStartSec=120
+
+# Hardening: unprivileged throwaway user, nothing writable, loopback only.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+AmbientCapabilities=
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0077
+MemoryMax=64M
+TasksMax=16

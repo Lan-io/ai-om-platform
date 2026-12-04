@@ -419,3 +419,71 @@ class TestPlanLimits(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRerenderReports(unittest.TestCase):
+    """LAN-158 --rerender-reports: old days rendered with the current template, sanitized again."""
+
+    BAD_DAY = "2026-10-29"
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        base = Path(self._tmp.name)
+        self.src = base / "field"
+        self.out = base / "demo"
+        _field_root(self.src)
+        # The current renderer also reads the KPI counts block of a real analysis.json.
+        good = self.src / "reports" / DAY / "analysis.json"
+        payload = json.loads(good.read_text(encoding="utf-8"))
+        payload["counts"] = {"fail_devices": 0, "alarm_devices": 1, "resource_high": 0, "ntp_unsync": 0}
+        _write(good, payload)
+        # A day whose analysis no longer fits the renderer (charts is not a mapping).
+        rep = self.src / "reports" / self.BAD_DAY
+        _write(rep / "analysis.json", {"date": self.BAD_DAY, "charts": "legacy-format"})
+        _write(rep / "daily_inspection.html", "<html><body>OLD LAYOUT HQ-9F-Core-S12700E-stack 172.16.102.8</body></html>")
+        _write(self.src / "data" / self.BAD_DAY / "summary_basic.json", {"profile": "basic", "devices": []})
+        self.source_reports = {p: p.read_bytes() for p in (self.src / "reports").rglob("*") if p.is_file()}
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def test_rerendered_with_current_template_and_sanitized(self) -> None:
+        report = build_demo_dataset(self.src, self.out, days=None, salt=SALT, rerender_reports=True)
+        self.assertEqual(report.leaks, [])
+        self.assertEqual(report.rerendered, [DAY])
+        html = (self.out / "reports" / DAY / "daily_inspection.html").read_text(encoding="utf-8")
+        self.assertIn("拂晓简报", html)  # current template, not the fixture's bare page
+        self.assertIn(DEMO_OWNER_NOTICE, html)
+        for secret in SECRETS:
+            self.assertNotIn(secret.lower(), html.lower(), secret)
+        # The template's own footer (real owner and phone) never survives.
+        self.assertNotIn("联系电话：1", html)
+
+    def test_incompatible_day_falls_back_to_sanitized_original(self) -> None:
+        report = build_demo_dataset(self.src, self.out, days=None, salt=SALT, rerender_reports=True)
+        self.assertEqual([d for d, _ in report.rerender_fallback], [self.BAD_DAY])
+        html = (self.out / "reports" / self.BAD_DAY / "daily_inspection.html").read_text(encoding="utf-8")
+        self.assertIn("OLD LAYOUT", html)
+        self.assertNotIn("HQ-9F-Core-S12700E-stack", html)
+        self.assertNotIn("172.16.102.8", html)
+
+    def test_source_reports_untouched(self) -> None:
+        build_demo_dataset(self.src, self.out, days=None, salt=SALT, rerender_reports=True)
+        after = {p: p.read_bytes() for p in (self.src / "reports").rglob("*") if p.is_file()}
+        self.assertEqual(after, self.source_reports)
+
+    def test_off_by_default_copies_sanitized_html(self) -> None:
+        report = build_demo_dataset(self.src, self.out, days=None, salt=SALT)
+        self.assertEqual((report.rerendered, report.rerender_fallback), ([], []))
+        html = (self.out / "reports" / DAY / "daily_inspection.html").read_text(encoding="utf-8")
+        self.assertNotIn("拂晓简报", html)
+
+    def test_cli_flag_prints_fallback_days(self) -> None:
+        import contextlib
+        import io
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(["--out", str(self.out), "--source", str(self.src), "--all-days", "--rerender-reports"])
+        self.assertEqual(rc, 0)
+        self.assertIn(f"[warn] {self.BAD_DAY}: kept the sanitized original report HTML", buf.getvalue())

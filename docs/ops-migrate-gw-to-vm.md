@@ -67,6 +67,21 @@ Start-ScheduledTask -TaskName AION-web-gate
 
 同一组 `--config/--state` 参数配 `status`、`unlock --ip <地址>`、`revoke` 使用。
 
+升级驾驶舱（LAN-158；避开 02:30–04:30，不动 `AI-OM-*` 任务和门禁码）：
+
+1. 开发机：`git pull` 合并后的 `main`，再 `git push aiom main`；确认 aiom 上 `git -C C:\ai-om-platform rev-parse HEAD` 等于 `origin/main`、工作区干净。
+2. 本区间改过 `requirements.txt` 才在 aiom 上 `.venv\Scripts\python.exe -m pip install -r requirements.txt`；改过 `src/aion/cockpit/` 才 `rebuild_cockpit_index.py --all-days`。
+3. aiom 上以管理员用 Windows PowerShell 5.1 重跑（不带 `-RenewCert`；换新模板、换 `aionweb` 随机密码、重注册并重启三个任务，不碰 `C:\ProgramData\aion-gate\`）：
+
+   ```powershell
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\ai-om-platform\deploy\aiom\setup_aion_web.ps1
+   ```
+
+4. 验证：三个任务 Running，`AION-web-gate` 参数含 `--mode prod`；8766 / 8767 只绑 `127.0.0.1`；`gate.json` sha256 不变；
+   `https://127.0.0.1/_gate/` 200 且是「内网生产环境 · 请输入门禁码」，未登录 `/api/days` 401；
+   `http://127.0.0.1:8766/` 的 `index.html` 与仓库 `frontend/dist/index.html` 是同一 blob（aiom `core.autocrlf=true`，按 `git hash-object` 比，不按文件哈希）。
+5. owner 用原门禁码登录 `https://172.16.18.246/` 确认。
+
 ## 代码更新与开发
 
 aiom 上**没有任何 GitHub 凭据**（个人账号密钥已删除，`gh` 未登录，git 无提交身份）。提交、推送、PR 只在开发机做。  

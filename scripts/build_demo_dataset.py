@@ -11,6 +11,10 @@ Examples:
   python scripts/build_demo_dataset.py --out D:\\aion-demo
   python scripts/build_demo_dataset.py --out D:\\aion-demo --days 14
   python scripts/build_demo_dataset.py --out D:\\aion-demo --all-days --source D:\\aion-data
+  python scripts/build_demo_dataset.py --out D:\\aion-demo --rerender-reports
+
+--rerender-reports renders each day's report HTML from the sanitized analysis.json with the
+current template; days whose analysis does not fit keep the sanitized original (printed as [warn]).
 
 Does not collect, does not call a model, does not touch the source tree.
 Deployment: docs/ops-cloud-demo.md.
