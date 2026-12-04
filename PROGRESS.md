@@ -26,7 +26,9 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **LAN-170** (In Progress, part of LAN-168): `05 配置备份` month calendar + gated as-stored `.cfg` download. Slice 1
   (`/api/backups`, `/export/backup/<day>/<id>.cfg`, `aionweb` read-only on `backups/`) in review; Slice 2 (`/deck/backups`
   page, 架构 → 06) in review, stacked on Slice 1. Rollout on aiom needs the `backups/` ACL grant (rerun `setup_aion_web.ps1`) before the restart.
-- **Queued**: LAN-171 can run in parallel; republish with `publish_demo.py --with-app` after each LAN-168 merge.
+- **LAN-171** (In Progress, part of LAN-168): gate/login page rebuild + mark redesign with 夜巡 → 拂晓 time phases. Stage 1 (design only):
+  `docs/designs/yexun-login.md` + zero-script `mockups/yexun-login.html`, 3 mark directions (A 巡轨 recommended), 4 phases, 10 artboards.
+  Next: owner picks a direction; no implementation (`gate.py`, `frontend/`, nginx) until then. Republish with `publish_demo.py --with-app` after each LAN-168 merge.
 - **Queued**: Phase 7 LAN-75–78 wait for Phase 6.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)
