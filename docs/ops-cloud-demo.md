@@ -210,6 +210,7 @@ systemctl list-timers aion-healthcheck.timer
 ## 上线记录
 
 - 2026-12-04（LAN-158）：`:443` 换为 `e4b7b19` + 批次 `20261204-150532`（2026-11-04 → 2026-12-04，22 台）；`:8443` v3 整套下线（服务、站点、ufw、fail2ban、目录，安全组 8443 已关）；`aion-healthcheck.timer` 已装并验证（停 `aion-cockpit` 能告警）。
+- 2026-12-04（LAN-169，PR #148 / #149）：`:443` 换为 `ac1fb28` + 批次 `20261204-163617`（2026-11-04 → 2026-12-04，22 台）；`aion-demo` 站点随 `cc4d738` 同步（加 `X-Aion-Gate`）；aiom 同步到 `ac1fb28` 并重跑 `setup_aion_web.ps1`；负责人登录确认日历与退出登录。
 
 ## 怎样才算成功
 
