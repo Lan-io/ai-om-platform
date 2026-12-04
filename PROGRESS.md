@@ -23,17 +23,16 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **ops (no ticket yet)**: collector move gw → aiom (Windows Server 2022 VM). Cut over 2026-11-24 (phase C):
   gw's four tasks Disabled (kept online for rollback, reachable via `ssh gw` → `ssh aiom`); aiom tasks enabled under non-admin `aiomsvc`. Cockpit on
   `https://172.16.18.246/` behind the gate. Runbook: `docs/ops-migrate-gw-to-vm.md`. Next: phase D decision (gw retire).
-- **LAN-171** (In Progress, part of LAN-168): gate/login page rebuild + mark redesign with 夜巡 → 拂晓 time phases. Stage 1 (design only):
-  `docs/designs/yexun-login.md` + zero-script `mockups/yexun-login.html`, 3 mark directions, 4 phases, 10 artboards. Owner picked **A 巡轨** (2026-12-04).
-  Next: stage 2 (`gate.py`, mark assets, 503 page) per design note §9, after the open items in §11 are settled. Republish with `publish_demo.py --with-app` after each LAN-168 merge.
-- **Queued**: LAN-170 follow-up #153 (cheap `/api/backups` default month) awaits owner review.
+- **LAN-171** (In Progress, part of LAN-168): gate/login page rebuild, direction **A 巡轨** (owner 2026-12-04). Stage 1 design (#154) merged; stage 2
+  (`gate.py` page + clock-only time phases, aiom 503 page) in #155. Rollout after merge: aiom `git push aiom main` +
+  rerun `setup_aion_web.ps1` (nginx 503 page changed) outside 02:30–04:30; cloud `publish_demo.py --with-app`; owner logs in on both.
 - **Queued**: Phase 7 LAN-75–78 wait for Phase 6.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
-| LAN-170 | `9f8fa18` | #151, #152 | `05 配置备份` month calendar + gated as-stored `.cfg` download (`aionweb` read-only on `backups/`); 系统架构 → 06 |
+| LAN-170 | `9f8fa18` | #151, #152, #153 | `05 配置备份` month calendar + gated as-stored `.cfg` download (`aionweb` read-only on `backups/`); 系统架构 → 06 |
 | LAN-169 | `cc4d738` | #148, #149 | Calendar date picker (day/month modes) + gate-conditional logout (`X-Aion-Gate`); rail layout fix (lock under KEYS, compact logout in foot bar, `ac1fb28`) |
 | LAN-158 | `0caa7c9` | #140, #141, #146 | Latest-only: aiom at main; cloud `:443` via `publish_demo.py`, `:8443` v3 retired, daily health check (`aion-hc`) |
 | LAN-167 | `18c33b9` | #138 | Daily report display title 「拂晓简报」 (title, header, sub-mark, footer sign-off); filenames unchanged |

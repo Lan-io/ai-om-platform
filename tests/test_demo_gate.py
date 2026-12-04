@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import urlencode
@@ -22,11 +23,14 @@ if str(_SRC) not in sys.path:
 from aion.demo.gate import (  # noqa: E402
     COOKIE_NAME,
     DEFAULT_MODE,
+    GATE_TZ,
+    PHASES,
     Gate,
     GateConfig,
     GateError,
     GateState,
     Policy,
+    _CRESCENT_PATH,  # pyright: ignore[reportPrivateUsage]
     _YEXUN_WORDMARK_PATH,  # pyright: ignore[reportPrivateUsage]
     build_parser,
     hash_code,
@@ -36,6 +40,7 @@ from aion.demo.gate import (  # noqa: E402
     render_page,
     serve,
     session_valid,
+    time_phase,
     verify_code,
 )
 
@@ -266,7 +271,7 @@ class TestSocketTimeout(GateCase):
             httpd.server_close()
 
 
-class TestGateModesAndTemplates(GateCase):
+class _GatePageCase(GateCase):
     def _assert_safe_html(self, html_text: str) -> None:
         lower = html_text.lower()
         self.assertNotIn("<script", lower)
@@ -294,6 +299,8 @@ class TestGateModesAndTemplates(GateCase):
             httpd.shutdown()
             httpd.server_close()
 
+
+class TestGateModesAndTemplates(_GatePageCase):
     def test_demo_and_prod_copy_are_strictly_distinct(self) -> None:
         status_default, demo_html = self._http_get_gate(None)
         status_prod, prod_html = self._http_get_gate("prod")
@@ -397,6 +404,107 @@ class TestGateModesAndTemplates(GateCase):
             # No location block may define add_header (which would drop inherited server headers).
             for loc_match in re.finditer(r"location\s+[^\{]+\{([^}]*)\}", active, re.S):
                 self.assertNotIn("add_header", loc_match.group(1), msg=f"{path.name}: {loc_match.group(0)}")
+
+
+def _at(hour: int, minute: int = 0) -> datetime:
+    return datetime(2026, 12, 4, hour, minute, tzinfo=GATE_TZ)
+
+
+class TestGatePageLan171(_GatePageCase):
+    """LAN-171: rebuilt login page — time phases, motion rules, size, no runtime info."""
+
+    STATUSES = (None, "wrong", "locked", "paused", "invalid")
+
+    def test_time_phase_boundaries(self) -> None:
+        cases = {
+            (0, 0): "night", (2, 29): "night", (2, 30): "patrol", (3, 59): "patrol",
+            (4, 0): "dawn", (7, 59): "dawn", (8, 0): "day", (17, 59): "day",
+            (18, 0): "night", (23, 59): "night",
+        }
+        for (hour, minute), phase in cases.items():
+            self.assertEqual(time_phase(_at(hour, minute)), phase, msg=f"{hour:02d}:{minute:02d}")
+        # Aware times in another zone are converted; naive times are taken as gate-local.
+        self.assertEqual(time_phase(datetime(2026, 12, 3, 20, 0, tzinfo=timezone.utc)), "dawn")
+        self.assertEqual(time_phase(datetime(2026, 12, 4, 3, 0)), "patrol")
+        self.assertEqual(set(PHASES), {"night", "patrol", "dawn", "day"})
+
+    def test_render_page_writes_one_phase_class_from_injected_clock(self) -> None:
+        for hour, phase in ((1, "night"), (3, "patrol"), (5, "dawn"), (12, "day")):
+            page = render_page(Policy(), mode="prod", now=_at(hour)).decode("utf-8")
+            self.assertIn(f'<html lang="zh-CN" class="ph-{phase}">', page)
+            for other in set(PHASES) - {phase}:
+                self.assertNotIn(f'class="ph-{other}"', page)
+
+    def test_http_phase_follows_gate_clock(self) -> None:
+        self.clock.now = _at(4, 30).timestamp()
+        status, body = self._http_get_gate("prod")
+        self.assertEqual(status, 200)
+        self.assertIn('class="ph-dawn"', body)
+        self.clock.now = _at(13, 0).timestamp()
+        _, body = self._http_get_gate("demo")
+        self.assertIn('class="ph-day"', body)
+
+    def test_every_state_is_self_contained_small_and_keeps_copy(self) -> None:
+        for mode in ("prod", "demo"):
+            for status in self.STATUSES:
+                for hour in (1, 3, 5, 12):
+                    raw = render_page(Policy(), status, remaining=2, mode=mode, now=_at(hour))
+                    page = raw.decode("utf-8")
+                    self._assert_safe_html(page)
+                    self.assertLess(len(raw), 80_000)
+                    self.assertNotIn("<link rel=\"stylesheet\"", page)
+                    self.assertIn("<title>夜巡 · 网络巡检驾驶舱</title>", page)
+                    self.assertIn(_YEXUN_WORDMARK_PATH, page)
+                    self.assertIn("NIGHTWATCH", page)
+                    self.assertIn("多次输错将锁定当前网络地址，需联系管理员解锁。", page)
+                    self.assertIn('<footer class="foot">© 夜巡</footer>', page)
+                    self.assertIn("@media (prefers-reduced-motion:reduce)", page)
+                    if status == "locked":
+                        self.assertNotIn("<form", page)
+                    else:
+                        self.assertIn('<form class="strip" method="post" action="/_gate/login"', page)
+                        self.assertIn('name="code"', page)
+
+    def test_error_states_keep_their_messages_and_skip_the_entrance(self) -> None:
+        expected = {
+            "wrong": "门禁码不正确，还可再试 2 次。",
+            "locked": "当前网络地址已被锁定，请联系管理员解锁。",
+            "paused": "登录失败次数过多，已暂停所有新的登录，请稍后再试。",
+            "invalid": "请求无效，请刷新页面后重试。",
+        }
+        for status, message in expected.items():
+            page = render_page(Policy(), status, remaining=2, mode="prod").decode("utf-8")
+            self.assertIn(f'<div class="msg" role="alert">{message}</div>', page)
+            self.assertIn(f'<body class="is-prod is-{status}">', page)
+        self.assertIn('<body class="is-demo anim">', render_page(Policy(), mode="demo").decode("utf-8"))
+
+    def test_keyframes_only_animate_transform_and_opacity(self) -> None:
+        page = render_page(Policy(), mode="prod").decode("utf-8")
+        blocks = re.findall(r"@keyframes\s+[\w-]+\{((?:[^{}]*\{[^{}]*\})*)\}", page)
+        self.assertGreaterEqual(len(blocks), 8)
+        props = {prop.strip() for block in blocks for prop in re.findall(r"([\w-]+)\s*:", block)}
+        self.assertLessEqual(props, {"transform", "opacity"})
+
+    def test_page_shows_no_runtime_information(self) -> None:
+        for status in self.STATUSES:
+            page = render_page(Policy(), status, remaining=2, mode="prod", now=_at(3)).decode("utf-8")
+            text = re.sub(r"<style>.*?</style>|<svg.*?</svg>|<[^>]+>", " ", page, flags=re.S)
+            self.assertIsNone(re.search(r"\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}|台设备|v\d+\.\d+", text), msg=status)
+
+    def test_aiom_gate_down_page_uses_the_same_mark_and_fits_one_nginx_token(self) -> None:
+        conf = (_ROOT / "deploy" / "aiom" / "nginx-aion-aiom.conf").read_text(encoding="utf-8")
+        loc_match = re.search(r"location\s+@gate_down\s*\{(.*?)\}", conf, re.S)
+        assert loc_match is not None
+        payload_match = re.search(r"return\s+503\s+'([^']*)'\s*;", loc_match.group(1), re.S)
+        assert payload_match is not None
+        payload = payload_match.group(1)
+        self.assertIn(_CRESCENT_PATH, payload)
+        self.assertIn("© 夜巡", payload)
+        # nginx reads a config token into a 4096-byte buffer (NGX_CONF_BUFFER); a longer
+        # quoted return body fails `nginx -t` with "too long parameter".
+        self.assertLess(len(payload.encode("utf-8")), 4000)
+        self.assertNotIn("<form", payload)
+        self._assert_safe_html(payload)
 
 
 if __name__ == "__main__":
