@@ -118,7 +118,7 @@ sudo -u aion-gate /opt/aion/venv/bin/python scripts/demo_gate.py revoke
 - 未登录：页面 302 到 `/_gate/` 开屏页；`/api/*` `/export/*` 返回 401
 - 只放行 `GET`；`/_gate/login` `/_gate/logout` 只放行 `POST`，登录接口每地址每分钟 6 次
 - 安全头：CSP、`X-Frame-Options: DENY`、`nosniff`、`Referrer-Policy: no-referrer`、`X-Robots-Tag: noindex`
-- 80 端口只做 ACME 校验与跳转 HTTPS；`server_tokens off`；ufw 只开 22 / 80 / 443
+- 80 端口只做 ACME 校验与跳转 HTTPS；`server_tokens off`；本项目在 ufw 只用 22 / 80 / 443（同机其它项目的规则不是本项目的，不动）
 
 门禁规则（`src/aion/demo/gate.py`）：
 
@@ -195,6 +195,7 @@ python scripts/publish_demo.py --with-app         # 数据 + 当前 HEAD 的程�
 `deploy/cloud-demo/aion-healthcheck.{service,timer,sh}`：每天 09:00（错过则开机补跑）以 `DynamicUser` 临时无特权账号运行，
 只查本项目：`aion-cockpit`、`aion-gate`、nginx、fail2ban 为 active；443 上的证书剩余不足 3 天告警（`AION_HC_CERT_DAYS`）；
 `/_gate/` 200；未登录 `/api/days` 401。结果只写 journald，告警行为 err 级别并让单元失败（告警渠道待负责人决定）。
+证书约 6.7 天有效，certbot 每 4 天左右在剩约 2.7 天时续期，所以 09:00 的检查正常时最少看到约 3.2 天；低于 3 天即说明续期没跑。
 脚本随程序包发布（`/opt/aion/app/deploy/cloud-demo/`），单元需要装一次：
 
 ```text

@@ -370,6 +370,30 @@ class TestPublishFlow(_Base):
         self.assertEqual(rc, EXIT_LEAK)
         self.assertEqual(ex.labels(), ["run:aiom-build", "run:aiom-cleanup"])
 
+    def test_aiom_leak_values_are_not_relayed(self) -> None:
+        ex = FakeExecutor()
+        ex.responses["aiom-build"] = Result(
+            3,
+            "build_rc=3\n",
+            "[error] 3 identifier(s) survived sanitizing; output removed:\n"
+            "  reports/2026-12-03/analysis.json: hostname:HQ-9F-Core-S12700E-stack\n"
+            "  data/2026-12-03/x.json: ip-outside-demo-range:172.16.255.6\n"
+            "  data/2026-12-03/y.json: windows-path\n",
+        )
+        self.assertEqual(self.publisher(ex).run(), EXIT_LEAK)
+        text = "\n".join(self.lines)
+        self.assertNotIn("HQ-9F-Core", text)
+        self.assertNotIn("172.16.255.6", text)
+        self.assertIn("reports/2026-12-03/analysis.json: hostname:<redacted>", text)
+        self.assertIn("data/2026-12-03/y.json: windows-path", text)
+
+    def test_default_clock_is_site_time(self) -> None:
+        pub = Publisher(Options(repo=self.repo, public_url=PUBLIC), FakeExecutor(), git=self.git)
+        offset = pub.now.utcoffset()
+        self.assertIsNotNone(offset)
+        assert offset is not None
+        self.assertEqual(offset.total_seconds(), 8 * 3600)
+
     def test_local_recheck_leak_stops_before_the_cloud(self) -> None:
         dataset = _clean_dataset()
         dataset["./reports/2026-12-03/daily_inspection.html"] = "<p>HQ-9F-Core-S12700E-stack</p>"
@@ -474,6 +498,11 @@ class TestScripts(unittest.TestCase):
         ]
         positions = [s.index(x) for x in order]
         self.assertEqual(positions, sorted(positions))
+
+    def test_upload_dir_is_never_taken_over(self) -> None:
+        pre = publish.script_preflight(Layout(), STAMP)
+        self.assertIn('mkdir -m 0700 "$UP"', pre)
+        self.assertNotIn('install -d -m 0700 -o', pre)
 
     def test_scripts_never_touch_the_gate_secrets(self) -> None:
         lay = Layout()

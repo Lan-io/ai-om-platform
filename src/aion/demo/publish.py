@@ -45,7 +45,7 @@ import urllib.request
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime, time
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any, Protocol, cast
 
@@ -56,8 +56,10 @@ EXIT_USAGE = 2
 EXIT_LEAK = 3
 EXIT_REMOTE = 4
 
-# Daily chain on aiom: basic 02:30 -> registration 04:15 (PROGRESS.md section 3).
+# Daily chain on aiom: basic 02:30 -> registration 04:15 (PROGRESS.md section 3), in aiom's
+# local time (China Standard Time, no DST), whatever the dev machine's timezone is.
 BATCH_WINDOW = (time(2, 30), time(4, 30))
+SITE_TZ = timezone(timedelta(hours=8), "CST")
 
 # docs/ops-cloud-demo.md "第二步": the only paths that go to the cloud.
 APP_PACKAGE_PATHS = (
@@ -77,6 +79,7 @@ DEMO_GATE_MARKERS = ("演示环境 · 脱敏数据", "夜巡")
 RECHECK_FIELDS = ("hostname", "management_ip", "site", "username", "ssh_key", "notes")
 
 _STAMP_RE = re.compile(r"^\d{8}-\d{6}$")
+_LEAK_VALUE = re.compile(r"^(\s*\S+: [a-z0-9-]+):.*$")
 _KV_RE = re.compile(r"^([a-z][a-z0-9_]*)=(.*)$")
 
 
@@ -236,7 +239,9 @@ if [ -f "$SITE" ]; then echo "site=1"; else echo "site=0"; fi
 if [ -x "$PIP" ]; then echo "venv=1"; else echo "venv=0"; fi
 for x in "$REL" "$BATCH" "$FALLBACK"; do if [ -e "$x" ]; then echo "exists=$x"; fi; done
 echo "gate_sha=$(sha256sum "$GATE" | cut -c1-64)"
-install -d -m 0700 -o "${SUDO_USER:-root}" "$UP"
+# Never take over a pre-existing path in /tmp: mkdir fails if anything is there already.
+mkdir -m 0700 "$UP"
+chown "${SUDO_USER:-root}" "$UP"
 echo "upload_dir=$UP"
 """
 
@@ -626,7 +631,6 @@ class State:
     prev_data: str = ""
     gate_sha: str = ""
     last_day: str = ""
-    switched: bool = False
     log: list[str] = field(default_factory=lambda: [])
 
 
@@ -646,7 +650,7 @@ class Publisher:
         self.opts = opts
         self.ex = executor
         self.layout = layout or Layout()
-        self.now = now or datetime.now()
+        self.now = now or datetime.now(SITE_TZ)
         self.git = git or _git(opts.repo)
         self.http = http or http_get
         self._out = out or (lambda line: print(line, flush=True))
@@ -733,13 +737,16 @@ class Publisher:
         self.say(f"[step] aiom: building the sanitized dataset ({o.days} days)")
         res = self.ex.run(o.aiom_host, pwsh_command(aiom_build_script(o.aiom_root, st, o.days)), timeout=3600)
         kv = parse_kv(res.out)
+        leak = first(kv, "build_rc") == "3" or res.rc == 3
         for line in res.out.splitlines():
             if line.startswith(("[ok]", "[warn]", "[error]")):
                 self.say(f"  {line}")
         for line in res.err.strip().splitlines()[-40:]:
-            self.say(f"  ! {line}")
+            # The builder lists leaks as "  <file>: <kind>:<original value>"; never relay the value.
+            shown = _LEAK_VALUE.sub(r"\1:<redacted>", line) if leak else line
+            self.say(f"  ! {shown}")
         try:
-            if first(kv, "build_rc") == "3" or res.rc == 3:
+            if leak:
                 raise PublishError(EXIT_LEAK, "aiom leak scan failed: nothing was published")
             if res.rc != 0 or not first(kv, "tgz"):
                 raise PublishError(EXIT_REMOTE, f"aiom build failed (rc={res.rc})")
@@ -839,7 +846,6 @@ class Publisher:
 
     def switch(self) -> None:
         self.say("[step] cloud: switch")
-        self.state.switched = True  # from here on a failure rolls back
         res = self.cloud(
             script_switch(
                 self.layout, self.state.stamp, with_app=self.opts.with_app, migrate=self.opts.migrate_app_dir
