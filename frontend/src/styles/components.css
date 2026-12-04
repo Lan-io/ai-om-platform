@@ -281,7 +281,45 @@
   flex: none;
 }
 
+/* Rail lock: a layout control, so it lives with the KEYS group (only visible when the rail is open),
+   well away from the session control at the foot. */
 .rail-pin {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 16px);
+  height: 26px;
+  margin: 10px 8px 0;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+
+.rail-pin:hover,
+.rail-pin:focus-visible {
+  border-color: var(--line-strong);
+  color: var(--ink);
+  background: var(--panel);
+}
+
+.rail-pin[aria-pressed="true"] {
+  border-color: var(--signal);
+  color: var(--signal);
+}
+
+/* Logout: same compact control vocabulary as the foot bar (24px, mono, hairline);
+   icon only while the rail is collapsed, icon + 退出 when open. */
+.rail-logout-form {
+  display: flex;
+  margin: 0;
+}
+
+.rail-logout {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -296,55 +334,6 @@
   font-family: var(--font-mono);
   font-size: 10.5px;
   flex: none;
-}
-
-.rail-pin:hover,
-.rail-pin:focus-visible {
-  border-color: var(--line-strong);
-  color: var(--ink);
-  background: var(--panel-2);
-}
-
-.rail-pin[aria-pressed="true"] {
-  border-color: var(--signal);
-  color: var(--signal);
-}
-
-.rail-pin-label {
-  display: none;
-}
-
-.rail:hover .rail-pin,
-.rail:has(:focus-visible) .rail-pin,
-.shell[data-pinned] .rail .rail-pin {
-  padding: 0 8px;
-}
-
-.rail:hover .rail-pin-label,
-.rail:has(:focus-visible) .rail-pin-label,
-.shell[data-pinned] .rail .rail-pin-label {
-  display: inline;
-}
-
-.rail-logout-form {
-  margin-top: 8px;
-  display: flex;
-  justify-content: center;
-}
-
-.rail-logout {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 26px;
-  min-width: 26px;
-  padding: 0 4px;
-  border: 1px solid var(--line-2);
-  border-radius: 2px;
-  background: var(--panel);
-  color: var(--ink-2);
-  font-size: 11px;
   transition: border-color 0.15s, color 0.15s, background-color 0.15s;
 }
 
@@ -359,17 +348,9 @@
   display: none;
 }
 
-.rail:hover .rail-logout-form,
-.rail:has(:focus-visible) .rail-logout-form,
-.shell[data-pinned] .rail .rail-logout-form {
-  justify-content: stretch;
-}
-
 .rail:hover .rail-logout,
 .rail:has(:focus-visible) .rail-logout,
 .shell[data-pinned] .rail .rail-logout {
-  width: 100%;
-  justify-content: flex-start;
   padding: 0 8px;
 }
 

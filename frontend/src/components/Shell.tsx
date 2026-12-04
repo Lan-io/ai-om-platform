@@ -283,6 +283,17 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
             <span><i className="kbd">[</i><i className="kbd">]</i> 前 / 后一日</span>
             <span><i className="kbd">0</i>–<i className="kbd">{MODULES.length - 1}</i> 切换模块</span>
           </div>
+          <button
+            type="button"
+            className="rail-pin"
+            aria-pressed={pinned}
+            aria-label={pinned ? "取消锁定侧栏" : "锁定展开侧栏"}
+            title={pinned ? "取消锁定侧栏" : "锁定展开侧栏"}
+            onClick={togglePinned}
+          >
+            <PinGlyph pinned={pinned} />
+            <span className="rail-pin-label">{pinned ? "侧栏已锁定" : "锁定侧栏"}</span>
+          </button>
         </div>
         <div className="rail-foot">
           <div className="rail-foot-details">
@@ -299,26 +310,15 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
               title={demo ? "DEMO · 脱敏只读 · 无模型" : "READ-ONLY · NO MODEL"}
               aria-hidden
             />
-            <button
-              type="button"
-              className="rail-pin"
-              aria-pressed={pinned}
-              aria-label={pinned ? "取消锁定侧栏" : "锁定展开侧栏"}
-              title={pinned ? "取消锁定侧栏" : "锁定展开侧栏"}
-              onClick={togglePinned}
-            >
-              <PinGlyph pinned={pinned} />
-              <span className="rail-pin-label">{pinned ? "已锁定" : "锁定侧栏"}</span>
-            </button>
+            {gated && (
+              <form className="rail-logout-form" method="post" action={`${import.meta.env.BASE_URL}_gate/logout`}>
+                <button type="submit" className="rail-logout" title="退出登录" aria-label="退出登录">
+                  <LogoutGlyph />
+                  <span className="rail-logout-label">退出</span>
+                </button>
+              </form>
+            )}
           </div>
-          {gated && (
-            <form className="rail-logout-form" method="post" action={`${import.meta.env.BASE_URL}_gate/logout`}>
-              <button type="submit" className="rail-logout" title="退出登录" aria-label="退出登录">
-                <LogoutGlyph />
-                <span className="rail-logout-label">退出登录</span>
-              </button>
-            </form>
-          )}
         </div>
       </aside>
       <div className="main">

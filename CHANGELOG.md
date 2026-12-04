@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### fix (cockpit): rail lock moved under KEYS, compact logout in the foot bar (2026-12-04)
+
+- **Fixed** (`frontend/src/components/Shell.tsx`, `styles/components.css`, `frontend/dist`): owner feedback on LAN-169 — the full-width logout button clashed with the foot bar and sat right under 锁定侧栏, so a pin click could sign the user out. 锁定侧栏 is a layout control and now closes the KEYS group (visible only while the rail is open); the foot bar keeps the status dot and a compact 24px logout control in the same mono/hairline style (icon only when collapsed, icon + 退出 when open).
+- **Boundary**: layout and styles only; logout is still a native `POST /_gate/logout` shown only with `X-Aion-Gate: 1`; mobile 更多 drawer unchanged.
+- **Verified**: browser check through a local header-injecting proxy (collapsed / hover / pinned, 1440×900; pin and logout ~425px apart); `npm run build`; `pytest` cockpit frontend / gate / API tests; `pyright` 0 errors.
+
 ### LAN-169: cockpit calendar date picker & gate-conditional logout (2026-12-04)
 
 - **Added** (`frontend/src/lib/calendar.ts`, `frontend/src/components/DatePicker.tsx`, `frontend/tests/calendar.test.mjs`): dependency-free calendar picker supporting `mode="day"` and `mode="month"` (for LAN-170), strict local-date math (no `toISOString()`), Monday-first 6-row grid, three day states (`has_report` / `no_report` / `no_data`), selected/latest/today indicators, year/month drill-down with empty/out-of-range disabling, roving-tabindex keyboard nav (`Arrow*`/`PageUp`/`PageDown`/`Enter`/`Esc`), 140ms reduced-motion-aware transitions, and `<=900px` bottom-sheet drawer.
