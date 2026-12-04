@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### docs: LAN-170 rollout to aiom and the cloud demo (2026-12-04)
+
+- **aiom**: `git push aiom main` (`ac1fb28` → `9f8fa18`), `setup_aion_web.ps1` rerun (exit 0). `backups/` now lists `aionweb:(OI)(CI)(RX)`; `raw/` has no `aionweb`; `gate.json` sha256 unchanged; gate `--mode prod`; unauthenticated `/api/*` and `/export/backup/...` 401; served `index.html` = repo blob. No `requirements.txt` / index change, so no pip install or index rebuild.
+- **aiom acceptance (real data)**: `/api/backups` over HTTP P50 57 ms / P95 67 ms (2026-12), P50 81 ms / P95 89 ms (2026-11). All 71 analysis-judged `changed` cells in 2026-11/12 equal the `inspected[].backup_status == "changed"` rows of `analysis.json` (0 mismatches). Download of `dev-09` 2026-12-03: sha256 equals the `.cfg` on disk (hashed only). Traversal and unknown ids 404. Without `?month=` the default lookup took ~330 ms in-process; fixed in #153.
+- **Cloud**: `publish_demo.py --with-app` → batch `20261204-210552`, self-check passed, `gate.json` unchanged; demo `/api/backups` has 0 downloadable cells, `/export/backup/...` 404 `backup_download_disabled`, batch holds no `.cfg`.
+- **Docs**: `PROGRESS.md` (LAN-170 → §2, LAN-171 next, #153 pending), `docs/ops-cloud-demo.md` rollout line.
+
 ### fix (cockpit): LAN-170 `/api/backups` default month without a full day scan (2026-12-04)
 
 - **Fixed** (`src/aion/cockpit/backups.py`): with no `?month=`, the default month came from `list_available_days()`, which stats every day folder (aiom: ~330 ms in-process). It now walks `reports/` newest-first for `analysis.json`, then `data/`, the same rule as `/api/days` `latest`. The pre-month `last_change` query pre-filters on `"backup_status": "changed"` instead of `%changed%` (which also matched every `unchanged` row).
