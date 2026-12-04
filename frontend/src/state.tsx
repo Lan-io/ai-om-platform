@@ -1,6 +1,6 @@
 import { ReactNode, createContext, useCallback, useContext, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ApiError, api, useResource } from "./api/client";
+import { ApiError, api, useGateActive, useResource } from "./api/client";
 import type { Dataset, DayRow, DaysPayload } from "./api/types";
 import { ErrorNote, Loader } from "./components/ui";
 
@@ -19,6 +19,7 @@ interface Deck {
   link: (path: string, date?: string) => string;
   paletteOpen: boolean;
   setPaletteOpen: (open: boolean) => void;
+  gated: boolean;
 }
 
 const DeckContext = createContext<Deck | null>(null);
@@ -31,6 +32,7 @@ function localToday(): string {
 
 export function DeckProvider({ children }: { children: ReactNode }) {
   const days = useResource<DaysPayload>(api.days());
+  const gated = useGateActive();
   const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -70,8 +72,9 @@ export function DeckProvider({ children }: { children: ReactNode }) {
       link,
       paletteOpen,
       setPaletteOpen,
+      gated,
     }),
-    [date, latest, days.data, days.loading, days.error, days.retry, hasValidDateParam, dateReady, setDate, link, paletteOpen],
+    [date, latest, days.data, days.loading, days.error, days.retry, hasValidDateParam, dateReady, setDate, link, paletteOpen, gated],
   );
 
   const isWallRoute = location.pathname === "/wall" || location.pathname === "/wall/";

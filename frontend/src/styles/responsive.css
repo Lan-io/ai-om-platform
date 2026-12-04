@@ -230,8 +230,14 @@
     flex: none;
   }
 
-  .mdate-sel {
+  .dp-root-mobile {
     flex: 1;
+    min-width: 0;
+    display: flex;
+  }
+
+  .mdate-btn {
+    width: 100%;
     min-width: 0;
     display: flex;
     align-items: center;
@@ -239,19 +245,58 @@
     height: 36px;
     padding: 0 10px;
     border: 1px solid var(--line-2);
+    border-radius: 2px;
     background: var(--bg);
+    color: var(--ink);
   }
 
-  .mdate-sel select {
+  .mdate-btn .dp-trigger-val {
     flex: 1;
     min-width: 0;
-    height: 100%;
-    border: 0;
-    background: transparent;
-    color: var(--ink);
-    font-family: var(--font-mono);
+    text-align: left;
     font-size: 13px;
-    appearance: none;
+  }
+
+  .dp-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 59;
+    background: color-mix(in srgb, var(--bg) 62%, transparent);
+    backdrop-filter: blur(2px);
+    animation: fade-in 0.14s var(--ease) both;
+  }
+
+  .dp-pop {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    max-width: 100vw;
+    transform: none;
+    z-index: 60;
+  }
+
+  .dp-panel {
+    border: 0;
+    border-top: 1px solid var(--ink);
+    border-radius: 0;
+    padding: 12px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.55);
+    animation: dp-sheet-in 0.15s var(--ease) both;
+  }
+
+  .dp-cell,
+  .dp-cell-empty,
+  .dp-subcell {
+    min-height: 44px;
+  }
+
+  .dp-latest-btn {
+    height: 40px;
+    font-size: 12.5px;
   }
 
   .mtabs {
@@ -315,6 +360,15 @@
   .msheet .btn[data-off] {
     opacity: 0.4;
     pointer-events: none;
+  }
+
+  .msheet-logout {
+    width: 100%;
+    display: flex;
+  }
+
+  .msheet-logout-btn {
+    width: 100%;
   }
 
   .msheet-grip {
@@ -749,5 +803,16 @@
 @keyframes fade-in {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes dp-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }

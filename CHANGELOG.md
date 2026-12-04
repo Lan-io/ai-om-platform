@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-169: cockpit calendar date picker & gate-conditional logout (2026-12-04)
+
+- **Added** (`frontend/src/lib/calendar.ts`, `frontend/src/components/DatePicker.tsx`, `frontend/tests/calendar.test.mjs`): dependency-free calendar picker supporting `mode="day"` and `mode="month"` (for LAN-170), strict local-date math (no `toISOString()`), Monday-first 6-row grid, three day states (`has_report` / `no_report` / `no_data`), selected/latest/today indicators, year/month drill-down with empty/out-of-range disabling, roving-tabindex keyboard nav (`Arrow*`/`PageUp`/`PageDown`/`Enter`/`Esc`), 140ms reduced-motion-aware transitions, and `<=900px` bottom-sheet drawer.
+- **Changed** (`frontend/src/components/Shell.tsx`, `client.ts`, `state.tsx`, `styles/*`, `frontend/dist/`): replaced desktop/mobile `<select>` with `DatePicker`, moved latest-day shortcut into picker footer (fixed `224px` trigger prevents topbar jitter), gated digit module shortcuts via `MODULES.length`, detected `x-aion-gate: 1` on `/api/days` to render `<form method="post" action="..._gate/logout">` in rail footer and mobile More drawer (`/wall` untouched), and rebuilt `frontend/dist`.
+- **Changed** (`deploy/aiom/nginx-aion-aiom.conf`, `deploy/cloud-demo/nginx-aion-demo.conf`): added `add_header X-Aion-Gate "1" always;` at the `server` block level alongside existing security headers.
+- **Tests** (`tests/test_demo_gate.py`): verified both nginx templates carry `X-Aion-Gate`, exactly one `Content-Security-Policy` with `form-action 'self'`, and zero location-level `add_header` overrides.
+- **Boundary**: no changes to gate auth/session/cookie/PBKDF2, `deck.days` API shape, or `/wall`; no runtime dependencies added.
+- **Verified**: `node --test frontend/tests/calendar.test.mjs` (6 passed, Node v26.13.1), `npm run build` (0 errors), `pytest tests` (743 passed, 35 Windows-only skipped on macOS), `pyright` (0 errors), `lint_markdown.py` (passed), browser verified on `:8766` (direct, no logout) and local mock gate proxy (login/logout 303 + 401, 1440/1024/375).
+
 ### docs: LAN-158 cloud demo rollout closeout (2026-12-04)
 
 - **Docs** (`docs/ops-cloud-demo.md`): rollout record — `:443` on `e4b7b19` with batch `20261204-150532`, `:8443` v3 retired (service, site, ufw v4/v6, fail2ban `port = http,https`, directories; security group closed by the owner), health-check timer installed.

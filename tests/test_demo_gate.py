@@ -376,6 +376,28 @@ class TestGateModesAndTemplates(GateCase):
         gate_line = next((line for line in ps1.splitlines() if "AION-web-gate" in line and "demo_gate.py" in line), "")
         self.assertIn("--mode prod", gate_line)
 
+    def test_nginx_templates_set_gate_header_and_single_csp(self) -> None:
+        templates = (
+            _ROOT / "deploy" / "aiom" / "nginx-aion-aiom.conf",
+            _ROOT / "deploy" / "cloud-demo" / "nginx-aion-demo.conf",
+        )
+        for path in templates:
+            raw = path.read_text(encoding="utf-8")
+            active = "\n".join(line.split("#", 1)[0] for line in raw.splitlines())
+            self.assertIn('add_header X-Aion-Gate "1" always;', active, msg=path.name)
+            csp_lines = [line for line in active.splitlines() if "add_header Content-Security-Policy" in line]
+            self.assertEqual(len(csp_lines), 1, msg=path.name)
+            self.assertIn("form-action 'self'", csp_lines[0], msg=path.name)
+            gate_lines = [line for line in active.splitlines() if "add_header X-Aion-Gate" in line]
+            self.assertEqual(len(gate_lines), 1, msg=path.name)
+            # Same server-level indentation as CSP and other security headers.
+            csp_indent = len(csp_lines[0]) - len(csp_lines[0].lstrip())
+            gate_indent = len(gate_lines[0]) - len(gate_lines[0].lstrip())
+            self.assertEqual(gate_indent, csp_indent, msg=path.name)
+            # No location block may define add_header (which would drop inherited server headers).
+            for loc_match in re.finditer(r"location\s+[^\{]+\{([^}]*)\}", active, re.S):
+                self.assertNotIn("add_header", loc_match.group(1), msg=f"{path.name}: {loc_match.group(0)}")
+
 
 if __name__ == "__main__":
     unittest.main()
