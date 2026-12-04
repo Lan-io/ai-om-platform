@@ -312,7 +312,10 @@ function Body({ d, trend, days, setDays, nav }: { d: DevicePayload; trend: Devic
                   <dd>{c.backup.change_summary || "—"}</dd>
                 </dl>
                 <p className="muted" style={{ fontSize: 11.5, marginTop: 12 }}>
-                  配置正文含敏感信息，驾驶舱不展示；原文在采集机 backups/{date}/{c.device_id}.cfg。
+                  配置正文含敏感信息，驾驶舱不展示。按日查看变更与下载当日配置：
+                  <Link to={`/deck/backups?date=${date}&month=${date.slice(0, 7)}`} className="signal">
+                    05 配置备份 →
+                  </Link>
                 </p>
               </Panel>
               <Panel idx="08.B" title={`${days} 日配置体积`} meta={<span>BYTES · 跳变即变更</span>} className="span-7">

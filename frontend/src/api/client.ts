@@ -120,4 +120,7 @@ export const api = {
   deviceTrend: (id: string, date: string, days: number) =>
     `${BASE}api/device/${encodeURIComponent(id)}/trend?date=${encodeURIComponent(date)}&days=${days}`,
   export: (name: string, date: string) => `${BASE}export/${name}?date=${encodeURIComponent(date)}`,
+  backups: (month: string) => `${BASE}api/backups?month=${encodeURIComponent(month)}`,
+  backupFile: (date: string, id: string) =>
+    `${BASE}export/backup/${encodeURIComponent(date)}/${encodeURIComponent(id)}.cfg`,
 };

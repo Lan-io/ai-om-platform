@@ -26,11 +26,13 @@ export const MODULES = [
   { idx: "02", path: "/deck/risks", name: "风险台账", short: "风险", en: "RISK LEDGER" },
   { idx: "03", path: "/deck/timeline", name: "历史时间线", short: "历史", en: "TIMELINE" },
   { idx: "04", path: "/deck/ops", name: "采集作业", short: "作业", en: "OPERATIONS" },
-  { idx: "05", path: "/deck/arch", name: "系统架构", short: "架构", en: "ARCHITECTURE" },
+  { idx: "05", path: "/deck/backups", name: "配置备份", short: "备份", en: "BACKUPS" },
+  { idx: "06", path: "/deck/arch", name: "系统架构", short: "架构", en: "ARCHITECTURE" },
 ];
 
 /** Tab glyphs for the phone bar: drawn on a 20px grid, stroke follows currentColor. */
-function TabGlyph({ i }: { i: number }) {
+function TabGlyph({ path }: { path: string }) {
+  const i = ["/deck", "/deck/fleet", "/deck/risks", "/deck/timeline", "/deck/ops", "/deck/arch", "/deck/backups"].indexOf(path);
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.5 } as const;
   return (
     <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden>
@@ -73,6 +75,15 @@ function TabGlyph({ i }: { i: number }) {
           <rect x="12.5" y="7.5" width="5" height="5" />
           <rect x="2.5" y="12.5" width="5" height="5" fill="currentColor" />
           <path d="M7.5 5h2.5v5h2.5M7.5 15h2.5v-5" />
+        </g>
+      )}
+      {i === 6 && (
+        <g {...common}>
+          <rect x="2.5" y="3.5" width="15" height="13" />
+          <path d="M2.5 7.5h15" />
+          <rect x="5" y="10" width="3" height="3" fill="currentColor" />
+          <rect x="9" y="10" width="3" height="3" />
+          <rect x="13" y="10" width="2.5" height="3" />
         </g>
       )}
     </svg>
@@ -417,9 +428,9 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
         {children}
       </div>
       <nav className="mtabs" aria-label="模块">
-        {MODULES.map((m, i) => (
+        {MODULES.map((m) => (
           <NavLink key={m.path} to={link(m.path)} end={m.end} className={({ isActive }) => `mtab ${isActive ? "active" : ""}`}>
-            <TabGlyph i={i} />
+            <TabGlyph path={m.path} />
             <span>{m.short}</span>
           </NavLink>
         ))}

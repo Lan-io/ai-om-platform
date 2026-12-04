@@ -25,7 +25,7 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
   `https://172.16.18.246/` behind the gate. Runbook: `docs/ops-migrate-gw-to-vm.md`. Next: phase D decision (gw retire).
 - **LAN-170** (In Progress, part of LAN-168): `05 配置备份` month calendar + gated as-stored `.cfg` download. Slice 1
   (`/api/backups`, `/export/backup/<day>/<id>.cfg`, `aionweb` read-only on `backups/`) in review; Slice 2 (`/deck/backups`
-  page, 架构 → 06) next. Rollout on aiom needs the `backups/` ACL grant (rerun `setup_aion_web.ps1`) before the restart.
+  page, 架构 → 06) in review, stacked on Slice 1. Rollout on aiom needs the `backups/` ACL grant (rerun `setup_aion_web.ps1`) before the restart.
 - **Queued**: LAN-171 can run in parallel; republish with `publish_demo.py --with-app` after each LAN-168 merge.
 - **Queued**: Phase 7 LAN-75–78 wait for Phase 6.
 

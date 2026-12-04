@@ -449,3 +449,48 @@ export interface TimelinePayload {
     devices: { device_id: string; hostname?: string; vendor?: string; role?: string; site?: string; cells: MatrixCell[] }[];
   };
 }
+
+// GET /api/backups?month=YYYY-MM (LAN-170)
+export type BackupStatus = "changed" | "unchanged" | "first" | "missing" | "none";
+
+export interface BackupCell {
+  date: string;
+  present: boolean;
+  bytes: number | null;
+  status: BackupStatus;
+  basis: "analysis" | "bytes" | null;
+  previous_date: string | null;
+  delta_bytes: number | null;
+  change_summary: string | null;
+  downloadable: boolean;
+}
+
+export interface BackupDevice {
+  device_id: string;
+  hostname: string | null;
+  management_ip: string | null;
+  vendor: string | null;
+  model: string | null;
+  device_type: string | null;
+  role: string | null;
+  site: string | null;
+  enabled: boolean;
+  month_changes: number;
+  last_change: string | null;
+  days: BackupCell[];
+}
+
+export interface BackupsPayload {
+  month: string;
+  today: string;
+  days_in_month: number;
+  dates: string[];
+  dataset: Dataset;
+  summary: {
+    device_total: number;
+    changed_devices: number;
+    changed_events: number;
+    missing_events: number;
+  };
+  devices: BackupDevice[];
+}
