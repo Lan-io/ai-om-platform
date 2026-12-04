@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### fix (cloud demo): health check runs as a static system user (2026-12-04)
+
+- **Fixed** (`deploy/cloud-demo/aion-healthcheck.service`): under `DynamicUser=yes` the unit cannot reach the system D-Bus ("Transport endpoint is not connected"), so all four `systemctl is-active` checks reported `unknown` and the first real run failed. The unit now runs as `User=aion-hc` / `Group=aion-hc` (no-login system account, created once) with `RemoveIPC=yes`; all other hardening unchanged.
+- **Docs** (`docs/ops-cloud-demo.md`): health-check section names the account and adds the one-time `useradd`.
+- **Tests** (`tests/test_publish_demo.py`): the unit must name `User=aion-hc` and carry no `DynamicUser=`.
+- **Boundary**: unit account only; script, timer, gate, nginx and data unchanged. Found during the LAN-158 stage C rollout.
+- **Verified**: on the cloud host a transient `systemd-run` with the same hardening and a static user passes all checks (exit 0); `DynamicUser=yes` alone reproduces the failure. `pytest tests/test_publish_demo.py`, `pyright`, `lint_markdown.py`.
+
 ### fix (audit): gate-expiry redirect, cross-platform recovery tests (2026-12-04)
 
 - **Fixed** (`frontend/src/api/client.ts`, `frontend/dist`): an open cockpit tab behind the access gate (aiom, cloud demo) showed a data error after the 8-hour session expired or the code was changed; a 401 `{"error":"unauthorized"}` from nginx now returns the browser to `/_gate/`. The local cockpit API never answers 401, so the offline workbench is unchanged.

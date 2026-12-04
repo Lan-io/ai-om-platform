@@ -7,12 +7,18 @@ After=network-online.target nginx.service
 
 [Service]
 Type=oneshot
-DynamicUser=yes
+# Static unprivileged system account, created once (see docs/ops-cloud-demo.md):
+#   useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin aion-hc
+# Not DynamicUser: a dynamic user cannot reach the system D-Bus, so `systemctl is-active`
+# answers nothing and every unit check reports "unknown" (seen on Ubuntu 24.04, systemd 255).
+User=aion-hc
+Group=aion-hc
+RemoveIPC=yes
 Environment=AION_HC_CERT_DAYS=3
 ExecStart=/bin/bash /opt/aion/app/deploy/cloud-demo/aion-healthcheck.sh
 TimeoutStartSec=120
 
-# Hardening: unprivileged throwaway user, nothing writable, loopback only.
+# Hardening: unprivileged system user, nothing writable, loopback only.
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

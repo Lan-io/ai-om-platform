@@ -25,7 +25,8 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
   `https://172.16.18.246/` behind the gate. Runbook: `docs/ops-migrate-gw-to-vm.md`. Next: phase D decision (gw retire).
 - **LAN-158** (In Progress): cloud demo and aiom cockpit keep only the latest version. aiom upgraded to `18c33b9` +
   `setup_aion_web.ps1` rerun (2026-12-04). Code merged (`0caa7c9`, #140). Owner reset both gate codes 2026-12-04, so
-  stage C compares `gate.json` against the new hash. Next: `publish_demo.py --with-app --migrate-app-dir`, retire `:8443` v3, health check.
+  stage C compares `gate.json` against the new hash. Cloud `:443` published (`20261204-144526`) and `:8443` v3 retired 2026-12-04;
+  health-check unit fixed to a static `aion-hc` user (DynamicUser has no D-Bus). Next: republish + install it, owner check, closeout docs.
 - **Queued**: Phase 7 LAN-75–78 wait for Phase 6.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)
