@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 export class ApiError extends Error {
   constructor(
@@ -13,6 +13,31 @@ export class ApiError extends Error {
 // Read-only API on 127.0.0.1; responses for a past date never change, so a session
 // cache keeps navigation instant. Today's data is refreshed by reload.
 const cache = new Map<string, Promise<unknown>>();
+
+// Only set to true when /api/days returns the proxy gate header (lowercase check, no uppercase brand string in bundle).
+let gateDetected = false;
+const gateListeners = new Set<() => void>();
+
+function markGateDetected(): void {
+  if (gateDetected) return;
+  gateDetected = true;
+  for (const listener of gateListeners) listener();
+}
+
+function subscribeGate(listener: () => void): () => void {
+  gateListeners.add(listener);
+  return () => {
+    gateListeners.delete(listener);
+  };
+}
+
+function getGateSnapshot(): boolean {
+  return gateDetected;
+}
+
+export function useGateActive(): boolean {
+  return useSyncExternalStore(subscribeGate, getGateSnapshot, getGateSnapshot);
+}
 
 export function fetchJson<T>(url: string): Promise<T> {
   const hit = cache.get(url);
@@ -30,6 +55,9 @@ export function fetchJson<T>(url: string): Promise<T> {
       }
       const message = body && typeof body.message === "string" ? body.message : res.statusText;
       throw new ApiError(res.status, code, message);
+    }
+    if (url === api.days() && res.headers.get("x-aion-gate")?.trim() === "1") {
+      markGateDetected();
     }
     return body as T;
   });

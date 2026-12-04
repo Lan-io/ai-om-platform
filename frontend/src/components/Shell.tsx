@@ -2,9 +2,10 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { api, useResource } from "../api/client";
 import type { FleetPayload } from "../api/types";
-import { devNo, weekday } from "../lib/format";
+import { devNo } from "../lib/format";
 import { STATUS_LABEL, asStatus } from "../lib/status";
 import { useDeck } from "../state";
+import { DatePicker } from "./DatePicker";
 import { DatasetBadge } from "./ui";
 import { YexunLockup, YexunMark } from "./YexunMark";
 
@@ -88,6 +89,15 @@ function PinGlyph({ pinned }: { pinned: boolean }) {
   );
 }
 
+function LogoutGlyph() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+      <path d="M6.5 2.5H3v11h3.5" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M6.5 8h7M11 5.5L13.5 8 11 10.5" fill="none" stroke="currentColor" strokeWidth="1.3" />
+    </svg>
+  );
+}
+
 function useClock() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -107,12 +117,24 @@ function readPinned(): boolean {
 
 export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { label: string; to?: string }[] }) {
   const deck = useDeck();
-  const { link, date, setPaletteOpen, dayRow, dataset } = deck;
+  const { link, date, setPaletteOpen, dayRow, dataset, gated } = deck;
   const [sheet, setSheet] = useState(false);
+  const [openPicker, setOpenPicker] = useState<"desktop" | "mobile" | null>(null);
+  const pickerOpen = openPicker !== null;
   const sheetRef = useRef<HTMLDialogElement>(null);
   const [pinned, setPinned] = useState<boolean>(readPinned);
   const location = useLocation();
-  useEffect(() => setSheet(false), [location.pathname, location.search]);
+  useEffect(() => {
+    setSheet(false);
+    setOpenPicker(null);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 900px)");
+    const onChange = () => setOpenPicker(null);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
 
   useEffect(() => {
     const dlg = sheetRef.current;
@@ -176,6 +198,7 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        setOpenPicker(null);
         setPaletteOpen(true);
         return;
       }
@@ -192,9 +215,18 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
           setSheet(false);
           return;
         }
+        if (pickerOpen) {
+          if (e.target instanceof Element && e.target.closest(".dp-pop")) {
+            return;
+          }
+          e.preventDefault();
+          e.stopPropagation();
+          setOpenPicker(null);
+          return;
+        }
         return;
       }
-      if (deck.paletteOpen || sheet) return;
+      if (deck.paletteOpen || sheet || pickerOpen) return;
       if (isEditableTarget(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "[" && older) {
         deck.setDate(older.date);
@@ -204,12 +236,14 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
         deck.setDate(newer.date);
         return;
       }
-      const m = MODULES[Number(e.key)];
-      if (/^[0-5]$/.test(e.key) && m) navigate(link(m.path));
+      if (/^\d$/.test(e.key)) {
+        const mod = MODULES[Number(e.key)];
+        if (mod) navigate(link(mod.path));
+      }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [older, newer, deck, link, navigate, setPaletteOpen, sheet]);
+  }, [older, newer, deck, link, navigate, setPaletteOpen, sheet, pickerOpen]);
 
   const clock = now.toLocaleTimeString("zh-CN", { hour12: false });
 
@@ -247,7 +281,7 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
           <div className="rail-keys">
             <span><i className="kbd">Ctrl</i><i className="kbd">K</i> 查找设备</span>
             <span><i className="kbd">[</i><i className="kbd">]</i> 前 / 后一日</span>
-            <span><i className="kbd">0</i>–<i className="kbd">5</i> 切换模块</span>
+            <span><i className="kbd">0</i>–<i className="kbd">{MODULES.length - 1}</i> 切换模块</span>
           </div>
         </div>
         <div className="rail-foot">
@@ -277,6 +311,14 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
               <span className="rail-pin-label">{pinned ? "已锁定" : "锁定侧栏"}</span>
             </button>
           </div>
+          {gated && (
+            <form className="rail-logout-form" method="post" action={`${import.meta.env.BASE_URL}_gate/logout`}>
+              <button type="submit" className="rail-logout" title="退出登录" aria-label="退出登录">
+                <LogoutGlyph />
+                <span className="rail-logout-label">退出登录</span>
+              </button>
+            </form>
+          )}
         </div>
       </aside>
       <div className="main">
@@ -295,31 +337,22 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
             <button className="btn icon" disabled={!older} onClick={() => older && deck.setDate(older.date)} title="前一日 [">
               ‹
             </button>
-            <label className="datesel">
-              <span className="label">DATE</span>
-              <select value={date} onChange={(e) => deck.setDate(e.target.value)} aria-label="巡检日期">
-                {!dataDays.some((d) => d.date === date) && (
-                  <option value={date}>
-                    {date} {deck.daysLoading ? "" : "· 无数据"}
-                  </option>
-                )}
-                {dataDays.map((d) => (
-                  <option key={d.date} value={d.date}>
-                    {d.date} {weekday(d.date)} {d.has_analysis ? "" : "· 无拂晓简报"}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <DatePicker
+              mode="day"
+              variant="desktop"
+              value={date}
+              onChange={deck.setDate}
+              days={deck.days}
+              latest={deck.latest}
+              loading={deck.daysLoading}
+              open={openPicker === "desktop"}
+              onOpenChange={(open) => setOpenPicker(open ? "desktop" : null)}
+            />
             <button className="btn icon" disabled={!newer} onClick={() => newer && deck.setDate(newer.date)} title="后一日 ]">
               ›
             </button>
           </div>
-          {date !== deck.latest && deck.latest && (
-            <button className="btn" onClick={() => deck.setDate(deck.latest!)} title="跳到最新巡检日">
-              最新
-            </button>
-          )}
-          <button className="btn" onClick={() => setPaletteOpen(true)}>
+          <button className="btn" onClick={() => { setOpenPicker(null); setPaletteOpen(true); }}>
             <span>查找</span>
             <span className="kbd">Ctrl K</span>
           </button>
@@ -345,13 +378,13 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
             </span>
             <b className="ellipsis">{pageTitle}</b>
           </div>
-          <button className="btn icon" onClick={() => setPaletteOpen(true)} aria-label="查找设备">
+          <button className="btn icon" onClick={() => { setOpenPicker(null); setPaletteOpen(true); }} aria-label="查找设备">
             <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden>
               <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
               <path d="M13 13l4.5 4.5" stroke="currentColor" strokeWidth="1.6" />
             </svg>
           </button>
-          <button className="btn icon" onClick={() => setSheet(true)} aria-label="更多" aria-expanded={sheet}>
+          <button className="btn icon" onClick={() => { setOpenPicker(null); setSheet(true); }} aria-label="更多" aria-expanded={sheet}>
             <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden>
               <path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" strokeWidth="1.6" />
             </svg>
@@ -361,17 +394,17 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
           <button className="btn icon" disabled={!older} onClick={() => older && deck.setDate(older.date)} aria-label="前一日">
             ‹
           </button>
-          <label className="mdate-sel">
-            <span className="label">DATE</span>
-            <select value={date} onChange={(e) => deck.setDate(e.target.value)} aria-label="巡检日期">
-              {!dataDays.some((d) => d.date === date) && <option value={date}>{date}</option>}
-              {dataDays.map((d) => (
-                <option key={d.date} value={d.date}>
-                  {d.date} {weekday(d.date)} {d.has_analysis ? "" : "· 无拂晓简报"}
-                </option>
-              ))}
-            </select>
-          </label>
+          <DatePicker
+            mode="day"
+            variant="mobile"
+            value={date}
+            onChange={deck.setDate}
+            days={deck.days}
+            latest={deck.latest}
+            loading={deck.daysLoading}
+            open={openPicker === "mobile"}
+            onOpenChange={(open) => setOpenPicker(open ? "mobile" : null)}
+          />
           <button className="btn icon" disabled={!newer} onClick={() => newer && deck.setDate(newer.date)} aria-label="后一日">
             ›
           </button>
@@ -426,6 +459,14 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
             <a className="btn" href={api.export("registration.xlsx", date)} data-off={dayRow?.has_registration_xlsx ? undefined : ""}>
               {xlsxWithheld ? "登记表 · 演示环境不发布" : "下载登记表 xlsx"}
             </a>
+            {gated && (
+              <form className="msheet-logout" method="post" action={`${import.meta.env.BASE_URL}_gate/logout`}>
+                <button type="submit" className="btn msheet-logout-btn">
+                  <LogoutGlyph />
+                  <span>退出登录</span>
+                </button>
+              </form>
+            )}
             <button type="button" className="btn ink" onClick={() => setSheet(false)}>
               关闭
             </button>

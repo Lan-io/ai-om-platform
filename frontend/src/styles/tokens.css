@@ -91,7 +91,15 @@
   .sev,
   .btn,
   .chip,
-  .note {
+  .note,
+  .datesel-btn,
+  .mdate-btn,
+  .dp-pop,
+  .dp-panel,
+  .dp-cell,
+  .dp-subcell,
+  .dp-latest-btn,
+  .rail-logout {
     border: 1px solid ButtonText;
   }
 
