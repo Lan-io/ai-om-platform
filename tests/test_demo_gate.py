@@ -491,7 +491,7 @@ class TestGatePageLan171(_GatePageCase):
             text = re.sub(r"<style>.*?</style>|<svg.*?</svg>|<[^>]+>", " ", page, flags=re.S)
             self.assertIsNone(re.search(r"\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}|台设备|v\d+\.\d+", text), msg=status)
 
-    def test_aiom_gate_down_page_uses_the_same_mark_and_wordmark(self) -> None:
+    def test_aiom_gate_down_page_uses_the_same_mark_and_fits_one_nginx_token(self) -> None:
         conf = (_ROOT / "deploy" / "aiom" / "nginx-aion-aiom.conf").read_text(encoding="utf-8")
         loc_match = re.search(r"location\s+@gate_down\s*\{(.*?)\}", conf, re.S)
         assert loc_match is not None
@@ -499,8 +499,10 @@ class TestGatePageLan171(_GatePageCase):
         assert payload_match is not None
         payload = payload_match.group(1)
         self.assertIn(_CRESCENT_PATH, payload)
-        self.assertIn(_YEXUN_WORDMARK_PATH, payload)
         self.assertIn("© 夜巡", payload)
+        # nginx reads a config token into a 4096-byte buffer (NGX_CONF_BUFFER); a longer
+        # quoted return body fails `nginx -t` with "too long parameter".
+        self.assertLess(len(payload.encode("utf-8")), 4000)
         self.assertNotIn("<form", payload)
         self._assert_safe_html(payload)
 
