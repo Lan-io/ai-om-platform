@@ -23,14 +23,13 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **ops (no ticket yet)**: collector move gw → aiom (Windows Server 2022 VM). Cut over 2026-11-24 (phase C):
   gw's four tasks Disabled (kept online for rollback, reachable via `ssh gw` → `ssh aiom`); aiom tasks enabled under non-admin `aiomsvc`. Cockpit on
   `https://172.16.18.246/` behind the gate. Runbook: `docs/ops-migrate-gw-to-vm.md`. Next: phase D decision (gw retire).
-- **LAN-168** (In Progress, parent): all children merged and live on aiom + cloud (LAN-169, LAN-170, LAN-171, main `1e486ee`).
-  Owner to log in on both with the access code to confirm the new login page, then close LAN-168.
 - **Queued**: Phase 7 LAN-75–78 wait for Phase 6.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
+| LAN-168 | `1e486ee` | — | 夜巡 round 2 closed: LAN-169 + LAN-170 + LAN-171 live on aiom + cloud; owner logged in on both (2026-12-04) |
 | LAN-171 | `1e486ee` | #154, #155 | 夜巡 login page rebuild (direction A 巡轨): self-contained zero-script gate page, clock-only time phases, aiom 503 page |
 | LAN-170 | `9f8fa18` | #151, #152, #153 | `05 配置备份` month calendar + gated as-stored `.cfg` download (`aionweb` read-only on `backups/`); 系统架构 → 06 |
 | LAN-169 | `cc4d738` | #148, #149 | Calendar date picker (day/month modes) + gate-conditional logout (`X-Aion-Gate`); rail layout fix (lock under KEYS, compact logout in foot bar, `ac1fb28`) |
