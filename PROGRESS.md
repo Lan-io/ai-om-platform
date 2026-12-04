@@ -23,11 +23,8 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **ops (no ticket yet)**: collector move gw → aiom (Windows Server 2022 VM). Cut over 2026-11-24 (phase C):
   gw's four tasks Disabled (kept online for rollback, reachable via `ssh gw` → `ssh aiom`); aiom tasks enabled under non-admin `aiomsvc`. Cockpit on
   `https://172.16.18.246/` behind the gate. Runbook: `docs/ops-migrate-gw-to-vm.md`. Next: phase D decision (gw retire).
-- **LAN-170** (In Progress, part of LAN-168): `05 配置备份` month calendar + gated as-stored `.cfg` download. Slice 1
-  (`/api/backups`, `/export/backup/<day>/<id>.cfg`, `aionweb` read-only on `backups/`) in review; Slice 2 (`/deck/backups`
-  page, 架构 → 06) in review, stacked on Slice 1. Rollout on aiom needs the `backups/` ACL grant (rerun `setup_aion_web.ps1`) before the restart.
-- **LAN-171** (In Progress, part of LAN-168): gate/login page rebuild, direction **A 巡轨** (owner 2026-12-04). Stage 1 design (#154) and stage 2
-  (`gate.py` page + clock-only time phases, aiom 503 page) in review, stage 2 stacked on stage 1. Rollout after merge: aiom `git push aiom main` +
+- **LAN-171** (In Progress, part of LAN-168): gate/login page rebuild, direction **A 巡轨** (owner 2026-12-04). Stage 1 design (#154) merged; stage 2
+  (`gate.py` page + clock-only time phases, aiom 503 page) in #155. Rollout after merge: aiom `git push aiom main` +
   rerun `setup_aion_web.ps1` (nginx 503 page changed) outside 02:30–04:30; cloud `publish_demo.py --with-app`; owner logs in on both.
 - **Queued**: Phase 7 LAN-75–78 wait for Phase 6.
 
@@ -35,6 +32,7 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
+| LAN-170 | `9f8fa18` | #151, #152, #153 | `05 配置备份` month calendar + gated as-stored `.cfg` download (`aionweb` read-only on `backups/`); 系统架构 → 06 |
 | LAN-169 | `cc4d738` | #148, #149 | Calendar date picker (day/month modes) + gate-conditional logout (`X-Aion-Gate`); rail layout fix (lock under KEYS, compact logout in foot bar, `ac1fb28`) |
 | LAN-158 | `0caa7c9` | #140, #141, #146 | Latest-only: aiom at main; cloud `:443` via `publish_demo.py`, `:8443` v3 retired, daily health check (`aion-hc`) |
 | LAN-167 | `18c33b9` | #138 | Daily report display title 「拂晓简报」 (title, header, sub-mark, footer sign-off); filenames unchanged |

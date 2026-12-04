@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from aion.analysis.backup_continuity import redact_change_summary
-from aion.cockpit.deck import dataset_info, list_available_days, load_inventory_full
+from aion.cockpit.deck import dataset_info, load_inventory_full
 from aion.cockpit.index import is_valid_analysis
 from aion.cockpit.queries import get_schema_version, open_index_readonly
 from aion.paths import (
@@ -71,14 +71,25 @@ def parse_month(raw: str) -> date | None:
 
 
 def default_month(root: Path, today: date) -> date:
-    """Month of the latest inspected day (analysis first, then data); else today."""
-    latest = list_available_days(root).get("latest")
-    if isinstance(latest, str):
-        try:
-            return date.fromisoformat(latest).replace(day=1)
-        except ValueError:
-            pass
-    return today.replace(day=1)
+    """Month of the latest inspected day (analysis first, then data); else today.
+
+    Same rule as ``list_available_days()["latest"]`` without its per-day stats:
+    newest-first over the date folders, stopping at the first hit.
+    """
+    def first_day(names: list[str]) -> date | None:
+        for name in sorted(names, reverse=True):
+            try:
+                return date.fromisoformat(name)
+            except ValueError:
+                continue
+        return None
+
+    analysed = [
+        d for d in _date_dir_names(root / "reports")
+        if (root / "reports" / d / "analysis.json").is_file()
+    ]
+    latest = first_day(analysed) or first_day(_date_dir_names(root / "data"))
+    return (latest or today).replace(day=1)
 
 
 def _month_days(first: date) -> list[date]:
@@ -261,7 +272,10 @@ def _index_last_changes(conn: sqlite3.Connection, before: str) -> dict[str, str]
     try:
         rows = conn.execute(
             "SELECT day, device_id, inspected FROM device_index"
-            " WHERE day < ? AND inspected LIKE '%changed%' ORDER BY day DESC",
+            # Pre-filter on the index's own json.dumps spelling; the Python check below
+            # stays authoritative. A bare '%changed%' would also match every "unchanged".
+            " WHERE day < ? AND inspected LIKE '%\"backup_status\": \"changed\"%'"
+            " ORDER BY day DESC",
             (before,),
         ).fetchall()
     except sqlite3.Error:

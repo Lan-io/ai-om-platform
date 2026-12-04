@@ -26,6 +26,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Boundary**: design only — `src/aion/demo/gate.py`, `frontend/`, nginx templates, tests untouched.
 - **Verified**: `lint_markdown.py`; mockup in the built-in browser at 1440×900 and 375×812: 0 `<script>`, 0 resource loads, no non-fragment `href`/`src`, no layout overflow at 375.
 
+### docs: LAN-170 rollout to aiom and the cloud demo (2026-12-04)
+
+- **aiom**: `git push aiom main` (`ac1fb28` → `9f8fa18`), `setup_aion_web.ps1` rerun (exit 0). `backups/` now lists `aionweb:(OI)(CI)(RX)`; `raw/` has no `aionweb`; `gate.json` sha256 unchanged; gate `--mode prod`; unauthenticated `/api/*` and `/export/backup/...` 401; served `index.html` = repo blob. No `requirements.txt` / index change, so no pip install or index rebuild.
+- **aiom acceptance (real data)**: `/api/backups` over HTTP P50 57 ms / P95 67 ms (2026-12), P50 81 ms / P95 89 ms (2026-11). All 71 analysis-judged `changed` cells in 2026-11/12 equal the `inspected[].backup_status == "changed"` rows of `analysis.json` (0 mismatches). Download of `dev-09` 2026-12-03: sha256 equals the `.cfg` on disk (hashed only). Traversal and unknown ids 404. Without `?month=` the default lookup took ~330 ms in-process; fixed in #153.
+- **Cloud**: `publish_demo.py --with-app` → batch `20261204-210552`, self-check passed, `gate.json` unchanged; demo `/api/backups` has 0 downloadable cells, `/export/backup/...` 404 `backup_download_disabled`, batch holds no `.cfg`.
+- **Docs**: `PROGRESS.md` (LAN-170 → §2, LAN-171 next, #153 pending), `docs/ops-cloud-demo.md` rollout line.
+
+### fix (cockpit): LAN-170 `/api/backups` default month without a full day scan (2026-12-04)
+
+- **Fixed** (`src/aion/cockpit/backups.py`): with no `?month=`, the default month came from `list_available_days()`, which stats every day folder (aiom: ~330 ms in-process). It now walks `reports/` newest-first for `analysis.json`, then `data/`, the same rule as `/api/days` `latest`. The pre-month `last_change` query pre-filters on `"backup_status": "changed"` instead of `%changed%` (which also matched every `unchanged` row).
+- **Boundary**: same payload; the page always sends `?month=` and was already 57–81 ms P50 over HTTP on aiom.
+- **Verified**: new test pins the default month to `/api/days` `latest`; `pytest tests` and `pyright` clean.
+
 ### LAN-170 Slice 2: 05 配置备份 page (2026-12-04)
 
 - **Added** (`frontend/src/pages/Backups.tsx`, `components/BackupCalendar.tsx`, `lib/backups.ts`, `styles/backups.css`): `/deck/backups` — own `?month=` (`DatePicker mode="month"`, default = month of the top-bar date) and `?changed=1` filter; KPI row; `role="grid"` device × day calendar with sticky device column (number, hostname → device page, vendor / model, `本月变更 N 次 · 最近 MM-DD`), weekend-dim and today-dot headers, column hover highlight.

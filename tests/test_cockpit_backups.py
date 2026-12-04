@@ -197,6 +197,18 @@ class BackupsMonthTests(unittest.TestCase):
         self.assertEqual(payload["month"], "2026-11")
         self.assertEqual(payload["devices"], [])
 
+    def test_default_month_matches_days_latest(self) -> None:
+        # A newer reports/ folder without analysis.json and a newer data/ day do not win.
+        (self.root / "reports" / "2026-12-02").mkdir(parents=True)
+        (self.root / "data" / "2026-12-01").mkdir(parents=True)
+        (self.root / "data" / "2026-99-99").mkdir(parents=True)
+        latest = _payload(_get(self.root, "/api/days"))["latest"]
+        self.assertEqual(latest, "2026-11-02")
+        self.assertEqual(_payload(_get(self.root, "/api/backups"))["month"], latest[:7])
+        only_data = Path(self._tmp.name) / "only-data"
+        (only_data / "data" / "2026-10-05").mkdir(parents=True)
+        self.assertEqual(_payload(_get(only_data, "/api/backups"))["month"], "2026-10")
+
     def test_days_in_month(self) -> None:
         for month, count in (("2026-02", 28), ("2028-02", 29), ("2026-11", 30), ("2026-12", 31)):
             payload = _payload(_get(self.root, f"/api/backups?month={month}"))
