@@ -23,9 +23,9 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **ops (no ticket yet)**: collector move gw → aiom (Windows Server 2022 VM). Cut over 2026-11-24 (phase C):
   gw's four tasks Disabled (kept online for rollback, reachable via `ssh gw` → `ssh aiom`); aiom tasks enabled under non-admin `aiomsvc`. Cockpit on
   `https://172.16.18.246/` behind the gate. Runbook: `docs/ops-migrate-gw-to-vm.md`. Next: phase D decision (gw retire).
-- **LAN-169** (In Review): cockpit topbar `DatePicker` (`mode="day" | "month"`, local dates, keyboard/ARIA) and
-  gate-conditional logout form (`X-Aion-Gate: 1` on `/api/days` → `POST /_gate/logout`). PR pending Claude review;
-  do not merge or deploy to aiom/cloud yet.
+- **LAN-169** (merged, deploy pending): cockpit topbar `DatePicker` (`mode="day" | "month"`, local dates, keyboard/ARIA) and
+  gate-conditional logout form (`X-Aion-Gate: 1` on `/api/days` → `POST /_gate/logout`). Next: aiom `git push aiom main` +
+  rerun `setup_aion_web.ps1` (nginx template changed); cloud `publish_demo.py --with-app`; owner checks logout.
 - **Queued**: LAN-168 (夜巡 round 2): LAN-169 → LAN-170, LAN-171 can run in parallel; republish with
   `publish_demo.py --with-app` after each merge.
 - **Queued**: Phase 7 LAN-75–78 wait for Phase 6.
