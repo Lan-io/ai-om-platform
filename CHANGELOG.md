@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-171 Stage 2: 夜巡 login page rebuild — direction A 巡轨 (2026-12-04)
+
+- **Changed** (`src/aion/demo/gate.py`): gate page rewritten as one self-contained document (inline CSS/SVG, base64 `data:` images, zero script): hero mark with orbit track, trail and halo; 2.6s entrance (plain visits only, not error re-renders); slow idle loops; keyframes animate only `transform`/`opacity`; `prefers-reduced-motion` lands on the static end state; no card, raised input strip, grain texture, horizon light; footer `© 夜巡`.
+- **Added**: `time_phase()` + `render_page(now=...)` — clock-only `ph-night` / `ph-patrol` (02:30–04:00) / `ph-dawn` (04:00–08:00) / `ph-day` (08:00–18:00) on `<html>`, fixed UTC+8 (`GATE_TZ`, no tzdata); the HTTP handler passes the gate's injectable clock.
+- **Changed** (`deploy/aiom/nginx-aion-aiom.conf`): `@gate_down` 503 page is a static night-phase version of the same visual (inline styles only, no form).
+- **Docs**: `yexun-brand.md` gate hero mark + halo exception; `assets/yexun-mark-hero.svg`; `DESIGN.md` ambient tokens ratified; design note records the decisions.
+- **Boundary**: form contract (`POST /_gate/login`, `code`), mode copy, the four notices, cookie / PBKDF2 / lock / rate limits unchanged; standard mark, favicon and `frontend/` unchanged (direction A keeps the geometry); nginx 429 untouched.
+- **Verified**: `tests/test_demo_gate.py` 34 (8 new: phase boundaries, injected clock over HTTP, self-contained < 80KB in every state × phase × mode, copy, transform/opacity-only keyframes, no runtime info, 503 mark/wordmark sync); `pytest tests` 776 passed / 35 Windows-only skipped; `pyright` 0 errors; page 15.7–16.2KB; browser under the production CSP at 1440 / 1920 / 375: no console errors, no overflow at 375.
+
 ### LAN-171 Stage 1: gate/login page & mark redesign — design proposal (2026-12-04)
 
 - **Added** (`docs/designs/yexun-login.md`): design note — constraint mapping (CSP, exact `/_gate/` path, form contract, verbatim mode/notice copy, no runtime info), three mark directions (A 巡轨 keeps the geometry and adds rounded tips, an orbit track and a hero-only halo — recommended; B 落月 adds a horizon; C 轨环 a full orbit ring) with 64-grid / ≤32px / lockups, transform/opacity-only motion (2.6s entrance, slow idle loops, reduced-motion = static end state), four clock-only time phases (night / patrol 02:30–04:00 / dawn 04:00 / day), page layering without a card, states, texture options, size budget (~17KB measured), stage-2 checklist and cockpit extension ideas.

@@ -23,7 +23,7 @@ colors:
   border-strong: "#4b5366"
   signal-orange: "#ff6a2b"
   dawn: "#f6c28b"
-  # LAN-171 stage-1 proposal (gate page time phases); final once the owner picks a direction
+  # LAN-171 gate page time phases (ratified 2026-12-04, direction A)
   ambient-night: "#131a2c"
   ambient-dawn: "#4a2616"
   ambient-day: "#1a2430"
@@ -107,7 +107,7 @@ Key characteristics:
 - **Signal Orange / 巡灯** (`#ff6a2b`): The one accent. Means "look here": the patrol light in the mark, active navigation, the single focal element per screen, and `P1` warning states. Never decorative.
 - **Dawn / 晓光** (`#f6c28b`): Only for 拂晓简报 surfaces and the last `/wall` scene. Not used in the daily workbench.
 
-### Ambient Time Phases (LAN-171 proposal, gate page only)
+### Ambient Time Phases (LAN-171, gate page only)
 
 Large, low-opacity radial light behind the gate page content; never used for text, borders, or data. Text stays on near-black. Phases and usage: `docs/designs/yexun-login.md`.
 

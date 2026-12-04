@@ -38,6 +38,7 @@ import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
@@ -292,10 +293,69 @@ class Gate:
 
 # --------------------------------------------------------------------- HTTP
 
+# ------------------------------------------------------------- gate page (LAN-171)
+# Design: docs/designs/yexun-login.md (direction A 巡轨). One self-contained document:
+# inline <style> and SVG, base64 data: images only, zero script (CSP script-src 'self').
+
+# Ambient time phases are chosen from the clock only, never from job state, so the
+# page says nothing about the system. Fixed UTC+8: the owner's local time, and no
+# tzdata dependency on Windows (aiom).
+GATE_TZ = timezone(timedelta(hours=8))
+PHASES = ("night", "patrol", "dawn", "day")
+
+
+def time_phase(now: datetime) -> str:
+    """Ambient phase in GATE_TZ: night 18:00-02:30, patrol 02:30-04:00, dawn 04:00-08:00, day 08:00-18:00.
+
+    A naive ``now`` is taken as GATE_TZ local time.
+    """
+    local = now.astimezone(GATE_TZ) if now.tzinfo is not None else now
+    minutes = local.hour * 60 + local.minute
+    if minutes < 2 * 60 + 30:
+        return "night"
+    if minutes < 4 * 60:
+        return "patrol"
+    if minutes < 8 * 60:
+        return "dawn"
+    if minutes < 18 * 60:
+        return "day"
+    return "night"
+
+
 _MODE_COPY: dict[str, dict[str, str]] = {
     "prod": {"subtitle": "内网生产环境 · 请输入门禁码"},
     "demo": {"subtitle": "演示环境 · 脱敏数据 · 请输入门禁码"},
 }
+
+# Hero mark (direction A): the standard crescent + patrol light geometry from
+# docs/designs/yexun-brand.md, plus the orbit track, a trail behind the light and a
+# halo. Only the gate page uses this variant.
+_CRESCENT_PATH = "M26.65 10.66A22 22 0 1 0 51.66 41.88A20 20 0 1 1 26.65 10.66Z"
+_TRACK_PATH = "M26.65 10.66A22 22 0 0 1 45.64 14.73M51.82 22.46A22 22 0 0 1 51.66 41.88"
+_TRAIL = (
+    ("M50.92 20.77A22 22 0 0 1 52.96 25.31", "2.2", ".55"),
+    ("M52.96 25.31A22 22 0 0 1 53.93 30.2", "1.8", ".32"),
+    ("M53.93 30.2A22 22 0 0 1 53.77 35.18", "1.4", ".16"),
+    ("M53.77 35.18A22 22 0 0 1 52.5 39.99", "1", ".06"),
+)
+_YEXUN_HERO_MARK_SVG = (
+    '<svg class="mk" viewBox="0 0 64 64" aria-hidden="true" focusable="false">'
+    '<defs><radialGradient id="yx-halo"><stop offset="0" stop-color="#ff6a2b" stop-opacity=".62"/>'
+    '<stop offset=".38" stop-color="#ff6a2b" stop-opacity=".2"/>'
+    '<stop offset="1" stop-color="#ff6a2b" stop-opacity="0"/></radialGradient></defs>'
+    f'<g class="a-track"><path d="{_TRACK_PATH}" fill="none" stroke="#4b4f59" stroke-width=".6" stroke-linecap="round"/></g>'
+    f'<path d="{_CRESCENT_PATH}" fill="#313744"/>'
+    f'<g class="a-lit"><path d="{_CRESCENT_PATH}" fill="#f2f1ec" stroke="#f2f1ec" stroke-width=".8" stroke-linejoin="round"/></g>'
+    '<g class="a-orb"><g class="a-trail">'
+    + "".join(
+        f'<path d="{d}" fill="none" stroke="#ff6a2b" stroke-width="{w}" stroke-linecap="round" stroke-opacity="{o}"/>'
+        for d, w, o in _TRAIL
+    )
+    + '</g><g class="a-halo"><circle class="a-halo-b" cx="49.17" cy="18.25" r="11" fill="url(#yx-halo)"/></g>'
+    '<g class="a-lamp"><circle cx="49.17" cy="18.25" r="4" fill="#ff6a2b"/></g></g>'
+    '<g class="a-echo"><circle cx="49.17" cy="18.25" r="1.4" fill="#ff6a2b"/></g>'
+    "</svg>"
+)
 
 # Synced from frontend/src/components/YexunWordmark.tsx (Noto Serif SC 900, 0.14em tracking).
 _YEXUN_WORDMARK_VIEWBOX = "0 0 2095.0 958.5"
@@ -352,15 +412,8 @@ _YEXUN_WORDMARK_PATH = (
     "L1302.0 290.5L1437.0 399.5Q1431.0 406.5 1419.0 412.5Q1407.0 418.5 1385.0 422.5Z"
 )
 
-_YEXUN_MARK_SVG = (
-    '<svg class="brand-mark" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">'
-    '<path d="M26.65 10.66A22 22 0 1 0 51.66 41.88A20 20 0 1 1 26.65 10.66Z" fill="#f2f1ec"/>'
-    '<circle cx="49.17" cy="18.25" r="4" fill="#ff6a2b"/>'
-    "</svg>"
-)
-
 _YEXUN_WORDMARK_SVG = (
-    f'<svg class="brand-word" viewBox="{_YEXUN_WORDMARK_VIEWBOX}" width="69.94" height="32" aria-hidden="true">'
+    f'<svg class="wm" viewBox="{_YEXUN_WORDMARK_VIEWBOX}" aria-hidden="true" focusable="false">'
     f'<path d="{_YEXUN_WORDMARK_PATH}" fill="currentColor"/>'
     "</svg>"
 )
@@ -374,185 +427,134 @@ _FAVICON_SVG = (
 )
 _FAVICON_DATA_URI = "data:image/svg+xml;base64," + base64.b64encode(_FAVICON_SVG.encode("utf-8")).decode("ascii")
 
-_PAGE = """<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
-<meta name="color-scheme" content="dark">
-<link rel="icon" type="image/svg+xml" href="{favicon_href}">
-<title>夜巡 · 网络巡检驾驶舱</title>
-<style>
-:root {{
-  --bg:#08090c;
-  --panel:#101217;
-  --sunk:#040507;
-  --ink:#f2f1ec;
-  --ink-2:#c5c3ba;
-  --muted:#92918a;
-  --line:#21252d;
-  --line-mid:#313744;
-  --signal:#ff6a2b;
-  --bad:#ff453a;
-  --sans:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;
-  --mono:ui-monospace,"Cascadia Mono","Consolas","SFMono-Regular",Menlo,monospace;
-}}
-* {{ box-sizing:border-box; }}
-html, body {{ margin:0; min-height:100%; background:var(--bg); color:var(--ink); }}
-body {{
-  min-height:100dvh;
-  display:grid;
-  place-items:center;
-  padding:24px 16px;
-  font:13px/1.55 var(--sans);
-  -webkit-font-smoothing:antialiased;
-}}
-main {{
-  width:100%;
-  max-width:400px;
-  background:var(--panel);
-  border:1px solid var(--line);
-  border-radius:2px;
-  padding:36px 28px 28px;
-}}
-.sr-only {{
-  position:absolute;
-  width:1px;
-  height:1px;
-  padding:0;
-  margin:-1px;
-  overflow:hidden;
-  clip:rect(0,0,0,0);
-  white-space:nowrap;
-  border:0;
-}}
-.brand {{
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  text-align:center;
-  margin-bottom:24px;
-}}
-.brand-mark {{
-  display:block;
-  margin:16px auto 18px;
-}}
-.brand-word {{
-  display:block;
-  color:var(--ink);
-  margin:0 auto 12px;
-}}
-.brand-title {{
-  margin:0;
-  font-size:15px;
-  font-weight:600;
-  line-height:1.4;
-  letter-spacing:.14em;
-  color:var(--ink-2);
-}}
-.brand-en {{
-  margin-top:4px;
-  font:400 11px/1.2 var(--mono);
-  letter-spacing:.28em;
-  color:var(--muted);
-}}
-.subtitle {{
-  margin:0 0 20px;
-  padding-top:16px;
-  border-top:1px solid var(--line);
-  text-align:center;
-  color:var(--ink-2);
-  font-size:13px;
-}}
-label {{
-  display:block;
-  margin-bottom:6px;
-  font-size:12px;
-  color:var(--muted);
-  letter-spacing:.04em;
-}}
-input {{
-  width:100%;
-  padding:11px 12px;
-  font-size:16px;
-  line-height:1.4;
-  font-family:var(--sans);
-  letter-spacing:.08em;
-  color:var(--ink);
-  background:var(--sunk);
-  border:1px solid var(--line-mid);
-  border-radius:2px;
-}}
-button {{
-  margin-top:14px;
-  width:100%;
-  padding:11px 14px;
-  font-size:14px;
-  font-weight:600;
-  font-family:var(--sans);
-  letter-spacing:.08em;
-  color:var(--bg);
-  background:var(--ink);
-  border:1px solid var(--ink);
-  border-radius:2px;
-  cursor:pointer;
-}}
-button:hover {{ background:#ffffff; border-color:#ffffff; }}
-input:focus-visible, button:focus-visible {{
-  outline:2px solid var(--signal);
-  outline-offset:2px;
-}}
-.msg {{
-  margin:14px 0 0;
-  padding:10px 12px;
-  border-radius:2px;
-  font-size:13px;
-  color:var(--ink);
-  background:rgba(255,69,58,0.08);
-  border:1px solid var(--bad);
-}}
-footer {{
-  margin-top:20px;
-  padding-top:14px;
-  border-top:1px solid var(--line);
-  font-size:12px;
-  color:var(--muted);
-  text-align:center;
-}}
-@media (max-width:420px) {{
-  main {{ padding:28px 20px 22px; }}
-}}
-@media (forced-colors: active) {{
-  main, input, button, .msg {{ border:1px solid CanvasText; }}
-  input:focus-visible, button:focus-visible {{ outline:2px solid Highlight; }}
-}}
-@media (prefers-reduced-motion: reduce) {{
-  * {{ transition:none !important; animation:none !important; }}
-}}
-</style>
-</head>
-<body>
-<main>
-<header class="brand">
-{mark_svg}
-{wordmark_svg}
-<h1 class="brand-title"><span class="sr-only">夜巡 · </span>网络巡检驾驶舱</h1>
-<div class="brand-en" aria-hidden="true">NIGHTWATCH</div>
-</header>
-<p class="subtitle">{subtitle}</p>
-{body}
-<footer>多次输错将锁定当前网络地址，需联系管理员解锁。</footer>
-</main>
-</body>
-</html>
-"""
+# Static grain texture (feTurbulence is rasterised once; never animated). Base64 keeps the
+# SVG namespace URL out of the page text.
+_GRAIN_SVG = (
+    "<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'>"
+    "<feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/>"
+    "<feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/></filter>"
+    "<rect width='180' height='180' filter='url(#n)'/></svg>"
+)
+_GRAIN_DATA_URI = "data:image/svg+xml;base64," + base64.b64encode(_GRAIN_SVG.encode("utf-8")).decode("ascii")
 
-_FORM = """<form method="post" action="{prefix}/login" autocomplete="off">
-<label for="code">门禁码</label>
-<input id="code" name="code" type="password" inputmode="text" maxlength="{maxlen}" required autofocus>
-<button type="submit">进入</button>
-</form>"""
+# Final states are the base styles; keyframes only say where things come from, so
+# prefers-reduced-motion (animation: none) lands on the static end state.
+_PAGE_CSS = """
+:root{--bg:#08090c;--ink:#f2f1ec;--ink-2:#c5c3ba;--muted:#92918a;--line:#21252d;--line-mid:#313744;--line-strong:#4b5366;
+--signal:#ff6a2b;--dawn:#f6c28b;--bad:#ff453a;
+--sans:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;
+--mono:ui-monospace,"Cascadia Mono","Consolas","SFMono-Regular",Menlo,monospace}
+:root,.ph-night{--sky:rgba(19,26,44,.95);--hz:#4a2616;--hz-op:.1;--hzl:rgba(246,194,139,.05);--sun-op:0;--halo:.75;--trail:0;--track:.55;--light:1}
+.ph-patrol{--hz-op:.18;--hzl:rgba(246,194,139,.08);--halo:1;--trail:.6;--track:.95}
+.ph-dawn{--sky:rgba(19,26,44,.5);--hz-op:.95;--hzl:rgba(246,194,139,.4);--sun-op:.24;--halo:.55;--track:.45}
+.ph-day{--sky:rgba(26,36,48,.95);--hz:rgba(138,155,171,.2);--hz-op:1;--hzl:rgba(138,155,171,.16);--halo:.35;--track:.35}
+.is-locked{--halo:0;--trail:0;--light:.3}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:1fr auto;color:var(--ink);
+font:13px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.amb{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.amb>*{position:absolute;display:block}
+.sky{inset:0;background:radial-gradient(46% 44% at 50% 33%,var(--sky),transparent)}
+.hz-glow{left:-15%;right:-15%;bottom:-6%;height:60%;opacity:var(--hz-op);
+background:radial-gradient(50% 50% at 50% 50%,var(--hz),transparent);animation:hz 28s ease-in-out infinite alternate}
+.ground{left:0;right:0;bottom:0;height:24%;background:linear-gradient(rgba(4,5,7,.55),rgba(4,5,7,.85))}
+.hz-line{left:0;right:0;bottom:24%;height:1px;background:linear-gradient(90deg,transparent,var(--hzl) 30%,var(--hzl) 70%,transparent)}
+.sun{left:50%;bottom:24%;width:min(86vw,84vh);aspect-ratio:2/1;transform:translateX(-50%);opacity:var(--sun-op);
+border:1px solid var(--dawn);border-bottom:0;border-radius:9999px 9999px 0 0;
+background:radial-gradient(100% 200% at 50% 100%,rgba(246,194,139,.12),transparent 62%)}
+.grain{inset:0;background:url("__GRAIN__") repeat;opacity:.05}
+.vig{inset:0;background:radial-gradient(125% 95% at 50% 38%,transparent 52%,rgba(0,0,0,.6))}
+.stage{--mk:184px;--wm-h:44px;--strip-w:360px;position:relative;display:flex;flex-direction:column;align-items:center;
+justify-content:center;padding:40px 24px 7vh}
+.brand{display:flex;flex-direction:column;align-items:center;text-align:center}
+.mk{display:block;width:var(--mk);height:var(--mk);overflow:visible;margin-bottom:22px}
+.wm{display:block;height:var(--wm-h);width:calc(var(--wm-h) * 2.1857);color:var(--ink);margin-bottom:14px}
+.t1{margin:0;padding-left:.32em;font:600 15px/1.4 var(--sans);letter-spacing:.32em;color:var(--ink-2)}
+.t2{margin-top:6px;padding-left:.5em;font:400 10.5px/1.2 var(--mono);letter-spacing:.5em;color:var(--muted)}
+.mode{display:flex;align-items:center;gap:10px;margin:40px 0 14px;color:var(--ink-2);letter-spacing:.06em;text-align:center}
+.is-demo .mode::before{content:"DEMO";padding:4px 5px 3px 7px;font:500 9.5px/1 var(--mono);letter-spacing:.2em;color:var(--muted);
+border:1px solid var(--line-strong);border-radius:2px}
+.strip{display:flex;align-items:stretch;width:var(--strip-w);max-width:100%;height:48px;margin:0;border:1px solid var(--line-mid);
+border-radius:2px;background:linear-gradient(rgba(242,241,236,.045),rgba(242,241,236,.015));
+box-shadow:inset 0 1px 0 rgba(242,241,236,.05),0 24px 48px -20px rgba(0,0,0,.85)}
+.strip label{display:flex;align-items:center;padding:0 14px 0 16px;font-size:12px;letter-spacing:.12em;color:var(--muted);
+border-right:1px solid var(--line);white-space:nowrap}
+.strip input{flex:1;min-width:0;padding:0 14px;border:0;outline:0;background:transparent;color:var(--ink);font:16px/1 var(--sans);letter-spacing:.3em}
+.strip button{display:flex;align-items:center;gap:8px;margin:5px;padding:0 16px 0 20px;border:0;border-radius:1px;
+background:var(--ink);color:var(--bg);font:600 13px/1 var(--sans);letter-spacing:.2em;cursor:pointer}
+.strip button:hover{background:#fff}
+.arr{width:12px;height:12px}
+.strip:focus-within{border-color:var(--line-strong);
+box-shadow:inset 0 -1px 0 var(--signal),inset 0 1px 0 rgba(242,241,236,.05),0 24px 48px -20px rgba(0,0,0,.85)}
+.strip button:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+.is-wrong .strip,.is-paused .strip,.is-invalid .strip{border-color:rgba(255,69,58,.6)}
+.msg{display:flex;align-items:center;gap:9px;margin-top:14px;color:var(--ink)}
+.msg::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--bad)}
+.is-locked .msg{margin-top:0;padding:13px 18px;font-size:14px;border:1px solid var(--line-mid);border-radius:2px;background:rgba(4,5,7,.5)}
+.hint{margin:16px 0 0;font-size:12px;color:var(--muted);text-align:center}
+.foot{position:relative;padding:0 16px 26px;text-align:center;font-size:12px;letter-spacing:.2em;color:var(--muted)}
+@media (min-width:1700px){.stage{--mk:212px;--wm-h:48px;--strip-w:380px}}
+@media (max-width:560px){
+.stage{--mk:120px;--wm-h:34px;--strip-w:100%;justify-content:flex-start;padding:13vh 24px 24px}
+.mk{margin-bottom:16px}.wm{margin-bottom:12px}.t1{font-size:14px}.mode{margin-top:32px;font-size:12.5px;letter-spacing:.02em}
+.strip label{padding:0 10px 0 12px}.strip input{padding:0 10px}.strip button{padding:0 12px 0 14px}.is-locked .msg{font-size:13px}}
+.a-track{opacity:var(--track)}
+.a-trail{opacity:var(--trail)}
+.a-halo{opacity:var(--halo)}
+.a-lamp{opacity:var(--light)}
+.a-echo{opacity:0}
+.a-orb,.a-echo{transform-box:view-box;transform-origin:32px 32px}
+.a-halo-b{transform-box:fill-box;transform-origin:center;animation:breath 5.2s ease-in-out 2.6s infinite alternate}
+.ph-patrol .a-halo-b{animation:breath-p 3.6s ease-in-out 2.6s infinite alternate}
+.ph-patrol .a-echo{animation:echo 9s cubic-bezier(.3,.1,.3,1) 3s infinite}
+.is-locked .a-halo-b,.is-locked .a-echo{animation:none}
+.anim .mk{animation:mk-in 1.8s cubic-bezier(.2,.7,.2,1) backwards}
+.anim .a-lit{animation:fade 1.2s ease .2s backwards}
+.anim .a-orb{animation:orb-in 1.8s cubic-bezier(.16,.84,.3,1) .3s backwards}
+.anim .a-lamp{animation:fade .3s linear .3s backwards}
+.anim .a-trail{animation:trail-in 2.2s ease-out .4s backwards}
+.anim .a-track{animation:fade 1.2s ease 1.2s backwards}
+.anim .a-halo{animation:fade .9s ease 1.5s backwards}
+.anim .sun{animation:sun-in 3.2s cubic-bezier(.2,.7,.2,1) .6s backwards}
+.anim .wm{animation:up .8s ease 1.1s backwards}
+.anim .t1{animation:up .8s ease 1.3s backwards}
+.anim .t2{animation:up .8s ease 1.4s backwards}
+.anim .mode{animation:up .8s ease 1.6s backwards}
+.anim .strip{animation:up .8s ease 1.8s backwards}
+.anim .hint{animation:up .8s ease 2s backwards}
+.anim .foot{animation:fade .8s ease 2.2s backwards}
+@keyframes fade{from{opacity:0}}
+@keyframes up{from{opacity:0;transform:translateY(8px)}}
+@keyframes mk-in{from{transform:scale(.94)}}
+@keyframes orb-in{from{transform:rotate(62deg)}}
+@keyframes trail-in{0%{opacity:0}12%{opacity:1}100%{opacity:var(--trail)}}
+@keyframes breath{to{transform:scale(1.18);opacity:.6}}
+@keyframes breath-p{to{transform:scale(1.3);opacity:.7}}
+@keyframes echo{0%{transform:rotate(65deg);opacity:0}6%{opacity:.9}28%{transform:rotate(0);opacity:0}100%{transform:rotate(0);opacity:0}}
+@keyframes hz{to{transform:translateY(-2%);opacity:calc(var(--hz-op) * .72)}}
+@keyframes sun-in{from{transform:translate(-50%,30px);opacity:0}}
+@media (forced-colors:active){
+.strip,.strip button,.msg{border:1px solid CanvasText}
+.strip:focus-within,.strip button:focus-visible{outline:2px solid Highlight}}
+@media (prefers-reduced-motion:reduce){
+*,*::before,*::after{animation:none !important;transition:none !important}}
+""".replace("__GRAIN__", _GRAIN_DATA_URI).strip()
+
+_ARROW_SVG = (
+    '<svg class="arr" viewBox="0 0 12 12" aria-hidden="true" focusable="false">'
+    '<path d="M1 6H10M6.5 2.5 10 6 6.5 9.5" fill="none" stroke="currentColor" stroke-width="1.3" '
+    'stroke-linecap="round" stroke-linejoin="round"/></svg>'
+)
+
+_FORM = (
+    f'<form class="strip" method="post" action="{GATE_PREFIX}/login" autocomplete="off">'
+    '<label for="code">门禁码</label>'
+    f'<input id="code" name="code" type="password" inputmode="text" maxlength="{MAX_CODE_LENGTH}" required autofocus>'
+    f'<button type="submit">进入{_ARROW_SVG}</button>'
+    "</form>"
+)
 
 _MESSAGES = {
     "wrong": "门禁码不正确，还可再试 {remaining} 次。",
@@ -561,6 +563,8 @@ _MESSAGES = {
     "invalid": "请求无效，请刷新页面后重试。",
 }
 
+_LOCK_HINT = "多次输错将锁定当前网络地址，需联系管理员解锁。"
+
 
 def render_page(
     policy: Policy,
@@ -568,22 +572,44 @@ def render_page(
     remaining: int = 0,
     *,
     mode: str = DEFAULT_MODE,
+    now: datetime | None = None,
 ) -> bytes:
+    """Render the gate page. ``now`` picks the ambient time phase (default: current time)."""
     del policy
     if mode not in _MODE_COPY:
         raise ValueError(f"unsupported gate mode: {mode}")
+    phase = time_phase(now if now is not None else datetime.now(GATE_TZ))
+    body_classes = [f"is-{mode}"]
+    if status in _MESSAGES:
+        body_classes.append(f"is-{status}")
+    else:
+        body_classes.append("anim")  # the entrance plays on a plain visit, not on every error re-render
     parts: list[str] = []
     if status != "locked":
-        parts.append(_FORM.format(prefix=GATE_PREFIX, maxlen=MAX_CODE_LENGTH))
+        parts.append(_FORM)
     if status in _MESSAGES:
         parts.append(f'<div class="msg" role="alert">{html.escape(_MESSAGES[status].format(remaining=remaining))}</div>')
-    return _PAGE.format(
-        favicon_href=_FAVICON_DATA_URI,
-        mark_svg=_YEXUN_MARK_SVG,
-        wordmark_svg=_YEXUN_WORDMARK_SVG,
-        subtitle=_MODE_COPY[mode]["subtitle"],
-        body="\n".join(parts),
-    ).encode("utf-8")
+    parts.append(f'<p class="hint">{_LOCK_HINT}</p>')
+    page = (
+        "<!doctype html>\n"
+        f'<html lang="zh-CN" class="ph-{phase}">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        '<meta name="robots" content="noindex, nofollow">\n<meta name="color-scheme" content="dark">\n'
+        f'<link rel="icon" type="image/svg+xml" href="{_FAVICON_DATA_URI}">\n'
+        "<title>夜巡 · 网络巡检驾驶舱</title>\n"
+        f"<style>{_PAGE_CSS}</style>\n</head>\n"
+        f'<body class="{" ".join(body_classes)}">\n'
+        '<div class="amb" aria-hidden="true"><div class="sky"></div><i class="hz-glow"></i><i class="ground"></i>'
+        '<i class="hz-line"></i><i class="sun"></i><div class="grain"></div><div class="vig"></div></div>\n'
+        '<main class="stage">\n<header class="brand">\n'
+        f"{_YEXUN_HERO_MARK_SVG}\n{_YEXUN_WORDMARK_SVG}\n"
+        '<h1 class="t1"><span class="sr-only">夜巡 · </span>网络巡检驾驶舱</h1>\n'
+        '<div class="t2" aria-hidden="true">NIGHTWATCH</div>\n</header>\n'
+        f'<p class="mode">{_MODE_COPY[mode]["subtitle"]}</p>\n'
+        + "\n".join(parts)
+        + '\n</main>\n<footer class="foot">© 夜巡</footer>\n</body>\n</html>\n'
+    )
+    return page.encode("utf-8")
 
 
 def _client_ip(handler: BaseHTTPRequestHandler) -> str:
@@ -624,6 +650,10 @@ def make_handler(
             if body and self.command != "HEAD":
                 self.wfile.write(body)
 
+        def _now(self) -> datetime:
+            # The page's ambient phase follows the gate's (injectable) clock.
+            return datetime.fromtimestamp(gate.clock(), GATE_TZ)
+
         def _cookie(self, value: str, max_age: int) -> str:
             flags = "; Secure" if secure_cookie else ""
             return f"{COOKIE_NAME}={value}; Path=/; Max-Age={max_age}; HttpOnly; SameSite=Strict{flags}"
@@ -636,9 +666,9 @@ def make_handler(
                 if gate.authorized(self.headers.get("Cookie")):
                     self._send(303, headers={"Location": "/"})
                 elif gate.is_locked(_client_ip(self)):
-                    self._send(403, render_page(gate.policy, "locked", mode=mode))
+                    self._send(403, render_page(gate.policy, "locked", mode=mode, now=self._now()))
                 else:
-                    self._send(200, render_page(gate.policy, mode=mode))
+                    self._send(200, render_page(gate.policy, mode=mode, now=self._now()))
             else:
                 self._send(404)
 
@@ -658,7 +688,7 @@ def make_handler(
                 length = -1
             ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
             if not 0 < length <= MAX_BODY_BYTES or ctype != "application/x-www-form-urlencoded":
-                self._send(400, render_page(gate.policy, "invalid", mode=mode))
+                self._send(400, render_page(gate.policy, "invalid", mode=mode, now=self._now()))
                 return
             form = parse_qs(self.rfile.read(length).decode("utf-8", errors="replace"), max_num_fields=4)
             code = (form.get("code") or [""])[0].strip()
@@ -669,7 +699,7 @@ def make_handler(
                     headers={"Location": "/", "Set-Cookie": self._cookie(result.token, gate.policy.session_s)},
                 )
                 return
-            body = render_page(gate.policy, result.status, result.remaining, mode=mode)
+            body = render_page(gate.policy, result.status, result.remaining, mode=mode, now=self._now())
             self._send(status_codes.get(result.status, 400), body)
 
     return GateHandler
