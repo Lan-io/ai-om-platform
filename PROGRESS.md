@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-12-03
+**Last Updated**: 2026-12-04
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archives** (not loaded by default; read only for a specific ticket's history):
 [Phase 0–5](docs/archive/progress-phase0-5.md) ·
@@ -22,19 +22,16 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **ops (no ticket yet)**: collector move gw → aiom (Windows Server 2022 VM). Cut over 2026-11-24 (phase C):
   gw's four tasks Disabled (kept online for rollback, reachable via `ssh gw` → `ssh aiom`); aiom tasks enabled under non-admin `aiomsvc`. Cockpit on
   `https://172.16.18.246/` behind the gate. Runbook: `docs/ops-migrate-gw-to-vm.md`. Next: phase D decision (gw retire).
-- **LAN-162** (In Progress, parent): cockpit renamed 夜巡 + `/wall` presentation mode + workbench fixes, split into
-  sub-tickets (brand → wall → workbench; 拂晓简报 report title; LAN-163 gate). Specs: `docs/designs/yexun-*.md`,
-  `PRODUCT.md` D6–D9, `DESIGN.md`. Display names only; `aion` identifiers unchanged. LAN-164 (brand),
-  LAN-166 (workbench), LAN-165 (`/wall`), LAN-163 (gate) done; LAN-167 (拂晓简报) PR in review.
-- **LAN-167** (In Review): daily report display title renamed to 「拂晓简报」 (`daily_report.html`, `styles.css`, `renderer.py`, `docs/reporting.md`).
-  Boundary: display copy + inline Fuxiao SVG sub-mark + `夜巡 · NIGHTWATCH` footer line only; filenames, `analysis.json`, risk rules, and `demo/` untouched.
-  Next: Claude review & merge.
-- **Queued**: LAN-158 demo refresh + health check (Backlog). Phase 7 LAN-75–78 wait for Phase 6 & LAN-162.
+- **LAN-158** (In Progress): cloud demo and aiom cockpit keep only the latest version. aiom upgraded to `18c33b9` +
+  `setup_aion_web.ps1` rerun (2026-12-04). Code: `scripts/publish_demo.py`, health-check timer, v3 templates removed.
+  Next: merge, `publish_demo.py --with-app --migrate-app-dir`, retire `:8443` v3, install the health check.
+- **Queued**: Phase 7 LAN-75–78 wait for Phase 6.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
+| LAN-167 | `18c33b9` | #138 | Daily report display title 「拂晓简报」 (title, header, sub-mark, footer sign-off); filenames unchanged |
 | LAN-163 | `1e25a38` | #139 | 夜巡 gate page `--mode prod/demo` (dark inline SVG, zero script), aiom 503 page + `--mode prod` task, sanitized footer `© 夜巡` |
 | LAN-165 | `f8946c7` | #137 | 夜巡 presentation mode `/wall`: fixed 1920×1080 5-scene stage, presenter/URL lock sync, runtime overflow guards |
 | LAN-166 | `4835a69` | #133–#136 | 夜巡 workbench hardening: 56px rail & zero-waterfall shell, overview redesign & unified risk counts, 9-col Fleet/Risks/DeviceDrawer, Device reorder & secondary page closeout |
@@ -120,6 +117,8 @@ These hold until an explicit owner decision changes them.
   reboot can wipe the MSI service. Keep only the MSI build. OpenSSH 10.x rejects `GSSAPIAuthentication`: run `sshd -t`.
 - aiom: S4U registration for another local account is refused; tasks use Password logon via `deploy/aiom/` scripts.
 - Fleet health is the healthy-device rate (`aion.health`); never sum deductions across devices again.
+- Cloud demo port 22 is ufw `LIMIT` (6 new connections / 30 s): reuse one SSH connection (ControlMaster), as `publish_demo.py` does.
+- The cockpit resolves its data root once at start-up: after switching `current`, restart `aion-cockpit`.
 
 ## 5. Open Follow-ups (not tickets yet)
 

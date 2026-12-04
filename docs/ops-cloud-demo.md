@@ -1,4 +1,4 @@
-# 云端脱敏演示部署（LAN-155 / LAN-156）
+# 云端脱敏演示部署（LAN-155 / LAN-156 / LAN-158）
 
 把驾驶舱放到云服务器上，作为项目 Demo 对外展示。数据来自现场真实巡检，经脱敏后发布。  
 **这是展示环境，不是生产部署**：不采集、不连现场网络、不放 SSH 凭据、不跑日批。采集机的日常流程
@@ -6,6 +6,9 @@
 
 本地与云端共用同一套前端、同一个 `serve_cockpit_api.py` 和同一套 API；区别只在数据根里有没有
 `DEMO_MANIFEST.json`。
+
+云端只保留**一套**驾驶舱（`:443`，最新程序 + 最新脱敏数据）。日常刷新与升级只用开发机上的一条命令
+`scripts/publish_demo.py`，见「更新演示数据（发布脚本）」；下面第一步到第四步是它自动完成的内容与首次部署说明。
 
 ## 边界
 
@@ -19,15 +22,18 @@
 | 页面标识 | 无 | 每页显示「DEMO · 脱敏现场数据 · 截至 日期」 |
 | 登记表 xlsx | 可下载 | 不发布（二进制未脱敏），页面标「演示环境不发布」 |
 
-## 第一步：在采集机生成脱敏数据
+## 第一步：在采集机（aiom）生成脱敏数据
 
-在仓库根（采集机或任一能读到数据根的 Windows）：
+发布脚本经 `ssh aiom` 自动执行这一步，输出到 aiom 的临时目录，取回后即删除。手工执行（aiom 上，程序根）：
 
 ```text
-python scripts/build_demo_dataset.py --out D:\aion-demo --days 30
+cd C:\ai-om-platform
+.venv\Scripts\python.exe scripts\build_demo_dataset.py --out %TEMP%\aion-demo --days 30 --rerender-reports
 ```
 
 - `--days N`：最近 N 个日期目录（默认 30）；`--all-days`：全部。`--source` 默认是解析后的数据根。
+- `--rerender-reports`：用**当前**日报模板，从脱敏后的 `analysis.json` 重新渲染每天的 `daily_inspection.html`，
+  再走一遍脱敏；旧格式渲染不了的日期保留脱敏后的原文件，并打印 `[warn] <日期>`。不写源数据根的 `reports/`。
 - `--out` 必须是新目录或空目录，且不能在数据根的 `data/` `reports/` `raw/` `backups/` `docs/` `config/` 里。
 - 只读 `data/<日>/**/*.json`、`reports/<日>/analysis.json`、`reports/<日>/daily_inspection.html` 与清单；
   **不读** `raw/`、`backups/`、`config/`、SSH 私钥；不改源数据。
@@ -69,13 +75,13 @@ python scripts/build_demo_dataset.py --out D:\aion-demo --days 30
 git archive --format=tar -o aion-demo-app.tar HEAD src scripts/serve_cockpit_api.py scripts/demo_gate.py frontend/dist requirements.txt deploy/cloud-demo
 ```
 
-现行部署（LAN-156）：腾讯云 Ubuntu 24.04，nginx 1.24，Python 3.12。目录与账号：
+现行部署（LAN-156 / LAN-158）：腾讯云 Ubuntu 24.04，nginx 1.24，Python 3.12。目录与账号：
 
 | 路径 | 属主 / 权限 | 内容 |
 | --- | --- | --- |
-| `/opt/aion/app` | root，只读 | 程序包解压目录 |
+| `/opt/aion/releases/<时间戳>`，`/opt/aion/app` 软链 | root，只读 | 程序包解压目录；`app` 指向当前版本 |
 | `/opt/aion/venv` | root | `python3 -m venv` + `pip install -r requirements.txt` |
-| `/srv/aion-demo/<批次>`，`current` 软链 | `root:aion`，`o=` | 第一步的输出目录 |
+| `/srv/aion-demo/<时间戳>`，`current` 软链 | `root:aion`，`o=` | 第一步的输出目录 |
 | `/etc/aion-gate/gate.json` | `aion-gate`，`0600` | 门禁码 PBKDF2 散列 + 会话密钥 |
 | `/var/lib/aion-gate/state.json` | `aion-gate`，`0700` 目录 | 失败记录、锁定地址 |
 
@@ -93,6 +99,7 @@ git archive --format=tar -o aion-demo-app.tar HEAD src scripts/serve_cockpit_api
 
 两个单元都是 `ProtectSystem=strict`、无能力集、`IPAddressAllow=localhost`（不能主动外连）。
 用环境变量指定数据根（**不要用 `--root`**：它会把数据根同时当作程序根，找不到 `frontend/dist`）。
+驾驶舱启动时解析一次数据根（软链解析到具体批次），所以**切换 `current` 后必须重启 `aion-cockpit`**，发布脚本会自动重启。
 日志里看到 `[ok] demo data root (sanitized, DEMO_MANIFEST.json)` 即识别为演示数据。
 
 设置门禁码（交互输入两次；或 `--stdin` 读一行）。仓库与日志里都不出现明文码；重设码或 `revoke` 会让所有人重新输入：
@@ -111,7 +118,7 @@ sudo -u aion-gate /opt/aion/venv/bin/python scripts/demo_gate.py revoke
 - 未登录：页面 302 到 `/_gate/` 开屏页；`/api/*` `/export/*` 返回 401
 - 只放行 `GET`；`/_gate/login` `/_gate/logout` 只放行 `POST`，登录接口每地址每分钟 6 次
 - 安全头：CSP、`X-Frame-Options: DENY`、`nosniff`、`Referrer-Policy: no-referrer`、`X-Robots-Tag: noindex`
-- 80 端口只做 ACME 校验与跳转 HTTPS；`server_tokens off`；ufw 只开 22 / 80 / 443
+- 80 端口只做 ACME 校验与跳转 HTTPS；`server_tokens off`；本项目在 ufw 只用 22 / 80 / 443（同机其它项目的规则不是本项目的，不动）
 
 门禁规则（`src/aion/demo/gate.py`）：
 
@@ -149,26 +156,54 @@ npm ci
 AION_BASE=/aion/ npm run build
 ```
 
-## 并行预览实例（LAN-160）
+## 更新演示数据（发布脚本，LAN-158）
 
-新版前端先以独立端口并行上线，与现存 `:443` 演示共存，确认后再决定是否替换：
+在开发机（macOS / Linux，需要支持 ControlMaster 的 OpenSSH；`ssh aiom`、`ssh cloud` 已配好）的仓库根执行：
 
-| 项 | `:443` 现存演示 | `:8443` v3 预览 |
-| --- | --- | --- |
-| 程序包 | `/opt/aion/app` | `/opt/aion/app-v3`（同样方式打包） |
-| 驾驶舱服务 | `aion-cockpit.service` → `127.0.0.1:8766` | `aion-cockpit-v3.service` → `127.0.0.1:8768` |
-| 数据根 | `/srv/aion-demo/current` | `/srv/aion-demo-v3/current`（同一批脱敏数据的副本，索引用 v3 程序重建） |
-| nginx | `nginx-aion-demo.conf` | `nginx-aion-demo-v3.conf`（依赖前者定义的限流区，同一证书） |
-| 门禁 | `aion-gate.service` `:8767` | **同一个**门禁服务：同一门禁码、同一锁定状态 |
+```text
+python scripts/publish_demo.py --dry-run          # 只打印计划，不连任何主机
+python scripts/publish_demo.py                    # 只换数据
+python scripts/publish_demo.py --with-app         # 数据 + 当前 HEAD 的程序包
+```
 
-开放端口：`ufw allow 8443/tcp`，云安全组同样放行；fail2ban `aion-gate` 监狱的 `port` 含 `8443`。
-Cookie 按主机名生效，在任一端口登录后另一端口同样有效。替换或下线时删除 v3 的站点、单元与目录即可，
-不影响 `:443`。
+`--with-app` 要求工作区干净、HEAD 已在 `origin/main` 上，程序包按第二步的文件清单 `git archive`。
+`--migrate-app-dir` 只用一次：把旧的普通目录 `/opt/aion/app` 改名留作回退，再改成 `releases/` 软链。
+02:30–04:30 日批窗口内拒绝执行（`--force-window` 可越过）。
 
-## 更新演示数据
+脚本按顺序：aiom 生成（带 `--rerender-reports`；泄漏即停）→ 只取回脱敏输出并删掉 aiom 临时目录 →
+本机用仓库 `docs/device-inventory.json` 独立复检（主机名、管理地址、站点、账号、密钥名、备注逐字节搜索，命中必须为 0；
+型号、厂商、角色、标签按设计保留，不搜）→ 云端预检（记录 `gate.json` 的 sha256，不读内容）→ 上传、解压到新时间戳目录 →
+原子切换软链（`ln -sfn` 临时名 + `mv -T`），`aion-demo` 站点与两个 systemd 单元和模板不同才替换（先备份，`nginx -t` 不过就恢复）
+→ 重启服务 → 自检 → 列出并删除旧程序目录、旧数据批次和本次备份，只留当前版本。
 
-在采集机重新执行第一步，生成到新目录，校验通过后整体替换云端目录。服务按请求读取文件，不必重启。
-不要在云端跑 `rebuild_cockpit_index.py` 以外的任何脚本；演示目录里的索引已由第一步生成。
+自检：本机 `/api/days` 的 `dataset.mode=demo` 且 `last_day` 是新批次最后一天；`/_gate/` 200 且含「演示环境 · 脱敏数据」和「夜巡」；
+公网未登录 `/api/days` 401；响应头 CSP 只出现一次；`127.0.0.1:8766/` 的 `index.html` 与包内一致；`gate.json` 哈希不变。
+任一项失败：软链、单元、站点全部切回原版本，**不删任何东西**，退出码 4。
+
+| 退出码 | 含义 |
+| --- | --- |
+| 0 | 已发布，自检通过，旧版本已删除 |
+| 2 | 参数错误或前置条件不满足（日批窗口、工作区不干净、HEAD 不在 `origin/main`、`/opt/aion/app` 仍是普通目录却没加 `--migrate-app-dir`） |
+| 3 | 泄漏：aiom 扫描或本机复检命中，什么都没发布 |
+| 4 | 远端失败；切换之后失败会自动回滚 |
+
+云端 22 端口是 ufw `LIMIT`（30 秒内 6 次新连接即拒绝）：脚本对每台主机只建一条控制连接，所有 `ssh` / `scp` 复用它。
+`requirements.txt` 有变化时才 `pip install`（回滚不会撤销 venv 里新装的包）。
+
+## 健康检查（LAN-158）
+
+`deploy/cloud-demo/aion-healthcheck.{service,timer,sh}`：每天 09:00（错过则开机补跑）以 `DynamicUser` 临时无特权账号运行，
+只查本项目：`aion-cockpit`、`aion-gate`、nginx、fail2ban 为 active；443 上的证书剩余不足 3 天告警（`AION_HC_CERT_DAYS`）；
+`/_gate/` 200；未登录 `/api/days` 401。结果只写 journald，告警行为 err 级别并让单元失败（告警渠道待负责人决定）。
+证书约 6.7 天有效，certbot 每 4 天左右在剩约 2.7 天时续期，所以 09:00 的检查正常时最少看到约 3.2 天；低于 3 天即说明续期没跑。
+脚本随程序包发布（`/opt/aion/app/deploy/cloud-demo/`），单元需要装一次：
+
+```text
+sudo install -m 0644 /opt/aion/app/deploy/cloud-demo/aion-healthcheck.service /opt/aion/app/deploy/cloud-demo/aion-healthcheck.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now aion-healthcheck.timer
+sudo systemctl start aion-healthcheck.service; journalctl -u aion-healthcheck.service -n 20
+systemctl list-timers aion-healthcheck.timer
+```
 
 ## 怎样才算成功
 
@@ -187,3 +222,6 @@ Cookie 按主机名生效，在任一端口登录后另一端口同样有效。�
 - 禁止把服务改为监听 `0.0.0.0`；对外一律经反向代理与门禁
 - 禁止把门禁码明文写进仓库、文档、工单或服务器上的文件
 - 禁止把演示目录写回采集机的数据根
+- 同一台云服务器上还有不属于本项目的站点与服务（另一个 nginx 站点、其它本机端口及其 ufw 规则）：一律不碰；
+  nginx 是共用的，每次 reload 前必须 `nginx -t`，失败就恢复，不 reload
+- 禁止绕过 `publish_demo.py` 手工替换云端目录；不再保留并行预览实例（LAN-160 的 `:8443` 已于 LAN-158 下线）

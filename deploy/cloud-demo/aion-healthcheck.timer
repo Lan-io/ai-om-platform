@@ -1,0 +1,12 @@
+# /etc/systemd/system/aion-healthcheck.timer  (LAN-158)
+# Once a day, after the collector's daily batch; a missed run (server off) runs at next boot.
+[Unit]
+Description=Daily AION cloud demo health check
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
