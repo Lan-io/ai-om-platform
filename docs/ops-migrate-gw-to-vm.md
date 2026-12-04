@@ -22,8 +22,8 @@ aiom 的系统准备记录（加固前配置备份、安装包、安装日志、
 | 账户 | 用途 | 权限 |
 | --- | --- | --- |
 | `Administrator` | 运维登录（SSH 密钥 / RDP 6688） | 管理员 |
-| `aiomsvc` | 四个日批 | 非管理员；只能被任务计划调起（拒绝本地、RDP、网络登录）；只对运行时目录可写；`raw/` `backups/` 只有它与管理员可读 |
-| `aionweb` | 驾驶舱 Web（nginx、门禁、只读 API） | 非管理员；同上拒绝登录；对程序根、`data/`、`reports/` 只读；读不到 `raw/`、`backups/`（含明文团体字的设备配置）与 `aiomsvc` 的 `~/.ssh` |
+| `aiomsvc` | 四个日批 | 非管理员；只能被任务计划调起（拒绝本地、RDP、网络登录）；只对运行时目录可写；`raw/` 只有它与管理员可读，`backups/` 另给 `aionweb` 只读 |
+| `aionweb` | 驾驶舱 Web（nginx、门禁、只读 API） | 非管理员；同上拒绝登录；对程序根、`data/`、`reports/` 只读；`backups/` 只读（LAN-170，供驾驶舱经门禁原样下载单个 `.cfg`）；读不到 `raw/` 与 `aiomsvc` 的 `~/.ssh` |
 
 任务登录方式为 **Password（不论用户是否登录都运行）**，不是 Interactive：服务器无人登录，补丁重启后 Interactive 任务就不跑了。  
 本机替其他本地账户注册 S4U 任务会被拒绝（`E_ACCESSDENIED`），所以用存储口令：注册脚本每次生成随机口令，只交给任务计划程序，不显示、不落盘。  
@@ -53,6 +53,7 @@ aiom 上驾驶舱作为常驻服务，地址 `https://172.16.18.246/`（不带�
 - 三个开机任务 `AION-web-nginx` / `AION-web-gate` / `AION-web-cockpit`，崩溃后每分钟重启。不是日批，不进 `AI-OM-*`。
 - 两个 Python 服务仍只绑 `127.0.0.1`；对外只有 nginx，防火墙只放 ZeroTier 网段与 `172.16.0.0/12`。
 - 门禁与云端演示是同一套代码（`src/aion/demo/gate.py`）：同一地址输错 2 次即锁定；`AION-web-gate` 显式传入 `--mode prod` 显示夜巡内网生产门禁页（云端默认 `demo`）。配置与状态在 `C:\ProgramData\aion-gate\`。
+- 配置备份下载（LAN-170，`/export/backup/<日>/<设备id>.cfg`）：`AION-web-cockpit` 是计划任务直接起 `python.exe`，它写到 stderr 的 `backup-download …` 行不落盘；aiom 上的下载记录以 nginx `C:\aion-web\nginx\logs\access.log` 为准（时间、来源地址、带日期与设备 id 的请求路径、状态码）。
 - 未设门禁码时门禁服务起不来，页面返回 503「夜巡暂不可用」访客提示页，`/api/*` 返回 503 JSON，即默认拒绝；首次部署设置门禁码见下文命令。
 - 访问端导入 CA 时要选「登录」或「系统」钥匙串；选 iCloud 会报 `-25294`（找不到钥匙串）。
 - 证书：本机私有 CA（`C:\ProgramData\aiom-setup\ca\`，名称约束只允许本机 IP 与主机名）签发的服务器证书，825 天。到期前跑 `setup_aion_web.ps1 -RenewCert`。

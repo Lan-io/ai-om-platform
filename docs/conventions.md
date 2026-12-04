@@ -197,17 +197,20 @@ python scripts/serve_cockpit_api.py --port 8766
   `run_cockpit.py` / 无 8765。
 - 驾驶舱只读 API + 静态页（LAN-48 / LAN-49 / LAN-71 / LAN-79）：`python scripts/serve_cockpit_api.py [--port PORT]
   [--root PATH]`，stdlib `http.server`，**只绑** `127.0.0.1`（默认端口 8766，无 `--host`，`0.0.0.0` 不可用）。同一进程提供
-  JSON API 与已入库的 `frontend/dist`。不采集、不调模型、运行时不调 Node、不读 `raw/` 与 `backups/*.cfg` 正文。
+  JSON API 与已入库的 `frontend/dist`。不采集、不调模型、运行时不调 Node、不读 `raw/`；`backups/*.cfg` 只有
+  `GET /export/backup/<YYYY-MM-DD>/<device-id>.cfg`（LAN-170）按原样返回单个文件：不解析、不建索引、不进 sqlite，设备 id 须在
+  当前清单里，演示数据根关闭（404 `backup_download_disabled`）；其余接口不读 `.cfg` 正文。
   JSON（LAN-155 起）：`GET /api/days|fleet|timeline`、`GET /api/device/{id}`、`GET /api/device/{id}/trend`
-  （`src/aion/cockpit/deck.py`）；导出仅已有 `GET /export/daily_inspection.html` 与 `GET
-  /export/registration.xlsx`。为了消费全部采集结果，驾驶舱读取 `data/YYYY-MM-DD/<id>/*.json` 结构化文件与
+  （`src/aion/cockpit/deck.py`），`GET /api/backups?month=YYYY-MM`（配置备份月历，`src/aion/cockpit/backups.py`，只用
+  `analysis.json` 的备份状态与字节数）；导出仅已有 `GET /export/daily_inspection.html`、`GET
+  /export/registration.xlsx` 与上面的单个配置备份。为了消费全部采集结果，驾驶舱读取 `data/YYYY-MM-DD/<id>/*.json` 结构化文件与
   `summary_*.json`，但不返回 SSH 凭据字段（`username` / `auth_method` / `ssh_key` / `ssh_port`）与本机绝对路径
   （`*_path` / `*_dir`）。显示状态与风险级别复用 `read_model.assemble_day`，不另算。`DeviceDay` 含设备级
   `clock_unreliable` / `device_recorded_time`（只读转义当日
   `analysis.json` 的 `inspected[]` / 风险行；缺则省略）。`counts.attempted` ≠ `inspected` ≠ `failed` ≠
   `not_run`；缺日 counts 为 null，不填 0。缺日 / 空库返回结构化 JSON，不 500。异常缺 `frontend/dist` 时 API 仍可用，`GET /` 返回
   `frontend_missing`（提示 `git pull`，不写采集机 `npm install`；不 500）。静态路径不托管 `raw/` `data/` `backups/`
-  `reports/`。退出码：`0` 进程结束 / `2` 参数错误。无 `run_cockpit.py` / 无 8765。采集机启动 = 拉代码 + `.venv` +
+  `reports/` 目录。退出码：`0` 进程结束 / `2` 参数错误。无 `run_cockpit.py` / 无 8765。采集机启动 = 拉代码 + `.venv` +
   `run_cockpit_api.ps1`，见 `docs/ops-windows-cockpit.md`。换机见 `docs/ops-windows-migrate.md`。离线许可见上文「离线许可」；默认不强制，失败则不听端口。
   行为由 `tests/test_cockpit_api.py`、`tests/test_cockpit_deck.py`、`tests/test_cockpit_quality.py` 锁住（无 Playwright）。
   `GET /api/days` 另返回 `dataset`（`local` / `demo`）；数据根有 `DEMO_MANIFEST.json` 时为演示根，读清单不回退到程序根。

@@ -1,22 +1,34 @@
 """Read-only cockpit HTTP API + static frontend/dist. stdlib only; bind 127.0.0.1.
 
 Does not start collect, does not call a model, does not bind 0.0.0.0.
-Export is limited to already-written daily_inspection.html / registration.xlsx.
+Export is limited to already-written daily_inspection.html / registration.xlsx, plus
+(LAN-170) one config backup at a time via /export/backup/<day>/<id>.cfg, returned as
+stored, never parsed, off on a demo data root.
 Does not host raw/ / data/ / backups/ / reports/ as static files.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import mimetypes
 import re
+import sys
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
+from aion.cockpit.backups import (
+    DEVICE_ID_RE,
+    assemble_backups,
+    default_month,
+    inventory_ids,
+    open_backup_file,
+    parse_month,
+)
 from aion.cockpit.deck import (
     DEVICE_TREND_DEFAULT_DAYS,
     assemble_device_dossier,
@@ -27,11 +39,18 @@ from aion.cockpit.deck import (
 )
 from aion.cockpit.index import parse_iso_date
 from aion.cockpit.read_model import clamp_history_days
-from aion.paths import daily_inspection_html_file, registration_xlsx_file, reports_day_dir
+from aion.paths import (
+    daily_inspection_html_file,
+    is_demo_root,
+    registration_xlsx_file,
+    reports_day_dir,
+)
 
 BIND_HOST = "127.0.0.1"
 DEFAULT_PORT = 8766
 _DEVICE_PATH_RE = re.compile(r"^/api/device/([A-Za-z0-9_-]+)(/trend)?$")
+_BACKUP_EXPORT_PREFIX = "/export/backup/"
+_BACKUP_DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _EXPORT_TYPES = {
     "daily_inspection.html": ("text/html; charset=utf-8", daily_inspection_html_file),
     "registration.xlsx": (
@@ -77,6 +96,8 @@ class ApiResponse:
     body: bytes
     content_type: str = "application/json; charset=utf-8"
     extra_headers: tuple[tuple[str, str], ...] = ()
+    # Set on a served config backup: (device_id, date, bytes) for the access log line.
+    audit: tuple[str, str, int] | None = None
 
 
 def _json_body(payload: dict[str, Any], *, status: int = 200) -> ApiResponse:
@@ -135,6 +156,88 @@ def resolve_export_file(root: Path, day: date, name: str) -> Path | None:
     if not target.is_file():
         return None
     return target
+
+
+def _backup_not_found() -> ApiResponse:
+    return _error(404, "not_found", "backup not found")
+
+
+def export_backup(
+    root: Path, path: str, *, program_root: Path | None = None
+) -> ApiResponse:
+    """``/export/backup/<YYYY-MM-DD>/<device-id>.cfg`` (LAN-170). ``path`` is unquoted.
+
+    Order: demo root -> path shape -> calendar date -> id format + inventory ->
+    ``aion.paths`` + symlink + resolve() containment -> regular non-empty file.
+    Every refusal is a 404. The file is returned byte for byte.
+    """
+    if is_demo_root(root):
+        return _error(
+            404,
+            "backup_download_disabled",
+            "backup download is disabled on demo dataset",
+        )
+    if "\\" in path or "\x00" in path:
+        return _backup_not_found()
+    parts = path.split("/")
+    # ["", "export", "backup", "<day>", "<id>.cfg"]
+    if len(parts) != 5 or parts[0] or parts[1:3] != ["export", "backup"]:
+        return _backup_not_found()
+    raw_day, raw_file = parts[3], parts[4]
+    if not _BACKUP_DAY_RE.fullmatch(raw_day) or not raw_file.endswith(".cfg"):
+        return _backup_not_found()
+    try:
+        day = parse_iso_date(raw_day)
+    except ValueError:
+        return _backup_not_found()
+    device_id = raw_file[: -len(".cfg")]
+    if not DEVICE_ID_RE.fullmatch(device_id):
+        return _backup_not_found()
+    if device_id not in inventory_ids(root, program_root=program_root):
+        return _backup_not_found()
+    body = open_backup_file(root, day, device_id)
+    if body is None:
+        return _error(
+            404,
+            "export_missing",
+            "backup file is not present for that date",
+            date=day.isoformat(),
+            device_id=device_id,
+        )
+    return ApiResponse(
+        status=200,
+        body=body,
+        content_type="text/plain; charset=utf-8",
+        extra_headers=(
+            (
+                "Content-Disposition",
+                f'attachment; filename="{device_id}_{day.isoformat()}.cfg"',
+            ),
+            ("Cache-Control", "no-store"),
+        ),
+        audit=(device_id, day.isoformat(), len(body)),
+    )
+
+
+def backup_access_line(
+    audit: tuple[str, str, int], client_ip: str, *, now: datetime | None = None
+) -> str:
+    """One access-log line per served backup. Never carries the file body."""
+    device_id, day, size = audit
+    stamp = (now or datetime.now()).replace(microsecond=0).isoformat(sep=" ")
+    return (
+        f"backup-download time={stamp} device={device_id} date={day} "
+        f"ip={client_ip} bytes={size}"
+    )
+
+
+def _clean_ip(value: str | None) -> str | None:
+    if not value:
+        return None
+    try:
+        return str(ipaddress.ip_address(value.strip()))
+    except ValueError:
+        return None
 
 
 def frontend_dist(root: Path) -> Path:
@@ -240,6 +343,20 @@ def _dispatch_api(
     if path == "/api/days":
         return _json_body(list_available_days(root))
 
+    if path == "/api/backups":
+        raw_month = _first(query, "month")
+        if raw_month:
+            month = parse_month(raw_month)
+            if month is None:
+                return _error(
+                    400, "invalid_month", "month must be YYYY-MM", month=raw_month
+                )
+        else:
+            month = default_month(root, today)
+        return _json_body(
+            assemble_backups(root, month, today=today, program_root=program_root)
+        )
+
     day = _parse_date(_first(query, "date"), today=today)
     if isinstance(day, ApiResponse):
         return day
@@ -310,6 +427,9 @@ def dispatch(
     if path == "/api" or path.startswith("/api/"):
         return _dispatch_api(root, path, query, today=today, program_root=program_root)
 
+    if path == "/export/backup" or path.startswith(_BACKUP_EXPORT_PREFIX):
+        return export_backup(root, path, program_root=program_root)
+
     if path.startswith("/export/"):
         name = path[len("/export/") :]
         day = _parse_date(_first(query, "date"), today=today)
@@ -363,6 +483,18 @@ def make_handler(
                 self.send_header(key, value)
             self.end_headers()
             self.wfile.write(response.body)
+            if response.audit is not None:
+                client_ip = _clean_ip(self.headers.get("X-Real-IP")) or str(
+                    self.client_address[0]
+                )
+                try:
+                    print(
+                        backup_access_line(response.audit, client_ip),
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                except (OSError, ValueError, AttributeError):
+                    pass  # no usable stderr; the download itself already went out
 
         def do_GET(self) -> None:  # noqa: N802 — stdlib handler name
             self._write(

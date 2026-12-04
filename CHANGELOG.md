@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-170 Slice 1: config-backup calendar API & single-file download (2026-12-04)
+
+- **Added** (`src/aion/cockpit/backups.py`, `api.py`): `GET /api/backups?month=YYYY-MM` — one row per inventory device (inventory order, no credential/path fields), one cell per day with `status` (`changed`/`unchanged`/`first`/`missing`/`none`), `basis` (`analysis` from `inspected[].backup_status` via the sqlite projection or `analysis.json`; `bytes` when the day has no analysis), `previous_date`, `bytes`, `delta_bytes`, `change_summary` (re-run through `redact_change_summary`), `downloadable`; per device `month_changes` / `last_change` (up to the requested month end; before the month from the index only). Default month = latest inspected day; bad month → 400.
+- **Added**: `GET /export/backup/<YYYY-MM-DD>/<device-id>.cfg` — demo root 404 `backup_download_disabled`; path shape, calendar date, `^[A-Za-z0-9_-]+$` + current inventory, `aion.paths` + symlink refusal + `resolve()` containment, fstat regular non-empty; bytes returned as stored with `text/plain; charset=utf-8`, `attachment; filename="<id>_<date>.cfg"`, `no-store`; one stderr line `backup-download time device date ip bytes` (X-Real-IP validated), never the body.
+- **Changed** (`deploy/aiom/setup_aiomsvc.ps1`, `setup_aion_web.ps1`): `aionweb` gets `(OI)(CI)RX` on `backups/` only; `raw/` stays closed.
+- **Docs**: `conventions.md`, `ops-windows-cockpit.md`, `ops-cloud-demo.md`, `ops-migrate-gw-to-vm.md` (aiom download record = nginx `access.log`), `PRODUCT.md`.
+- **Boundary**: no `.cfg` body read outside the download; no index schema change; `backup_continuity` / `risk_engine` / nginx templates untouched; no frontend change (Slice 2).
+- **Verified**: `tests/test_cockpit_backups.py` (23), `pytest tests` 766 passed / 35 Windows-only skipped on macOS, `pyright` 0 errors, `lint_markdown.py`; 22 devices × 90 days synthetic root: month payload P95 7.4 ms (index) / 7.2 ms (analysis.json fallback).
+
 ### fix (cockpit): rail lock moved under KEYS, compact logout in the foot bar (2026-12-04)
 
 - **Fixed** (`frontend/src/components/Shell.tsx`, `styles/components.css`, `frontend/dist`): owner feedback on LAN-169 — the full-width logout button clashed with the foot bar and sat right under 锁定侧栏, so a pin click could sign the user out. 锁定侧栏 is a layout control and now closes the KEYS group (visible only while the rail is open); the foot bar keeps the status dot and a compact 24px logout control in the same mono/hairline style (icon only when collapsed, icon + 退出 when open).
