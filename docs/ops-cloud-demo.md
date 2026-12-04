@@ -207,6 +207,10 @@ sudo systemctl start aion-healthcheck.service; journalctl -u aion-healthcheck.se
 systemctl list-timers aion-healthcheck.timer
 ```
 
+## 上线记录
+
+- 2026-12-04（LAN-158）：`:443` 换为 `e4b7b19` + 批次 `20261204-150532`（2026-11-04 → 2026-12-04，22 台）；`:8443` v3 整套下线（服务、站点、ufw、fail2ban、目录，安全组 8443 已关）；`aion-healthcheck.timer` 已装并验证（停 `aion-cockpit` 能告警）。
+
 ## 怎样才算成功
 
 - 首页、驾驶舱各页顶部能看到「DEMO · 脱敏现场数据 · 截至 …」

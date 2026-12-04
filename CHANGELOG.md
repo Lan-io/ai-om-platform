@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### docs: LAN-158 cloud demo rollout closeout (2026-12-04)
+
+- **Docs** (`docs/ops-cloud-demo.md`): rollout record — `:443` on `e4b7b19` with batch `20261204-150532`, `:8443` v3 retired (service, site, ufw v4/v6, fail2ban `port = http,https`, directories; security group closed by the owner), health-check timer installed.
+- **Docs** (`PROGRESS.md`): LAN-158 moved from §1 to §2; LAN-168 round 2 queued (LAN-169 → LAN-170, LAN-171 in parallel).
+- **Boundary**: docs only. aiom pushed to `e4b7b19` (no `deploy/aiom/` change, setup not rerun); `gate.json` sha256 unchanged on both hosts; `aqunta-demo` / `:8090` / `:8790` untouched.
+- **Verified**: `publish_demo.py --with-app` self-check passed twice (first with `--migrate-app-dir`); health check all-pass, and alerts when `aion-cockpit` is stopped; `lint_markdown.py`.
+
 ### fix (cloud demo): health check runs as a static system user (2026-12-04)
 
 - **Fixed** (`deploy/cloud-demo/aion-healthcheck.service`): under `DynamicUser=yes` the unit cannot reach the system D-Bus ("Transport endpoint is not connected"), so all four `systemctl is-active` checks reported `unknown` and the first real run failed. The unit now runs as `User=aion-hc` / `Group=aion-hc` (no-login system account, created once) with `RemoveIPC=yes`; all other hardening unchanged.

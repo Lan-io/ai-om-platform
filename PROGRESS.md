@@ -23,16 +23,15 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **ops (no ticket yet)**: collector move gw → aiom (Windows Server 2022 VM). Cut over 2026-11-24 (phase C):
   gw's four tasks Disabled (kept online for rollback, reachable via `ssh gw` → `ssh aiom`); aiom tasks enabled under non-admin `aiomsvc`. Cockpit on
   `https://172.16.18.246/` behind the gate. Runbook: `docs/ops-migrate-gw-to-vm.md`. Next: phase D decision (gw retire).
-- **LAN-158** (In Progress): cloud demo and aiom cockpit keep only the latest version. aiom upgraded to `18c33b9` +
-  `setup_aion_web.ps1` rerun (2026-12-04). Code merged (`0caa7c9`, #140). Owner reset both gate codes 2026-12-04, so
-  stage C compares `gate.json` against the new hash. Cloud `:443` published (`20261204-144526`) and `:8443` v3 retired 2026-12-04;
-  health-check unit fixed to a static `aion-hc` user (DynamicUser has no D-Bus). Next: republish + install it, owner check, closeout docs.
+- **Queued**: LAN-168 (夜巡 round 2): LAN-169 → LAN-170, LAN-171 can run in parallel; republish with
+  `publish_demo.py --with-app` after each merge.
 - **Queued**: Phase 7 LAN-75–78 wait for Phase 6.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
+| LAN-158 | `0caa7c9` | #140, #141, #146 | Latest-only: aiom at main; cloud `:443` via `publish_demo.py`, `:8443` v3 retired, daily health check (`aion-hc`) |
 | LAN-167 | `18c33b9` | #138 | Daily report display title 「拂晓简报」 (title, header, sub-mark, footer sign-off); filenames unchanged |
 | LAN-163 | `1e25a38` | #139 | 夜巡 gate page `--mode prod/demo` (dark inline SVG, zero script), aiom 503 page + `--mode prod` task, sanitized footer `© 夜巡` |
 | LAN-165 | `f8946c7` | #137 | 夜巡 presentation mode `/wall`: fixed 1920×1080 5-scene stage, presenter/URL lock sync, runtime overflow guards |
