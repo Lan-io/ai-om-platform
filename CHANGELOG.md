@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-171 Stage 1: gate/login page & mark redesign — design proposal (2026-12-04)
+
+- **Added** (`docs/designs/yexun-login.md`): design note — constraint mapping (CSP, exact `/_gate/` path, form contract, verbatim mode/notice copy, no runtime info), three mark directions (A 巡轨 keeps the geometry and adds rounded tips, an orbit track and a hero-only halo — recommended; B 落月 adds a horizon; C 轨环 a full orbit ring) with 64-grid / ≤32px / lockups, transform/opacity-only motion (2.6s entrance, slow idle loops, reduced-motion = static end state), four clock-only time phases (night / patrol 02:30–04:00 / dawn 04:00 / day), page layering without a card, states, texture options, size budget (~17KB measured), stage-2 checklist and cockpit extension ideas.
+- **Added** (`docs/designs/mockups/yexun-login.html`): zero-script, no-external-resource mockup — live recommended page at real size with `:target` phase switching, mark boards, looping motion previews, phase comparison, 10 artboards (1440 / 1920 / 375 × prod / demo, wrong, locked), texture swatches.
+- **Changed** (`DESIGN.md`): proposed ambient tokens `ambient-night` / `ambient-dawn` / `ambient-day` / `skyline-day` (gate page only).
+- **Decided**: owner picked direction A 巡轨 (2026-12-04).
+- **Open for owner**: halo exception to the brand "no glow" rule; ticket says locked shows remaining minutes but code locks until `unlock` (kept as code); 429 is nginx's own page; cloud host time zone.
+- **Boundary**: design only — `src/aion/demo/gate.py`, `frontend/`, nginx templates, tests untouched.
+- **Verified**: `lint_markdown.py`; mockup in the built-in browser at 1440×900 and 375×812: 0 `<script>`, 0 resource loads, no non-fragment `href`/`src`, no layout overflow at 375.
+
 ### LAN-170 Slice 2: 05 配置备份 page (2026-12-04)
 
 - **Added** (`frontend/src/pages/Backups.tsx`, `components/BackupCalendar.tsx`, `lib/backups.ts`, `styles/backups.css`): `/deck/backups` — own `?month=` (`DatePicker mode="month"`, default = month of the top-bar date) and `?changed=1` filter; KPI row; `role="grid"` device × day calendar with sticky device column (number, hostname → device page, vendor / model, `本月变更 N 次 · 最近 MM-DD`), weekend-dim and today-dot headers, column hover highlight.
