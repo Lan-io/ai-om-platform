@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### fix (cockpit): LAN-170 `/api/backups` default month without a full day scan (2026-12-04)
+
+- **Fixed** (`src/aion/cockpit/backups.py`): with no `?month=`, the default month came from `list_available_days()`, which stats every day folder (aiom: ~330 ms in-process). It now walks `reports/` newest-first for `analysis.json`, then `data/`, the same rule as `/api/days` `latest`. The pre-month `last_change` query pre-filters on `"backup_status": "changed"` instead of `%changed%` (which also matched every `unchanged` row).
+- **Boundary**: same payload; the page always sends `?month=` and was already 57–81 ms P50 over HTTP on aiom.
+- **Verified**: new test pins the default month to `/api/days` `latest`; `pytest tests` and `pyright` clean.
+
 ### LAN-170 Slice 2: 05 配置备份 page (2026-12-04)
 
 - **Added** (`frontend/src/pages/Backups.tsx`, `components/BackupCalendar.tsx`, `lib/backups.ts`, `styles/backups.css`): `/deck/backups` — own `?month=` (`DatePicker mode="month"`, default = month of the top-bar date) and `?changed=1` filter; KPI row; `role="grid"` device × day calendar with sticky device column (number, hostname → device page, vendor / model, `本月变更 N 次 · 最近 MM-DD`), weekend-dim and today-dot headers, column hover highlight.
