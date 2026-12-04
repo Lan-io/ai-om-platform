@@ -600,8 +600,11 @@ class TestCloudDemoTemplates(unittest.TestCase):
         service = (self.DEPLOY / "aion-healthcheck.service").read_text(encoding="utf-8")
         timer = (self.DEPLOY / "aion-healthcheck.timer").read_text(encoding="utf-8")
         script = (self.DEPLOY / "aion-healthcheck.sh").read_text(encoding="utf-8")
-        for line in ("Type=oneshot", "DynamicUser=yes", "NoNewPrivileges=yes", "IPAddressAllow=localhost", "CapabilityBoundingSet="):
+        for line in ("Type=oneshot", "User=aion-hc", "NoNewPrivileges=yes", "IPAddressAllow=localhost", "CapabilityBoundingSet="):
             self.assertIn(line, service)
+        # A DynamicUser cannot reach the system D-Bus: `systemctl is-active` would report nothing.
+        self.assertNotIn("\nDynamicUser=", service)
+        self.assertNotIn("User=root", service)
         self.assertIn("/opt/aion/app/deploy/cloud-demo/aion-healthcheck.sh", service)
         self.assertIn("OnCalendar=*-*-* 09:00:00", timer)
         self.assertIn("Persistent=true", timer)

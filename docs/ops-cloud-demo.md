@@ -192,13 +192,15 @@ python scripts/publish_demo.py --with-app         # 数据 + 当前 HEAD 的程�
 
 ## 健康检查（LAN-158）
 
-`deploy/cloud-demo/aion-healthcheck.{service,timer,sh}`：每天 09:00（错过则开机补跑）以 `DynamicUser` 临时无特权账号运行，
+`deploy/cloud-demo/aion-healthcheck.{service,timer,sh}`：每天 09:00（错过则开机补跑）以无登录 shell 的系统账号 `aion-hc` 运行
+（不用 `DynamicUser`：动态账号连不上系统 D-Bus，`systemctl is-active` 查不到状态），
 只查本项目：`aion-cockpit`、`aion-gate`、nginx、fail2ban 为 active；443 上的证书剩余不足 3 天告警（`AION_HC_CERT_DAYS`）；
 `/_gate/` 200；未登录 `/api/days` 401。结果只写 journald，告警行为 err 级别并让单元失败（告警渠道待负责人决定）。
 证书约 6.7 天有效，certbot 每 4 天左右在剩约 2.7 天时续期，所以 09:00 的检查正常时最少看到约 3.2 天；低于 3 天即说明续期没跑。
-脚本随程序包发布（`/opt/aion/app/deploy/cloud-demo/`），单元需要装一次：
+脚本随程序包发布（`/opt/aion/app/deploy/cloud-demo/`），账号与单元需要装一次：
 
 ```text
+sudo useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin aion-hc
 sudo install -m 0644 /opt/aion/app/deploy/cloud-demo/aion-healthcheck.service /opt/aion/app/deploy/cloud-demo/aion-healthcheck.timer /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now aion-healthcheck.timer
 sudo systemctl start aion-healthcheck.service; journalctl -u aion-healthcheck.service -n 20
