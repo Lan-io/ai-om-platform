@@ -4,7 +4,9 @@
   - Program root, dev clone and C:\aiom-migration: Users read-only (no file creation anywhere below).
   - Write access only to the runtime dirs (raw data reports backups logs temp) of the program root.
   - raw/ and backups/ hold device output and full configs (plaintext SNMP communities etc.):
-    inheritance is cut so only Administrators, SYSTEM and aiomsvc can read them (not aionweb, not Users).
+    inheritance is cut so only Administrators, SYSTEM and aiomsvc can read them (not Users).
+    Exception (LAN-170): aionweb gets read-only on backups/ so the gated cockpit can return one .cfg as stored.
+    raw/ stays closed to aionweb. setup_aion_web.ps1 adds the same grant (whichever script runs last).
   - C:\Users\aiomsvc\.ssh: aiomsvc + SYSTEM + Administrators only. Device keys go here at cutover.
   The account password is random, never shown; register_aiom_tasks.ps1 resets it when it registers tasks.
   Host-specific template for aiom; runbook: docs/ops-migrate-gw-to-vm.md.
@@ -48,6 +50,10 @@ foreach ($d in 'raw','backups') {
   # Protect the folder itself only; children then inherit. (/T with OI/CI grants leaves files with an empty DACL.)
   icacls $p /inheritance:r /grant:r 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' "${u}:(OI)(CI)M" /Q | Out-Null
   if (Get-ChildItem $p -Force | Select-Object -First 1) { icacls "$p\*" /reset /T /C /Q | Out-Null }
+}
+# LAN-170: cockpit config-backup download. Read + list only; never write. raw/ is not granted.
+if (Get-LocalUser -Name 'aionweb' -ErrorAction SilentlyContinue) {
+  icacls (Join-Path $repo 'backups') /grant 'aionweb:(OI)(CI)RX' /Q | Out-Null
 }
 $ssh = "C:\Users\$u\.ssh"
 if (Test-Path "C:\Users\$u") {

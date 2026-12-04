@@ -23,8 +23,10 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 - **ops (no ticket yet)**: collector move gw → aiom (Windows Server 2022 VM). Cut over 2026-11-24 (phase C):
   gw's four tasks Disabled (kept online for rollback, reachable via `ssh gw` → `ssh aiom`); aiom tasks enabled under non-admin `aiomsvc`. Cockpit on
   `https://172.16.18.246/` behind the gate. Runbook: `docs/ops-migrate-gw-to-vm.md`. Next: phase D decision (gw retire).
-- **Queued**: LAN-168 (夜巡 round 2): LAN-170 next (dependency met), LAN-171 can run in parallel; republish with
-  `publish_demo.py --with-app` after each merge.
+- **LAN-170** (In Progress, part of LAN-168): `05 配置备份` month calendar + gated as-stored `.cfg` download. Slice 1
+  (`/api/backups`, `/export/backup/<day>/<id>.cfg`, `aionweb` read-only on `backups/`) in review; Slice 2 (`/deck/backups`
+  page, 架构 → 06) next. Rollout on aiom needs the `backups/` ACL grant (rerun `setup_aion_web.ps1`) before the restart.
+- **Queued**: LAN-171 can run in parallel; republish with `publish_demo.py --with-app` after each LAN-168 merge.
 - **Queued**: Phase 7 LAN-75–78 wait for Phase 6.
 
 ## 2. Recently Done (one line each; detail in `CHANGELOG.md`)

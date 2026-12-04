@@ -54,6 +54,8 @@ Copy-Item (Join-Path $PSScriptRoot 'nginx-aion-aiom.conf') "$ng\conf\nginx.conf"
 # Users read-only under C:\aion-web (the C:\ default would let any user create files there).
 icacls $web /inheritance:r /grant:r 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' 'Users:(OI)(CI)RX' /Q | Out-Null
 foreach ($d in 'logs','temp') { New-Item -ItemType Directory -Force "$ng\$d" | Out-Null; icacls "$ng\$d" /grant "${u}:(OI)(CI)M" /Q | Out-Null }
+# LAN-170: read-only on backups/ for /export/backup/<day>/<id>.cfg (setup_aiomsvc.ps1 adds the same). Never raw/.
+if (Test-Path "$repo\backups") { icacls "$repo\backups" /grant "${u}:(OI)(CI)RX" /Q | Out-Null }
 
 # 3. TLS
 $ca = "$setup\ca"; $tls = "$ng\conf\tls"
