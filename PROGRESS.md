@@ -1,6 +1,6 @@
 # Progress — AI-OM-Platform
 
-**Last Updated**: 2026-12-04
+**Last Updated**: 2026-12-05
 **Current Phase**: Phase 6 — Hardening, Stabilization & Packaging
 **Archives** (not loaded by default; read only for a specific ticket's history):
 [Phase 0–5](docs/archive/progress-phase0-5.md) ·
@@ -29,6 +29,7 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
+| docs + test | — | PR_PLACEHOLDER | AGENTS.md rule fixes from the 2026-12-05 audit: aiom deployment text, ntc-templates reason, read-only command whitelist test, cloud demo red lines in Hard Rules |
 | LAN-168 | `1e486ee` | — | 夜巡 round 2 closed: LAN-169 + LAN-170 + LAN-171 live on aiom + cloud; owner logged in on both (2026-12-04) |
 | LAN-171 | `1e486ee` | #154, #155 | 夜巡 login page rebuild (direction A 巡轨): self-contained zero-script gate page, clock-only time phases, aiom 503 page |
 | LAN-170 | `9f8fa18` | #151, #152, #153 | `05 配置备份` month calendar + gated as-stored `.cfg` download (`aionweb` read-only on `backups/`); 系统架构 → 06 |
@@ -83,14 +84,13 @@ These hold until an explicit owner decision changes them.
 - dev-14 / dev-15 FAN1 fault is known and reported (no spare parts, 2026-11-01). The daily P1
   `env_fan_fault` stays by design; do not suppress or special-case it.
 - LAN-132 reader tests are synthetic; they do not prove the live dev-05 pager miss is gone.
-- Cloud demo publishes only `build_demo_dataset.py` output (leak scan clean); never the repo inventory,
-  `config/`, SSH keys or raw data. The server still binds 127.0.0.1 behind a reverse proxy.
+- Cloud demo security red lines (sanitized output only, LAN-156 gate, `127.0.0.1` bind, gate code never in a file)
+  moved to `AGENTS.md` Hard Rules on 2026-12-05.
 - aiom is the only collector since 2026-11-24. Never re-enable gw's `AI-OM-*` tasks while aiom's are enabled
   (rollback = aiom `register_aiom_tasks.ps1 -Disable` + move keys off, then enable gw).
 - aiom holds no GitHub credentials; code reaches it only by `git push` from the dev machine (`main` only for
   `C:\ai-om-platform`). Its cockpit runs as `AION-web-*` startup tasks (owner decision 2026-11-20), never `0.0.0.0`
   for the Python services.
-- Cloud demo stays behind the LAN-156 gate; never expose `:8766` / `:8767` directly or put the code in a file.
 - Branch `wip/lan-162-tactical` is an archive of the superseded LAN-162 tactical draft: salvage from it, never merge it.
 
 ## 4. Pitfalls (keep short; one line each)

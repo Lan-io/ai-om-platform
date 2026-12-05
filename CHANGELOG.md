@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### docs + test: AGENTS.md rule fixes from the 2026-12-05 rule audit (2026-12-05)
+
+- **Changed** (`AGENTS.md`, `PROJECT.md`): deployment text now matches production — aiom (Windows Server 2022 VM) is the only collector and serves the cockpit through nginx 443 + access gate (Python services bind `127.0.0.1` only); gw is the disabled rollback; the cloud demo host serves sanitized data only. Source-of-truth table points to `docs/ops-migrate-gw-to-vm.md`.
+- **Changed** (`AGENTS.md`): ntc-templates reason corrected — it has some Huawei VRP / H3C Comware templates, but none for DPtech and none for the standard power / fan / alarm / log-buffer commands. Decision unchanged.
+- **Added** (`tests/test_readonly_commands.py`): code-side read-only guard. Every command from the plugin tables (each vendor × basic/standard/deep × inventory device types), series commands, `scripts/probe_*.py` `PROBES` tables and the SSH session paging commands must be one line starting with the vendor read verb (Huawei / H3C `display`, DPtech `show`), with no pipe, redirect or separator; paging is pinned to `screen-length 0 temporary` / `screen-length disable`. Self-tests prove the checker rejects `save`, `system-view`, chained and redirected commands. The read-only Hard Rule now names this test.
+- **Moved**: the two cloud demo security red lines from `PROGRESS.md` §3 into `AGENTS.md` Hard Rules (same content); §3 keeps a pointer.
+- **Boundary**: docs and one new test only; no command table, collector, SSH or deploy change; no Linear ticket (audit follow-up).
+- **Verified**: new test 9 passed (16 subtests); mutating a table entry to `save` makes it fail; `pyright` 0 errors on the new test; full `pytest` / `pyright` / markdown lint left to CI (paramiko not installed in the authoring sandbox).
+
 ### docs: LAN-171 + LAN-170 #153 rollout to aiom and the cloud demo (2026-12-04)
 
 - **Merged**: #153 (`ec54b4b`), then `main` merged into #155 (PROGRESS conflict only; full `pytest` / `pyright` / lint on the merge, CI green on `f037fda`), #155 (`1e486ee`). LAN-171 Done; LAN-168 back to In Progress.
