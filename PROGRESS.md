@@ -29,7 +29,7 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
-| LAN-173 | — | — | `raw/` and `backups/` keep rendered column spaces; `_clean_output` only `rstrip`s each line. Live single-device check not run. |
+| LAN-173 | — | #163 | `raw/` and `backups/` keep rendered column spaces; `_clean_output` only `rstrip`s each line. Live single-device check not run. |
 | LAN-172 | `c1ca6c8` | #159, #160 | Post-rebuild review fixes (cockpit index, /wall, gate, publish, date picker, SSH, report, CLI) + 5-min silent refresh, OSPF up-state = recovery; live on aiom + cloud (2026-12-05) |
 | docs + test | — | #158 | AGENTS.md rule fixes from the 2026-12-05 audit: aiom deployment text, ntc-templates reason, read-only command whitelist test, cloud demo red lines in Hard Rules |
 | LAN-168 | `1e486ee` | — | 夜巡 round 2 closed: LAN-169 + LAN-170 + LAN-171 live on aiom + cloud; owner logged in on both (2026-12-04) |
