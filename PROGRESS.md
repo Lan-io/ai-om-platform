@@ -25,7 +25,7 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
-| LAN-174 | — | — | Cockpit `react-router` 7.18.7; `npm audit` 0; `frontend/dist` rebuilt. Not on aiom or the cloud demo yet |
+| LAN-174 | `039c5ca` | #166 | Cockpit `react-router` 7.18.7; `npm audit` 0; `frontend/dist` rebuilt. Not on aiom or the cloud demo yet |
 | LAN-111 | — | — | Closed 2026-12-05: aiom tasks use Password logon (no console window); 12 days, 48 stages, one `start` each. gw Interactive snippets unchanged |
 | LAN-173 | `8f442fc` | #163 | `raw/` and `backups/` keep rendered column spaces; `_clean_output` only `rstrip`s each line. Not on aiom yet (ships with LAN-174) |
 | LAN-172 | `c1ca6c8` | #159, #160 | Post-rebuild review fixes (cockpit index, /wall, gate, publish, date picker, SSH, report, CLI) + 5-min silent refresh, OSPF up-state = recovery; live on aiom + cloud (2026-12-05) |
