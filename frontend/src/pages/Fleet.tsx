@@ -1,5 +1,5 @@
 import { ReactNode, useCallback, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router";
 import { api, useResource } from "../api/client";
 import type { DeviceCard, FleetPayload, MatrixCell, TimelinePayload } from "../api/types";
 import { DeviceDrawer } from "../components/DeviceDrawer";

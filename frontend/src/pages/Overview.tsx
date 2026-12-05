@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { api, useResource } from "../api/client";
 import type { DayRow, DeviceCard, FleetPayload, RiskRow, TimelinePayload } from "../api/types";
 import { Columns, HBars, LineChart } from "../components/charts/Charts";

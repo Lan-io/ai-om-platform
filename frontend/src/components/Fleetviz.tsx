@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import type { DeviceCard, TimelinePayload } from "../api/types";
 import { TEMP_TONE_VAR, interfaceErrorSum, tempTone } from "../lib/fleet";
 import { alarmText, devNo, num, pct, shortDate, weekday } from "../lib/format";

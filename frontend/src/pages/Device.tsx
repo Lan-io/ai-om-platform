@@ -1,5 +1,5 @@
 import { ReactNode, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, api, useResource } from "../api/client";
 import type { DevicePayload, DeviceTrendPayload, FleetPayload, MetaDetail, RiskRow, TempItem } from "../api/types";
 import { Gauge, LineChart, Ring } from "../components/charts/Charts";

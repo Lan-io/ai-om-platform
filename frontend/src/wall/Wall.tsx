@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router";
 import { api, useResource } from "../api/client";
 import type { FleetPayload, TimelinePayload } from "../api/types";
 import { YexunMark } from "../components/YexunMark";
