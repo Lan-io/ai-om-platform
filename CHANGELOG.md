@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### ops: LAN-172 rollout to aiom and the cloud demo (2026-12-05)
+
+- **aiom**: `git push aiom main` (`1e486ee` → `c1ca6c8`), `rebuild_cockpit_index.py --all-days` (114 days; journal WAL → DELETE, no `-wal`/`-shm` left), `setup_aion_web.ps1` exit 0. Gate page 200 with prod copy, 0 `<script>`; unauthenticated `/api/*` 401; `gate.json` sha256 unchanged; served `index.html` = repo blob. Index read by `aionweb` (Users RX): all 16 devices without a December change show their earlier `last_change`; no empty `standard_status` (item 1 confirmed fixed).
+- **Cloud**: `publish_demo.py --with-app` → batch `20261205-160355`, nginx site updated (4 `error_page` 5xx fallbacks), self-check passed, `gate.json` unchanged, older release and batch removed. 15 of 16 unchanged devices show an earlier `last_change` (the 16th had no change in the 30-day window).
+- **Host checks**: cloud certbot deploy hook is already installed as `reload-nginx.sh` 0755; time zones are UTC+8 without DST on both (cloud `Asia/Shanghai`, aiom China Standard Time) — equivalent to Asia/Taipei, left unchanged.
+- **Ops**: ZeroTier to aiom and gw was down at 15:58 and back at 16:00; no jump host needed.
+
 ### LAN-172 final: auto refresh, OSPF and reporting decisions (2026-12-05)
 
 - **Added** (`frontend/src/api/client.ts`, `state.tsx`): data refresh every 5 minutes while the page is visible, and at once when a page returns to view after 5 minutes; the cache is cleared and mounted resources refetch in place — no loader, last good data kept on failure, a 401 still goes to the gate. /wall without `?date=` follows the new latest day the next morning (19). `frontend/dist` rebuilt.
