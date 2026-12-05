@@ -25,9 +25,9 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
-| LAN-174 | `039c5ca` | #166 | Cockpit `react-router` 7.18.7; `npm audit` 0; `frontend/dist` rebuilt. Not on aiom or the cloud demo yet |
+| LAN-174 | `8d3e208` | #166 | Cockpit `react-router` 7.18.7; `npm audit` 0; `frontend/dist` rebuilt; live on aiom + cloud (2026-12-05) |
 | LAN-111 | — | — | Closed 2026-12-05: aiom tasks use Password logon (no console window); 12 days, 48 stages, one `start` each. gw Interactive snippets unchanged |
-| LAN-173 | `8f442fc` | #163 | `raw/` and `backups/` keep rendered column spaces; `_clean_output` only `rstrip`s each line. Not on aiom yet (ships with LAN-174) |
+| LAN-173 | `8f442fc` | #163 | `raw/` and `backups/` keep rendered column spaces; `_clean_output` only `rstrip`s each line. On aiom since 2026-12-05 (`8d3e208`); check = first nightly batch (owner choice A) |
 | LAN-172 | `c1ca6c8` | #159, #160 | Post-rebuild review fixes (cockpit index, /wall, gate, publish, date picker, SSH, report, CLI) + 5-min silent refresh, OSPF up-state = recovery; live on aiom + cloud (2026-12-05) |
 | docs + test | — | #158 | AGENTS.md rule fixes from the 2026-12-05 audit: aiom deployment text, ntc-templates reason, read-only command whitelist test, cloud demo red lines in Hard Rules |
 | LAN-168 | `1e486ee` | — | 夜巡 round 2 closed: LAN-169 + LAN-170 + LAN-171 live on aiom + cloud; owner logged in on both (2026-12-04) |
@@ -81,7 +81,7 @@ These hold until an explicit owner decision changes them.
 - Never re-collect a past date. Do not backfill 2026-10-15. A historical report is
   rebuilt with `generate_daily_report.py` from data already on disk.
 - Pending owner decision: report-only regeneration for 2026-10-08 (no re-collection).
-- Owner chose A (2026-12-05) for LAN-173 (`6f1ae05`, ships with the next aiom push): the first nightly batch after the push is the check; compare `data/` the next morning. No extra device connections. Do not push during 02:30–04:30.
+- Owner chose A (2026-12-05) for LAN-173 (`6f1ae05`, on aiom since 2026-12-05 20:41): the 2026-12-06 nightly batch is the check; compare `data/` with 12-05 that morning. No extra device connections.
 - dev-14 / dev-15 FAN1 fault is known and reported (no spare parts, 2026-11-01). The daily P1
   `env_fan_fault` stays by design; do not suppress or special-case it.
 - LAN-132 reader tests are synthetic; they do not prove the live dev-05 pager miss is gone.
