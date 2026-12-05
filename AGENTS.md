@@ -23,9 +23,14 @@
   - `deploy/aiom/`：采集 VM（aiom）的日批注册与驾驶舱 443（nginx + 门禁）模板（不含任何密钥或门禁码）
   - `scripts/`：CLI 入口、调度包装、独立工具
   - `tests/`：测试与设备输出 fixtures
-- **默认部署**：单台 Windows 一体（采集 + 文件真源 + 驾驶舱只读索引）。不以独立平台服务器或麒麟 VM 为现行方案。
-  本机驾驶舱 Web 为离线只读工作台（Python stdlib HTTP + `frontend/dist`，无 Node / 无外网 / 无采集 / 无模型）。
-  云端只做脱敏演示（同一前端与服务，数据根换成 `build_demo_dataset.py` 的输出），不是生产部署。
+- **默认部署**：单台 Windows 采集机一体运行（采集 + 文件真源 + 驾驶舱只读索引 + 驾驶舱 Web）。
+  现行生产机是 aiom（Windows Server 2022 虚拟机，唯一采集机；旧机 gw 日批停用、留作回退），见 `docs/ops-migrate-gw-to-vm.md`。
+  不另设独立平台服务器，不以麒麟 VM 为现行方案。
+  驾驶舱 Web 为离线只读工作台（Python stdlib HTTP + `frontend/dist`，无 Node / 无外网 / 无采集 / 无模型）。
+  aiom 上以开机任务常驻：对外只有 nginx 443（TLS + 门禁码），门禁与只读 API 两个 Python 服务只绑 `127.0.0.1`。
+  其它 Windows 本机手动启动只开 `127.0.0.1`，见 `docs/ops-windows-cockpit.md`。
+  云端演示机只做脱敏演示（同一前端与服务，数据根换成 `build_demo_dataset.py` 的输出，同样 nginx 443 + 门禁，
+  由开发机 `publish_demo.py` 发布），不是生产部署，见 `docs/ops-cloud-demo.md`。
 - **数据流**：本机采集 → 本地 `raw/` + `data/` → 日报 / 登记表 → 驾驶舱只读索引。无「向平台推送 API」。
 - **运行时原则**：日常定时巡检、日报、登记表由纯 Python 脚本执行（不调用模型）。模型仅用于开发、迭代脚本和复杂故障分析。
 - **离线与断网约束**：采集机不在办公网时不要采集。补采与异常恢复顺序以 `PROGRESS.md` 及对应日程说明为准。工作约定以本文件为准，不要再建已删除的规则目录。
@@ -44,6 +49,7 @@
 | 日报与风险规则 | `docs/reporting.md` |
 | 设备清单 | `docs/device-inventory.json` |
 | SSH 主机密钥 / legacy | `docs/ops-ssh-hostkeys.md` |
+| 生产机 aiom（采集 + 驾驶舱 443） | `docs/ops-migrate-gw-to-vm.md` |
 | 驾驶舱本机启动 / 云端脱敏演示 | `docs/ops-windows-cockpit.md` / `docs/ops-cloud-demo.md` |
 | 当前活跃任务 | `PROGRESS.md` §1；票据状态以 Linear 为准 |
 
@@ -52,6 +58,9 @@
 ## Hard Rules
 
 - 只使用只读账号，禁止任何写操作（配置修改、save 等）；不得为测试向设备下发配置命令。
+  代码侧护栏是 `tests/test_readonly_commands.py`：采集表、series 命令、探测脚本和 SSH 会话会发出的每条命令，
+  只能是厂商只读动词（Huawei / H3C `display`、DPtech `show`）开头的单行，外加两条会话级分页命令。
+  新增厂商、动词或分页命令，必须先有意识地改这个测试，不得为了让命令通过而放宽它。
 - 设备列表必须从 docs/device-inventory.json 读取，禁止猜测或硬编码。
 - 厂商差异通过 vendor 字段 + 解析策略处理，禁止写死单一厂商逻辑。
 - 所有采集结果必须同时保存：原始输出（raw/）+ 结构化 JSON（data/）。
@@ -64,10 +73,14 @@
   type: ignore[attr-defined]` 并注释原因；禁止留红线，禁止全局关类型检查。细则见 `docs/conventions.md`「访问第三方库内部属性」。
 - **basic profile 已冻结**（见 `docs/profiles.md`），禁止再向 basic 命令表增加告警/堆叠/环境等项。
 - **禁止绕过主机密钥校验**。
+- **云端演示安全红线**（原在 `PROGRESS.md` §3，2026-12-05 移入）：
+  - 云端演示只发布 `build_demo_dataset.py` 的输出（泄漏扫描通过）；绝不发布仓库设备清单、`config/`、SSH 密钥或原始数据。服务仍只绑 `127.0.0.1`，由反向代理对外。
+  - 云端演示始终在 LAN-156 门禁之后；不得直接暴露 `:8766` / `:8767`，不得把门禁码写进文件。
 - **未经用户明确要求不要跑 `--all` 或扩大并发**。
 - **不得新增 pandas、matplotlib、playwright、weasyprint 等依赖**。
 - **不引入 Netmiko**；会话层保持自研 Paramiko 客户端。
-- **不引入 ntc-templates**；basic / standard / deep 解析均自研。三厂商（含 DPtech）输出差异大，该库覆盖不了本机机型。
+- **不引入 ntc-templates**；basic / standard / deep 解析均自研。该库有一部分 Huawei VRP / H3C Comware 模板（如 `display interface brief`），
+  但没有 DPtech 模板，standard 用到的电源、风扇、告警、日志缓冲等命令也没有模板；只用一部分就得维护两套解析，本机机型输出仍要自己核对。
 
 ## Tech Preferences
 
