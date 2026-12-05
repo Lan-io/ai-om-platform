@@ -81,7 +81,7 @@ These hold until an explicit owner decision changes them.
 - Never re-collect a past date. Do not backfill 2026-10-15. A historical report is
   rebuilt with `generate_daily_report.py` from data already on disk.
 - Pending owner decision: report-only regeneration for 2026-10-08 (no re-collection).
-- Pending owner decision: pushing `main` to aiom also ships LAN-173 (`6f1ae05`). A: tonight's batch is the check, compare `data/` the next morning. B: one read-only `--device-id` basic+standard per vendor first. Not during 02:30–04:30.
+- Owner chose A (2026-12-05) for LAN-173 (`6f1ae05`, ships with the next aiom push): the first nightly batch after the push is the check; compare `data/` the next morning. No extra device connections. Do not push during 02:30–04:30.
 - dev-14 / dev-15 FAN1 fault is known and reported (no spare parts, 2026-11-01). The daily P1
   `env_fan_fault` stays by design; do not suppress or special-case it.
 - LAN-132 reader tests are synthetic; they do not prove the live dev-05 pager miss is gone.
