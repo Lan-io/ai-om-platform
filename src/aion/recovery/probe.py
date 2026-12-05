@@ -7,6 +7,7 @@ device, or a DNS name. Targets come only from the operator's config file.
 
 from __future__ import annotations
 
+import math
 import socket
 from dataclasses import dataclass
 from pathlib import Path
@@ -61,7 +62,8 @@ def load_rules(path: Path) -> ProbeRules:
     timeout = raw.get("timeout_seconds", 2)
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
         return ProbeRules(False, (), 2.0, False, source, "timeout_seconds")
-    if timeout <= 0 or timeout > 30:
+    # LAN-172: nan passed both comparisons and later crashed the probe.
+    if not math.isfinite(timeout) or timeout <= 0 or timeout > 30:
         return ProbeRules(False, (), 2.0, False, source, "timeout_seconds")
     targets, error = _targets(raw.get("targets"))
     if error:
@@ -80,7 +82,7 @@ def evaluate(rules: ProbeRules, probe: ProbeFn) -> ProbeResult:
     for target in chosen:
         try:
             ok = probe(target.host, target.port, rules.timeout_seconds)
-        except OSError:
+        except (OSError, ValueError):  # ValueError: e.g. UnicodeError for a label over 63 chars
             ok = False
         if ok:
             return ProbeResult(True, "probe_ok")
@@ -105,7 +107,7 @@ def _targets(raw: Any) -> tuple[tuple[ProbeTarget, ...], str]:
             return (), "target"
         host = item.get("host")
         port = item.get("port")
-        if not isinstance(host, str) or not host.strip():
+        if not isinstance(host, str) or not host.strip() or len(host.strip()) > 253:
             return (), "target_host"
         if isinstance(port, bool) or not isinstance(port, int):
             return (), "target_port"

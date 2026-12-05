@@ -54,7 +54,7 @@ def load_previous_analysis(day: date, root: Path) -> dict[str, Any] | None:
     try:
         with path.open("r", encoding="utf-8") as fh:
             data = json.load(fh)
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError):  # JSONDecodeError and UnicodeDecodeError are ValueErrors
         return None
     if not isinstance(data, dict):
         return None
@@ -117,10 +117,15 @@ def _index_risks(rows: list[Any]) -> dict[RiskKey, dict[str, Any]]:
     return index
 
 
-def _consecutive_days(yesterday_row: dict[str, Any] | None) -> int:
+def _consecutive_days(yesterday_row: dict[str, Any] | None, port_key: str = "") -> int:
     if yesterday_row is None:
         return 1
     raw = yesterday_row.get("consecutive_days")
+    # LAN-172: a grouped port-down row holds several ports; its consecutive_days is
+    # the oldest port's. Use the port's own count when yesterday stored one.
+    per_port = yesterday_row.get("port_consecutive_days")
+    if port_key and isinstance(per_port, dict) and port_key in per_port:
+        raw = per_port[port_key]
     if isinstance(raw, bool) or raw is None:
         return 2
     try:
@@ -234,6 +239,11 @@ def _delta(today: float | None, previous: float | None) -> float | None:
     return round(today - previous, 1)
 
 
+def _as_list(value: Any) -> list[Any]:
+    """Yesterday's file is input, not trusted: a non-list field reads as empty (LAN-172)."""
+    return value if isinstance(value, list) else []
+
+
 def _previous_metrics(previous: dict[str, Any]) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
 
@@ -244,7 +254,7 @@ def _previous_metrics(previous: dict[str, Any]) -> dict[str, dict[str, Any]]:
             out[device_id] = row
         return row
 
-    for row in previous.get("inspected") or []:
+    for row in _as_list(previous.get("inspected")):
         if not isinstance(row, dict):
             continue
         device_id = str(row.get("device_id") or "")
@@ -256,7 +266,7 @@ def _previous_metrics(previous: dict[str, Any]) -> dict[str, dict[str, Any]]:
         if slot["memory"] is None:
             slot["memory"] = as_float(row.get("memory_percent"))
     for source, metric in (("top_cpu", "cpu"), ("top_memory", "memory")):
-        for row in previous.get(source) or []:
+        for row in _as_list(previous.get(source)):
             if not isinstance(row, dict):
                 continue
             device_id = str(row.get("device_id") or "")
@@ -324,7 +334,7 @@ def apply_day_trends(
         analysis["trend"] = empty_trend(yesterday_iso, available=False)
         return analysis
 
-    yesterday_index = _index_risks(list(loaded.get("risks") or []))
+    yesterday_index = _index_risks(_as_list(loaded.get("risks")))
     today_risks = list(analysis.get("risks") or [])
     new_rows: list[dict[str, Any]] = []
     continuing_rows: list[dict[str, Any]] = []
@@ -338,19 +348,24 @@ def apply_day_trends(
             continue
         statuses: list[str] = []
         consecutive_values: list[int] = []
+        per_port_days: dict[str, int] = {}
         for key in keys:
             today_keys.add(key)
             prior_row = yesterday_index.get(key)
             if prior_row is None:
                 statuses.append(STATUS_NEW)
                 consecutive_values.append(1)
+                if key[2]:
+                    per_port_days[key[2]] = 1
                 new_rows.append(
                     _entry(row, status=STATUS_NEW, key=key, consecutive_days=1)
                 )
             else:
-                days = _consecutive_days(prior_row)
+                days = _consecutive_days(prior_row, key[2])
                 statuses.append(STATUS_CONTINUING)
                 consecutive_values.append(days)
+                if key[2]:
+                    per_port_days[key[2]] = days
                 continuing_rows.append(
                     _entry(
                         row,
@@ -359,6 +374,8 @@ def apply_day_trends(
                         consecutive_days=days,
                     )
                 )
+        if per_port_days:
+            row["port_consecutive_days"] = per_port_days
         if STATUS_CONTINUING in statuses:
             row["trend"] = STATUS_CONTINUING
             row["trend_label"] = STATUS_LABELS[STATUS_CONTINUING]

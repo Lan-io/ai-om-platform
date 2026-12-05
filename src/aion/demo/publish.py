@@ -241,8 +241,9 @@ for x in "$REL" "$BATCH" "$FALLBACK"; do if [ -e "$x" ]; then echo "exists=$x"; 
 echo "gate_sha=$(sha256sum "$GATE" | cut -c1-64)"
 # Never take over a pre-existing path in /tmp: mkdir fails if anything is there already.
 mkdir -m 0700 "$UP"
-chown "${SUDO_USER:-root}" "$UP"
+# Report the dir as ours before anything else can fail: only then may cleanup remove it.
 echo "upload_dir=$UP"
+chown "${SUDO_USER:-root}" "$UP"
 """
 
 
@@ -486,8 +487,12 @@ exit $rc
 
 
 def aiom_cleanup_script(stamp: str) -> str:
-    return f"""$out = Join-Path $env:TEMP 'aion-demo-{stamp}'
+    # LAN-172: Remove-Item errors are non-terminating by default, so a locked file left
+    # the exit code at 0. Stop on error and re-check that both paths are gone.
+    return f"""$ErrorActionPreference = 'Stop'
+$out = Join-Path $env:TEMP 'aion-demo-{stamp}'
 foreach ($p in $out, "$out.tgz") {{ if (Test-Path -LiteralPath $p) {{ Remove-Item -LiteralPath $p -Recurse -Force }} }}
+foreach ($p in $out, "$out.tgz") {{ if (Test-Path -LiteralPath $p) {{ "left=$p"; exit 1 }} }}
 "cleaned=$out"
 """
 
@@ -631,6 +636,7 @@ class State:
     prev_data: str = ""
     gate_sha: str = ""
     last_day: str = ""
+    upload_created: bool = False
     log: list[str] = field(default_factory=lambda: [])
 
 
@@ -801,10 +807,13 @@ class Publisher:
     def preflight(self) -> None:
         self.say("[step] cloud: preflight")
         res = self.cloud(script_preflight(self.layout, self.state.stamp), "preflight")
-        if res.rc != 0:
-            raise PublishError(EXIT_REMOTE, "cloud preflight failed")
         kv = parse_kv(res.out)
         st = self.state
+        # LAN-172: the upload dir is ours only once preflight's mkdir reported it. A
+        # pre-existing path in /tmp makes mkdir fail and must never be cleaned up.
+        st.upload_created = bool(first(kv, "upload_dir"))
+        if res.rc != 0:
+            raise PublishError(EXIT_REMOTE, "cloud preflight failed")
         st.app_kind = first(kv, "app_kind")
         st.prev_app = first(kv, "app_target")
         st.prev_data = first(kv, "data_target")
@@ -874,7 +883,10 @@ class Publisher:
             failures.append(f"/api/days dataset.mode is {dataset.get('mode')!r}, not 'demo'")
         if dataset.get("last_day") != st.last_day:
             failures.append(f"/api/days last_day {dataset.get('last_day')!r} != new batch {st.last_day!r}")
-        page = base64.b64decode(first(kv, "gate_page_b64") or "").decode("utf-8", errors="replace")
+        try:
+            page = base64.b64decode(first(kv, "gate_page_b64") or "").decode("utf-8", errors="replace")
+        except ValueError:
+            page = ""
         for marker in DEMO_GATE_MARKERS:
             if marker not in page:
                 failures.append(f"gate page lacks {marker!r}")
@@ -955,28 +967,34 @@ class Publisher:
         except PublishError as exc:
             self.say(f"[error] {exc}")
             return exc.code
+        except Exception as exc:  # noqa: BLE001 - any other failure is a remote-step failure
+            self.say(f"[error] {type(exc).__name__}: {exc}")
+            return EXIT_REMOTE
 
     def _run_live(self) -> int:
         work = self.workdir or Path(tempfile.mkdtemp(prefix="aion-publish-"))
-        uploaded = False
         try:
             data_tgz = self.build_on_aiom(work)
             self.verify_local(data_tgz, work)
             app_tgz = self.package_app(work) if self.opts.with_app else None
-            uploaded = True  # preflight creates the upload dir
             self.preflight()
             self.upload_and_stage(data_tgz, app_tgz)
             try:
                 self.switch()
                 self.selfcheck()
-            except PublishError:
-                self.rollback()
+            except BaseException:
+                # LAN-172: Ctrl-C or any unexpected error after the switch must also roll
+                # back; only PublishError did before, leaving the links switched.
+                try:
+                    self.rollback()
+                except Exception as exc:  # noqa: BLE001 - keep the original error
+                    self.say(f"[error] rollback raised {type(exc).__name__}: {exc}")
                 raise
             self.prune()
             self.say(f"[ok] published {self.state.stamp} (last_day {self.state.last_day})")
             return EXIT_OK
         finally:
-            if uploaded:
+            if self.state.upload_created:
                 self.cloud(script_cleanup_upload(self.layout, self.state.stamp), "upload cleanup")
             if self.workdir is None:
                 shutil.rmtree(work, ignore_errors=True)

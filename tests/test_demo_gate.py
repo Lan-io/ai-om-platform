@@ -6,6 +6,7 @@ import http.client
 import io
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import threading
@@ -87,6 +88,10 @@ class TestSecrets(unittest.TestCase):
         exp, nonce, sig = token.split(".")
         self.assertFalse(session_valid(f"{int(exp) + 9999}.{nonce}.{sig}", b"s" * 32, 1000.0))
         self.assertFalse(session_valid("x.y", b"s" * 32, 1000.0))
+        # LAN-172: malformed tokens are rejected, never raised.
+        self.assertFalse(session_valid(f"{exp}.{nonce}.\u00e9", b"s" * 32, 1000.0))
+        self.assertFalse(session_valid(f"\u00b2.{nonce}.{sig}", b"s" * 32, 1000.0))
+        self.assertFalse(session_valid(f"{exp}.\u00e9.{sig}", b"s" * 32, 1000.0))
 
     def test_read_cookie(self) -> None:
         self.assertEqual(read_cookie(f"a=1; {COOKIE_NAME}=tok; b=2"), "tok")
@@ -251,6 +256,13 @@ class TestHttp(GateCase):
         self.assertEqual(self._req("GET", "/api/days")[0], 404)
         self.assertEqual(GateState.load(self.state).fails, {})
 
+    def test_malformed_requests_get_an_answer(self) -> None:
+        """LAN-172: a non-ASCII cookie and a 5-field form used to drop the connection (nginx 502)."""
+        self.assertEqual(self._req("GET", "/_gate/auth", headers={"Cookie": "aion_gate=1.a.\u00e9"})[0], 401)
+        self.assertEqual(self._req("GET", "/_gate/", headers={"Cookie": "aion_gate=1.a.\u00e9"})[0], 200)
+        self.assertEqual(self._req("POST", "/_gate/login", "a=1&b=2&c=3&d=4&code=x")[0], 400)
+        self.assertEqual(GateState.load(self.state).fails, {})
+
     def test_logout_clears_cookie(self) -> None:
         status, headers, _ = self._req("POST", "/_gate/logout", "")
         self.assertEqual(status, 303)
@@ -382,6 +394,33 @@ class TestGateModesAndTemplates(_GatePageCase):
         ps1 = (_ROOT / "deploy" / "aiom" / "setup_aion_web.ps1").read_text(encoding="utf-8")
         gate_line = next((line for line in ps1.splitlines() if "AION-web-gate" in line and "demo_gate.py" in line), "")
         self.assertIn("--mode prod", gate_line)
+
+    def test_nginx_templates_route_upstream_errors_to_fail_closed_pages(self) -> None:
+        """LAN-172: the cloud template lacked the aiom 5xx fallback, so a dead gate showed nginx's default page."""
+        for path in (
+            _ROOT / "deploy" / "aiom" / "nginx-aion-aiom.conf",
+            _ROOT / "deploy" / "cloud-demo" / "nginx-aion-demo.conf",
+        ):
+            raw = path.read_text(encoding="utf-8")
+            active = "\n".join(line.split("#", 1)[0] for line in raw.splitlines())
+            self.assertRegex(active, r"location\s+@gate_down\s*\{", msg=path.name)
+            self.assertRegex(active, r"location\s+@down_json\s*\{", msg=path.name)
+            for loc, target in (("location = /_gate/ ", "@gate_down"), ("location ^~ /api/ ", "@down_json"),
+                                ("location ^~ /export/ ", "@down_json"), ("location / ", "@gate_down")):
+                # The proxied block (the port-80 server also has a redirect-only "location /").
+                blocks = [m.group(1) for m in re.finditer(re.escape(loc) + r"\{(.*?)\n\s*\}[ \t]*\n", active, re.S)]
+                block = next((b for b in blocks if "proxy_pass" in b), "")
+                self.assertRegex(block, r"error_page [0-9 ]*50[23][0-9 ]*= " + target + ";", msg=f"{path.name}: {loc}")
+
+    def test_certbot_deploy_hook_is_executable_in_git(self) -> None:
+        """LAN-172: certbot skips a deploy hook without the executable bit."""
+        out = subprocess.run(
+            ["git", "ls-files", "-s", "deploy/cloud-demo/certbot-reload-nginx.sh"],
+            cwd=_ROOT, capture_output=True, text=True, check=False,
+        ).stdout
+        if not out:
+            self.skipTest("not a git checkout")
+        self.assertTrue(out.startswith("100755"), out)
 
     def test_nginx_templates_set_gate_header_and_single_csp(self) -> None:
         templates = (

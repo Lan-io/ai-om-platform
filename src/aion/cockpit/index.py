@@ -699,6 +699,23 @@ def rebuild_index(
             target = day or date.today()
             days = [target]
             rebuild_day(conn, target, root=root, rebuilt_at=stamp)
+        _settle_journal_for_readers(conn)
         return RebuildResult(index_path=path, days=tuple(days))
     finally:
         conn.close()
+
+
+def _settle_journal_for_readers(conn: sqlite3.Connection) -> None:
+    """Leave the finished index in rollback-journal (DELETE) mode (LAN-172).
+
+    Writers use WAL while rebuilding, but a WAL database cannot be opened with
+    ``?mode=ro`` from a directory the reader cannot write (the cloud demo runs
+    under ``ProtectSystem=strict``; ``aionweb`` on aiom only reads ``data/``):
+    SQLite has to create ``-shm``. A DELETE-mode file needs only a shared lock.
+    If a reader holds the file and the switch stays busy, keep WAL: readers then
+    fall back to JSON as before, and the next rebuild tries again.
+    """
+    try:
+        conn.execute("PRAGMA journal_mode=DELETE;").fetchone()
+    except sqlite3.OperationalError:
+        pass

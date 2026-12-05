@@ -38,7 +38,9 @@ export default function Backups() {
   );
 
   const res = useResource<BackupsPayload>(api.backups(month));
-  const data = res.data;
+  // LAN-172: useResource keeps the previous payload while the next month loads;
+  // do not draw last month's grid under this month's header.
+  const data = res.data && res.data.month === month ? res.data : null;
   const demo = (data?.dataset.mode ?? deck.dataset.mode) === "demo";
   const devices = useMemo(
     () => (data ? (changedOnly ? data.devices.filter((d) => d.month_changes > 0) : data.devices) : []),

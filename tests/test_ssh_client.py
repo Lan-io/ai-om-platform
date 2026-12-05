@@ -293,6 +293,30 @@ class TestHostKeyVerification(unittest.TestCase):
             host_key_fingerprint(reloaded[key.get_name()]),
         )
 
+    def test_tofu_append_after_line_without_newline_keeps_file_loadable(self) -> None:
+        """LAN-172: a hand-edited file ending without a newline was glued to the new entry."""
+        path = self._tmp_known_hosts()
+        old = paramiko.RSAKey.generate(2048)
+        new = paramiko.ECDSAKey.generate()
+        path.write_text(f"192.0.2.20 ssh-rsa {old.get_base64()}", encoding="utf-8")
+        self.assertEqual(verify_host_key(host="192.0.2.21", port=22, remote_key=new, known_hosts_path=path), "tofu")
+        self.assertEqual(verify_host_key(host="192.0.2.20", port=22, remote_key=old, known_hosts_path=path), "match")
+        self.assertEqual(verify_host_key(host="192.0.2.21", port=22, remote_key=new, known_hosts_path=path), "match")
+        self.assertEqual(len(path.read_text(encoding="utf-8").splitlines()), 2)
+
+    def test_unparseable_known_hosts_names_the_line_and_is_not_retried(self) -> None:
+        path = self._tmp_known_hosts()
+        key = paramiko.RSAKey.generate(2048)
+        path.write_text(
+            f"# comment\n192.0.2.30 ssh-rsa {key.get_base64()}192.0.2.31 ssh-rsa {key.get_base64()}\n",
+            encoding="utf-8",
+        )
+        with self.assertRaises(SSHError) as ctx:
+            verify_host_key(host="192.0.2.30", port=22, remote_key=key, known_hosts_path=path)
+        self.assertNotIsInstance(ctx.exception, HostKeyMismatchError)
+        self.assertIn("line 2", str(ctx.exception))
+        self.assertFalse(_is_retryable_connect_error(ctx.exception))
+
     def test_mismatch_is_not_retried_by_connect(self) -> None:
         client = SSHClient(
             "192.0.2.8",

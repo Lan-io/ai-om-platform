@@ -179,7 +179,12 @@ export function canNavigateMonth(
   const targetMonth = (total % 12) + 1;
   const targetYm = formatYm(targetYear, targetMonth);
   const todayYm = formatYm(today.year, today.month);
-  return targetYm >= index.earliestYm && targetYm <= todayYm;
+  if (targetYm >= index.earliestYm && targetYm <= todayYm) return true;
+  // LAN-172: a view outside the range (an old ?date= link) may always step back toward it.
+  const currentYm = formatYm(year, month);
+  if (currentYm < index.earliestYm) return deltaMonths > 0;
+  if (currentYm > todayYm) return deltaMonths < 0;
+  return false;
 }
 
 export function canNavigateYear(
@@ -192,7 +197,10 @@ export function canNavigateYear(
   const today = parseYmd(todayYmd);
   if (!today) return false;
   const targetYear = year + deltaYears;
-  return targetYear >= index.earliestYear && targetYear <= today.year;
+  if (targetYear >= index.earliestYear && targetYear <= today.year) return true;
+  if (year < index.earliestYear) return deltaYears > 0;
+  if (year > today.year) return deltaYears < 0;
+  return false;
 }
 
 export function yearPageStart(year: number): number {

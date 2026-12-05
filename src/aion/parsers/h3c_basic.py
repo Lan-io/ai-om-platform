@@ -340,7 +340,13 @@ def _parse_memory(text: str) -> dict[str, Any]:
                 result["used"] = m.group(2)
                 result["free"] = m.group(3)
                 last_pct = float(m.group(4))
-                if "freeratio" in text.lower() or last_pct > 50:
+                total, used = int(m.group(1)), int(m.group(2))
+                if total > 0:
+                    # LAN-172: the row states Total and Used; derive the percentage
+                    # from them instead of guessing whether the last column is a
+                    # free or a used ratio ("> 50 means free" inverted a busy box).
+                    result["memory_using_percent"] = round(used * 100.0 / total, 2)
+                elif "freeratio" in text.lower():
                     result["memory_using_percent"] = round(100.0 - last_pct, 2)
                 else:
                     result["memory_using_percent"] = last_pct

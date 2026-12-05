@@ -23,6 +23,7 @@ from typing import Any
 
 from aion.analysis.backup_continuity import STATUS_CHANGED, status_label
 from aion.analysis.load_day import as_float, as_int
+from aion.config import PROJECT_ROOT
 from aion.inventory import load_inventory
 from aion.thresholds import Thresholds, get_thresholds
 from aion.paths import (
@@ -393,7 +394,8 @@ def _fallback_risks(
     from aion.analysis import DayLoadError, analyze_day, load_day
 
     try:
-        snapshot = load_day(day, root=root)
+        # LAN-172: a split data root has no docs/; fall back to the program inventory.
+        snapshot = load_day(day, root=root, program_root=PROJECT_ROOT)
         payload = analyze_day(snapshot, thresholds=thresholds)
     except DayLoadError:
         return None

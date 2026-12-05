@@ -104,7 +104,11 @@ export function DatePicker({
   const dayCellRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const monthCellRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
   const yearCellRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
-  const pendingFocusRef = useRef(false);
+  // LAN-172: a state tick, not a ref flag. The open effect resets the view with
+  // setState; a ref flag was consumed by the stale render (old month's cells) and
+  // the re-render then had nothing to focus, so focus fell to <body>.
+  const [focusTick, setFocusTick] = useState(0);
+  const requestFocus = useCallback(() => setFocusTick((t) => t + 1), []);
 
   const closeAndRestoreFocus = useCallback(
     (restoreFocus: boolean) => {
@@ -129,15 +133,14 @@ export function DatePicker({
       setFocusedYear(targetYear);
       setPageStart(yearPageStart(targetYear));
       setFocusedYmd(initialFocusDate(targetYear, targetMonth, value, index));
-      pendingFocusRef.current = true;
+      requestFocus();
     }
     prevOpenRef.current = isOpen;
   }, [isOpen, mode, parsedValue, todayParsed, value, index]);
 
   // Move focus into the active grid when opened or when switching grid views / keyboard stepping.
   useEffect(() => {
-    if (!isOpen || !pendingFocusRef.current) return;
-    pendingFocusRef.current = false;
+    if (!isOpen || focusTick === 0) return;
     const raf = window.requestAnimationFrame(() => {
       if (view === "day") {
         dayCellRefs.current.get(focusedYmd)?.focus();
@@ -148,7 +151,9 @@ export function DatePicker({
       }
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [isOpen, view, viewYear, viewMonth, focusedYmd, focusedMonth, focusedYear, pageStart]);
+    // Only a focus request moves focus; reading the latest state from this render is intended.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusTick]);
 
   // Close on click outside (both desktop popover and mobile bottom-sheet backdrop).
   useEffect(() => {
@@ -159,8 +164,21 @@ export function DatePicker({
       if (popRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
       setOpen(false);
     };
+    // LAN-172: Esc must close a picker the Shell does not own (the 05 配置备份
+    // month picker) even when focus is not inside the popover. Shell-owned
+    // pickers are closed by Shell's capture handler, which stops propagation.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const target = e.target as Node | null;
+      if (target && popRef.current?.contains(target)) return;
+      setOpen(false);
+    };
     window.addEventListener("pointerdown", onPointerDown);
-    return () => window.removeEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [isOpen, setOpen]);
 
   // Keep desktop popover inside viewport edges (critical at 901-1280px).
@@ -249,7 +267,7 @@ export function DatePicker({
     setViewMonth(monthNum);
     setFocusedYmd(initialFocusDate(viewYear, monthNum, value, index));
     setView("day");
-    pendingFocusRef.current = true;
+    requestFocus();
   };
 
   const handleYearActivate = (yearNum: number) => {
@@ -258,7 +276,7 @@ export function DatePicker({
       setViewYear(yearNum);
       setFocusedMonth(viewMonth);
       setView("month");
-      pendingFocusRef.current = true;
+      requestFocus();
       return;
     }
     const refDay = parseYmd(focusedYmd)?.day ?? parsedValue?.day ?? 1;
@@ -267,7 +285,7 @@ export function DatePicker({
     setViewMonth(resolved.month);
     setFocusedYmd(initialFocusDate(resolved.year, resolved.month, value, index));
     setView("day");
-    pendingFocusRef.current = true;
+    requestFocus();
   };
 
   const navigateMonthBy = (delta: number) => {
@@ -314,18 +332,18 @@ export function DatePicker({
           setViewYear(p.year);
           setViewMonth(p.month);
           setFocusedYmd(nextYmd);
-          if (inGrid) pendingFocusRef.current = true;
+          if (inGrid) requestFocus();
         }
       } else if (view === "month") {
         if (canNavigateYear(viewYear, delta, index, todayYmd)) {
           setViewYear(viewYear + delta);
-          if (inGrid) pendingFocusRef.current = true;
+          if (inGrid) requestFocus();
         }
       } else {
         if (canNavigateYearPage(pageStart, delta, index, todayYmd)) {
           setPageStart(pageStart + delta * 12);
           setFocusedYear((prev) => prev + delta * 12);
-          if (inGrid) pendingFocusRef.current = true;
+          if (inGrid) requestFocus();
         }
       }
       return;
@@ -348,7 +366,7 @@ export function DatePicker({
           setViewYear(p.year);
           setViewMonth(p.month);
           setFocusedYmd(nextYmd);
-          pendingFocusRef.current = true;
+          requestFocus();
         }
         return;
       }
@@ -372,7 +390,7 @@ export function DatePicker({
         e.preventDefault();
         const next = Math.min(12, Math.max(1, focusedMonth + deltaMap[e.key]));
         setFocusedMonth(next);
-        pendingFocusRef.current = true;
+        requestFocus();
         return;
       }
       if (e.key === "Enter" || e.key === " ") {
@@ -405,7 +423,7 @@ export function DatePicker({
       } else {
         setFocusedYear(candidate);
       }
-      pendingFocusRef.current = true;
+      requestFocus();
       return;
     }
     if (e.key === "Enter" || e.key === " ") {
@@ -490,7 +508,7 @@ export function DatePicker({
                           setFocusedYear(viewYear);
                           setPageStart(yearPageStart(viewYear));
                           setView("year");
-                          pendingFocusRef.current = true;
+                          requestFocus();
                         }}
                       >
                         <span className="num">{viewYear}</span> 年
@@ -503,7 +521,7 @@ export function DatePicker({
                           onClick={() => {
                             setFocusedMonth(viewMonth);
                             setView("month");
-                            pendingFocusRef.current = true;
+                            requestFocus();
                           }}
                         >
                           <span className="num">{viewMonth}</span> 月

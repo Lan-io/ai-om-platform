@@ -112,9 +112,11 @@ _MORE_RE = re.compile(
     re.IGNORECASE,
 )
 # Typical VRP/Comware prompts: <hostname>  [hostname]  hostname#  hostname>
+# LAN-172: no re.MULTILINE. "$" must anchor to the end of the tail; with MULTILINE a
+# "[...]" or "<...>" line in the middle of the output counted as the prompt, and run()
+# returned early with truncated output recorded as success.
 _PROMPT_RE = re.compile(
     r"(?:^|\n)\s*(?:<[^>\r\n]+>|\[[^\]\r\n]+\])\s*$",
-    re.MULTILINE,
 )
 # Tail window for an active paging marker after the screen is rendered.
 # Full-buffer regex on large configs is O(n²) per recv loop. Prompt detection
@@ -236,6 +238,14 @@ def verify_host_key(
             hosts.load(str(path))
         except OSError as exc:
             raise SSHError(f"Unable to read known_hosts {path}: {exc}") from exc
+        except Exception as exc:
+            # LAN-172: paramiko's InvalidHostKey (a bad line, a @marker line, two keys
+            # joined on one line) is not an OSError and escaped as a raw traceback.
+            # Name the line so the operator can fix the file; never retried.
+            raise SSHError(
+                f"Unable to read known_hosts {path}: line {_bad_known_hosts_line(path)} "
+                f"cannot be parsed ({type(exc).__name__}). Fix or delete that line."
+            ) from exc
 
     found = None
     for name in known_hosts_lookup_names(host, port):
@@ -277,16 +287,50 @@ def verify_host_key(
     return "tofu"
 
 
+def _bad_known_hosts_line(path: Path) -> str:
+    """Return the 1-based number of the first line paramiko cannot parse, or ``?``."""
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return "?"
+    for lineno, raw in enumerate(lines, start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        try:
+            HostKeyEntry.from_line(line, lineno)
+        except Exception:
+            return str(lineno)
+    return "?"
+
+
+def _ends_without_newline(path: Path) -> bool:
+    try:
+        with path.open("rb") as fh:
+            fh.seek(0, 2)
+            if fh.tell() == 0:
+                return False
+            fh.seek(-1, 2)
+            return fh.read(1) != b"\n"
+    except FileNotFoundError:
+        return False
+
+
 def _tofu_append_known_hosts(path: Path, hostname: str, key: paramiko.PKey) -> None:
-    """Append one OpenSSH known_hosts line. Does not rewrite the rest of the file."""
+    """Append one OpenSSH known_hosts line. Does not rewrite the rest of the file.
+
+    LAN-172: a hand-edited file may end without a newline; start the new entry on a
+    fresh line, or it is glued to the last key and the file no longer loads.
+    """
     entry = HostKeyEntry([hostname], key)
     line = entry.to_line()
     if not line:
         raise SSHError(f"Unable to format known_hosts line for {hostname}")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
+        prefix = "\n" if _ends_without_newline(path) else ""
         with path.open("a", encoding="utf-8", newline="\n") as fh:
-            fh.write(line)
+            fh.write(prefix + line)
     except OSError as exc:
         raise SSHError(
             f"TOFU accepted key for {hostname} but failed to persist "
@@ -424,6 +468,10 @@ class SSHClient:
         self._client: paramiko.SSHClient | None = None
         self._channel: paramiko.Channel | None = None
         self._recv_buffer = ""
+        # LAN-172: set when a command idle-times out. The device may still finish
+        # that command later; the next run() first waits for its prompt so the late
+        # output is not written into the next command's raw file.
+        self._resync_needed = False
         # Incremental UTF-8 so a multi-byte glyph split across TCP recvs is not
         # independently decoded (errors=replace would permanently insert U+FFFD).
         self._decoder: codecs.IncrementalDecoder | None = None
@@ -649,6 +697,17 @@ class SSHClient:
 
         cmd_timeout = self.command_timeout if timeout is None else timeout
 
+        if self._resync_needed:
+            self._resync_needed = False
+            try:
+                self._read_until_prompt(timeout=cmd_timeout)
+            except SSHError as exc:
+                raise SSHError(
+                    f"Session on {self.host} is still busy with the previous timed-out "
+                    f"command; not sending {command.strip()!r} so its output is not "
+                    f"misattributed ({exc})"
+                ) from exc
+
         # Discard residual bytes so they are not prepended to this command.
         self._drain_channel(quiet_ms=50)
 
@@ -734,6 +793,7 @@ class SSHClient:
 
         def _check_idle() -> None:
             if time.time() - last_data_at > timeout:
+                self._resync_needed = True
                 raise SSHError(
                     f"Command idle-timed out after {timeout}s without data "
                     f"(host={self.host}, buffered={len(collected)} bytes)",
@@ -802,6 +862,15 @@ class SSHClient:
                 continue
 
             at_prompt = _prompt_from_parts(screen.last_nonempty_line(), tail)
+            # LAN-172: after the peer closes, recv_ready() stays False, so the
+            # drain loop above never saw the empty recv and the read waited out
+            # the full idle timeout. Report the close at once.
+            if not channel.recv_ready() and (channel.closed or getattr(channel, "eof_received", False)):
+                if at_prompt:
+                    return collected
+                raise SSHError(
+                    f"SSH channel closed unexpectedly on {self.host}", partial=collected
+                )
             if at_prompt and not channel.recv_ready():
                 if time.time() - last_data_at >= 0.15:
                     return collected

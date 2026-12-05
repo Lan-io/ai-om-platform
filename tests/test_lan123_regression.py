@@ -95,6 +95,33 @@ class TestSqliteReadOnlyAndConcurrency(unittest.TestCase):
             finally:
                 ro.close()
 
+    @unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+                     "POSIX directory permissions; root ignores them")
+    def test_rebuilt_index_opens_readonly_from_unwritable_directory(self) -> None:
+        """LAN-172: a rebuilt index must open with ?mode=ro when the reader cannot write its directory."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_json(root / "docs" / "device-inventory.json", _inventory())
+            _normal_day(root, "2026-09-15")
+            result = rebuild_index(root, all_days=True)
+            index_dir = result.index_path.parent
+            self.assertEqual(
+                sorted(p.name for p in index_dir.iterdir() if p.name.startswith(result.index_path.name)),
+                [result.index_path.name],
+            )
+            os.chmod(index_dir, 0o555)
+            try:
+                ro = open_index_readonly(result.index_path)
+                self.assertIsNotNone(ro)
+                assert ro is not None
+                try:
+                    self.assertEqual(ro.execute("PRAGMA journal_mode;").fetchone()[0].lower(), "delete")
+                    self.assertIsNotNone(ro.execute("SELECT day FROM day_index").fetchone())
+                finally:
+                    ro.close()
+            finally:
+                os.chmod(index_dir, 0o755)
+
     def test_readonly_connection_does_not_modify_journal_mode(self) -> None:
         """open_index_readonly must not attempt to execute PRAGMA journal_mode=WAL."""
         with tempfile.TemporaryDirectory() as tmp:

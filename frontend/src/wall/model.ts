@@ -204,12 +204,14 @@ export function buildOverviewModel(
     healthyDevices,
     needsAttentionCount,
     shortNames,
+    collectFailedCount,
   );
 
   // Nightly chain via shared chain.ts; success ratio calculated here.
   const chain = nightlyChain(fleet, dayRow);
   const ratioOf = (r: FleetPayload["runs"]["basic"]) =>
-    r ? `${r.succeeded_count ?? 0}/${r.attempted_count ?? r.eligible_count ?? 0}` : "";
+    // LAN-172: succeeded / eligible, the same basis as lib/chain.ts and the other pages.
+    r ? `${r.succeeded_count ?? 0}/${r.eligible_count ?? r.attempted_count ?? 0}` : "";
 
   const steps: OverviewStep[] = chain.map((stage, idx) => {
     const done =
@@ -264,7 +266,16 @@ function buildVerdict(
   healthyDevices: number,
   needsAttentionCount: number,
   shortNames: Map<string, string>,
+  collectFailedCount = 0,
 ): VerdictSegment[] {
+  // LAN-172: zero inspected devices is a failed night, not a healthy one.
+  if (inspectedCount === 0) {
+    return [
+      collectFailedCount > 0
+        ? { text: `${collectFailedCount} 台采集失败，今晚没有完成巡检的设备。`, color: SEV_COLOR.P1 }
+        : { text: "今晚没有完成巡检的设备。" },
+    ];
+  }
   if (needsAttentionCount === 0) {
     return [{ text: `${inspectedCount} 台全部健康。` }];
   }
@@ -580,6 +591,16 @@ export interface EvidenceMetric {
   label: string;
 }
 
+/**
+ * Same rule as ``load_day._env_fault_ids``: a fault word in the state and not an
+ * empty slot. Absent / NotSupply / "-" are not evidence of a fault (LAN-172).
+ */
+function isFaultState(state: string): boolean {
+  const s = state.trim().toLowerCase();
+  if (!s || s.includes("absent")) return false;
+  return ["fault", "fail", "abnormal", "error"].some((tok) => s.includes(tok));
+}
+
 export function extractRiskEvidence(risk: RiskRow, card: DeviceCard | undefined): EvidenceMetric[] {
   if (!card) return [];
   const code = (risk.code ?? "").toLowerCase();
@@ -594,11 +615,13 @@ export function extractRiskEvidence(risk: RiskRow, card: DeviceCard | undefined)
 
   if (code === "env_power_fault" || code === "alarm_power_fault" || code === "alarm_power_absent") {
     const out: EvidenceMetric[] = [];
-    if (card.power && typeof card.power.supplying === "number" && typeof card.power.count === "number") {
-      out.push({ value: `${card.power.supplying} / ${card.power.count}`, label: "电源在供电" });
+    // LAN-172: empty slots are not missing supplies; divide by modules present.
+    const powerBase = typeof card.power?.present === "number" ? card.power.present : card.power?.count;
+    if (card.power && typeof card.power.supplying === "number" && typeof powerBase === "number") {
+      out.push({ value: `${card.power.supplying} / ${powerBase}`, label: "电源在供电" });
     }
     const badState = Object.entries(card.power?.states ?? {}).find(
-      ([state]) => !/^(normal|ok|supply|on|—)$/i.test(state.trim()),
+      ([state]) => isFaultState(state) || (code === "alarm_power_absent" && /absent/i.test(state)),
     );
     if (badState) {
       out.push({ value: `${badState[0]} × ${badState[1]}`, label: "异常电源状态" });
@@ -611,9 +634,7 @@ export function extractRiskEvidence(risk: RiskRow, card: DeviceCard | undefined)
     if (card.fans && typeof card.fans.present === "number" && typeof card.fans.count === "number") {
       out.push({ value: `${card.fans.present} / ${card.fans.count}`, label: "风扇在位" });
     }
-    const badState = Object.entries(card.fans?.states ?? {}).find(
-      ([state]) => !/^(normal|ok|auto|—)$/i.test(state.trim()),
-    );
+    const badState = Object.entries(card.fans?.states ?? {}).find(([state]) => isFaultState(state));
     if (badState) {
       out.push({ value: `${badState[0]} × ${badState[1]}`, label: "异常风扇状态" });
     }
@@ -756,7 +777,7 @@ export function buildDeliverySteps(fleet: FleetPayload, dayRow: DayRow | undefin
   const standard = fleet.runs?.standard ?? null;
   const inspected = fleet.analysis?.inspected_count ?? fleet.day.counts.inspected ?? fleet.devices.length;
   const ratio = (r: FleetPayload["runs"]["basic"], fallbackCount: number) =>
-    r ? `${r.succeeded_count ?? 0}/${r.attempted_count ?? r.eligible_count ?? fallbackCount}` : `${fallbackCount} 台设备`;
+    r ? `${r.succeeded_count ?? 0}/${r.eligible_count ?? r.attempted_count ?? fallbackCount}` : `${fallbackCount} 台设备`;
 
   return chain.map((stage, idx) => {
     const done =

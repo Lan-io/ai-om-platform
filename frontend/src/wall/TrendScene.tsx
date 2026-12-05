@@ -219,7 +219,7 @@ export function TrendScene({
                   fontSize="24"
                   fill="#92918a"
                 >
-                  无简报
+                  {p.hasAnalysis ? "无数据" : "无简报"}
                 </text>
               ) : (
                 <circle

@@ -193,10 +193,12 @@ def issue_session(secret: bytes, now: float, ttl: int) -> str:
 
 def session_valid(token: str, secret: bytes, now: float) -> bool:
     parts = token.split(".")
-    if len(parts) != 3 or not parts[0].isdigit():
+    # LAN-172: isascii() too. "²".isdigit() is True but int() rejects it, and
+    # compare_digest raises TypeError on a non-ASCII str: both dropped the request.
+    if len(parts) != 3 or not token.isascii() or not parts[0].isdigit():
         return False
     body = f"{parts[0]}.{parts[1]}"
-    want = hmac.new(secret, body.encode("ascii", errors="replace"), hashlib.sha256).hexdigest()
+    want = hmac.new(secret, body.encode("ascii"), hashlib.sha256).hexdigest()
     return hmac.compare_digest(want, parts[2]) and int(parts[0]) > now
 
 
@@ -690,7 +692,11 @@ def make_handler(
             if not 0 < length <= MAX_BODY_BYTES or ctype != "application/x-www-form-urlencoded":
                 self._send(400, render_page(gate.policy, "invalid", mode=mode, now=self._now()))
                 return
-            form = parse_qs(self.rfile.read(length).decode("utf-8", errors="replace"), max_num_fields=4)
+            try:
+                form = parse_qs(self.rfile.read(length).decode("utf-8", errors="replace"), max_num_fields=4)
+            except ValueError:  # LAN-172: more than 4 fields; answer instead of dropping the request
+                self._send(400, render_page(gate.policy, "invalid", mode=mode, now=self._now()))
+                return
             code = (form.get("code") or [""])[0].strip()
             result = gate.login(_client_ip(self), code)
             if result.status == "ok" and result.token:

@@ -17,11 +17,15 @@ _HEADER = re.compile(
     re.IGNORECASE,
 )
 _HW_TRIPLET = re.compile(
-    r"/(hw[A-Za-z0-9]+)/(Critical|Major|Warning|Info)/",
+    r"/(hw[A-Za-z0-9]+)/(Critical|Major|Minor|Warning|Info)/",
     re.IGNORECASE,
 )
+# LAN-172: H3C EMERGENCY / ALERT and Huawei Minor were not level words, so the level
+# fell through to whatever word the description held. The added words are matched
+# case-sensitively (table column spelling) so prose such as "temperature alert" does
+# not become a level.
 _LEVEL_WORD = re.compile(
-    r"\b(CRITICAL|FATAL|ERROR|MAJOR|WARNING|WARN|INFO)\b",
+    r"\b(CRITICAL|FATAL|ERROR|MAJOR|WARNING|WARN|INFO|(?-i:EMERGENCY|ALERT|MINOR|Minor))\b",
     re.IGNORECASE,
 )
 _ENTITY = re.compile(
@@ -38,7 +42,7 @@ _HUMAN = re.compile(
     re.IGNORECASE,
 )
 _H3C_TAIL = re.compile(
-    r"\b(?:INFO|ERROR|WARNING|WARN|MAJOR|CRITICAL)\b\s+(.*\S)",
+    r"\b(?:INFO|ERROR|WARNING|WARN|MAJOR|CRITICAL|(?-i:EMERGENCY|ALERT|MINOR|Minor))\b\s+(.*\S)",
     re.IGNORECASE,
 )
 _IF_LOG = re.compile(
@@ -162,11 +166,17 @@ _KIND_SCORE: dict[str, tuple[str, int]] = {
     "power_absent": ("P3", 1),
 }
 
+# LAN-172: syslog EMERGENCY / ALERT rank above CRITICAL and score as CRITICAL; Huawei
+# Minor sits below Major and scores with Warning ("其它 Warning/INFO",
+# docs/reporting.md). No new P levels or deductions.
 _LEVEL_SCORE: dict[str, tuple[str, int]] = {
+    "EMERGENCY": ("P1", 6),
+    "ALERT": ("P1", 6),
     "CRITICAL": ("P1", 6),
     "FATAL": ("P1", 6),
     "ERROR": ("P1", 6),
     "MAJOR": ("P2", 3),
+    "MINOR": ("P3", 1),
     "WARNING": ("P3", 1),
     "INFO": ("P3", 1),
     "UNKNOWN": ("P3", 1),
@@ -414,14 +424,31 @@ def filter_planned_findings(
     return kept
 
 
+# Leading log timestamp up to the seconds field (Huawei "Aug 14 2026 16:08:18",
+# H3C "%Aug 14 16:08:18", DPtech "| 2026-08-14 22:32:39").
+_EVENT_TS = re.compile(r"^(.{0,40}?\d{1,2}:\d{2}:\d{2})")
+
+
+def _port_event_key(item: AlarmFinding, index: int) -> str:
+    """One Down event per port per second (LAN-172).
+
+    Huawei writes IF_STATE and PORTDOWNINFO for the same Down in the same second;
+    DPtech writes the state line and a link-state line. Counting lines doubled
+    「当日 N 次」. A line without a timestamp stays its own event.
+    """
+    m = _EVENT_TS.match(item.raw or "")
+    return m.group(1) if m else f"#line{index}"
+
+
 def collapse_port_repeats(findings: list[AlarmFinding]) -> list[AlarmFinding]:
     """Same kind + same port → one row, one deduction; mark 当日 N 次 up/down."""
-    counts: dict[tuple[str, str], int] = {}
-    for item in findings:
+    events: dict[tuple[str, str], set[str]] = {}
+    for index, item in enumerate(findings):
         port = normalize_ifname(item.entity)
         if item.kind == "port_down" and port:
             key = (item.kind, port)
-            counts[key] = counts.get(key, 0) + 1
+            events.setdefault(key, set()).add(_port_event_key(item, index))
+    counts = {key: len(stamps) for key, stamps in events.items()}
 
     seen: set[tuple[str, str]] = set()
     out: list[AlarmFinding] = []
