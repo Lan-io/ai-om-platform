@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 export class ApiError extends Error {
   constructor(
@@ -10,9 +10,55 @@ export class ApiError extends Error {
   }
 }
 
-// Read-only API on 127.0.0.1; responses for a past date never change, so a session
-// cache keeps navigation instant. Today's data is refreshed by reload.
+// Read-only API on 127.0.0.1. A session cache keeps navigation instant; the auto
+// refresh below clears it so an open page (a /wall screen left on for days) picks up
+// the next night's data without a reload.
 const cache = new Map<string, Promise<unknown>>();
+
+// LAN-172: periodic refresh. The data changes about once a night (registration at
+// 04:15 rebuilds the index). While the page is visible, every REFRESH_MS the cache is
+// dropped and every mounted resource refetches in place; a page that comes back into
+// view after REFRESH_MS refreshes at once. A refresh never blanks the page or shows a
+// loader, and a failed refresh keeps the last good data (a 401 still goes to the gate).
+export const REFRESH_MS = 5 * 60 * 1000;
+let refreshGeneration = 0;
+const refreshListeners = new Set<() => void>();
+
+export function refreshAll(): void {
+  cache.clear();
+  refreshGeneration += 1;
+  for (const listener of refreshListeners) listener();
+}
+
+function subscribeRefresh(listener: () => void): () => void {
+  refreshListeners.add(listener);
+  return () => {
+    refreshListeners.delete(listener);
+  };
+}
+
+function getRefreshGeneration(): number {
+  return refreshGeneration;
+}
+
+/** Mount once (DeckProvider). Ticks only while the document is visible. */
+export function useAutoRefresh(intervalMs: number = REFRESH_MS): void {
+  useEffect(() => {
+    let last = Date.now();
+    const tick = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - last < intervalMs) return;
+      last = Date.now();
+      refreshAll();
+    };
+    const timer = window.setInterval(tick, Math.min(intervalMs, 60_000));
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [intervalMs]);
+}
 
 // Only set to true when /api/days returns the proxy gate header (lowercase check, no uppercase brand string in bundle).
 let gateDetected = false;
@@ -75,6 +121,9 @@ export interface Resource<T> {
 
 export function useResource<T>(url: string | null): Resource<T> {
   const [nonce, setNonce] = useState(0);
+  const generation = useSyncExternalStore(subscribeRefresh, getRefreshGeneration, getRefreshGeneration);
+  // The url and refresh generation of the last successful load.
+  const loadedRef = useRef<{ url: string | null; generation: number }>({ url: null, generation: -1 });
   const [state, setState] = useState<{ data: T | null; error: ApiError | Error | null; loading: boolean }>({
     data: null,
     error: null,
@@ -92,15 +141,24 @@ export function useResource<T>(url: string | null): Resource<T> {
       return;
     }
     let alive = true;
-    setState((prev) => ({ data: prev.data, error: null, loading: true }));
+    // Same url already shown, only the refresh generation moved: refetch silently.
+    const silent = loadedRef.current.url === url && loadedRef.current.generation !== generation;
+    if (!silent) setState((prev) => ({ data: prev.data, error: null, loading: true }));
     fetchJson<T>(url).then(
-      (data) => alive && setState({ data, error: null, loading: false }),
-      (error: Error) => alive && setState({ data: null, error, loading: false }),
+      (data) => {
+        if (!alive) return;
+        loadedRef.current = { url, generation };
+        setState({ data, error: null, loading: false });
+      },
+      (error: Error) => {
+        if (!alive || silent) return;
+        setState({ data: null, error, loading: false });
+      },
     );
     return () => {
       alive = false;
     };
-  }, [url, nonce]);
+  }, [url, nonce, generation]);
 
   return { ...state, retry };
 }

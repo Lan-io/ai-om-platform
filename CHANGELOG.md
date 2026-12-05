@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-172 final: auto refresh, OSPF and reporting decisions (2026-12-05)
+
+- **Added** (`frontend/src/api/client.ts`, `state.tsx`): data refresh every 5 minutes while the page is visible, and at once when a page returns to view after 5 minutes; the cache is cleared and mounted resources refetch in place — no loader, last good data kept on failure, a 401 still goes to the gate. /wall without `?date=` follows the new latest day the next morning (19). `frontend/dist` rebuilt.
+- **Changed** (`alarm_text.py`, owner-delegated decision): `ospfIfStateChange` into a working state (`IfState` 4–7 / PointToPoint / DR / BDR / DROther) is a recovery and not a risk; Down / Waiting / Loopback / unknown stay P2·3 (48).
+- **Docs** (`docs/reporting.md`): P2 row for OSPF interface changes; generic level rows (Emergency/Alert/Critical/Fatal/Error → P1·6, Major → P2·3); P3 row now says non-access half-duplex and Huawei Minor, matching the code (access half-duplex and empty PSU slots are planned) (49).
+- **Verified**: `pytest` 824 passed / 35 skipped; `pyright` 0; markdown lint ok; `tsc` ok; browser on a synthetic root: /wall switched 12-04 → 12-05 after a simulated 6-minute tick with no loader, no refresh before 5 minutes, data kept when the server was stopped.
+
 ### LAN-172: post-rebuild deep review — bug fixes (2026-12-05)
 
 - **Fixed (cockpit/deploy)**: `rebuild_index` leaves the index in DELETE journal mode so `?mode=ro` opens it from a read-only dir (cloud `ProtectSystem=strict`, aiom `aionweb`) (1); gate answers a non-ASCII cookie / >4-field form instead of dropping the request (6); cloud nginx gets the aiom 5xx fallback pages (17); `certbot-reload-nginx.sh` is 100755 (5).

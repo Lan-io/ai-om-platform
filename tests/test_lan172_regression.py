@@ -58,6 +58,15 @@ class TestAlarmLevelWords(unittest.TestCase):
         self.assertEqual(finding.native_level, "MINOR")
         self.assertEqual((finding.severity, finding.deduction), ("P3", 1))
 
+    def test_ospf_interface_up_states_are_recovery_down_stays_p2(self) -> None:
+        head = "Dec  5 2026 03:10:00+08:00 SW %%01OSPF/3/ospfIfStateChange: The status of the non-virtual interface changes. "
+        for state in ("4", "5", "6", "7", "DR", "BDR", "DROther", "PointToPoint"):
+            self.assertIsNone(parse_alarm_line(head + f"(RouterId=1.1.1.1, IfState={state}, IfName=Vlanif10)"), state)
+        for state in ("1", "Down", "3"):
+            finding = parse_alarm_line(head + f"(RouterId=1.1.1.1, IfState={state}, IfName=Vlanif10)")
+            assert finding is not None, state
+            self.assertEqual((finding.kind, finding.severity, finding.deduction), ("ospf_if_change", "P2", 3))
+
     def test_prose_alert_is_not_a_level(self) -> None:
         finding = parse_alarm_line("Temperature alert raised for card 3")
         assert finding is not None
