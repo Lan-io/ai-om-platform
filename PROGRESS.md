@@ -29,7 +29,7 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
-| LAN-172 | `28bf015` | #159, #160 | Post-rebuild review fixes (cockpit index, /wall, gate, publish, date picker, SSH, report, CLI) + 5-min silent data refresh, OSPF up-state = recovery; not yet deployed to aiom / cloud |
+| LAN-172 | `c1ca6c8` | #159, #160 | Post-rebuild review fixes (cockpit index, /wall, gate, publish, date picker, SSH, report, CLI) + 5-min silent refresh, OSPF up-state = recovery; live on aiom + cloud (2026-12-05) |
 | docs + test | — | #158 | AGENTS.md rule fixes from the 2026-12-05 audit: aiom deployment text, ntc-templates reason, read-only command whitelist test, cloud demo red lines in Hard Rules |
 | LAN-168 | `1e486ee` | — | 夜巡 round 2 closed: LAN-169 + LAN-170 + LAN-171 live on aiom + cloud; owner logged in on both (2026-12-04) |
 | LAN-171 | `1e486ee` | #154, #155 | 夜巡 login page rebuild (direction A 巡轨): self-contained zero-script gate page, clock-only time phases, aiom 503 page |
@@ -127,7 +127,7 @@ These hold until an explicit owner decision changes them.
 
 ## 5. Open Follow-ups (not tickets yet)
 
-- LAN-172 leftovers: deploy to aiom + cloud (then check `open_index_readonly` as `aionweb`, `chmod +x` the certbot hook on the host, cloud/aiom time zone = Asia/Taipei); raw whitespace collapse (34) needs a live-device check.
+- LAN-172 item 34: `raw/` and `backups/` collapse runs of 8+ spaces (`client._clean_output`); byte-faithful output needs a single-device live check (next ticket).
 - LAN-125: devices an interrupted batch never reached have no row status (needs
   inventory-based eligibility); single-device rerun vs summary (B7); trend `resolved`
   when today's source failed (B6); `alarm_text` power/fan "failed" keywords (B5);
