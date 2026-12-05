@@ -1,5 +1,5 @@
 import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { ApiError, api, useAutoRefresh, useGateActive, useResource } from "./api/client";
 import type { Dataset, DayRow, DaysPayload } from "./api/types";
 import { ErrorNote, Loader } from "./components/ui";

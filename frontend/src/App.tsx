@@ -1,5 +1,5 @@
 import { Suspense, lazy } from "react";
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { Loader } from "./components/ui";
 import { ROUTER_BASENAME } from "./api/client";
 import { DeckProvider } from "./state";

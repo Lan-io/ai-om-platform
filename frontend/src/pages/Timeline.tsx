@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router";
 import { api, useResource } from "../api/client";
 import type { TimelinePayload } from "../api/types";
 import { Columns, LineChart } from "../components/charts/Charts";

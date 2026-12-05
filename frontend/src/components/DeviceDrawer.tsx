@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { ApiError, api, useResource } from "../api/client";
 import type { DeviceCard, DevicePayload, DeviceTrendPayload } from "../api/types";
 import { TEMP_TONE_VAR, interfaceErrorSum, tempTone } from "../lib/fleet";

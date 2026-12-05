@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router";
 import { api, useResource } from "../api/client";
 import type { FleetPayload, ParseWarning, RiskRow } from "../api/types";
 import { StackBar } from "../components/charts/Charts";

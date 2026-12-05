@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { api, useResource } from "../api/client";
 import type { DeviceCard, FleetPayload, RunSummary } from "../api/types";
 import { useTip } from "../components/charts/hooks";

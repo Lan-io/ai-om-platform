@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-174: cockpit react-router 7.18.7 (2026-12-05)
+
+- **Changed** (`frontend/`): `react-router-dom` 6.30.6 is replaced by `react-router` 7.18.7 (`^7.18.7`). Fifteen modules import from `react-router`. React 18.3.1 and Vite 6.4.5 stay at the locked versions. No framework mode, data router, or SSR.
+- **Fixed**: `npm audit` is 0 (was 4 high + 1 moderate). `npm ls react-router-dom` is empty.
+- **Rebuilt** `frontend/dist`.
+- **Boundary**: declarative `BrowserRouter` only. Routes, query handling, and styles are unchanged. The v7 `startTransition` and relative-splat defaults were checked in the browser.
+- **Verified**: `npm ci`; `tsc` + `vite build`; `node --test` 15 passed; synthetic-root browser smoke (PR body); `pytest` 830 passed / 35 skipped; `pyright` 0; markdown lint ok. aiom and the cloud demo are not updated here.
+
 ### docs: LAN-111 closed, LAN-110 re-scoped, LAN-174 opened (2026-12-05)
 
 - **LAN-111** closed without code: aiom registers the four tasks with Password logon (`register_aiom_tasks.ps1`), so no console window is left. aiom logs 2026-11-24 → 12-05: 48 stages, one `start` each, all `exit=0`, `NumberOfMissedRuns=0`. The Interactive snippets in `docs/ops-windows-*-schedule.md` (gw / manual installs) are unchanged.

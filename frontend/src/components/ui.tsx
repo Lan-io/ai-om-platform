@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import type { DisplayStatus } from "../api/types";
 import { STATUS_LABEL, STATUS_SHORT, asStatus } from "../lib/status";
 import { useDeck } from "../state";

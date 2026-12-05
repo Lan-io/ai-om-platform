@@ -13,9 +13,6 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 ## 1. Active
 
-- **LAN-174** (Todo, next): `react-router` 6.30.6 → v7 (≥7.18.3) clears 4 high + 1 moderate `npm audit`
-  advisories; rebuild `frontend/dist`, browser smoke, then aiom + cloud. Pushing main to aiom also ships LAN-173:
-  owner picks A (tonight's batch is the check, day-after `data/` diff) or B (one `--device-id` per vendor first).
 - **LAN-110** (Todo, re-scoped 2026-12-05): no coordinator deploy. Read-only tonight-pipeline status (4 stages via
   `recovery.state.classify_stage`) on the cockpit + manual recovery runbook. aiom 11-24 → 12-05: 48/48 stages
   `exit=0`, basic ≈ 4 min (56 min margin). Closes when live and the owner accepts the residual risk.
@@ -28,6 +25,7 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
+| LAN-174 | `039c5ca` | #166 | Cockpit `react-router` 7.18.7; `npm audit` 0; `frontend/dist` rebuilt. Not on aiom or the cloud demo yet |
 | LAN-111 | — | — | Closed 2026-12-05: aiom tasks use Password logon (no console window); 12 days, 48 stages, one `start` each. gw Interactive snippets unchanged |
 | LAN-173 | `8f442fc` | #163 | `raw/` and `backups/` keep rendered column spaces; `_clean_output` only `rstrip`s each line. Not on aiom yet (ships with LAN-174) |
 | LAN-172 | `c1ca6c8` | #159, #160 | Post-rebuild review fixes (cockpit index, /wall, gate, publish, date picker, SSH, report, CLI) + 5-min silent refresh, OSPF up-state = recovery; live on aiom + cloud (2026-12-05) |
@@ -83,6 +81,7 @@ These hold until an explicit owner decision changes them.
 - Never re-collect a past date. Do not backfill 2026-10-15. A historical report is
   rebuilt with `generate_daily_report.py` from data already on disk.
 - Pending owner decision: report-only regeneration for 2026-10-08 (no re-collection).
+- Owner chose A (2026-12-05) for LAN-173 (`6f1ae05`, ships with the next aiom push): the first nightly batch after the push is the check; compare `data/` the next morning. No extra device connections. Do not push during 02:30–04:30.
 - dev-14 / dev-15 FAN1 fault is known and reported (no spare parts, 2026-11-01). The daily P1
   `env_fan_fault` stays by design; do not suppress or special-case it.
 - LAN-132 reader tests are synthetic; they do not prove the live dev-05 pager miss is gone.
@@ -137,4 +136,4 @@ These hold until an explicit owner decision changes them.
 - Demo: `registration.xlsx` is withheld (binary, not sanitized); a sanitized workbook needs openpyxl
   rewriting and its own ticket. Tile board on very wide screens still groups by role row.
 - Cloud host (shared with `aqunta-demo`): 108 pending Ubuntu security updates on 2026-12-04, 47 days uptime; patch + reboot needs an owner window.
-- Security review 2026-11-20 (accepted / open): `react-router-dom` advisories → LAN-174; per-device `legacy_algorithms: false` needs one approved single-device real check before any inventory flip.
+- Security review 2026-11-20 (open): per-device `legacy_algorithms: false` needs one approved single-device real check before any inventory flip.

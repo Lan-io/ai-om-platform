@@ -1,5 +1,5 @@
 import { KeyboardEvent, MouseEvent, FocusEvent, ReactNode, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { api } from "../api/client";
 import type { BackupCell, BackupDevice } from "../api/types";
 import {
