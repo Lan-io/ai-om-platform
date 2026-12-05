@@ -559,5 +559,96 @@ class TestLan132PagerErase(unittest.TestCase):
         self.assertNotIn("\x1b", cleaned)
 
 
+
+class TestPromptOnlyAtEnd(unittest.TestCase):
+    """LAN-172: a bracketed line in the middle of the output is not the prompt."""
+
+    def test_mid_output_bracket_lines_are_not_a_prompt(self) -> None:
+        self.assertFalse(_looks_like_prompt("display alarm\n<banner-line>\n  Slot 1 normal\n"))
+        self.assertFalse(_looks_like_prompt("display alarm\nInfo\n[Note]\nmore output text"))
+
+    def test_prompt_on_the_last_line_still_matches(self) -> None:
+        self.assertTrue(_looks_like_prompt("output\n<HW-S5720>"))
+        self.assertTrue(_looks_like_prompt("output\n[HW-S5720]  "))
+        self.assertTrue(_looks_like_prompt("[SLOT 0] text\n<HW-S5720>"))
+
+
+
+class _TimedChannel:
+    """Chunks become readable at a clock time; a send can schedule a reply."""
+
+    def __init__(self, clock: _Clock) -> None:
+        self.clock = clock
+        self.queue: list[tuple[float, bytes]] = []
+        self.replies: dict[bytes, list[tuple[float, bytes]]] = {}
+        self.sent: list[bytes] = []
+        self.closed = False
+        self.eof_received = False
+
+    def add(self, at: float, data: bytes) -> None:
+        self.queue.append((at, data))
+        self.queue.sort(key=lambda item: item[0])  # stable: same time keeps order
+
+    def recv_ready(self) -> bool:
+        return bool(self.queue) and self.queue[0][0] <= self.clock.t
+
+    def recv(self, _nbytes: int) -> bytes:
+        if not self.recv_ready():
+            return b""
+        return self.queue.pop(0)[1]
+
+    def send(self, data: bytes) -> int:
+        payload = bytes(data)
+        self.sent.append(payload)
+        for at, chunk in self.replies.pop(payload, []):
+            self.add(max(at, self.clock.t), chunk)
+        return len(payload)
+
+    def exit_status_ready(self) -> bool:
+        return False
+
+
+class TestLan172SessionState(unittest.TestCase):
+    """LAN-172: a closed channel is reported at once; a timed-out command resyncs first."""
+
+    def test_closed_channel_is_reported_without_waiting_for_the_idle_timeout(self) -> None:
+        clock = _Clock()
+        channel = _TimedChannel(clock)
+        channel.add(0.0, b"partial body\n")
+        client = _client(channel)  # type: ignore[arg-type]
+
+        def sleep(dt: float) -> None:
+            clock.sleep(dt)
+            if clock.t >= 0.3:  # the peer closes the channel at t=0.3
+                channel.closed = channel.eof_received = True
+
+        with (
+            patch("aion.ssh.client.time.time", clock.time),
+            patch("aion.ssh.client.time.sleep", sleep),
+        ):
+            with self.assertRaises(SSHError) as ctx:
+                client._read_until_prompt(timeout=30.0)
+        self.assertIn("closed unexpectedly", str(ctx.exception))
+        self.assertLess(clock.t, 1.0)
+        self.assertEqual(ctx.exception.partial, "partial body\n")
+
+    def test_late_output_of_a_timed_out_command_is_not_read_as_the_next(self) -> None:
+        clock = _Clock()
+        channel = _TimedChannel(clock)
+        channel.replies[b"cmd1\n"] = [(0.0, b"cmd1\npartial line\n")]
+        channel.add(1.5, b"late tail\n" + _PROMPT.encode())
+        channel.replies[b"cmd2\n"] = [(1.6, b"cmd2\nresult two\n" + _PROMPT.encode())]
+        client = _client(channel)  # type: ignore[arg-type]
+        with (
+            patch("aion.ssh.client.time.time", clock.time),
+            patch("aion.ssh.client.time.sleep", clock.sleep),
+        ):
+            with self.assertRaises(SSHError):
+                client.run("cmd1", timeout=1.0)
+            out = client.run("cmd2", timeout=1.0)
+        self.assertIn("result two", out)
+        self.assertNotIn("late tail", out)
+
+
 if __name__ == "__main__":
     unittest.main()

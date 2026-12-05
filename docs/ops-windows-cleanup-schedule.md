@@ -57,7 +57,7 @@ python scripts/cleanup_old_data.py --date-ref YYYY-MM-DD --dry-run
 - Python 3.11+，依赖已装在仓库 `.venv`（不另装依赖）
 - **不需要** SSH 私钥；本任务不登录设备
 - 运行账户与三份日批相同即可。注册时优先复用已有任务的 Principal，避免 WORKGROUP 下 `USERDOMAIN\USERNAME` 映射失败
-- aiom（2026-11-20 起，owner 决定）：运行账户为本机非管理员 `aiomsvc`，登录类型 Password（不论是否登录都运行），用 `deploy/aiom/register_aiom_tasks.ps1` 注册。本页的 Interactive 片段只适用于 gw，gw 下线后改写。见 `docs/ops-migrate-gw-to-vm.md`
+- aiom：本任务**目前未注册**（与 gw 一致，见 `docs/ops-migrate-gw-to-vm.md`「待决」）。若将来注册，运行账户为本机非管理员 `aiomsvc`，登录类型 Password。`deploy/aiom/register_aiom_tasks.ps1` 只注册四个日批，但每次运行都会重置 `aiomsvc` 密码，并把其它以 `aiomsvc` 运行的任务（含手工注册的本任务）一并更新为新密码（LAN-172）。本页的 Interactive 片段只适用于 gw
 
 ## 任务参数
 
@@ -164,12 +164,13 @@ Unregister-ScheduledTask -TaskName "AI-OM-cleanup-weekly" -Confirm:$false
 | `Register-ScheduledTask` 报账户无 SID | `USERDOMAIN\USERNAME` 在 WORKGROUP 下映射失败 | 复用已有日批 Principal（上面的脚本已这样做） |
 | LastTaskResult ≠ 0，无 start/exit | ExecutionPolicy、工作目录、脚本路径 | 必须 Bypass；工作目录仓库根；确认指向 `run_cleanup.ps1` |
 | 找不到 python | `.venv` 缺失 | 恢复 venv 并安装 `requirements.txt` |
-| 退出码 2 | `--date-ref` 非法，或 `retention` 不是非负整数 | 看日志 `[error]`；对照 `settings.example.yaml` |
+| 退出码 1 | 某个过期目录删不掉（文件被占用、权限） | 看日志 `[error] … not deleted`；其余过期目录已照常删除，处理后下周自动重试 |
+| 退出码 2 | `--date-ref` 非法或晚于今天，或 `retention` 不是非负整数 | 看日志 `[error]`；对照 `settings.example.yaml` |
 | 当天目录被删 | 不应发生 | 报缺陷：date-ref 当天必须保护 |
 | `.gitkeep` 消失 | 不应发生 | 清理只认日期名 |
 | 三个日批时间被改 | 注册时复制错任务名 | 立刻停手；本任务只用 `run_cleanup.ps1` |
 
-清理退出码：`0` 成功（含 dry-run）/ `2` 参数或配置错误。  
+清理退出码：`0` 成功（含 dry-run）/ `1` 有路径删不掉（其余照删）/ `2` 参数或配置错误。  
 调度器 `LastTaskResult` 与包装脚本 exit 一致。包装脚本若拿不到 `$LASTEXITCODE` 则按 `1` 退出。
 
 ## 离开办公网

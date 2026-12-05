@@ -204,7 +204,24 @@ def apply_cleanup(
     root: Path,
     dry_run: bool,
 ) -> list[Path]:
+    removed, _failed = _apply_cleanup(items, root=root, dry_run=dry_run)
+    return removed
+
+
+def _apply_cleanup(
+    items: list[CleanupItem],
+    *,
+    root: Path,
+    dry_run: bool,
+) -> tuple[list[Path], list[Path]]:
+    """Delete each item on its own (LAN-172).
+
+    One path that cannot be removed (a file held open, a permission error) used
+    to raise out of the loop and leave every later expired directory in place.
+    Now it is reported and the rest of the run continues; the caller exits 1.
+    """
     removed: list[Path] = []
+    failed: list[Path] = []
     for item in items:
         label = _rel(root, item.path)
         if dry_run:
@@ -212,13 +229,18 @@ def apply_cleanup(
                 f"[dry-run] {label} age={item.age_days}d retain={item.retain_days}d"
             )
             continue
-        if item.path.is_dir():
-            shutil.rmtree(item.path)
-        else:
-            item.path.unlink()
+        try:
+            if item.path.is_dir():
+                shutil.rmtree(item.path)
+            else:
+                item.path.unlink()
+        except OSError as exc:
+            print(f"[error] {label} not deleted: {exc}", file=sys.stderr)
+            failed.append(item.path)
+            continue
         print(f"[delete] {label} age={item.age_days}d retain={item.retain_days}d")
         removed.append(item.path)
-    return removed
+    return removed, failed
 
 
 def run_cleanup(
@@ -229,17 +251,18 @@ def run_cleanup(
     dry_run: bool,
 ) -> dict[str, Any]:
     items = collect_expired(root, date_ref=date_ref, retention=retention)
-    removed = apply_cleanup(items, root=root, dry_run=dry_run)
+    removed, failed = _apply_cleanup(items, root=root, dry_run=dry_run)
     mode = "dry-run" if dry_run else "delete"
     print(
         f"[summary] mode={mode} date-ref={date_ref.isoformat()} "
-        f"candidates={len(items)} deleted={0 if dry_run else len(removed)}"
+        f"candidates={len(items)} deleted={0 if dry_run else len(removed)} failed={len(failed)}"
     )
     return {
         "mode": mode,
         "date_ref": date_ref.isoformat(),
         "candidates": items,
         "deleted": removed,
+        "failed": failed,
     }
 
 
@@ -260,7 +283,8 @@ def build_parser() -> argparse.ArgumentParser:
         ),
         epilog=(
             "Exit codes: 0 = success (including dry-run); "
-            "2 = invalid arguments or settings. "
+            "1 = some expired paths could not be deleted (the rest were); "
+            "2 = invalid arguments or settings (including a --date-ref after today). "
             "Only YYYY-MM-DD directories (or dated log filenames) are removed. "
             ".gitkeep and the --date-ref day are never deleted. "
             "Policy is day-count only (no GFS monthly snapshots)."
@@ -287,7 +311,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--config",
         type=Path,
         default=None,
-        help="settings.yaml path (default: program-root config/settings.yaml)",
+        help=(
+            "settings.yaml path (default: program-root config/settings.yaml; "
+            "with --root: <root>/config/settings.yaml if present, else built-in retention defaults)"
+        ),
     )
     return parser
 
@@ -300,6 +327,11 @@ def main(argv: list[str] | None = None) -> int:
         code = exc.code
         if code in (0, 2):
             return int(code or 0)
+        return 2
+
+    # LAN-172: a future --date-ref ages today's directories past their retention.
+    if args.date_ref is not None and args.date_ref > date.today():
+        print(f"[error] --date-ref {args.date_ref.isoformat()} is after today", file=sys.stderr)
         return 2
 
     if args.root is not None:
@@ -324,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 retention = resolve_retention(settings)
             date_ref = args.date_ref or date.today()
-            run_cleanup(
+            result = run_cleanup(
                 root=root,
                 date_ref=date_ref,
                 retention=retention,
@@ -333,7 +365,7 @@ def main(argv: list[str] | None = None) -> int:
         except (CleanupError, ConfigError) as exc:
             print(f"[error] {exc}", file=sys.stderr)
             return 2
-        return 0
+        return 1 if result["failed"] else 0
 
     config_path = args.config
     if config_path is not None:
@@ -346,7 +378,7 @@ def main(argv: list[str] | None = None) -> int:
         root = resolve_data_root(settings)
         retention = resolve_retention(settings)
         date_ref = args.date_ref or date.today()
-        run_cleanup(
+        result = run_cleanup(
             root=root,
             date_ref=date_ref,
             retention=retention,
@@ -355,4 +387,4 @@ def main(argv: list[str] | None = None) -> int:
     except (CleanupError, ConfigError) as exc:
         print(f"[error] {exc}", file=sys.stderr)
         return 2
-    return 0
+    return 1 if result["failed"] else 0

@@ -97,6 +97,9 @@ def generate_registration(
     cfg = settings if settings is not None else load_settings()
     data_root = root if root is not None else resolve_data_root(cfg)
     inv_base = root if root is not None else PROJECT_ROOT
+    # LAN-172: a split data root has no docs/; use the program root's inventory then.
+    if inventory_path is None and root is not None and not _inventory_path(cfg, None, root).is_file():
+        inv_base = PROJECT_ROOT
     inv = _inventory_path(cfg, inventory_path, inv_base)
     rows = assemble_rows(inv, day=day, root=data_root, settings=cfg)
     out = registration_xlsx_file(day, data_root)

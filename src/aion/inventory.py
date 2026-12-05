@@ -46,17 +46,31 @@ def load_inventory(path: Path) -> list[dict[str, Any]]:
                 f"Inventory item at index {index} is missing id: {path}"
             )
         device_id = str(raw_id).strip()
+        # LAN-172: the id names directories under raw/ data/ backups/ and is matched
+        # verbatim elsewhere, so it must be a string with no surrounding spaces.
+        if not isinstance(raw_id, str) or raw_id != device_id:
+            raise InventoryError(
+                f"Inventory id {raw_id!r} at index {index} must be a string without "
+                f"leading or trailing spaces: {path}"
+            )
         if not _DEVICE_ID_RE.fullmatch(device_id):
             raise InventoryError(
                 f"Inventory id {device_id!r} is invalid "
                 f"(use letters, digits, '_' or '-'; no path characters): {path}"
             )
-        if device_id in seen:
+        # Windows paths are case-insensitive: dev-01 and DEV-01 share one directory.
+        folded = device_id.casefold()
+        if folded in seen:
             raise InventoryError(
-                f"Duplicate inventory id {device_id!r} "
-                f"(first at index {seen[device_id]}, again at {index}): {path}"
+                f"Duplicate inventory id {device_id!r} (ids differing only in case count as one; "
+                f"first at index {seen[folded]}, again at {index}): {path}"
             )
-        seen[device_id] = index
+        enabled = item.get("enabled", True)
+        if not isinstance(enabled, bool):
+            raise InventoryError(
+                f"Inventory id {device_id!r}: enabled must be true or false, got {enabled!r}: {path}"
+            )
+        seen[folded] = index
         devices.append(item)
     return devices
 

@@ -109,6 +109,15 @@ test("year and month disabling respects data presence and [earliest, today] rang
   assert.equal(canNavigateMonth(2026, 12, 1, index, today), false);
   assert.equal(canNavigateMonth(2026, 12, -1, index, today), true);
 
+  // LAN-172: a view two months or more before the data range can still walk toward it.
+  const recent = buildCalendarIndex([{ date: "2026-11-04", data_present: true, has_analysis: true }]);
+  assert.equal(canNavigateMonth(2026, 9, 1, recent, "2026-12-04"), true);
+  assert.equal(canNavigateMonth(2026, 9, -1, recent, "2026-12-04"), false);
+  assert.equal(canNavigateMonth(2027, 3, -1, recent, "2026-12-04"), true);
+  assert.equal(canNavigateMonth(2027, 3, 1, recent, "2026-12-04"), false);
+  assert.equal(canNavigateYear(2024, 1, recent, "2026-12-04"), true);
+  assert.equal(canNavigateYear(2024, -1, recent, "2026-12-04"), false);
+
   const page = yearPageStart(2026);
   assert.equal(page, 2016);
   assert.equal(canNavigateYearPage(page, -1, index, today), false);

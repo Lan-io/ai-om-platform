@@ -49,7 +49,10 @@
 
 .bk-scroll {
   max-width: 100%;
-  overflow-x: auto;
+  /* LAN-172: overflow-x makes this the sticky container, so it must also own the
+     vertical scroll or the date header never sticks. */
+  max-height: calc(100vh - var(--top-h, 56px) - 32px);
+  overflow: auto;
   overscroll-behavior-x: contain;
 }
 

@@ -92,7 +92,10 @@ def generate_daily_report(
         if cfg is None:
             cfg = load_settings()
         data_root = resolve_data_root(cfg)
-    program_root = root if root is not None else PROJECT_ROOT
+    # LAN-172: --root may be a split data root without docs/. load_day reads
+    # <root>/docs first and falls back to the program root's inventory, instead of
+    # silently treating every device as missing from the inventory.
+    program_root = PROJECT_ROOT
     try:
         snapshot = load_day(day, root=data_root, program_root=program_root)
     except DayLoadError as exc:

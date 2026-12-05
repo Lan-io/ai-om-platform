@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.header_footer import HeaderFooterItem
@@ -234,6 +235,20 @@ def _paint_header(ws: Worksheet, ncols: int) -> None:
     ws.row_dimensions[_HEADER_ROW].height = 22
 
 
+def _set_text(cell: Any, value: Any) -> None:
+    """Write device-derived text as text (LAN-172).
+
+    Control characters from device output made openpyxl raise IllegalCharacterError
+    and the whole registration.xlsx failed; a sysname starting with "=" became a
+    formula. Strip the former, force the latter to a string cell.
+    """
+    if isinstance(value, str):
+        value = ILLEGAL_CHARACTERS_RE.sub("", value)
+    cell.value = value
+    if isinstance(value, str) and value.startswith("="):
+        cell.data_type = "s"
+
+
 def _paint_row(ws: Worksheet, excel_row: int, row: RegistrationRow, zebra: bool) -> None:
     values = row.as_tuple()
     if row.risk_flag:
@@ -259,7 +274,8 @@ def _paint_row(ws: Worksheet, excel_row: int, row: RegistrationRow, zebra: bool)
     metric_cols = {col_cpu, col_mem, col_temp, col_power, col_risk, 9}
 
     for col, value in enumerate(values, start=1):
-        cell = ws.cell(excel_row, col, value)
+        cell = ws.cell(excel_row, col)
+        _set_text(cell, value)
         cell.border = body_border
         cell.number_format = "@"
         if col in metric_cols or col in status_cols or col == col_backup:

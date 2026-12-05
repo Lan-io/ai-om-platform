@@ -161,6 +161,37 @@ class TestCleanupCli(unittest.TestCase):
             code = main(["--root", tmp, "--date-ref", "2026/08/19"])
             self.assertEqual(code, 2)
 
+    def test_future_date_ref_exits_2_and_deletes_nothing(self) -> None:
+        """LAN-172: a mistyped future --date-ref would age today's data past retention."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _layout(root)
+            future = date.fromordinal(date.today().toordinal() + 1).isoformat()
+            self.assertEqual(main(["--root", str(root), "--date-ref", future]), 2)
+            self.assertTrue((root / "raw" / "2026-06-01").is_dir())
+
+    def test_one_undeletable_path_does_not_stop_the_run(self) -> None:
+        """LAN-172: an OSError on one path aborted the loop; now it is reported and the rest go."""
+        import shutil as _shutil
+        from unittest.mock import patch
+
+        real_rmtree = _shutil.rmtree
+
+        def flaky(path: object, *args: object, **kwargs: object) -> None:
+            if Path(str(path)).name == "2026-06-01":
+                raise PermissionError("in use")
+            real_rmtree(path)  # type: ignore[arg-type]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _layout(root)
+            with patch("aion.cleanup.shutil.rmtree", side_effect=flaky):
+                code = main(["--root", str(root), "--date-ref", "2026-08-19"])
+            self.assertEqual(code, 1)
+            self.assertTrue((root / "raw" / "2026-06-01").is_dir())
+            self.assertFalse((root / "data" / "2026-04-01").exists())
+            self.assertFalse((root / "reports" / "2024-01-01").exists())
+
     def test_missing_root_exits_2(self) -> None:
         code = main(["--root", str(Path(tempfile.gettempdir()) / "no-such-aion-root")])
         self.assertEqual(code, 2)

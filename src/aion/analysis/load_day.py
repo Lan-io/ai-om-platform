@@ -703,7 +703,10 @@ def _batch_from_device_meta(
             path = device_dir / f"meta_{profile}.json"
             if not path.is_file():
                 continue
-            meta = _read_json_object(path, warnings)
+            # LAN-172: the per-device read (_device_record) reports a damaged meta
+            # file with its device id; reporting it here too gave a second,
+            # id-less warning for the same file.
+            meta = _read_json_object(path, [])
             if not isinstance(meta, dict):
                 # The file is on disk, so this profile ran, but counts need a
                 # readable object. Do not treat it as success.

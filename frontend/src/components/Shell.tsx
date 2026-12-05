@@ -126,6 +126,16 @@ function readPinned(): boolean {
   }
 }
 
+/**
+ * LAN-172: a missing export is not a link. Without href the anchor leaves the tab
+ * order and Enter cannot open the 404; pointer-events alone only blocked the mouse.
+ */
+function exportLinkProps(href: string, available: boolean | undefined) {
+  return available
+    ? { href }
+    : { "aria-disabled": true as const, tabIndex: -1, style: { opacity: 0.4, pointerEvents: "none" as const } };
+}
+
 export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { label: string; to?: string }[] }) {
   const deck = useDeck();
   const { link, date, setPaletteOpen, dayRow, dataset, gated } = deck;
@@ -237,7 +247,8 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
         }
         return;
       }
-      if (deck.paletteOpen || sheet || pickerOpen) return;
+      // LAN-172: any open date picker (also page-owned ones such as 05 配置备份) blocks page shortcuts.
+      if (deck.paletteOpen || sheet || pickerOpen || document.querySelector(".dp-pop")) return;
       if (isEditableTarget(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "[" && older) {
         deck.setDate(older.date);
@@ -367,14 +378,13 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
             <span>查找</span>
             <span className="kbd">Ctrl K</span>
           </button>
-          <a className="btn" href={api.export("daily_inspection.html", date)} aria-disabled={!dayRow?.has_daily_inspection_html} style={dayRow?.has_daily_inspection_html ? undefined : { opacity: 0.4, pointerEvents: "none" }}>
+          <a className="btn" {...exportLinkProps(api.export("daily_inspection.html", date), dayRow?.has_daily_inspection_html)}>
             拂晓简报 ↓
           </a>
           <a
             className="btn"
-            href={api.export("registration.xlsx", date)}
+            {...exportLinkProps(api.export("registration.xlsx", date), dayRow?.has_registration_xlsx)}
             title={xlsxWithheld ? "演示环境不发布登记表（二进制文件未脱敏）" : undefined}
-            style={dayRow?.has_registration_xlsx ? undefined : { opacity: 0.4, pointerEvents: "none" }}
           >
             登记表 ↓
           </a>
@@ -464,10 +474,10 @@ export function Shell({ children, crumbs }: { children: ReactNode; crumbs: { lab
                 跳到最新巡检日 · {deck.latest}
               </button>
             )}
-            <a className="btn" href={api.export("daily_inspection.html", date)} data-off={dayRow?.has_daily_inspection_html ? undefined : ""}>
+            <a className="btn" {...exportLinkProps(api.export("daily_inspection.html", date), dayRow?.has_daily_inspection_html)} data-off={dayRow?.has_daily_inspection_html ? undefined : ""}>
               下载拂晓简报 HTML
             </a>
-            <a className="btn" href={api.export("registration.xlsx", date)} data-off={dayRow?.has_registration_xlsx ? undefined : ""}>
+            <a className="btn" {...exportLinkProps(api.export("registration.xlsx", date), dayRow?.has_registration_xlsx)} data-off={dayRow?.has_registration_xlsx ? undefined : ""}>
               {xlsxWithheld ? "登记表 · 演示环境不发布" : "下载登记表 xlsx"}
             </a>
             {gated && (

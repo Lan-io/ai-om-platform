@@ -479,6 +479,52 @@ class TestPublishFlow(_Base):
         self.assertNotIn("run:stage", ex.labels())
 
 
+    def test_preflight_mkdir_failure_never_cleans_the_existing_path(self) -> None:
+        """LAN-172: a pre-existing /tmp path makes mkdir fail; it is not ours to delete."""
+        ex = FakeExecutor()
+        out = ex.responses["preflight"].out.replace(f"upload_dir=/tmp/aion-publish-{STAMP}\n", "")
+        ex.responses["preflight"] = Result(1, out, "mkdir: cannot create directory: File exists")
+        self.assertEqual(self.publisher(ex).run(), EXIT_REMOTE)
+        self.assertNotIn("run:cleanup", ex.labels())
+
+    def test_preflight_failure_after_mkdir_still_cleans_up(self) -> None:
+        ex = FakeExecutor()
+        ex.responses["preflight"] = Result(1, ex.responses["preflight"].out, "chown failed")
+        self.assertEqual(self.publisher(ex).run(), EXIT_REMOTE)
+        self.assertEqual(ex.labels()[-1], "run:cleanup")
+
+    def test_unexpected_error_after_switch_rolls_back(self) -> None:
+        """LAN-172: only PublishError rolled back; any other error left the links switched."""
+        def boom(url: str) -> HttpAnswer:
+            raise RuntimeError("unexpected")
+
+        ex = FakeExecutor()
+        opts = Options(repo=self.repo, public_url=PUBLIC)
+        pub = Publisher(opts, ex, now=NOW, git=self.git, http=boom, out=self.lines.append)
+        self.assertEqual(pub.run(), EXIT_REMOTE)
+        labels = ex.labels()
+        self.assertIn("run:rollback", labels)
+        self.assertEqual(labels[-1], "run:cleanup")
+
+    def test_bad_base64_in_selfcheck_rolls_back(self) -> None:
+        ex = FakeExecutor()
+        ex.responses["selfcheck"] = Result(0, ex.responses["selfcheck"].out.replace(f"gate_page_b64={GATE_PAGE}", "gate_page_b64=%%%"))
+        self.assertEqual(self.publisher(ex).run(), EXIT_REMOTE)
+        self.assertIn("run:rollback", ex.labels())
+
+    def test_ctrl_c_after_switch_rolls_back_and_reraises(self) -> None:
+        def interrupt(url: str) -> HttpAnswer:
+            raise KeyboardInterrupt
+
+        ex = FakeExecutor()
+        opts = Options(repo=self.repo, public_url=PUBLIC)
+        pub = Publisher(opts, ex, now=NOW, git=self.git, http=interrupt, out=self.lines.append)
+        with self.assertRaises(KeyboardInterrupt):
+            pub.run()
+        labels = ex.labels()
+        self.assertIn("run:rollback", labels)
+        self.assertEqual(labels[-1], "run:cleanup")
+
 class TestScripts(unittest.TestCase):
     def test_switch_order_and_atomic_links(self) -> None:
         s = script_switch(Layout(), STAMP, with_app=True, migrate=True)
@@ -503,6 +549,11 @@ class TestScripts(unittest.TestCase):
         pre = publish.script_preflight(Layout(), STAMP)
         self.assertIn('mkdir -m 0700 "$UP"', pre)
         self.assertNotIn('install -d -m 0700 -o', pre)
+
+    def test_aiom_cleanup_fails_when_a_path_is_left(self) -> None:
+        script = publish.aiom_cleanup_script(STAMP)
+        self.assertTrue(script.startswith("$ErrorActionPreference = 'Stop'"))
+        self.assertIn('"left=$p"; exit 1', script)
 
     def test_scripts_never_touch_the_gate_secrets(self) -> None:
         lay = Layout()

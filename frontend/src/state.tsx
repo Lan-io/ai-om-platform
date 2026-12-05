@@ -1,4 +1,4 @@
-import { ReactNode, createContext, useCallback, useContext, useMemo, useState } from "react";
+import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, api, useGateActive, useResource } from "./api/client";
 import type { Dataset, DayRow, DaysPayload } from "./api/types";
@@ -23,6 +23,32 @@ interface Deck {
 }
 
 const DeckContext = createContext<Deck | null>(null);
+
+// LAN-172: the dataset mode only arrives with /api/days. If that request fails, keep
+// the last mode this origin reported instead of falling back to "local", so the
+// demo badge does not disappear. Same origin always serves the same data root.
+const DATASET_KEY = "aion.dataset";
+
+function readDataset(): Dataset | null {
+  try {
+    const raw = window.localStorage.getItem(DATASET_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === "object" && "mode" in parsed && typeof (parsed as Dataset).mode === "string") {
+      return parsed as Dataset;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writeDataset(dataset: Dataset): void {
+  try {
+    window.localStorage.setItem(DATASET_KEY, JSON.stringify(dataset));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function localToday(): string {
   const d = new Date();
@@ -54,13 +80,17 @@ export function DeckProvider({ children }: { children: ReactNode }) {
     [navigate, location.pathname, location.search],
   );
 
+  useEffect(() => {
+    if (days.data?.dataset) writeDataset(days.data.dataset);
+  }, [days.data]);
+
   const link = useCallback((path: string, d?: string) => `${path}?date=${d ?? date}`, [date]);
 
   const value = useMemo<Deck>(
     () => ({
       date,
       latest,
-      dataset: days.data?.dataset ?? { mode: "local", sanitized: false },
+      dataset: days.data?.dataset ?? readDataset() ?? { mode: "local", sanitized: false },
       days: days.data?.days ?? [],
       daysLoading: days.loading,
       daysError: days.error,

@@ -86,6 +86,12 @@ def _validate_settings(settings: dict[str, Any], path: Path) -> None:
                 continue
             integer = key in _SSH_INT_KEYS
             ssh[key] = _as_number(ssh[key], f"ssh.{key}", path, integer=integer)
+            # LAN-172: a zero or negative timeout made every read fail at once; a
+            # negative count or interval is never meant.
+            if key.endswith("_timeout") and ssh[key] <= 0:
+                raise ConfigError(f"settings ssh.{key} must be > 0, got {ssh[key]!r}: {path}")
+            if ssh[key] < 0:
+                raise ConfigError(f"settings ssh.{key} must be >= 0, got {ssh[key]!r}: {path}")
         if "allow_legacy_algorithms" in ssh and not isinstance(
             ssh["allow_legacy_algorithms"], bool
         ):
@@ -223,6 +229,10 @@ def load_settings(config_path: Path | None = None) -> dict[str, Any]:
         raise ConfigError(f"Invalid settings file (expected mapping): {path}")
 
     for key, value in loaded.items():
+        # LAN-172: "ssh:" / "paths:" with every child commented out loads as None.
+        # Keep the defaults instead of replacing the section with None.
+        if value is None and isinstance(defaults.get(key), dict):
+            continue
         if isinstance(value, dict) and isinstance(defaults.get(key), dict):
             merged = dict(defaults[key])
             merged.update(value)
@@ -287,7 +297,10 @@ def known_hosts_path(settings: dict[str, Any]) -> Path:
     text = str(raw or "").strip()
     if not text:
         return Path.home() / ".ssh" / "known_hosts"
-    return Path(text).expanduser()
+    path = Path(text).expanduser()
+    # LAN-172: relative to the program root, like paths.data_root, not to whatever
+    # directory a manual run starts in.
+    return path if path.is_absolute() else PROJECT_ROOT / path
 
 
 def inventory_path(settings: dict[str, Any], override: Path | None = None) -> Path:

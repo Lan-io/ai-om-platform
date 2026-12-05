@@ -6,6 +6,7 @@ Defaults match the previous risk_engine hard-coded constants.
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -57,6 +58,10 @@ def _as_non_neg_float(raw: Any, name: str, source: Path | str) -> float:
             ) from exc
     else:
         raise ConfigError(f"settings {name} must be a number, got {raw!r}: {source}")
+    # LAN-172: nan compares false to everything and inf never trips, so either would
+    # silently switch the CPU / memory band off.
+    if not math.isfinite(value):
+        raise ConfigError(f"settings {name} must be a finite number, got {raw!r}: {source}")
     if value < 0:
         raise ConfigError(f"settings {name} must be >= 0, got {value}: {source}")
     return value

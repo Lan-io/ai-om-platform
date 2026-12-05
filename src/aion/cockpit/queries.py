@@ -11,7 +11,8 @@ def open_index_readonly(path: Path) -> sqlite3.Connection | None:
     """Open an existing index for SELECT only. Missing/unreadable → None.
 
     Does not create or repair the file (rebuild_cockpit_index.py does that).
-    Does not set journal_mode (WAL is set by writable connections).
+    Does not set journal_mode. ``rebuild_index`` leaves the file in DELETE mode so
+    a reader that cannot write the directory can still open it (LAN-172).
     """
     if not path.is_file():
         return None
