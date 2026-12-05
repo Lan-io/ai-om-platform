@@ -102,6 +102,7 @@ cleanup 不检查。
 - 缺少 `ssh_key` 时采集直接失败（CLI 退出码 2）；禁止用全局配置或环境变量轮询多把密钥
 - 禁止把私钥路径硬编码进代码；`config/settings.yaml` 的 `private_key_path` 已弃用，仅保留超时/重试/算法等会话参数
 - 同时保存原始文本 + 结构化 JSON
+- `raw/` 与 `backups/` 是终端渲染后的原样文本：去掉回显命令、翻页符、尾部提示符和首尾空行，并去掉每行行尾空白。不压缩行内连续空格或制表符，表格对齐和配置里的长空格保持不变
 - 必须处理分页、超时、重试
 - 厂商差异通过 `src/aion/vendors/` 插件注册表分发（`supports` / `commands` / `parse`）。collect 与 `get_*_commands`
   只查表，禁止按 hostname/IP 写死，也禁止在 collect 里堆厂商 if/elif。命令表仍以 `docs/profiles.md` 与 `src/aion/profiles/`
