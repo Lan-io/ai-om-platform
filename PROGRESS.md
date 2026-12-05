@@ -13,13 +13,12 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 ## 1. Active
 
-- **LAN-110** (Todo): residual Basic/Standard window-overlap risk — shared lock and
-  recovery coordinator deployment. See §3. Blocked on an owner decision (office-network
-  probe anchor + deploy approval); no code work until then.
-- **LAN-111** (In Progress): daily tasks must not leave a console window that Enter could rerun.
-  Reproduce with a fake `AI-OM-TEST-*` task only, then hide the window in the four registration
-  snippets; exit codes and logs unchanged. Registered production tasks are not touched in this ticket.
-  Audit 2026-12-04: aiom tasks use Password logon (non-interactive, no console window); owner to close or re-scope.
+- **LAN-174** (Todo, next): `react-router` 6.30.6 → v7 (≥7.18.3) clears 4 high + 1 moderate `npm audit`
+  advisories; rebuild `frontend/dist`, browser smoke, then aiom + cloud. Pushing main to aiom also ships LAN-173:
+  owner picks A (tonight's batch is the check, day-after `data/` diff) or B (one `--device-id` per vendor first).
+- **LAN-110** (Todo, re-scoped 2026-12-05): no coordinator deploy. Read-only tonight-pipeline status (4 stages via
+  `recovery.state.classify_stage`) on the cockpit + manual recovery runbook. aiom 11-24 → 12-05: 48/48 stages
+  `exit=0`, basic ≈ 4 min (56 min margin). Closes when live and the owner accepts the residual risk.
 - **ops (no ticket yet)**: collector move gw → aiom (Windows Server 2022 VM). Cut over 2026-11-24 (phase C):
   gw's four tasks Disabled (kept online for rollback, reachable via `ssh gw` → `ssh aiom`); aiom tasks enabled under non-admin `aiomsvc`. Cockpit on
   `https://172.16.18.246/` behind the gate. Runbook: `docs/ops-migrate-gw-to-vm.md`. Next: phase D decision (gw retire).
@@ -29,7 +28,8 @@ This file is a status board, not a log. Update rules: `AGENTS.md` → 文档同�
 
 | Ticket | Main commit | PR | Summary |
 | --- | --- | --- | --- |
-| LAN-173 | — | #163 | `raw/` and `backups/` keep rendered column spaces; `_clean_output` only `rstrip`s each line. Live single-device check not run. |
+| LAN-111 | — | — | Closed 2026-12-05: aiom tasks use Password logon (no console window); 12 days, 48 stages, one `start` each. gw Interactive snippets unchanged |
+| LAN-173 | `8f442fc` | #163 | `raw/` and `backups/` keep rendered column spaces; `_clean_output` only `rstrip`s each line. Not on aiom yet (ships with LAN-174) |
 | LAN-172 | `c1ca6c8` | #159, #160 | Post-rebuild review fixes (cockpit index, /wall, gate, publish, date picker, SSH, report, CLI) + 5-min silent refresh, OSPF up-state = recovery; live on aiom + cloud (2026-12-05) |
 | docs + test | — | #158 | AGENTS.md rule fixes from the 2026-12-05 audit: aiom deployment text, ntc-templates reason, read-only command whitelist test, cloud demo red lines in Hard Rules |
 | LAN-168 | `1e486ee` | — | 夜巡 round 2 closed: LAN-169 + LAN-170 + LAN-171 live on aiom + cloud; owner logged in on both (2026-12-04) |
@@ -128,7 +128,6 @@ These hold until an explicit owner decision changes them.
 
 ## 5. Open Follow-ups (not tickets yet)
 
-- LAN-173 live check still needs an owner device list: one enabled device per vendor, read-only `--device-id` basic then standard. No `--all`, no historical re-collect.
 - LAN-125: devices an interrupted batch never reached have no row status (needs
   inventory-based eligibility); single-device rerun vs summary (B7); trend `resolved`
   when today's source failed (B6); `alarm_text` power/fan "failed" keywords (B5);
@@ -138,4 +137,4 @@ These hold until an explicit owner decision changes them.
 - Demo: `registration.xlsx` is withheld (binary, not sanitized); a sanitized workbook needs openpyxl
   rewriting and its own ticket. Tile board on very wide screens still groups by role row.
 - Cloud host (shared with `aqunta-demo`): 108 pending Ubuntu security updates on 2026-12-04, 47 days uptime; patch + reboot needs an owner window.
-- Security review 2026-11-20 (accepted / open): `react-router-dom` 6.30.6 backslash open-redirect advisories need v7 (major bump, own ticket); per-device `legacy_algorithms: false` needs one approved single-device real check before any inventory flip.
+- Security review 2026-11-20 (accepted / open): `react-router-dom` advisories → LAN-174; per-device `legacy_algorithms: false` needs one approved single-device real check before any inventory flip.

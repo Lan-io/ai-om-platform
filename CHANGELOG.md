@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### docs: LAN-111 closed, LAN-110 re-scoped, LAN-174 opened (2026-12-05)
+
+- **LAN-111** closed without code: aiom registers the four tasks with Password logon (`register_aiom_tasks.ps1`), so no console window is left. aiom logs 2026-11-24 → 12-05: 48 stages, one `start` each, all `exit=0`, `NumberOfMissedRuns=0`. The Interactive snippets in `docs/ops-windows-*-schedule.md` (gw / manual installs) are unchanged.
+- **LAN-110** re-scoped: the LAN-130 coordinator stays unregistered; the plan is a read-only cockpit status for tonight's four stages plus a manual recovery runbook. Evidence: basic ≈ 4 min, standard ≈ 3.5 min on aiom.
+- **LAN-174** opened: `react-router` v7 for the `npm audit` advisories; its aiom push also ships LAN-173.
+- **Boundary**: `PROGRESS.md` and `CHANGELOG.md` only; aiom was read (logs, task info), nothing changed there.
+
 ### LAN-173: keep rendered column spacing in raw/ and backups (2026-12-05)
 
 - **Fixed** (`src/aion/ssh/client.py`): `_clean_output` no longer collapses runs of 8+ spaces or tabs. `raw/` and `backups/` keep the rendered screen after the echoed command, paging marker, trailing prompt, and leading/trailing blank lines are removed. Each line is `rstrip`ed, so a pager pad does not stay as a wide blank line and column alignment stays.
