@@ -60,10 +60,13 @@ summary 与该剖面的 `meta_<profile>.json` 都没有：仍是「未采集」�
 | **P1** | 机框故障 / 电源故障（ERROR） | 8 |
 | **P1** | 环境表电源/风扇故障（environment power/fans items[].state 含 Fault/Fail/Abnormal/Error；Absent 不计；同设备已有告警「电源故障」时电源不重复计） | 8 |
 | **P1** | 光模块失效（Critical） | 6 |
+| **P1** | 其它告警，原文级别 Emergency / Alert / Critical / Fatal / Error（类型未单列时） | 6 |
 | **P1** | 核心/关键设备备份缺失（JSON 未采集 **且** 当日 `backups/*.cfg` 不存在或空文件） | 6 |
 | **P2** | 非计划端口 Down（日志/告警且非 shutdown）、收光过低 | 3 |
+| **P2** | OSPF 接口状态变化（`ospfIfStateChange`）：变为 Down / Waiting / Loopback 或状态不明；变为 PointToPoint / DR / BDR / DROther（`IfState` 4–7）视为恢复，不记 | 3 |
+| **P2** | 其它告警，原文级别 Major（类型未单列时） | 3 |
 | **P2** | CPU≥`cpu_p2_percent`（默认 90）或 内存≥`mem_p2_percent`（默认 90）；`temperature.abnormal>0` | 5 |
-| **P3** | 接入半双工（Warning）、电源槽位空置（INFO）及其它 Warning/INFO | 1 |
+| **P3** | 非接入设备半双工（Warning）及其它 Warning/INFO（含 Huawei Minor）；接入半双工、电源槽位空置见下文「计划内不记问题」 | 1 |
 | **P3** | CPU≥`cpu_p3_percent`（默认 80）或 内存≥`mem_p3_percent`（默认 80）（未达 P2 线）；NTP 未同步 | 2 |
 | **P3** | 非关键设备备份缺失（同样要求当日无 `.cfg`） | 2 |
 

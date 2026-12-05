@@ -1,6 +1,6 @@
 import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ApiError, api, useGateActive, useResource } from "./api/client";
+import { ApiError, api, useAutoRefresh, useGateActive, useResource } from "./api/client";
 import type { Dataset, DayRow, DaysPayload } from "./api/types";
 import { ErrorNote, Loader } from "./components/ui";
 
@@ -58,6 +58,7 @@ function localToday(): string {
 
 export function DeckProvider({ children }: { children: ReactNode }) {
   const days = useResource<DaysPayload>(api.days());
+  useAutoRefresh();
   const gated = useGateActive();
   const [params] = useSearchParams();
   const location = useLocation();

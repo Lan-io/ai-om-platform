@@ -88,6 +88,15 @@ _LINK_FAULT = re.compile(
     re.IGNORECASE,
 )
 _RESUMED = re.compile(r"\bresumed\b|\bcleared\b|NODERESUME", re.IGNORECASE)
+# LAN-172 (owner-delegated decision): an OSPF interface that changes INTO a working
+# state (OSPF-MIB ospfIfState pointToPoint(4) / designatedRouter(5) /
+# backupDesignatedRouter(6) / otherDesignatedRouter(7), or their names) is a
+# recovery, not a problem. Down / waiting / loopback / unknown stay P2.
+_OSPF_IF_UP = re.compile(
+    r"\bIfState\s*[=:]\s*(?:[4-7]\b|PointToPoint\b|P2P\b|DR\b|BDR\b|DROther\b|"
+    r"DesignatedRouter\b|BackupDesignatedRouter\b|OtherDesignatedRouter\b)",
+    re.IGNORECASE,
+)
 
 _INTERFACE_KINDS = frozenset(
     {
@@ -342,6 +351,8 @@ def parse_alarm_line(line: str) -> AlarmFinding | None:
     if _RESUMED.search(text):
         return None
     kind = classify_kind(text)
+    if kind == "ospf_if_change" and _OSPF_IF_UP.search(text):
+        return None
     level_word: str | None = None
     hw = _HW_TRIPLET.search(text)
     if hw:
