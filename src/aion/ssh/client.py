@@ -908,10 +908,10 @@ class SSHClient:
         # Strip ANSI escape sequences (basic)
         text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", text)
         text = text.replace("\x08", "")  # backspace
-        # Collapse runs of spaces left by terminal clear-of-More sequences
-        text = re.sub(r"[ \t]{8,}", " ", text)
-
-        lines = text.split("\n")
+        # Keep column alignment. Pager erase is already applied by the screen
+        # render above; a leftover pad is trailing whitespace, not a gap in
+        # the line. Do not collapse runs of spaces or tabs.
+        lines = [line.rstrip() for line in text.split("\n")]
         lines = _strip_echoed_command(lines, command)
 
         # Padding after a redrawn prompt is whitespace-only lines. Drop those

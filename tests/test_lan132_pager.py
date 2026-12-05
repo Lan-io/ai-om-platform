@@ -547,6 +547,21 @@ class TestLan132PagerErase(unittest.TestCase):
         self.assertEqual(channel.sent, [])
         self.assertGreater(clock.t, 0.20)
 
+    def test_internal_pager_pad_does_not_stay_wide_or_collapse(self) -> None:
+        """A pad between body lines is an empty line, not 24 spaces or one space."""
+        raw = (
+            "description synthetic-marker-keep\n"
+            + (" " * 24)
+            + "\nnext-line\n<LAB-SW>\n"
+        )
+        channel = _FakeChannel([raw.encode("utf-8")])
+        client, _clock, result = _read(channel, timeout=1.0)
+        cleaned = client._clean_output(result, "show running-config")
+        self.assertEqual(
+            cleaned,
+            "description synthetic-marker-keep\n\nnext-line\n",
+        )
+
     def _assert_body_kept(self, cleaned: str) -> None:
         self.assertIn("description synthetic-marker-keep", cleaned)
         self.assertIn("<kept-token>", cleaned)
@@ -557,6 +572,11 @@ class TestLan132PagerErase(unittest.TestCase):
         self.assertNotIn(_PROMPT, cleaned)
         self.assertNotIn("\b", cleaned)
         self.assertNotIn("\x1b", cleaned)
+        # The 200-column pad and the short pad are trailing whitespace.
+        # They must not survive as a wide blank line or as one collapsed space.
+        for line in cleaned.split("\n"):
+            self.assertEqual(line, line.rstrip(" \t"))
+            self.assertNotRegex(line, r"^[ \t]{8,}$")
 
 
 

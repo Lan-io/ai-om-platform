@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### LAN-173: keep rendered column spacing in raw/ and backups (2026-12-05)
+
+- **Fixed** (`src/aion/ssh/client.py`): `_clean_output` no longer collapses runs of 8+ spaces or tabs. `raw/` and `backups/` keep the rendered screen after the echoed command, paging marker, trailing prompt, and leading/trailing blank lines are removed. Each line is `rstrip`ed, so a pager pad does not stay as a wide blank line and column alignment stays.
+- **Parsers**: no regex change. Literal spaces are prose (`uptime is`, `There is no … information`, `Unrecognized command`), not column gaps. Widening isolated column gaps (a non-letter on at least one side → 10 spaces) and re-parsing the Huawei, H3C, and DPtech fixtures left the normalized parse unchanged. H3C basic has no fixture directory.
+- **Boundary**: command tables, paging, and collect flow unchanged. No `--all` and no historical re-collect. One read-only `--device-id` basic+standard check per vendor is waiting on an owner device list.
+- **Docs**: `docs/conventions.md` states that `raw/` and `backups/` are rendered text with trailing whitespace stripped and inline spaces kept.
+- **Verified**: `pytest` 830 passed / 35 skipped; `pyright` 0; markdown lint ok. Live devices not contacted.
+
 ### ops: LAN-172 rollout to aiom and the cloud demo (2026-12-05)
 
 - **aiom**: `git push aiom main` (`1e486ee` → `c1ca6c8`), `rebuild_cockpit_index.py --all-days` (114 days; journal WAL → DELETE, no `-wal`/`-shm` left), `setup_aion_web.ps1` exit 0. Gate page 200 with prod copy, 0 `<script>`; unauthenticated `/api/*` 401; `gate.json` sha256 unchanged; served `index.html` = repo blob. Index read by `aionweb` (Users RX): all 16 devices without a December change show their earlier `last_change`; no empty `standard_status` (item 1 confirmed fixed).
