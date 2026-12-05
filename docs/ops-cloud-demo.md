@@ -214,6 +214,7 @@ systemctl list-timers aion-healthcheck.timer
 - 2026-12-04（LAN-169，PR #148 / #149）：`:443` 换为 `ac1fb28` + 批次 `20261204-163617`（2026-11-04 → 2026-12-04，22 台）；`aion-demo` 站点随 `cc4d738` 同步（加 `X-Aion-Gate`）；aiom 同步到 `ac1fb28` 并重跑 `setup_aion_web.ps1`；负责人登录确认日历与退出登录。
 - 2026-12-04（LAN-170，PR #151 / #152）：`:443` 换为 `9f8fa18` + 批次 `20261204-210552`（30 天，22 台）；`05 配置备份` 只显示状态，0 个可下载格，`/export/backup/...` 返回 404 `backup_download_disabled`，批次内无 `.cfg`；`aion-demo` 站点未变。aiom 同步到 `9f8fa18` 并重跑 `setup_aion_web.ps1`（`aionweb` 对 `backups/` 只读，`raw/` 不变，`gate.json` sha256 不变）。
 - 2026-12-04（LAN-170 #153 + LAN-171，PR #154 / #155）：`:443` 换为 `1e486ee` + 批次 `20261204-222445`；新门禁页（方向 A 巡轨、按时钟时相、零脚本，16KB）自检通过，`gate.json` sha256 不变。aiom 同步到 `1e486ee` 并重跑 `setup_aion_web.ps1`（新 503 页先在 aiom 上 `nginx -t` 通过）。当晚 ZeroTier 到 aiom 不通，经 gw 跳到办公网地址 `172.16.18.246`（主机密钥按 `10.111.106.192` 严格校验），发布用 `--aiom-host` 指向这个别名。
+- 2026-12-05（LAN-174，PR #166）：`:443` 换为 `8d3e208` + 批次 `20261205-204151`（30 天，截至 2026-12-05）；前端 `react-router` 7.18.7，`index.html` 与包内一致，`gate.json` sha256 不变，`aion-demo` 站点未变。aiom 由 `e37b969` 同步到 `8d3e208`（含 LAN-173 采集改动，负责人选 A：以 12-06 日批为检查）并重跑 `setup_aion_web.ps1`，`index.html` 与仓库同一 blob，`/_gate/` 200、未登录 `/api/days` 401。ZeroTier 仍不通，同样经 gw 跳到 `172.16.18.246`（临时别名用完即删）。
 
 ## 怎样才算成功
 

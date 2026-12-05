@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Rebuilt** `frontend/dist`.
 - **Boundary**: declarative `BrowserRouter` only. Routes, query handling, and styles are unchanged. The v7 `startTransition` and relative-splat defaults were checked in the browser.
 - **Verified**: `npm ci`; `tsc` + `vite build`; `node --test` 15 passed; synthetic-root browser smoke (PR body); `pytest` 830 passed / 35 skipped; `pyright` 0; markdown lint ok. aiom and the cloud demo are not updated here.
+- **Deployed** 2026-12-05: aiom `e37b969` → `8d3e208` (also ships LAN-173; owner choice A) + `setup_aion_web.ps1`; cloud `:443` release/batch `20261205-204151` via `publish_demo.py --with-app`. `gate.json` sha256 unchanged on both.
 
 ### docs: LAN-111 closed, LAN-110 re-scoped, LAN-174 opened (2026-12-05)
 
