@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### check: LAN-173 on the aiom 2026-12-06 nightly batch (2026-12-06)
+
+- **Scope**: owner choice A. No device contacted; read-only scripts on aiom compared 2026-12-05 (old `_clean_output`) with 2026-12-06 (new). Prints were aggregates only.
+- **Batch**: four `AI-OM-*` tasks result 0; basic and standard 22/22 each; 417 raw files both days; `parse_warnings` 0 both days.
+- **raw/**: files with 8+ space runs 0 → 205; lines with trailing whitespace 6225 → 0. Line counts equal for 409 of 417 files (8 changed with device output).
+- **Parse**: 12-06 raw re-parsed as saved and with the old collapse: 44/44 device × profile results equal (19 identical, 25 equal after space normalisation). Wide runs only reach raw-line fields (`interfaces_sample[].line`, CPU / memory raw lines, log samples).
+- **Report**: 12-06 analysis regenerated in a temp root with stored strings vs collapsed strings: 0 differences. Backups: all 22 equal under `normalize_backup_text`, matching the report's 无配置变更.
+- `recent_log_events` drops on several devices follow the 24 h window, not LAN-173 (same counts either way).
+
 ### LAN-174: cockpit react-router 7.18.7 (2026-12-05)
 
 - **Changed** (`frontend/`): `react-router-dom` 6.30.6 is replaced by `react-router` 7.18.7 (`^7.18.7`). Fifteen modules import from `react-router`. React 18.3.1 and Vite 6.4.5 stay at the locked versions. No framework mode, data router, or SSR.
